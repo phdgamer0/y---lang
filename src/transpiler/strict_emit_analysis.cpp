@@ -2941,7 +2941,8 @@ bool Emitter::pinsOn() {
 		}, node);
 	};
 	walk(*progPtr);
-	return pinState = on;
+	pinState = on;
+	return pinState;
 }
 
 bool Emitter::localArg(Expr *x, K want) {

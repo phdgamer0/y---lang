@@ -457,7 +457,7 @@ Em Emitter::fromV(const std::string &v, TypeP t, int line, int col) {
 	}
 
 // ======================================================================================================= expressions
-Em Emitter::ex0(Expr *e, bool discard) {
+Em Emitter::ex0(Expr *e, bool /*discard*/) {
 	if (!e->sty) unsup("expression without a type", e->line, e->col);
 	if (e->type == ExprType::GET) { Em cr; if (concGetEmit(static_cast<GetExpr *>(e), cr)) return cr; }
 	switch (e->type) {
@@ -663,39 +663,39 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		if (isStackArray(e->sty)) return stackLit(l);
 		for (auto &el : l->elements) // LT8A: `[@l[0]]` holds a copy of the value (probed: the VM does not keep the reference)
 			if (el->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(el)->mode == CopyMode::REF && el->sty && (el->sty->k == TK::Int || el->sty->k == TK::Float || el->sty->k == TK::Bool || el->sty->k == TK::Str) && static_cast<OwnershipExpr *>(el)->expr->sty && static_cast<OwnershipExpr *>(el)->expr->sty->k == el->sty->k) el = static_cast<OwnershipExpr *>(el)->expr;
-			K k = kindOf(e->sty);
-			if (jsonT(e->sty)) { // a list literal of json values: the VM's list, filled in order
-				std::string s2 = "([&]() { ys::V _l = ys::V::newlist();";
-				for (auto *x : l->elements) s2 += " ys::V::push(_l, " + vOf(ex(x), e->line, e->col) + ");";
-				return Em{s2 + " return _l; })()", K::RG, false, e->sty};
-			}
-			if (libList(e->sty)) { // a list of library objects: the VM's list, filled in order
-				std::string s2 = "([&]() { ys::V _l = ys::V::newlist();";
-				for (auto *x : l->elements) s2 += " ys::V::push(_l, " + vOf(ex(x), e->line, e->col) + ");";
-				return Em{s2 + " return _l; })()", K::RG, false, e->sty};
-			}
-			if (k == K::LO) {
-				Sink sk{"ys::S_ELEM", "", e->line, e->col};
-				std::string s2 = cppT(e->sty) + "{";
-				for (size_t i = 0; i < l->elements.size(); i++) s2 += (i ? ", " : "") + convO(l->elements[i], sk);
-				return Em{gcT(s2 + "}"), k, false, e->sty};
-			}
-			if (k == K::G) {
-				TypeP et = e->sty->args[0];
-				std::string s2 = cppT(e->sty) + "{";
-				for (size_t i = 0; i < l->elements.size(); i++) s2 += (i ? ", " : "") + handle(l->elements[i], et);
-				return Em{s2 + "}", k};
-			}
-			if (k == K::LX) {
-				TypeP et = e->sty->args[0];
-				Sink sk{"ys::S_ELEM", "", e->line, e->col};
-				std::string s2 = cppT(e->sty) + "{";
-				for (size_t i = 0; i < l->elements.size(); i++) s2 += (i ? ", " : "") + convE(l->elements[i], K::FX, sk, et);
-				return Em{s2 + "}", k, false, e->sty};
-			}
-			if (k == K::RG && l->elements.empty() && e->sty->args.size() == 1 && e->sty->args[0]->k == TK::None) return Em{"ys::V::newlist()", K::RG, false, e->sty}; // N6: `[]` typed list[None]
-			if (!isList(k)) unsup("list literal of type " + e->sty->str(), e->line, e->col);
-			K ek = elemOf(k);
+		K k = kindOf(e->sty);
+		if (jsonT(e->sty)) { // a list literal of json values: the VM's list, filled in order
+			std::string s2 = "([&]() { ys::V _l = ys::V::newlist();";
+			for (auto *x : l->elements) s2 += " ys::V::push(_l, " + vOf(ex(x), e->line, e->col) + ");";
+			return Em{s2 + " return _l; })()", K::RG, false, e->sty};
+		}
+		if (libList(e->sty)) { // a list of library objects: the VM's list, filled in order
+			std::string s2 = "([&]() { ys::V _l = ys::V::newlist();";
+			for (auto *x : l->elements) s2 += " ys::V::push(_l, " + vOf(ex(x), e->line, e->col) + ");";
+			return Em{s2 + " return _l; })()", K::RG, false, e->sty};
+		}
+		if (k == K::LO) {
+			Sink sk{"ys::S_ELEM", "", e->line, e->col};
+			std::string s2 = cppT(e->sty) + "{";
+			for (size_t i = 0; i < l->elements.size(); i++) s2 += (i ? ", " : "") + convO(l->elements[i], sk);
+			return Em{gcT(s2 + "}"), k, false, e->sty};
+		}
+		if (k == K::G) {
+			TypeP et = e->sty->args[0];
+			std::string s2 = cppT(e->sty) + "{";
+			for (size_t i = 0; i < l->elements.size(); i++) s2 += (i ? ", " : "") + handle(l->elements[i], et);
+			return Em{s2 + "}", k};
+		}
+		if (k == K::LX) {
+			TypeP et = e->sty->args[0];
+			Sink sk{"ys::S_ELEM", "", e->line, e->col};
+			std::string s2 = cppT(e->sty) + "{";
+			for (size_t i = 0; i < l->elements.size(); i++) s2 += (i ? ", " : "") + convE(l->elements[i], K::FX, sk, et);
+			return Em{s2 + "}", k, false, e->sty};
+		}
+		if (k == K::RG && l->elements.empty() && e->sty->args.size() == 1 && e->sty->args[0]->k == TK::None) return Em{"ys::V::newlist()", K::RG, false, e->sty}; // N6: `[]` typed list[None]
+		if (!isList(k)) unsup("list literal of type " + e->sty->str(), e->line, e->col);
+		K ek = elemOf(k);
 		Sink sk{"ys::S_ELEM", "", e->line, e->col};
 		if (ek == K::I && !bigT(e->sty->args[0]) && e == compSinkExpr && !compSinkPrint) { // an int expression that can outgrow 64 bits: the VM keeps the BigInt in the (untyped) list; a typed `let` / `return` of it is a type mismatch
 			bool anyBig = false;
@@ -2543,7 +2543,6 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			if (L.k == K::P || R.k == K::P) { // an optional against None, an optional of the same type, or its plain value
 				auto kd = [&](const Em &v) { return v.k == K::P ? kindOf(optInner(v.ty)) : v.k; };
 				if (L.k == K::NL || R.k == K::NL) {
-					const Em &o = L.k == K::P ? L : R;
 					return Em{"\001 " + dropOf(L) + "; " + dropOf(R) + "; " + (neq ? "(" : "(!") + "(" + (L.k == K::P ? L.c : R.c) + ").has_value()); })", K::B};
 				}
 				if (kd(L) != kd(R) || L.big || R.big || !(kd(L) == K::I || kd(L) == K::F || kd(L) == K::B || kd(L) == K::S)) unsup("=== of an optional against this operand", line, col);

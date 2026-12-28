@@ -1063,7 +1063,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 			bool xfCap = false; // N7: an object, a nested list, a dict ...: copied by ys::xfer in the spawner
 			if (taskBody) { // a task owns copies; a handle (Channel, Mutex, Atomic, Task) and a `let const` value (`@const x`) are shared, which a copy of the handle / of the constant is
 				xfCap = vi->ty && xferNew(vi->ty);
-				if (!(concCopiedKind(k) || xfCap) || vi->k == K::I && bigT(vi->ty)) unsup("native task capture of '" + w.first + "' (a " + (vi->ty ? vi->ty->str() : std::string("?")) + " is not held by native tasks yet: int, float, bool, str, flat lists of them and handles)", l->line, l->col);
+				if (!(concCopiedKind(k) || xfCap) || (vi->k == K::I && bigT(vi->ty))) unsup("native task capture of '" + w.first + "' (a " + (vi->ty ? vi->ty->str() : std::string("?")) + " is not held by native tasks yet: int, float, bool, str, flat lists of them and handles)", l->line, l->col);
 				if (w.second == CopyMode::REF) w.second = CopyMode::SHALLOW;
 				if (k == K::G && !xfCap) w.second = CopyMode::DEEP; // the task owns a deep copy
 				if (k == K::LI || k == K::LF || k == K::LB || k == K::LX) w.second = CopyMode::DEEP; // several workers: a shared list would share its non-atomic count; a `@const` list is a copy per task (unobservable: it is const)
@@ -2108,7 +2108,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	if (m->method == "flatten" && m->res->kind == Resolved::BuiltinMethod && isPlace(m->object)) unsup("flatten() changes its receiver in place (and its type; S15 n18)", m->line, m->col);
 	// float.clamp(lo, hi) with an int bound: the VM returns the bound itself (an int) when it clamps, the checker says float (S15, found by the manifest rerun)
 	if (m->method == "clamp" && m->res->kind == Resolved::BuiltinMethod && m->object->sty && m->object->sty->k == TK::Float && m->args.size() == 2 && m == printArg
-		&& (m->args[0]->sty && m->args[0]->sty->k != TK::Float || m->args[1]->sty && m->args[1]->sty->k != TK::Float)) { // 8L: printed at once: the VM's own method, its result (the bound as it is, an int) formatted by the VM
+		&& ((m->args[0]->sty && m->args[0]->sty->k != TK::Float) || (m->args[1]->sty && m->args[1]->sty->k != TK::Float))) { // 8L: printed at once: the VM's own method, its result (the bound as it is, an int) formatted by the VM
 		Em r = ex(m->object), lo = ex(m->args[0]), hi = ex(m->args[1]);
 		if (r.k != K::F || !(lo.k == K::I || lo.k == K::F) || !(hi.k == K::I || hi.k == K::F) || lo.big || hi.big) unsup("float.clamp with these bounds", m->line, m->col);
 		return Em{"\001 ys::V _r = ys::V::f(" + r.c + "); ys::V::str(ys::call_method(_r, \"clamp\", {" + vOf(lo, m->line, m->col) + ", " + vOf(hi, m->line, m->col) + "}, " + std::to_string(m->line) + ", " + std::to_string(m->col) + ")); })", K::S};

@@ -300,7 +300,7 @@ struct SliceExpr : Expr {
 		 : Expr(ExprType::SLICE), start(s), end(e), step(p) {}
 };
 struct OmitExpr : Expr {
-	OmitExpr(int l, int c) : Expr(ExprType::OMIT_MARKER_EXPR) {}
+	OmitExpr(int /*l*/, int /*c*/) : Expr(ExprType::OMIT_MARKER_EXPR) {}
 };
 struct GetExpr : Expr {
 	Expr *object;

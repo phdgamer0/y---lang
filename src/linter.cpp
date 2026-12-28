@@ -1405,7 +1405,7 @@ struct ConstLint {
 		bool hasKid = false; // some D has this one as its parent
 		D *parent = nullptr; // `x is T as n`: n names (a part of) x, so a change through n is a change of x
 		bool ref = false; // `for @v`, `as @n`
-		string fixOld, fixNew;
+		string fixOld{}, fixNew{};
 		int fixLine = 0, fixCol = 0;
 		int seq = 0;
 		bool userObj = false; // a parameter whose type is a class: its `keys` or `count` is a method somebody wrote (maybe in another file)
@@ -2418,7 +2418,7 @@ static void bareNamedArgLint(const std::vector<Stmt *> &program, std::vector<Dia
 	};
 	collect(program);
 	std::unordered_set<string> builtinMethods;
-	for (const char *k : {"string", "list", "set", "tuple", "dict", "range", "int", "vector", "file", "bytes"})
+	for (const string k : {"string", "list", "set", "tuple", "dict", "range", "int", "vector", "file", "bytes"})
 		for (auto &n : builtinMethodNames(k)) builtinMethods.insert(n);
 	auto check = [&](const std::vector<Expr *> &args, const string &callee) {
 		for (Expr *a : args) {

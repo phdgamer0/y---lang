@@ -1,0 +1,21 @@
+define class Adder: {
+   #public:
+      define function __construct__(const n): { let self.n = n }
+      define function __call__(const x): { return self.n + x }
+   #protected:
+   #private:
+}
+define function twice(const x, const by=2): { return x * by }
+define function main(): {
+   let d = {"f": twice, "g": define lambda function(const a): { return a + 1 }, "h": Adder(10), "k": Adder, "up": string, "n": 5}
+   println(d.f(3))
+   println(d.f(3, 5))
+   println(d.g(4))
+   println(d["f"](7))
+   try: { println(d.h(1)) } catch Error as e do: { println(e.message) }
+   try: { println(d.k(1).n) } catch Error as e do: { println(e.message) }
+   try: { println(d.up(12)) } catch Error as e do: { println(e.message) }
+   try: { println(d.n(12)) } catch Error as e do: { println(e.message) }
+   try: { println(d.f()) } catch Error as e do: { println(e.message) }
+   try: { println(d.zz(1)) } catch Error as e do: { println(e.message) }
+}

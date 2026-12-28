@@ -87,7 +87,7 @@ long long platformKey(long long k) {
 } // namespace
 
 void Interpreter::registerEventsModule() {
-	modules["Events"] = [this](std::shared_ptr<Env> env, const vector<string> &symbols) {
+	modules["Events"] = [](std::shared_ptr<Env> env, const vector<string> &symbols) {
 		auto moduleNamespace = std::make_shared<ClassObject>("Events");
 		moduleNamespace->mro.push_back(moduleNamespace.get());
 		auto define = [&](string name, NativeFunc f, const char *spec = nullptr) {
@@ -101,7 +101,7 @@ void Interpreter::registerEventsModule() {
 		static Display *x_display = XOpenDisplay(NULL);
 #endif
 
-		define("key_down", [=](const vector<Value> &args, int l, int c) {
+		define("key_down", [=](const vector<Value> &args, int /*l*/, int /*c*/) {
 			int key = (int)platformKey(args[0].asInt());
 #ifdef _WIN32
 			INPUT input = {0};
@@ -117,7 +117,7 @@ void Interpreter::registerEventsModule() {
 			return Value::None();
 		}, "key:i");
 
-		define("key_up", [=](const vector<Value> &args, int l, int c) {
+		define("key_up", [=](const vector<Value> &args, int /*l*/, int /*c*/) {
 			int key = (int)platformKey(args[0].asInt());
 #ifdef _WIN32
 			INPUT input = {0};
@@ -134,7 +134,7 @@ void Interpreter::registerEventsModule() {
 			return Value::None();
 		}, "key:i");
 
-		define("key_press", [=](const vector<Value> &args, int l, int c) {
+		define("key_press", [=](const vector<Value> &args, int /*l*/, int /*c*/) {
 			int key = (int)platformKey(args[0].asInt());
 #ifdef _WIN32
 			INPUT inputs[2] = {0};
@@ -157,7 +157,7 @@ void Interpreter::registerEventsModule() {
 			return Value::None();
 		}, "key:i");
 
-		define("mouse_move", [=](const vector<Value> &args, int l, int c) {
+		define("mouse_move", [=](const vector<Value> &args, int /*l*/, int /*c*/) {
 			int x = (int)args[0].asInt();
 			int y = (int)args[1].asInt();
 #ifdef _WIN32
@@ -168,7 +168,7 @@ void Interpreter::registerEventsModule() {
 			return Value::None();
 		}, "x:i, y:i");
 
-		define("mouse_down", [=](const vector<Value> &args, int l, int c) {
+		define("mouse_down", [=](const vector<Value> &args, int /*l*/, int /*c*/) {
 			int btn = (int)args[0].asInt();
 #ifdef _WIN32
 			INPUT input = {0};
@@ -189,7 +189,7 @@ void Interpreter::registerEventsModule() {
 			return Value::None();
 		}, "button:i");
 
-		define("mouse_up", [=](const vector<Value> &args, int l, int c) {
+		define("mouse_up", [=](const vector<Value> &args, int /*l*/, int /*c*/) {
 			int btn = (int)args[0].asInt();
 #ifdef _WIN32
 			INPUT input = {0};
@@ -210,7 +210,7 @@ void Interpreter::registerEventsModule() {
 			return Value::None();
 		}, "button:i");
 
-		define("mouse_click", [=](const vector<Value> &args, int l, int c) {
+		define("mouse_click", [=](const vector<Value> &args, int /*l*/, int /*c*/) {
 			int btn = (int)args[0].asInt();
 #ifdef _WIN32
 			INPUT inputs[2] = {0};
@@ -238,7 +238,7 @@ void Interpreter::registerEventsModule() {
 			return Value::None();
 		}, "button:i");
 
-		define("mouse_click_every", [=](const vector<Value> &args, int l, int c) {
+		define("mouse_click_every", [=](const vector<Value> &args, int /*l*/, int /*c*/) {
 			int btn = (int)args[0].asInt();
 			int interval = (int)args[1].asInt();
 			int escape_key = (int)platformKey(args[2].asInt());

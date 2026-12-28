@@ -61,7 +61,7 @@ struct NativeVar {
 	bool isConst;
 	std::string cppName = ""; // C++ identifier; each `let` gets its own (x_3), so a redeclaration can change type
 	bool isLocked = false;	  // `let x := v` (a native int/float/bool stays that type)
-	SpecInfo si;			  // declared type of this binding (scoped like the binding itself)
+	SpecInfo si{};			  // declared type of this binding (scoped like the binding itself)
 	bool isParam = false;	  // a parameter: its value arrived with the const / lock flags of the argument (see __y_assign_param)
 };
 

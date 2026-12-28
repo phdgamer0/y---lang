@@ -865,15 +865,11 @@ void Emitter::checkDestructors(const std::vector<Stmt *> &program, const std::ve
 				if (e->type == ExprType::BINARY && static_cast<BinExpr *>(e)->op == TokenType::STAR && static_cast<BinExpr *>(e)->left->type == ExprType::LIST) { allow(static_cast<BinExpr *>(e)->left, depth); return; } // `[obj] * n`: the result holds the objects, the literal only drops its handles
 				if (depth > 0) return;
 				if (e->type == ExprType::CALL) {
-					int n = 0;
-					for (Expr *a : static_cast<CallExpr *>(e)->args) if (producer(a)) n++;
 					const std::string &cn = static_cast<CallExpr *>(e)->name;
 					if (isPrintFn(cn)) return; // a built-in print of a temporary: not matched
 					for (Expr *a : static_cast<CallExpr *>(e)->args) allow(a, 1);
 				} else if (e->type == ExprType::METHOD_CALL) {
 					auto *m = static_cast<MethodCallExpr *>(e);
-					int n = producer(m->object) ? 1 : 0;
-					for (Expr *a : m->args) if (producer(a)) n++;
 					allow(m->object, 1);
 					for (Expr *a : m->args) allow(a, 1);
 				} else if (e->type == ExprType::GET) allow(static_cast<GetExpr *>(e)->object, 1);

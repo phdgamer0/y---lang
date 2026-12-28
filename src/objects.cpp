@@ -441,7 +441,6 @@ void printValue(const Value &shown, std::unordered_set<const HeapObject *> &seen
 		break;
 	}
 	case ValueType::VECTOR: {
-		auto *vec = static_cast<VectorObject *>(v.ref.get());
 		std::cout << valueToString(v);
 		break;
 	}
@@ -963,7 +962,7 @@ Value Value::BigInt(const std::string &str) {
 	return v;
 }
 
-Value Value::Range(double s, double e, double st, bool si, bool ei, bool f, bool locked, bool isConst) {
+Value Value::Range(double s, double e, double st, bool si, bool ei, bool f, bool locked, bool /*isConst*/) {
 	bool isInvalid = false;
 	if (st == 0)
 		isInvalid = true;
@@ -1224,6 +1223,8 @@ bool Value::strictEquals(const Value &other) const {
 		}
 		return true;
 	}
+	default:
+		return false;
 	}
 	return false;
 }
@@ -1378,8 +1379,9 @@ Value defaultOf(ValueType t) {
 		return Value::Set({});
 	case ValueType::TUPLE:
 		return Value::Tuple({});
+	default:
+		return Value::NoType();
 	}
-	return Value::NoType();
 }
 
 void Env::set(const string &n, Value v, bool locked, bool isConstVar) {
@@ -1653,7 +1655,6 @@ std::string valueToString(const Value &shown, int line, int col) {
 		return "<super>";
 	}
 	case ValueType::PAIRED: {
-		auto *pair = static_cast<PairedObject *>(v.ref.get());
 		return "<Paired Object>";
 	}
 	case ValueType::OMIT_MARKER: {

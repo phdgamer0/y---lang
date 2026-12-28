@@ -539,8 +539,8 @@ struct VectorObject : HeapObject {
 	void breakCycles() override { auto t_ = std::move(elements); }
 };
 struct BigIntObject : HeapObject {
-	bool isNegative;
 	std::vector<uint32_t> chunks;
+	bool isNegative;
 	BigIntObject(long long n);
 	BigIntObject(std::vector<uint32_t> c, bool neg)
 		 : HeapObject(ValueType::BIGINT), chunks(c), isNegative(neg) {
@@ -595,7 +595,7 @@ struct BigIntObject : HeapObject {
 	void setBit(int n) {
 		int chunkIdx = n / 32;
 		int bitIdx = n % 32;
-		if (chunkIdx >= chunks.size())
+		if ((size_t)chunkIdx >= chunks.size())
 			chunks.resize(chunkIdx + 1, 0);
 		chunks[chunkIdx] |= (1U << bitIdx);
 	}
@@ -714,8 +714,8 @@ inline Value bigFromDouble(double v) {
 	return Value::BigInt(std::make_shared<BigIntObject>(r));
 }
 struct ErrorObject : HeapObject {
-	string message;
 	string errType;
+	string message;
 	long long code;
 	int line, col;
 	ErrorObject(string type, string msg, long long co, int l, int c)
@@ -991,14 +991,14 @@ inline Value Value::Reference(Value *p, std::shared_ptr<HeapObject> owner) {
 	v.ref = owner;
 	return v;
 }
-inline Value Value::Int(long long v, bool locked, bool isConst) {
+inline Value Value::Int(long long v, bool /*locked*/, bool isConst) {
 	Value x;
 	x.type = ValueType::INT;
 	x.iVal = v;
 	x.isConst = isConst;
 	return x;
 }
-inline Value Value::pInt(void *v, bool locked, bool isConst) {
+inline Value Value::pInt(void *v, bool /*locked*/, bool isConst) {
 	Value x;
 	x.type = ValueType::INT;
 	x.adress = v;
@@ -1033,21 +1033,21 @@ inline Value Value::BigInt(std::shared_ptr<BigIntObject> obj) {
 	return v;
 }
 
-inline Value Value::Float(double v, bool locked, bool isConst) {
+inline Value Value::Float(double v, bool /*locked*/, bool isConst) {
 	Value x;
 	x.type = ValueType::FLOAT;
 	x.fVal = v;
 	x.isConst = isConst;
 	return x;
 }
-inline Value Value::Bool(bool v, bool locked, bool isConst) {
+inline Value Value::Bool(bool v, bool /*locked*/, bool isConst) {
 	Value x;
 	x.type = ValueType::BOOL;
 	x.bVal = v;
 	x.isConst = isConst;
 	return x;
 }
-inline Value Value::String(const string &v, bool locked, bool isConst) {
+inline Value Value::String(const string &v, bool locked, bool /*isConst*/) {
 	Value x;
 	x.type = ValueType::STRING;
 	x.ref = std::make_shared<StringObject>(v, locked);
@@ -1069,7 +1069,7 @@ inline Value Value::List() {
 	x.ref = std::make_shared<ListObject>();
 	return x;
 }
-inline Value Value::List(const std::vector<Value> &elems, bool locked, bool isConst) {
+inline Value Value::List(const std::vector<Value> &elems, bool locked, bool /*isConst*/) {
 	Value x;
 	x.type = ValueType::LIST;
 	x.ref = std::make_shared<ListObject>(elems, locked);
@@ -1264,7 +1264,7 @@ struct VectorEqual {
 		return true;
 	}
 };
-static void setAdd(ValueSet &elems, const Value &v);
+inline void setAdd(ValueSet &elems, const Value &v);
 ValueSet::const_iterator setFind(const ValueSet &s, const Value &v); // the element of s that is === v, or s.end()
 // how an object turns into text (its __display__, else __to_string__): installed by the Interpreter, which can run user code
 extern std::function<bool(const Value &, std::string &)> instanceTextHook;
@@ -1307,20 +1307,6 @@ struct Var {
 	bool isLocked = false;
 	unsigned delGen = 0; // bumped by `delete x`: references made before it (VarRefObject) are dead
 	unsigned seq = 0; // the how manieth variable of its Env this is: a scope lets go of them last first
-};
-struct LValue {
-	Value *ref = nullptr;
-	bool isRefTarget = false;
-	bool isConstView = false;
-	bool isLocked = false;
-	LValue() = default;
-	LValue(Value *r, bool i, bool c = false, bool l = false)
-		 : ref(r), isRefTarget(i), isConstView(c), isLocked(l) {}
-};
-struct CallArg {
-	Value value;
-	LValue lvalue;
-	bool hasLValue = false;
 };
 // bumped whenever any Env gains, loses or clears names: a cached Var* stays valid while it is unchanged
 // the Env destructor bumps it too, and a native program frees a library value on any worker: a counter that is a relaxed atomic (a plain mov / add when only one thread runs: g_vmMt false)
@@ -1622,11 +1608,6 @@ struct CacheKeyCmp {
 			[&](const Value &x, const Value &y) { return lessValue(x, y, globals, methodResolver, importResolver); });
 	}
 };
-struct FuncVal {
-	FuncStmt *stmt;
-	std::map<vector<Value>, Value, CacheKeyCmp> cache;
-	FuncVal(FuncStmt *s) : stmt(s) {}
-};
 struct Chunk;
 // a module loaded from a .ymm file: its globals, and where its code came from (for diagnostics)
 struct ModuleInfo {
@@ -1684,7 +1665,7 @@ struct FunctionObject : HeapObject {
 		auto d_ = std::move(captured); // `f = lambda<<@f>>`: a circle of the closure and its cell
 	}
 };
-static void setAdd(ValueSet &elems, const Value &v) {
+inline void setAdd(ValueSet &elems, const Value &v) {
 	// 2026-12-19: a set holds the objects themselves (like a list); `s.add($o)` / `{$o}` copies. Mutating an element changes its hash: the set is then unreliable (Python's rule)
 	ShareInstancesScope share_;
 	Value finalVal = deepCopy(v);
@@ -2200,13 +2181,13 @@ struct Local {
 	int depth;
 	bool isConst = false;
 	bool hasKnownValue = false;
-	Value knownValue;
+	Value knownValue{};
 	bool hasConstColl = false; // `let const xs = [1, 2, 3]`: the constant list, so `x is in xs` reads it in place (D154)
-	Value constColl;
+	Value constColl{};
 	bool hasKnownType = false;
 	ValueType knownType = ValueType::NOTYPE;
-	std::shared_ptr<TypeSpec> spec; // declared type: every store is checked
-	string specOwner; // `let r = @x`: the variable that declared spec, for the error message
+	std::shared_ptr<TypeSpec> spec{}; // declared type: every store is checked
+	string specOwner{}; // `let r = @x`: the variable that declared spec, for the error message
 };
 struct ExceptionHandler {
 	Chunk *chunk = nullptr; // where catchAddress points: a thrown Warning looks ahead at the OP_CATCH list there
@@ -2245,10 +2226,9 @@ long long rangeLength(const RangeObject *r);
 void checkRangeBounds(const Value &a, const Value &b, const Value &c, int line, int col); // numbers only, integers up to 2**53
 Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b);
 Value EvaluateConstBinaryAt(int line, int col, TokenType op, const Value &a, const Value &b);
-// ------------ AST WALKER -------------
+// what a running program needs besides the VM: the globals, the built-in modules and functions, and the methods of built-in values
 struct Interpreter {
 	std::shared_ptr<Env> env;
-	unordered_map<string, FuncVal *> funcs;
 	using ModuleLoader =
 		std::function<void(std::shared_ptr<Env>, const vector<string> &)>;
 	std::unordered_map<string, ModuleLoader> modules;
@@ -2256,13 +2236,6 @@ struct Interpreter {
 	void bindLibrary(void (*load)(std::shared_ptr<Env>, const std::vector<std::string> &), const std::shared_ptr<Env> &target, const std::vector<std::string> &names);
 	// a library that is linked into the program (`ymm -t --static`): its entry point, found by the module's name in lower case before any file is searched
 	static bool addStaticModule(const std::string &lowerName, void (*load)(std::shared_ptr<Env>, const std::vector<std::string> &));
-	bool returning = false;
-	Value returnValue;
-	bool breaking = false;
-	bool continuing = false;
-	int skipCount = 0;
-	bool vectorEnabled = false;
-	std::unordered_set<string> importStack;
 	Interpreter();
 	Value nativePrint(const vector<Value> &args, int l, int c, bool newline = true, bool toStderr = false); // toStderr: eprint / eprintln, the whole line goes out in one write
 	bool runInstanceMethod(const Value &v, const std::string &method, std::string &out, int l, int c);
@@ -2278,19 +2251,9 @@ struct Interpreter {
 	void registerStdlib2Modules(); // src/stdlib/stdlib2.cpp: Process, Hash, Encoding, Csv, Itertools, Collections
 	void registerBuiltins();
 	void registerFfi();
-	LValue resolveLValue(Expr *e);
 	Value Resolve_methods(MethodCallExpr *m);
 	Value callFunction(const Value &fn, const Value *args, size_t n, int line, int col); // a callback of a native method: callNested with this program's globals
-	bool matchesError(const LangError &e, const string &typeName);
 	Value eval(Expr *e);
-	Value exec(Stmt *s);
-	Value call(Value callee, const vector<CallArg> &args,
-		const vector<CopyMode> &modes, int line = 0, int col = 0);
-	void interpret(const vector<Stmt *> &statements);
-
- private:
-	bool canOptimizeScope(const vector<Stmt *> &body);
-	bool isGlobalAllowed(Stmt *s);
 };
 std::string libraryFile(const std::string &module); // the liby-<module> file `import` would load, "" when there is none (interpreter.cpp)
 // ---------------- JIT ----------------

@@ -11,7 +11,7 @@
 #endif
 
 void Interpreter::registerFfi() {
-	env->set("cppCompile", Value::Native([this](const vector<Value> &args, int l, int c) {
+	env->set("cppCompile", Value::Native([](const vector<Value> &args, int l, int c) {
 		const char *usage = "cppCompile(code: string(), return_type, args: dict(), [header_path: string()])";
 		if (args.size() < 3)
 			throw MissingArgumentError("cppCompile() needs at least 3 arguments: code, return type and an args dict", l, c).help(string("usage: ") + usage);

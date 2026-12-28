@@ -64,9 +64,9 @@ struct VarInfo {
 	enum Kind { Local, Param, Global, Function, Class, Import, Module, Builtin } kind = Local;
 	TypeP type = nullptr;
 	bool isConst = false;
-	std::string cls;						 // Kind Class: the class name
-	std::vector<std::shared_ptr<FuncInfo>> funcs; // Kind Function
-	std::string module;					 // Kind Module / Import: module name
+	std::string cls{};						 // Kind Class: the class name
+	std::vector<std::shared_ptr<FuncInfo>> funcs{}; // Kind Function
+	std::string module{};					 // Kind Module / Import: module name
 	bool isRefParam = false;
 	bool readGuard = false;  // `let r = rw.read()`: a const view of the value in a RwLock (a write is the S-code read-guard-write)
 	bool holdsConst = false; // D184: a non-const variable of a class type that may hold a const object (bound or assigned from a const source): a property write or mutating method through it is a ConstError

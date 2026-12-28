@@ -554,7 +554,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				else nval = "__y_val(" + valStr + ")";
 				if (const SpecInfo *si = findSpec(v->name))
 					nval = "__y_typed(" + nval + ", " + specRef(si->spec) + ", " + cppStr(si->owner.empty() ? v->name : si->owner) + ")";
-					output += pre.empty() ? "    __y_assign(current_env, " + varName + ", " + nval + ");\n" : "    { " + pre + "__y_assign(current_env, " + varName + ", " + nval + "); }\n";
+				output += pre.empty() ? "    __y_assign(current_env, " + varName + ", " + nval + ");\n" : "    { " + pre + "__y_assign(current_env, " + varName + ", " + nval + "); }\n";
 				}
 			} else if (assign->target->type == ExprType::INDEX) {
 			auto idx = static_cast<IndexExpr *>(assign->target);

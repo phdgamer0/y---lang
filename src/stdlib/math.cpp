@@ -306,11 +306,11 @@ void Interpreter::registerMathModules() {
 				}
 		};
 		auto getGen = []() -> std::mt19937 & { return ylt::rng(); };
-		define("RandFloat", [=](const vector<Value> &args, int l, int c) {
+		define("RandFloat", [=](const vector<Value> &/*args*/, int /*l*/, int /*c*/) {
 			return Value::Float(ylt::RandFloat());
 		}, "");
 		// Stdlib 2: a reproducible sequence (the generator of the current task)
-		define("Seed", [=](const vector<Value> &args, int l, int c) {
+		define("Seed", [=](const vector<Value> &args, int /*l*/, int /*c*/) {
 			getGen().seed((std::mt19937::result_type)args[0].asInt());
 			return Value::None();
 		}, "seed:i");
@@ -421,7 +421,7 @@ void Interpreter::registerMathModules() {
 				if (k > rangeSize)
 					throw ValueError("Sample larger than population", l, c);
 				std::unordered_set<long long> chosenIndices;
-				while (chosenIndices.size() < k) {
+				while ((long long)chosenIndices.size() < k) {
 					long long randIdx = std::uniform_int_distribution<long long>(0, rangeSize - 1)(getGen());
 					chosenIndices.insert(randIdx);
 				}
@@ -469,7 +469,6 @@ void Interpreter::registerMathModules() {
 		env->set("Random", modVal, true, true);
 	};
 	modules["Vector"] = [&](std::shared_ptr<Env> env, const vector<string> &symbols) {
-		this->vectorEnabled = true;
 		auto vecConstructor = [this](const vector<Value> &args, int l, int c) {
 			if (args.size() == 1 && args[0].type == ValueType::INSTANCE) {
 				auto mRes = [this](MethodCallExpr *m) { return this->Resolve_methods(m); };

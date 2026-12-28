@@ -15,15 +15,7 @@ std::string polishCpp(const std::string &s, const std::set<std::string> &callees
 	auto txt = [&](size_t k) { return s.substr(t[sig[k]].a, t[sig[k]].b - t[sig[k]].a); };
 	auto is = [&](size_t k, const char *w) { return k < sig.size() && t[sig[k]].b - t[sig[k]].a == strlen(w) && s.compare(t[sig[k]].a, strlen(w), w) == 0; };
 	auto isId = [&](size_t k) { return k < sig.size() && t[sig[k]].k == CTK::Id; };
-	// the matching bracket of the opener at sig[k] (forward) / of the closer (backward); npos when unbalanced
-	auto matchFwd = [&](size_t k) {
-		int d = 0;
-		for (size_t j = k; j < sig.size(); j++) {
-			if (is(j, "(") || is(j, "{") || is(j, "[")) d++;
-			else if (is(j, ")") || is(j, "}") || is(j, "]")) { if (--d == 0) return j; }
-		}
-		return std::string::npos;
-	};
+	// the opener that matches the closer at sig[k]; npos when unbalanced
 	auto matchBack = [&](size_t k) {
 		int d = 0;
 		for (size_t j = k + 1; j-- > 0;) {

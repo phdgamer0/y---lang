@@ -39,10 +39,10 @@ void Interpreter::registerTimeModule() {
 			ylt::TimeSleep(args[0].asFloat(), l, c);
 			return Value::None();
 		}, "milliseconds:n");
-		define("Now", [](const vector<Value> &args, int l, int c) {
+		define("Now", [](const vector<Value> &/*args*/, int /*l*/, int /*c*/) {
 			return Value::Float(ylt::TimeNow());
 		}, "");
-		define("Clock", [](const vector<Value> &args, int l, int c) {
+		define("Clock", [](const vector<Value> &/*args*/, int /*l*/, int /*c*/) {
 			return Value::Float(ylt::TimeClock());
 		}, "");
 		define("Format", [](const vector<Value> &args, int l, int c) {

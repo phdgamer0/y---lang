@@ -19,7 +19,7 @@ void Interpreter::registerRegexModule() {
 
 #endif
 
-	modules["Regex"] = [this](std::shared_ptr<Env> env, const vector<string> &symbols) {
+	modules["Regex"] = [](std::shared_ptr<Env> env, const vector<string> &symbols) {
 		auto moduleNamespace = std::make_shared<ClassObject>("Regex");
 		moduleNamespace->mro.push_back(moduleNamespace.get());
 
@@ -145,7 +145,7 @@ void Interpreter::registerRegexModule() {
 			string file;
 			return strList(ylt::RegexSplit(args[0].asString(), getSubject(args[1], file, l, c), args.size() == 3 ? args[2].asInt() : 0, l, c));
 		}, "pattern:s, subject:a, ?max_splits:i");
-		define("escape", [=](const vector<Value> &args, int l, int c) { return Value::String(ylt::RegexEscape(args[0].asString())); }, "text:s");
+		define("escape", [=](const vector<Value> &args, int /*l*/, int /*c*/) { return Value::String(ylt::RegexEscape(args[0].asString())); }, "text:s");
 		define("replace_with", [=](const vector<Value> &args, int l, int c) {
 			Value fn = args[2];
 			string file;

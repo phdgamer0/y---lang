@@ -123,7 +123,7 @@ struct Token {
 	string value;
 	int line;
 	int col;
-	vector<std::pair<int, int>> map; // f-strings: source (line, col) of each char of value
+	vector<std::pair<int, int>> map{}; // f-strings: source (line, col) of each char of value
 };
 // problems the lexer found (unterminated strings, stray characters); it keeps going, the driver reports them
 inline std::vector<LangError> lexErrors;

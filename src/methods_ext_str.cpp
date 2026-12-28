@@ -28,7 +28,7 @@ static Value pad(XCtx &x, int where) { // 0 left, 1 right
 		s = where == 0 ? string(n - s.size(), c) + s : s + string(n - s.size(), c);
 	return self(x, s);
 }
-static Value is_all(XCtx &x, int (*pred)(int), bool needAny = true) {
+static Value is_all(XCtx &x, int (*pred)(int)) {
 	x.argc(0, 0);
 	const string &s = x.str();
 	if (s.empty())

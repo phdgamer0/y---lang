@@ -339,7 +339,7 @@ std::string Emitter::conv(Em e, K want, const Sink &sk, int line, int col, TypeP
 			Sink osk = sk; // the VM words a failed store into `int | None` differently from one into `int`
 			std::string kd = sk.kind;
 			osk.kind = kd == "ys::S_TYPED" ? "ys::S_OTYPED" : kd == "ys::S_PARAM" ? "ys::S_OPARAM" : kd == "ys::S_RETURN" ? "ys::S_ORETURN" : kd == "ys::S_FIELD" ? "ys::S_OFIELD" : sk.kind;
-			if (osk.kind == "ys::S_LOCKED" || osk.kind == "ys::S_ELEM") unsup("optional store through this sink", line, col);
+			if (kd == "ys::S_LOCKED" || kd == "ys::S_ELEM") unsup("optional store through this sink", line, col);
 			return cppT(wty) + "(" + conv(e, kindOf(optInner(wty)), osk, line, col, optInner(wty)) + ")";
 		}
 		if (want == K::RG && wty && wty->k == TK::Any) return vOf(e, line, col); // the parameter of `length` as a value: any sized argument, handed to the VM as it is

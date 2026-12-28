@@ -306,7 +306,6 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			};
 			std::string argsStr = "";
 			std::vector<bool> kwConsumed(kwArgs.size(), false);
-			const ParamSpec *curParam = nullptr;
 			std::vector<std::pair<std::string, int>> pieces; // one C++ argument per parameter, with the source index of the first argument evaluated in it (INT_MAX: only defaults)
 
 			for (size_t i = 0; i < info.params.size(); i++) {
@@ -314,7 +313,6 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				const std::string &paramType = info.paramTypeStrs[i];
 				curParamName = p.name;
 				curParamMode = p.mode;
-				curParam = &p;
 				size_t pieceStart = argsStr.size();
 				int pieceSrc = INT_MAX;
 

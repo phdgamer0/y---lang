@@ -32,7 +32,7 @@ static speed_t speedOf(int baud) {
 #endif
 
 void Interpreter::registerSerialModule() {
-	modules["Serial"] = [this](std::shared_ptr<Env> env, const vector<string> &symbols) {
+	modules["Serial"] = [](std::shared_ptr<Env> env, const vector<string> &symbols) {
 		auto moduleNamespace = std::make_shared<ClassObject>("Serial");
 		moduleNamespace->mro.push_back(moduleNamespace.get());
 		static auto serialClass = std::make_shared<ClassObject>("SerialObj");
@@ -70,7 +70,7 @@ void Interpreter::registerSerialModule() {
 			})),
 			AccessLevel::PUBLIC};
 		serialClass->methods["write"] = ClassObject::MethodInfo{
-			Value::Native(guardNative("Serial.write", "self:a, cls:a, data:s", [](const vector<Value> &args, int l, int c) -> Value {
+			Value::Native(guardNative("Serial.write", "self:a, cls:a, data:s", [](const vector<Value> &args, int /*l*/, int /*c*/) -> Value {
 				auto *self = static_cast<InstanceObject *>(args[0].ref.get());
 				string data = args[2].asString();
 #ifdef _WIN32
@@ -86,7 +86,7 @@ void Interpreter::registerSerialModule() {
 			})),
 			AccessLevel::PUBLIC};
 		serialClass->methods["close"] = ClassObject::MethodInfo{
-			Value::Native(guardNative("Serial.close", "self:a, cls:a", [](const vector<Value> &args, int l, int c) -> Value {
+			Value::Native(guardNative("Serial.close", "self:a, cls:a", [](const vector<Value> &args, int /*l*/, int /*c*/) -> Value {
 				auto *self = static_cast<InstanceObject *>(args[0].ref.get());
 #ifdef _WIN32
 				HANDLE hComm = (HANDLE)self->fields["ptr"].aspInt();

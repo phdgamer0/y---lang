@@ -755,6 +755,8 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			case TokenType::BITWISE_SHR_EQ:
 				emitByte(OpCode::OP_BITWISE_SHR, as->line, as->col);
 				break;
+			default:
+				break;
 			}
 		}
 		if (targetSpec) {

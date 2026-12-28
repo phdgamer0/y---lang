@@ -113,7 +113,7 @@ struct VM {
  private:
 	void callValue(Value callee, int argCount, int line, int col);
 	// `prior`: the parameters before this one, already bound; the default expression sees them as its first locals
-	Value executeDefault(Chunk *defaultChunk, int line, const std::vector<Value> &prior = {}) {
+	Value executeDefault(Chunk *defaultChunk, int /*line*/, const std::vector<Value> &prior = {}) {
 		if (!defaultChunk)
 			return Value::None();
 		VM tempVM;

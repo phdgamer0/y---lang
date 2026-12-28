@@ -132,7 +132,6 @@ bool readFile(const std::string &path, std::string &out) {
 	out = ss.str();
 	return true;
 }
-bool exists(const std::string &path) { return std::ifstream(path).good(); }
 
 struct Entry {
 	std::unique_ptr<StrictLib> lib;

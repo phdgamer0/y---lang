@@ -235,7 +235,7 @@ void Interpreter::registerIoModules() {
 				fs::remove(path);
 			return Value::None();
 		}, "path:s, ?recursive:b");
-		define("Cwd", [](const vector<Value> &args, int l, int c) {
+		define("Cwd", [](const vector<Value> &/*args*/, int /*l*/, int /*c*/) {
 			return Value::String(ylt::OsCwd());
 		}, "");
 		define("Cd", [](const vector<Value> &args, int l, int c) {
@@ -301,13 +301,13 @@ void Interpreter::registerIoModules() {
 		define("FileSize", [](const vector<Value> &args, int l, int c) {
 			return Value::Int(ylt::OsFileSize(args[0].asString(), l, c));
 		}, "path:s");
-		define("IsDir", [](const vector<Value> &args, int l, int c) {
+		define("IsDir", [](const vector<Value> &args, int /*l*/, int /*c*/) {
 			return Value::Bool(ylt::OsIsDir(args[0].asString()));
 		}, "path:s");
-		define("IsFile", [](const vector<Value> &args, int l, int c) {
+		define("IsFile", [](const vector<Value> &args, int /*l*/, int /*c*/) {
 			return Value::Bool(ylt::OsIsFile(args[0].asString()));
 		}, "path:s");
-		define("Direct", [](const vector<Value> &args, int l, int c) {
+		define("Direct", [](const vector<Value> &args, int /*l*/, int /*c*/) {
 			string cmd = args[0].asString();
 			string file = args[1].asString();
 			string full_cmd = cmd + " > " + file + " 2>&1";
@@ -409,7 +409,7 @@ void Interpreter::registerIoModules() {
 			return Value::None(); // Never reached
 		}, "?code:i");
 		// Stdlib 2: the words after the script, nothing else (no script path, no leading `--`)
-		define("Argv", [](const vector<Value> &args, int l, int c) {
+		define("Argv", [](const vector<Value> &/*args*/, int /*l*/, int /*c*/) {
 			vector<Value> words;
 			size_t i = 2;
 			if (i < g_scriptArgs.size() && g_scriptArgs[i] == "--")
@@ -418,7 +418,7 @@ void Interpreter::registerIoModules() {
 				words.push_back(Value::String(g_scriptArgs[i]));
 			return Value::List(words);
 		}, "");
-		define("Args", [](const vector<Value> &args, int l, int c) {
+		define("Args", [](const vector<Value> &/*args*/, int /*l*/, int /*c*/) {
 			vector<Value> argsList;
 			// ruling 5 (2026-12-14): [script path, user arguments...]; the interpreter's own name and flags are not part of it
 			if (!g_scriptArgs.empty()) {
@@ -453,10 +453,10 @@ void Interpreter::registerIoModules() {
 #endif
 			return Value::List(argsList);
 		}, "");
-		define("ProcessId", [](const vector<Value> &args, int l, int c) {
+		define("ProcessId", [](const vector<Value> &/*args*/, int /*l*/, int /*c*/) {
 			return Value::Int(ylt::SysProcessId());
 		}, "");
-		define("Platform", [](const vector<Value> &args, int l, int c) {
+		define("Platform", [](const vector<Value> &/*args*/, int /*l*/, int /*c*/) {
 			return Value::String(ylt::SysPlatform());
 		}, "");
 		define("Color", [](const vector<Value> &args, int l, int c) {
@@ -480,7 +480,7 @@ void Interpreter::registerIoModules() {
 #endif
 			return Value::None();
 		}, "frequency:n, duration:n");
-		define("ReadKey", [](const vector<Value> &args, int l, int c) {
+		define("ReadKey", [](const vector<Value> &/*args*/, int /*l*/, int /*c*/) {
 			char ch = 0;
 #ifdef _WIN32
 			// Windows has native getch() in <conio.h>

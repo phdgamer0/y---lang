@@ -201,7 +201,7 @@ static string toBase(XCtx &x, long long base) {
 }
 static Value powM(XCtx &x) {
 	x.argc(1, 1);
-	if (!isNum(x.a[0]) || x.self.type == ValueType::BIGINT && x.a[0].type != ValueType::INT)
+	if (!isNum(x.a[0]) || (x.self.type == ValueType::BIGINT && x.a[0].type != ValueType::INT))
 		x.fail<TypeError>(x.recv() + " needs a number for 'n', got " + tn(x.a[0]));
 	if (x.self.type != ValueType::FLOAT && x.a[0].type == ValueType::INT && x.a[0].iVal >= 0) {
 		if (x.a[0].iVal > 100000)

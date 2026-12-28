@@ -244,7 +244,8 @@ static void checkArgs(const char *fn, const vector<Value> &args, size_t lo, long
 
 void namedArgFail(const std::string &fn, const std::vector<Value> &args, const std::string &usage, int line, int col) {
 	const size_t dot = fn.find('.');
-	auto &rows = dot == std::string::npos ? strictRows("", fn) : strictRows("@" + fn.substr(0, dot), fn.substr(dot + 1));
+	const std::string scope = dot == std::string::npos ? "" : "@" + fn.substr(0, dot), name = dot == std::string::npos ? fn : fn.substr(dot + 1);
+	auto &rows = strictRows(scope, name);
 	std::vector<std::string> given;
 	bool pct = false;
 	for (const Value &a : args) {
@@ -264,7 +265,7 @@ void namedArgFail(const std::string &fn, const std::vector<Value> &args, const s
 void Interpreter::registerBuiltins() {
 
 	// ========= CASTING ==========
-	env->set("exit", Value::Native([this](const vector<Value> &args, int l, int c) {
+	env->set("exit", Value::Native([](const vector<Value> &args, int l, int c) {
 		checkArgs("exit", args, 0, 1, l, c);
 		if (!args.empty() && args[0].type != ValueType::INT)
 			throw TypeError("exit() needs an int status, got " + string(typeName(args[0].type)) + "()", l, c);
@@ -891,7 +892,7 @@ void Interpreter::registerBuiltins() {
 		return Value::List(rows);
 	}),
 		false);
-	env->set("typeof", Value::Native([this](const vector<Value> &args, int l, int c) {
+	env->set("typeof", Value::Native([](const vector<Value> &args, int l, int c) {
 		checkArgs("typeof", args, 1, 1, l, c);
 		switch (args[0].type) {
 		case ValueType::NOTYPE:
@@ -955,12 +956,12 @@ void Interpreter::registerBuiltins() {
 		}
 	}),
 		false);
-	env->set("isLocked", Value::Native([this](const vector<Value> &args, int l, int c) {
+	env->set("isLocked", Value::Native([](const vector<Value> &args, int l, int c) {
 		checkArgs("isLocked", args, 1, 1, l, c);
 		return Value::Bool(args[0].isLocked);
 	}),
 		false);
-	env->set("isConst", Value::Native([this](const vector<Value> &args, int l, int c) {
+	env->set("isConst", Value::Native([](const vector<Value> &args, int l, int c) {
 		checkArgs("isConst", args, 1, 1, l, c);
 		return Value::Bool(args[0].isConst);
 	}),
@@ -1009,7 +1010,7 @@ void Interpreter::registerBuiltins() {
 		}
 	}),
 		false);
-	env->set("sum", Value::Native([this](const vector<Value> &args, int l, int c) {
+	env->set("sum", Value::Native([](const vector<Value> &args, int l, int c) {
 		checkArgs("sum", args, 1, -1, l, c);
 		Value total = Value::Int(0);
 		bool have = false, emptyFloats = false; // N9: an empty list typed list[float] sums to a float (the checker says float)
@@ -1108,7 +1109,7 @@ void Interpreter::registerBuiltins() {
 		throw MissingArgumentError(m, l, c);
 	}),
 		false);
-	env->set("pair", Value::Native([this](const vector<Value> &args, int l, int c) {
+	env->set("pair", Value::Native([](const vector<Value> &args, int l, int c) {
 		checkArgs("pair", args, 2, 2, l, c);
 		auto extract = [&](Value v) -> vector<Value> {
 			if (v.type == ValueType::LIST)
@@ -1176,7 +1177,7 @@ void Interpreter::registerBuiltins() {
 		return Value::String(applyFormatSpec(args[0], args[1].asString(), l, c));
 	}),
 		false);
-	env->set("swap", Value::Native([this](const vector<Value> &args, int l, int c) {
+	env->set("swap", Value::Native([](const vector<Value> &args, int l, int c) {
 		checkArgs("swap", args, 2, 2, l, c);
 		if (args[0].type != ValueType::REFERENCE ||
 			 args[1].type != ValueType::REFERENCE) {
@@ -1282,7 +1283,7 @@ void Interpreter::registerBuiltins() {
 		return this->nativePrint(args, l, c, true, true);
 	}),
 		false);
-	env->set("input", Value::Native([this](const vector<Value> &args, int l, int c) {
+	env->set("input", Value::Native([](const vector<Value> &args, int l, int c) {
 		checkArgs("input", args, 0, 2, l, c);
 		string prompt = "";
 		if (!args.empty())
@@ -1296,27 +1297,27 @@ void Interpreter::registerBuiltins() {
 		string line;
 		if (!std::getline(std::cin, line))
 			throw EOFError("input ended: no more lines to read", l, c);
-			if (args.size() > 1) {
-				ValueType targetType = args[1].type;
-				if (targetType == ValueType::INT) {
-					Value parsed;
-					if (!parseWholeInt(line, parsed))
-						throw ValueError("Could not convert input '" + line + "' to int", l, c);
-					return parsed;
-				} else if (targetType == ValueType::FLOAT) {
-					double d;
-					if (!parseWholeFloat(line, d))
-						throw ValueError("Could not convert input '" + line + "' to float", l, c);
-					return Value::Float(d);
-				} else if (targetType == ValueType::BOOL)
-				{
-					if (line != "true" && line != "false")
-						throw ValueError("Could not convert input '" + line + "' to bool (expected true or false)", l, c);
-					return Value::Bool(line == "true");
-				}
-				else if (targetType == ValueType::LIST || targetType == ValueType::SET || targetType == ValueType::RANGE)
-					throw TypeError("Complex type input not fully supported yet", l, c);
+		if (args.size() > 1) {
+			ValueType targetType = args[1].type;
+			if (targetType == ValueType::INT) {
+				Value parsed;
+				if (!parseWholeInt(line, parsed))
+					throw ValueError("Could not convert input '" + line + "' to int", l, c);
+				return parsed;
+			} else if (targetType == ValueType::FLOAT) {
+				double d;
+				if (!parseWholeFloat(line, d))
+					throw ValueError("Could not convert input '" + line + "' to float", l, c);
+				return Value::Float(d);
+			} else if (targetType == ValueType::BOOL)
+			{
+				if (line != "true" && line != "false")
+					throw ValueError("Could not convert input '" + line + "' to bool (expected true or false)", l, c);
+				return Value::Bool(line == "true");
 			}
+			else if (targetType == ValueType::LIST || targetType == ValueType::SET || targetType == ValueType::RANGE)
+				throw TypeError("Complex type input not fully supported yet", l, c);
+		}
 		return Value::String(line);
 	}),
 		false);

@@ -1,4 +1,6 @@
+#ifndef REPLXX_STATIC
 #define REPLXX_STATIC
+#endif
 #include "capture_check.hpp"
 #include "strict_generic.hpp"
 #include "installed_ymm.hpp"
@@ -627,7 +629,7 @@ int main(int argc, char *argv[]) {
 			return 0;
 		}
 		if (scriptArgs.empty() && arg == "--dump-methods") { // undocumented: every built-in method name, one "kind name" per line (strict signature coverage)
-			for (const char *k : {"string", "list", "set", "tuple", "dict", "range", "int", "vector", "file", "bytes"})
+			for (const std::string k : {"string", "list", "set", "tuple", "dict", "range", "int", "vector", "file", "bytes"})
 				for (auto &nm : builtinMethodNames(k))
 					std::cout << k << " " << nm << "\n";
 			return 0;
@@ -1004,28 +1006,12 @@ int main(int argc, char *argv[]) {
 			report(true);
 			return 1;
 		}
-		int useVM;
 #ifdef VM_DEBUG_MODE
-		cout << "Choose Compiler: AST:0 VM:1 ";
-		std::cout << "DEBUG_VM:2 ";
-		cin >> useVM;
-#else
-		useVM = 1;
+		int mode;
+		std::cout << "VM:1 DEBUG_VM:2 ";
+		std::cin >> mode;
+		DEBUGGER_MODE_IS_ENABLED = mode == 2;
 #endif
-		if (!useVM) {
-			interp.interpret(program);
-			std::cout << "Program finished successfully with code 0";
-			return 0;
-		}
-#ifndef VM_DEBUG_MODE
-		if (useVM == 2) {
-			std::cout << "\n[Notice: Fast Release Build active. Debugging disabled. Running standard VM]\n";
-			useVM = 1;
-		}
-#endif
-		if (useVM == 2) {
-			DEBUGGER_MODE_IS_ENABLED = true;
-		}
 		Chunk chunk;
 		ByteCodeCompiler compiler(&chunk);
 		// the transpiler resolves names like the VM, at run time, so only -c checks them statically

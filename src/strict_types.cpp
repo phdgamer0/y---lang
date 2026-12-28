@@ -1189,7 +1189,6 @@ void StrictTc::narrowFor(Expr *c, std::map<std::string, TypeP> &pos, std::map<st
 	if (!c || c->type != ExprType::BINARY)
 		return;
 	auto *b = static_cast<BinExpr *>(c);
-	auto isNone = [](Expr *e) { return e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == "None"; };
 	if (b->op == TokenType::NOT && b->right) {
 		narrowFor(b->right, neg, pos);
 		return;

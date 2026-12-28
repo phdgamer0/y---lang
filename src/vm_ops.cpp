@@ -671,507 +671,507 @@ static int fitDistance(const ParamSpec &p, const Value &v) {
 void VM::callValue(Value callee, int argCount, int line, int col) {
 	if ((long)frames.size() >= g_maxCallDepth) // same limit as OP_CALL: methods and constructors go through here too
 		throw RecursionError(recursionText(), line, col);
-		FunctionObject *function = nullptr;
-		NativeFunctionObject *nativeObj = nullptr;
-		if (callee.type == ValueType::CLASS) { // reached through a module's dict (`mod.Box(1)`); OP_CALL builds instances inline
-			Value instance = Value::Instance(callee);
-			auto *cls = static_cast<ClassObject *>(callee.ref.get());
-			const string &ctorName = magic_methods_to_string(Magic_Methods::__construct__);
-			ClassObject *ctorOwner = nullptr;
-			for (auto *ancestor : cls->mro)
-				if (ancestor->methods.count(ctorName)) {
-					ctorOwner = ancestor;
-					break;
-				}
-			if (!ctorOwner) {
-				stack.resize(stack.size() - argCount);
-				stack.push_back(instance);
-				return;
+	FunctionObject *function = nullptr;
+	NativeFunctionObject *nativeObj = nullptr;
+	if (callee.type == ValueType::CLASS) { // reached through a module's dict (`mod.Box(1)`); OP_CALL builds instances inline
+		Value instance = Value::Instance(callee);
+		auto *cls = static_cast<ClassObject *>(callee.ref.get());
+		const string &ctorName = magic_methods_to_string(Magic_Methods::__construct__);
+		ClassObject *ctorOwner = nullptr;
+		for (auto *ancestor : cls->mro)
+			if (ancestor->methods.count(ctorName)) {
+				ctorOwner = ancestor;
+				break;
 			}
-			Value ownerVal;
-			ownerVal.type = ValueType::CLASS;
-			ownerVal.ref = callee.ref; // obj is the class being built, even for an inherited constructor
-			stack.insert(stack.end() - argCount, {instance, ownerVal});
-			callValue(ctorOwner->methods[ctorName].func, argCount + 2, line, col);
+		if (!ctorOwner) {
+			stack.resize(stack.size() - argCount);
+			stack.push_back(instance);
 			return;
 		}
-		if (callee.type == ValueType::FUNCTION) {
-			function = static_cast<FunctionObject *>(callee.ref.get());
-		} else if (callee.type == ValueType::NATIVE_FUNCTION) {
-			nativeObj = static_cast<NativeFunctionObject *>(callee.ref.get());
-		} else if (callee.type == ValueType::OVERLOAD) {
-			auto *ov = static_cast<OverloadObject *>(callee.ref.get());
-			std::size_t sigHash = argCount;
-			for (int i = 0; i < argCount; i++) {
-				Value argVal = stack[stack.size() - argCount + i];
-				ValueType checkType = argVal.type;
-				if (argVal.type == ValueType::REFERENCE && argVal.get_ptr_safe() != nullptr) {
-					checkType = argVal.get_ptr_safe()->type;
-				}
-				sigHash ^= std::hash<int>{}((int)checkType) + 0x9e3779b9 + (sigHash << 6) + (sigHash >> 2);
+		Value ownerVal;
+		ownerVal.type = ValueType::CLASS;
+		ownerVal.ref = callee.ref; // obj is the class being built, even for an inherited constructor
+		stack.insert(stack.end() - argCount, {instance, ownerVal});
+		callValue(ctorOwner->methods[ctorName].func, argCount + 2, line, col);
+		return;
+	}
+	if (callee.type == ValueType::FUNCTION) {
+		function = static_cast<FunctionObject *>(callee.ref.get());
+	} else if (callee.type == ValueType::NATIVE_FUNCTION) {
+		nativeObj = static_cast<NativeFunctionObject *>(callee.ref.get());
+	} else if (callee.type == ValueType::OVERLOAD) {
+		auto *ov = static_cast<OverloadObject *>(callee.ref.get());
+		std::size_t sigHash = argCount;
+		for (int i = 0; i < argCount; i++) {
+			Value argVal = stack[stack.size() - argCount + i];
+			ValueType checkType = argVal.type;
+			if (argVal.type == ValueType::REFERENCE && argVal.get_ptr_safe() != nullptr) {
+				checkType = argVal.get_ptr_safe()->type;
 			}
-			bool found = false;
-			// the cache keys on top-level types only; element types (list()[int()]) need a fresh match
-			bool usesSpecs = false;
-			for (const auto &cand : ov->overloads)
-				if (cand.type == ValueType::FUNCTION)
-					for (const auto &p : static_cast<FunctionObject *>(cand.ref.get())->params)
-						usesSpecs = usesSpecs || p.spec != nullptr;
-			if (!usesSpecs && ov->signatureCache.count(sigHash)) {
-				Value cachedTarget = ov->signatureCache[sigHash];
-				if (cachedTarget.type == ValueType::FUNCTION) {
-					function = static_cast<FunctionObject *>(cachedTarget.ref.get());
-					found = true;
-				} else if (cachedTarget.type == ValueType::NATIVE_FUNCTION) {
-					nativeObj = static_cast<NativeFunctionObject *>(cachedTarget.ref.get());
-					found = true;
-				}
+			sigHash ^= std::hash<int>{}((int)checkType) + 0x9e3779b9 + (sigHash << 6) + (sigHash >> 2);
+		}
+		bool found = false;
+		// the cache keys on top-level types only; element types (list()[int()]) need a fresh match
+		bool usesSpecs = false;
+		for (const auto &cand : ov->overloads)
+			if (cand.type == ValueType::FUNCTION)
+				for (const auto &p : static_cast<FunctionObject *>(cand.ref.get())->params)
+					usesSpecs = usesSpecs || p.spec != nullptr;
+		if (!usesSpecs && ov->signatureCache.count(sigHash)) {
+			Value cachedTarget = ov->signatureCache[sigHash];
+			if (cachedTarget.type == ValueType::FUNCTION) {
+				function = static_cast<FunctionObject *>(cachedTarget.ref.get());
+				found = true;
+			} else if (cachedTarget.type == ValueType::NATIVE_FUNCTION) {
+				nativeObj = static_cast<NativeFunctionObject *>(cachedTarget.ref.get());
+				found = true;
 			}
-			if (!found) {
-				FunctionObject *bestFunc = nullptr;
-				NativeFunctionObject *bestNative = nullptr;
-				int bestScore = -1;
-				bool tied = false;
-				bool valueDependent = false; // a float for an `int` parameter fits by value (1.0 yes, 1.5 no): not cacheable by type
-				for (int i = (int)ov->overloads.size() - 1; i >= 0; i--) {
-					Value candVal = ov->overloads[i];
-					if (candVal.type == ValueType::FUNCTION) {
-						auto *candidate =
-							static_cast<FunctionObject *>(candVal.ref.get());
-						size_t minArgs = 0;
-						bool isVariadic = false;
-						for (const auto &p : candidate->params) {
-							if (p.isVariadic || p.isKwargs)
-								isVariadic = true;
-							else if (p.defaultValue == nullptr && p.defaultChunk == nullptr) // a compiled file (.ymc, .yb) keeps the default as a chunk only
-								minArgs++;
+		}
+		if (!found) {
+			FunctionObject *bestFunc = nullptr;
+			NativeFunctionObject *bestNative = nullptr;
+			int bestScore = -1;
+			bool tied = false;
+			bool valueDependent = false; // a float for an `int` parameter fits by value (1.0 yes, 1.5 no): not cacheable by type
+			for (int i = (int)ov->overloads.size() - 1; i >= 0; i--) {
+				Value candVal = ov->overloads[i];
+				if (candVal.type == ValueType::FUNCTION) {
+					auto *candidate =
+						static_cast<FunctionObject *>(candVal.ref.get());
+					size_t minArgs = 0;
+					bool isVariadic = false;
+					for (const auto &p : candidate->params) {
+						if (p.isVariadic || p.isKwargs)
+							isVariadic = true;
+						else if (p.defaultValue == nullptr && p.defaultChunk == nullptr) // a compiled file (.ymc, .yb) keeps the default as a chunk only
+							minArgs++;
+					}
+					// a keyword pack (`x = 1`, `**d`) counts once on the stack but binds one parameter per entry
+					int effArgs = argCount;
+					for (int i2 = 0; i2 < argCount; i2++) {
+						const Value &pa = stack[stack.size() - argCount + i2];
+						if (isKwPack(pa)) {
+							effArgs += (int)static_cast<PairedObject *>(pa.ref.get())->pairs.size() - 1;
+							valueDependent = true; // the keyword names are not part of the cache key
 						}
-						// a keyword pack (`x = 1`, `**d`) counts once on the stack but binds one parameter per entry
-						int effArgs = argCount;
-						for (int i2 = 0; i2 < argCount; i2++) {
-							const Value &pa = stack[stack.size() - argCount + i2];
-							if (isKwPack(pa)) {
-								effArgs += (int)static_cast<PairedObject *>(pa.ref.get())->pairs.size() - 1;
-								valueDependent = true; // the keyword names are not part of the cache key
-							}
+					}
+					if (effArgs < (int)minArgs && !isVariadic)
+						continue;
+					if (!isVariadic && effArgs > (int)candidate->params.size())
+						continue;
+					bool typesMatch = true;
+					int currentScore = 0;
+					size_t paramIdx = 0;
+					auto fitsParam = [&](const ParamSpec &p, const Value &argVal) {
+						ValueType checkType = argVal.type;
+						if (argVal.type == ValueType::REFERENCE && argVal.get_ptr_safe() != nullptr) {
+							checkType = argVal.get_ptr_safe()->type;
 						}
-						if (effArgs < (int)minArgs && !isVariadic)
-							continue;
-						if (!isVariadic && effArgs > (int)candidate->params.size())
-							continue;
-						bool typesMatch = true;
-						int currentScore = 0;
-						size_t paramIdx = 0;
-						auto fitsParam = [&](const ParamSpec &p, const Value &argVal) {
-							ValueType checkType = argVal.type;
-							if (argVal.type == ValueType::REFERENCE && argVal.get_ptr_safe() != nullptr) {
-								checkType = argVal.get_ptr_safe()->type;
-							}
-							if (p.spec && !valueFitsType(argVal, *p.spec))
-								return false;
-							int fit = enumSlot(p, argVal) ? 6 : typeFitScore(p.type, checkType); // 6: fits by value, below an exact class match
-							if (fit < 9 && p.spec && !p.spec->alts.empty() && valueFitsTypeExact(argVal.type == ValueType::REFERENCE && argVal.get_ptr_safe() ? *argVal.get_ptr_safe() : argVal, *p.spec))
-								fit = 9; // a union with the argument's own type: just below a single exact type (1000 - distance >= 902), above a conversion
-							if (fit < 0 && p.type == ValueType::INT && checkType == ValueType::FLOAT && argVal.type == ValueType::FLOAT) {
-								valueDependent = true;
-								Value probe = argVal; // a whole float converts for `int`, as in a direct call
-								if (coerceToType(probe, ValueType::INT))
-									fit = 4;
-							}
-							if (fit < 0)
-								return false;
-							currentScore += fit * 100 - (fit == 10 ? fitDistance(p, argVal) : 0);
-							return true;
-						};
-						for (int argIdx = 0; argIdx < argCount && typesMatch; argIdx++) {
-							const Value &argVal = stack[stack.size() - argCount + argIdx];
-							if (isKwPack(argVal)) {
-								for (const auto &entry : static_cast<PairedObject *>(argVal.ref.get())->pairs) {
-									const ParamSpec *named = nullptr;
-									for (const auto &q : candidate->params)
-										if (!q.isKwargs && !q.isVariadic && q.name == entry.first.asString())
-											named = &q;
-									if (named && !fitsParam(*named, entry.second)) {
-										typesMatch = false;
-										break;
-									}
-								}
-								continue;
-							}
-							if (paramIdx >= candidate->params.size()) {
-								if (!isVariadic) {
+						if (p.spec && !valueFitsType(argVal, *p.spec))
+							return false;
+						int fit = enumSlot(p, argVal) ? 6 : typeFitScore(p.type, checkType); // 6: fits by value, below an exact class match
+						if (fit < 9 && p.spec && !p.spec->alts.empty() && valueFitsTypeExact(argVal.type == ValueType::REFERENCE && argVal.get_ptr_safe() ? *argVal.get_ptr_safe() : argVal, *p.spec))
+							fit = 9; // a union with the argument's own type: just below a single exact type (1000 - distance >= 902), above a conversion
+						if (fit < 0 && p.type == ValueType::INT && checkType == ValueType::FLOAT && argVal.type == ValueType::FLOAT) {
+							valueDependent = true;
+							Value probe = argVal; // a whole float converts for `int`, as in a direct call
+							if (coerceToType(probe, ValueType::INT))
+								fit = 4;
+						}
+						if (fit < 0)
+							return false;
+						currentScore += fit * 100 - (fit == 10 ? fitDistance(p, argVal) : 0);
+						return true;
+					};
+					for (int argIdx = 0; argIdx < argCount && typesMatch; argIdx++) {
+						const Value &argVal = stack[stack.size() - argCount + argIdx];
+						if (isKwPack(argVal)) {
+							for (const auto &entry : static_cast<PairedObject *>(argVal.ref.get())->pairs) {
+								const ParamSpec *named = nullptr;
+								for (const auto &q : candidate->params)
+									if (!q.isKwargs && !q.isVariadic && q.name == entry.first.asString())
+										named = &q;
+								if (named && !fitsParam(*named, entry.second)) {
 									typesMatch = false;
 									break;
 								}
-								currentScore++;
-								break;
 							}
-							const ParamSpec &p = candidate->params[paramIdx];
-							if (p.isVariadic || p.isKwargs)
-								break;
-							if (!fitsParam(p, argVal)) {
+							continue;
+						}
+						if (paramIdx >= candidate->params.size()) {
+							if (!isVariadic) {
 								typesMatch = false;
 								break;
 							}
-							paramIdx++;
+							currentScore++;
+							break;
 						}
-						if (typesMatch && currentScore > bestScore) {
-							bestScore = currentScore;
-							bestFunc = candidate;
-							bestNative = nullptr;
-							tied = false;
-						} else if (typesMatch && currentScore == bestScore && bestFunc) {
-							tied = true;
+						const ParamSpec &p = candidate->params[paramIdx];
+						if (p.isVariadic || p.isKwargs)
+							break;
+						if (!fitsParam(p, argVal)) {
+							typesMatch = false;
+							break;
 						}
-					} else if (candVal.type == ValueType::NATIVE_FUNCTION) {
-						if (0 > bestScore) {
-							bestScore = 0;
-							bestFunc = nullptr;
-							bestNative = static_cast<NativeFunctionObject *>(candVal.ref.get());
-						}
+						paramIdx++;
+					}
+					if (typesMatch && currentScore > bestScore) {
+						bestScore = currentScore;
+						bestFunc = candidate;
+						bestNative = nullptr;
+						tied = false;
+					} else if (typesMatch && currentScore == bestScore && bestFunc) {
+						tied = true;
+					}
+				} else if (candVal.type == ValueType::NATIVE_FUNCTION) {
+					if (0 > bestScore) {
+						bestScore = 0;
+						bestFunc = nullptr;
+						bestNative = static_cast<NativeFunctionObject *>(candVal.ref.get());
 					}
 				}
-				if (tied)
-					throw TypeError("Ambiguous call: more than one overload of '" + bestFunc->name + "' fits these arguments equally well", line, col);
-				if (bestFunc) {
-					function = bestFunc;
-					found = true;
-					Value cachedTarget;
-					cachedTarget.type = ValueType::FUNCTION;
-					cachedTarget.ref = std::shared_ptr<HeapObject>(bestFunc, [](HeapObject *) {});
-					if (!valueDependent)
-						ov->signatureCache[sigHash] = cachedTarget;
-				} else if (bestNative) {
-					nativeObj = bestNative;
-					found = true;
-					Value cachedTarget;
-					cachedTarget.type = ValueType::NATIVE_FUNCTION;
-					cachedTarget.ref = std::shared_ptr<HeapObject>(bestNative, [](HeapObject *) {});
-					ov->signatureCache[sigHash] = cachedTarget;
-				}
-				if (!found)
-					throw TypeError(
-						"No matching overload found with provided arguments", line,
-						col);
 			}
-		} else
-			throw NotCallableError("Object is not callable: " + (callee.type == ValueType::NONE ? std::string("None") : std::string(typeName(callee.type)) + "()"), line, col);
-		if (nativeObj) {
-			vector<Value> args(stack.end() - argCount, stack.end());
-			stack.erase(stack.end() - argCount, stack.end());
-			stack.push_back(nativeObj->func(args, line, col));
+			if (tied)
+				throw TypeError("Ambiguous call: more than one overload of '" + bestFunc->name + "' fits these arguments equally well", line, col);
+			if (bestFunc) {
+				function = bestFunc;
+				found = true;
+				Value cachedTarget;
+				cachedTarget.type = ValueType::FUNCTION;
+				cachedTarget.ref = std::shared_ptr<HeapObject>(bestFunc, [](HeapObject *) {});
+				if (!valueDependent)
+					ov->signatureCache[sigHash] = cachedTarget;
+			} else if (bestNative) {
+				nativeObj = bestNative;
+				found = true;
+				Value cachedTarget;
+				cachedTarget.type = ValueType::NATIVE_FUNCTION;
+				cachedTarget.ref = std::shared_ptr<HeapObject>(bestNative, [](HeapObject *) {});
+				ov->signatureCache[sigHash] = cachedTarget;
+			}
+			if (!found)
+				throw TypeError(
+					"No matching overload found with provided arguments", line,
+					col);
+		}
+	} else
+		throw NotCallableError("Object is not callable: " + (callee.type == ValueType::NONE ? std::string("None") : std::string(typeName(callee.type)) + "()"), line, col);
+	if (nativeObj) {
+		vector<Value> args(stack.end() - argCount, stack.end());
+		stack.erase(stack.end() - argCount, stack.end());
+		stack.push_back(nativeObj->func(args, line, col));
+		return;
+	}
+	{ // common call: positional arguments that already fit; bind them where they lie on the stack
+		const auto &params = function->params;
+		const size_t base = stack.size() - argCount;
+		// a method read off its class (`let h = T.get`) and called as h(t): no `obj` was passed (see below)
+		bool fast = !function->isCached && function->captureSlots == 0 && (size_t)argCount == params.size() && (!function->owner || argCount < 2 || stack[base + 1].type == ValueType::CLASS);
+		for (size_t i = 0; fast && i < params.size(); i++) {
+			const ParamSpec &p = params[i];
+			const Value &a = stack[base + i];
+			if (p.isVariadic || p.isKwargs || (p.spec && !paramFits(p, a)) || p.mode == CopyMode::DEEP || isKwPack(a) ||
+				 a.type == ValueType::OMIT_MARKER || (p.type != ValueType::NOTYPE && a.type != p.type))
+				fast = false;
+		}
+		if (fast) {
+			for (size_t i = 0; i < params.size(); i++) {
+				Value &a = stack[base + i];
+				const ParamSpec &p = params[i];
+				if (p.mode == CopyMode::SHALLOW && a.ref && !function->keepArgFlags && !(p.isConst && isModuleValue(a)) && !readInPlace(p, a)) { // a module goes to a const parameter as it is (a write through it raises)
+					a = shallowCopy(a); // a no-op for anything but list/set/tuple/dict
+					if (a.type == ValueType::INSTANCE && !(i == 0 && (function->owner || p.name == "self")))
+						bindCopyHook(a, line, col); // a plain argument runs __copy__ (ruling 3); the receiver is not copied
+				}
+				if (p.isConst)
+					a.isConst = true;
+				else if (a.type != ValueType::REFERENCE && a.type != ValueType::INSTANCE && !(function->owner && i == 0) && !function->keepArgFlags)
+					a.isConst = false; // see inlineCall: const does not travel by value
+				if (p.type != ValueType::NOTYPE)
+					a.isLocked = true;
+			}
+			if (frame)
+				frame->ip = ip;
+			CallFrame nf;
+			nf.function = function;
+			nf.ip = function->chunk->code.data();
+			nf.basePointer = (int)base;
+			if (anyModuleLoaded)
+				switchGlobals(*this, function, nf);
+			frames.push_back(std::move(nf));
+			frame = &frames.back();
+			ip = frame->ip;
 			return;
 		}
-		{ // common call: positional arguments that already fit; bind them where they lie on the stack
-			const auto &params = function->params;
-			const size_t base = stack.size() - argCount;
-			// a method read off its class (`let h = T.get`) and called as h(t): no `obj` was passed (see below)
-			bool fast = !function->isCached && function->captureSlots == 0 && (size_t)argCount == params.size() && (!function->owner || argCount < 2 || stack[base + 1].type == ValueType::CLASS);
-			for (size_t i = 0; fast && i < params.size(); i++) {
-				const ParamSpec &p = params[i];
-				const Value &a = stack[base + i];
-				if (p.isVariadic || p.isKwargs || (p.spec && !paramFits(p, a)) || p.mode == CopyMode::DEEP || isKwPack(a) ||
-					 a.type == ValueType::OMIT_MARKER || (p.type != ValueType::NOTYPE && a.type != p.type))
-					fast = false;
+	}
+	vector<Value> providedArgs;
+	providedArgs.resize(argCount);
+	for (int i = argCount - 1; i >= 0; i--)
+		providedArgs[i] = pop();
+	// Debugging: Verify we have params
+	// std::cout << "DEBUG: Call " << argCount << " args. Func expects " <<
+	// function->params.size() << "\n";
+	// `h = T.get` then `h(t)`: the first argument is `self`, `obj` is its class
+	if (function->owner && !providedArgs.empty()) {
+		const Value *self = &providedArgs[0];
+		if (self->type == ValueType::REFERENCE && self->get_ptr_safe())
+			self = self->get_ptr_safe();
+		if (self->type == ValueType::INSTANCE && (providedArgs.size() < 2 || providedArgs[1].type != ValueType::CLASS)) {
+			Value cls;
+			cls.type = ValueType::CLASS;
+			cls.ref = std::shared_ptr<HeapObject>(static_cast<InstanceObject *>(self->ref.get())->klass, [](HeapObject *) {});
+			providedArgs.insert(providedArgs.begin() + 1, cls);
+			argCount++;
+		}
+	}
+	vector<Value> finalArgs;
+	finalArgs.resize(function->params.size());
+	size_t argIndex = 0;
+	std::unordered_set<std::string> usedKeys; // keyword names that bound a parameter or went into **kwargs
+	// look up a keyword argument by name (keywords arrive as PAIRED values)
+	auto findKeyword = [&](const std::string &name) -> Value * {
+		for (auto &pa : providedArgs) {
+			if (!isKwPack(pa))
+				continue;
+			for (auto &entry : static_cast<PairedObject *>(pa.ref.get())->pairs)
+				if (entry.first.asString() == name)
+					return &entry.second;
+		}
+		return nullptr;
+	};
+	// apply the copy mode to a bound argument; `$` always copies (even if the caller passed `@arg`)
+	auto applyMode = [&](Value v, const ParamSpec &p) {
+		if (readInPlace(p, v))
+			return v; // D159: the body only reads it, no copy
+		if (p.mode == CopyMode::DEEP) {
+			if (v.type == ValueType::REFERENCE) {
+				Value *t = v.get_ptr_safe();
+				v = t ? *t : Value::NoType();
 			}
-			if (fast) {
-				for (size_t i = 0; i < params.size(); i++) {
-					Value &a = stack[base + i];
-					const ParamSpec &p = params[i];
-					if (p.mode == CopyMode::SHALLOW && a.ref && !function->keepArgFlags && !(p.isConst && isModuleValue(a)) && !readInPlace(p, a)) { // a module goes to a const parameter as it is (a write through it raises)
-						a = shallowCopy(a); // a no-op for anything but list/set/tuple/dict
-						if (a.type == ValueType::INSTANCE && !(i == 0 && (function->owner || p.name == "self")))
-							bindCopyHook(a, line, col); // a plain argument runs __copy__ (ruling 3); the receiver is not copied
-					}
-					if (p.isConst)
-						a.isConst = true;
-					else if (a.type != ValueType::REFERENCE && a.type != ValueType::INSTANCE && !(function->owner && i == 0) && !function->keepArgFlags)
-						a.isConst = false; // see inlineCall: const does not travel by value
-					if (p.type != ValueType::NOTYPE)
-						a.isLocked = true;
-				}
-				if (frame)
-					frame->ip = ip;
-				CallFrame nf;
-				nf.function = function;
-				nf.ip = function->chunk->code.data();
-				nf.basePointer = (int)base;
-				if (anyModuleLoaded)
-					switchGlobals(*this, function, nf);
-				frames.push_back(std::move(nf));
-				frame = &frames.back();
-				ip = frame->ip;
-				return;
+			CloneDunderScope cloneScope;
+			Value copy = deepCopy(v);
+			if (copy.type == ValueType::BIGINT || (!copy.ref && (copy.type == ValueType::INT || copy.type == ValueType::FLOAT || copy.type == ValueType::BOOL)))
+				copy.isConst = copy.isLocked = false; // a number is its own copy: `$b` must not stay const because the argument was
+			return copy;
+		}
+		if (p.mode == CopyMode::SHALLOW && !function->keepArgFlags && !(p.isConst && isModuleValue(v))) {
+			if (v.type == ValueType::INSTANCE && p.name != "self" && p.name != "obj") // the implicit receiver parameters of a method are not bindings
+				bindCopyHook(v, line, col, 1); // a plain argument runs __copy__ (ruling 3); the copy of v held by this call does not count as an owner
+			Value copy = shallowCopy(v);
+			if (p.spec && !p.spec->args.empty() && copy.type == v.type && copy.ref != v.ref) { // the copy starts with the type of its source: enforceType then has nothing to do when that is the declared one
+				if (v.type == ValueType::LIST)
+					static_cast<ListObject *>(copy.ref.get())->elemSpec = static_cast<ListObject *>(v.ref.get())->elemSpec;
+				else if (v.type == ValueType::DICT)
+					static_cast<DictObject *>(copy.ref.get())->elemSpec = static_cast<DictObject *>(v.ref.get())->elemSpec;
+			}
+			return copy;
+		}
+		return v;
+	};
+	auto typeMismatch = [&](const ParamSpec &p, const Value &v) {
+		ValueType got = v.type == ValueType::REFERENCE && v.get_ptr_safe() ? v.get_ptr_safe()->type : v.type;
+		return TypeError("Type mismatch for '" + p.name + "': expected " + (p.spec && !p.spec->className.empty() ? p.spec->str() : typeSpecName(p.type)) + ", got " + typeSpecName(got), line, col);
+	};
+	// *args / **kwargs elements are checked one by one
+	auto checkElement = [&](Value &v, const ParamSpec &p) {
+		if (p.spec)
+			enforceType(v, p.spec, "'" + p.name + "'", line, col);
+		else if (!coerceToType(v, p.type))
+			throw typeMismatch(p, v);
+	};
+	// methods carry the implicit `self` and `obj`; the messages count only what the caller writes
+	const size_t implicitParams = function->params.size() >= 2 && function->params[0].name == "self" && function->params[1].name == "obj" ? 2 : 0;
+	{ // keywords first: a repeated one, or one that names no parameter, is reported before anything is bound
+		bool hasKwargs = false;
+		for (const auto &p : function->params)
+			hasKwargs |= p.isKwargs;
+		std::unordered_set<std::string> seen;
+		for (auto &pa : providedArgs) {
+			if (!isKwPack(pa))
+				continue;
+			for (const auto &entry : static_cast<PairedObject *>(pa.ref.get())->pairs) {
+				const std::string kn = entry.first.asString();
+				if (!seen.insert(kn).second)
+					throw TooManyArgumentsError("Argument '" + kn + "' given twice", line, col);
+				bool known = hasKwargs;
+				for (const auto &p : function->params)
+					known |= !p.isKwargs && !p.isVariadic && p.name == kn;
+				if (!known)
+					throw UnknownArgumentError("Unknown keyword argument '" + kn + "' for '" + lambdaName(function) + "'", line, col);
 			}
 		}
-		vector<Value> providedArgs;
-		providedArgs.resize(argCount);
-		for (int i = argCount - 1; i >= 0; i--)
-			providedArgs[i] = pop();
-		// Debugging: Verify we have params
-		// std::cout << "DEBUG: Call " << argCount << " args. Func expects " <<
-		// function->params.size() << "\n";
-		// `h = T.get` then `h(t)`: the first argument is `self`, `obj` is its class
-		if (function->owner && !providedArgs.empty()) {
-			const Value *self = &providedArgs[0];
-			if (self->type == ValueType::REFERENCE && self->get_ptr_safe())
-				self = self->get_ptr_safe();
-			if (self->type == ValueType::INSTANCE && (providedArgs.size() < 2 || providedArgs[1].type != ValueType::CLASS)) {
-				Value cls;
-				cls.type = ValueType::CLASS;
-				cls.ref = std::shared_ptr<HeapObject>(static_cast<InstanceObject *>(self->ref.get())->klass, [](HeapObject *) {});
-				providedArgs.insert(providedArgs.begin() + 1, cls);
-				argCount++;
-			}
-		}
-		vector<Value> finalArgs;
-		finalArgs.resize(function->params.size());
-		size_t argIndex = 0;
-		std::unordered_set<std::string> usedKeys; // keyword names that bound a parameter or went into **kwargs
-		// look up a keyword argument by name (keywords arrive as PAIRED values)
-		auto findKeyword = [&](const std::string &name) -> Value * {
-			for (auto &pa : providedArgs) {
-				if (!isKwPack(pa))
-					continue;
-				for (auto &entry : static_cast<PairedObject *>(pa.ref.get())->pairs)
-					if (entry.first.asString() == name)
-						return &entry.second;
-			}
-			return nullptr;
-		};
-		// apply the copy mode to a bound argument; `$` always copies (even if the caller passed `@arg`)
-		auto applyMode = [&](Value v, const ParamSpec &p) {
-			if (readInPlace(p, v))
-				return v; // D159: the body only reads it, no copy
-			if (p.mode == CopyMode::DEEP) {
-				if (v.type == ValueType::REFERENCE) {
-					Value *t = v.get_ptr_safe();
-					v = t ? *t : Value::NoType();
-				}
-				CloneDunderScope cloneScope;
-				Value copy = deepCopy(v);
-				if (copy.type == ValueType::BIGINT || (!copy.ref && (copy.type == ValueType::INT || copy.type == ValueType::FLOAT || copy.type == ValueType::BOOL)))
-					copy.isConst = copy.isLocked = false; // a number is its own copy: `$b` must not stay const because the argument was
-				return copy;
-			}
-			if (p.mode == CopyMode::SHALLOW && !function->keepArgFlags && !(p.isConst && isModuleValue(v))) {
-				if (v.type == ValueType::INSTANCE && p.name != "self" && p.name != "obj") // the implicit receiver parameters of a method are not bindings
-					bindCopyHook(v, line, col, 1); // a plain argument runs __copy__ (ruling 3); the copy of v held by this call does not count as an owner
-				Value copy = shallowCopy(v);
-				if (p.spec && !p.spec->args.empty() && copy.type == v.type && copy.ref != v.ref) { // the copy starts with the type of its source: enforceType then has nothing to do when that is the declared one
-					if (v.type == ValueType::LIST)
-						static_cast<ListObject *>(copy.ref.get())->elemSpec = static_cast<ListObject *>(v.ref.get())->elemSpec;
-					else if (v.type == ValueType::DICT)
-						static_cast<DictObject *>(copy.ref.get())->elemSpec = static_cast<DictObject *>(v.ref.get())->elemSpec;
-				}
-				return copy;
-			}
-			return v;
-		};
-		auto typeMismatch = [&](const ParamSpec &p, const Value &v) {
-			ValueType got = v.type == ValueType::REFERENCE && v.get_ptr_safe() ? v.get_ptr_safe()->type : v.type;
-			return TypeError("Type mismatch for '" + p.name + "': expected " + (p.spec && !p.spec->className.empty() ? p.spec->str() : typeSpecName(p.type)) + ", got " + typeSpecName(got), line, col);
-		};
-		// *args / **kwargs elements are checked one by one
-		auto checkElement = [&](Value &v, const ParamSpec &p) {
-			if (p.spec)
-				enforceType(v, p.spec, "'" + p.name + "'", line, col);
-			else if (!coerceToType(v, p.type))
-				throw typeMismatch(p, v);
-		};
-		// methods carry the implicit `self` and `obj`; the messages count only what the caller writes
-		const size_t implicitParams = function->params.size() >= 2 && function->params[0].name == "self" && function->params[1].name == "obj" ? 2 : 0;
-		{ // keywords first: a repeated one, or one that names no parameter, is reported before anything is bound
-			bool hasKwargs = false;
-			for (const auto &p : function->params)
-				hasKwargs |= p.isKwargs;
-			std::unordered_set<std::string> seen;
+	}
+	{ // too many positional arguments is reported before any argument's type
+		bool open = false;
+		size_t positional = 0;
+		for (const auto &p : function->params)
+			open |= p.isVariadic || p.isKwargs;
+		for (auto &pa : providedArgs)
+			positional += !isKwPack(pa);
+		if (!open && positional > function->params.size())
+			throw TooManyArgumentsError("Too many arguments: '" + lambdaName(function) + "' takes " + std::to_string(function->params.size() - implicitParams) + " but " + std::to_string(argCount - implicitParams) + " were given", line, col);
+	}
+	for (size_t i = 0; i < function->params.size(); i++) {
+		const ParamSpec &p = function->params[i];
+		Value argVal = Value::None();
+		if (p.isKwargs) {
+			if (argIndex < providedArgs.size() && !isKwPack(providedArgs[argIndex]))
+				throw TooManyArgumentsError("Too many positional arguments: '" + lambdaName(function) + "' takes " + std::to_string(i - implicitParams) + " but " + std::to_string(argCount - implicitParams) + " were given", line, col);
+			auto dict = std::make_shared<DictObject>();
 			for (auto &pa : providedArgs) {
 				if (!isKwPack(pa))
 					continue;
 				for (const auto &entry : static_cast<PairedObject *>(pa.ref.get())->pairs) {
-					const std::string kn = entry.first.asString();
-					if (!seen.insert(kn).second)
-						throw TooManyArgumentsError("Argument '" + kn + "' given twice", line, col);
-					bool known = hasKwargs;
-					for (const auto &p : function->params)
-						known |= !p.isKwargs && !p.isVariadic && p.name == kn;
-					if (!known)
-						throw UnknownArgumentError("Unknown keyword argument '" + kn + "' for '" + lambdaName(function) + "'", line, col);
+					if (usedKeys.count(entry.first.asString()))
+						continue; // already bound a named parameter
+					Value key = entry.first;
+					Value val = entry.second;
+					if (p.mode == CopyMode::DEEP) {
+						key = deepCopy(key);
+						val = deepCopy(val);
+					}
+					checkElement(val, p);
+					if (!p.isConst && val.type != ValueType::REFERENCE && val.type != ValueType::INSTANCE)
+						val.isConst = false;
+					dictSlot(dict->items, key) = val;
+					usedKeys.insert(entry.first.asString());
 				}
 			}
-		}
-		{ // too many positional arguments is reported before any argument's type
-			bool open = false;
-			size_t positional = 0;
-			for (const auto &p : function->params)
-				open |= p.isVariadic || p.isKwargs;
-			for (auto &pa : providedArgs)
-				positional += !isKwPack(pa);
-			if (!open && positional > function->params.size())
-				throw TooManyArgumentsError("Too many arguments: '" + lambdaName(function) + "' takes " + std::to_string(function->params.size() - implicitParams) + " but " + std::to_string(argCount - implicitParams) + " were given", line, col);
-		}
-		for (size_t i = 0; i < function->params.size(); i++) {
-			const ParamSpec &p = function->params[i];
-			Value argVal = Value::None();
-			if (p.isKwargs) {
-				if (argIndex < providedArgs.size() && !isKwPack(providedArgs[argIndex]))
-					throw TooManyArgumentsError("Too many positional arguments: '" + lambdaName(function) + "' takes " + std::to_string(i - implicitParams) + " but " + std::to_string(argCount - implicitParams) + " were given", line, col);
-				auto dict = std::make_shared<DictObject>();
-				for (auto &pa : providedArgs) {
-					if (!isKwPack(pa))
-						continue;
-					for (const auto &entry : static_cast<PairedObject *>(pa.ref.get())->pairs) {
-						if (usedKeys.count(entry.first.asString()))
-							continue; // already bound a named parameter
-						Value key = entry.first;
-						Value val = entry.second;
-						if (p.mode == CopyMode::DEEP) {
-							key = deepCopy(key);
-							val = deepCopy(val);
-						}
-						checkElement(val, p);
-						if (!p.isConst && val.type != ValueType::REFERENCE && val.type != ValueType::INSTANCE)
-							val.isConst = false;
-						dictSlot(dict->items, key) = val;
-						usedKeys.insert(entry.first.asString());
-					}
-				}
-				argVal = Value::Dict(dict->items);
-				if (p.isConst)
-					argVal.isConst = true;
-				finalArgs[i] = argVal;
-				continue;
-			} else if (p.isVariadic) {
-				vector<Value> tupleItems;
-				while (argIndex < providedArgs.size()) {
-					if (isKwPack(providedArgs[argIndex]))
-						break;
-					Value v = providedArgs[argIndex];
-					if (p.mode == CopyMode::DEEP)
-						v = applyMode(v, p);
-					checkElement(v, p);
-					if (!p.isConst && v.type != ValueType::REFERENCE && v.type != ValueType::INSTANCE)
-						v.isConst = false; // const does not travel by value
-					tupleItems.push_back(v);
-					argIndex++;
-				}
-				argVal = Value::Tuple(tupleItems);
-				if (p.isConst)
-					argVal.isConst = true;
-				finalArgs[i] = argVal;
-				continue;
-			} else {
-				bool foundValue = false;
-				if (argIndex < providedArgs.size() &&
-					 !isKwPack(providedArgs[argIndex])) {
-					if (providedArgs[argIndex].type == ValueType::OMIT_MARKER) {
-						if (p.defaultChunk != nullptr) {
-							argVal = executeDefault(p.defaultChunk,
-								line, std::vector<Value>(finalArgs.begin(), finalArgs.begin() + i));
-							foundValue = true;
-						} else
-							throw MissingArgumentError(
-								"Argument '" + p.name + "' cannot be omitted.", line,
-								col);
-					} else {
-						argVal = applyMode(providedArgs[argIndex], p);
-						foundValue = true;
-					}
-					argIndex++;
-					if (findKeyword(p.name))
-						throw TooManyArgumentsError("Argument '" + p.name + "' given twice (by position and by keyword)", line, col);
-				}
-				if (!foundValue) {
-					if (Value *kw = findKeyword(p.name)) {
-						usedKeys.insert(p.name);
-						if (kw->type != ValueType::OMIT_MARKER) { // `name = omit` means the default, like a positional omit
-							argVal = applyMode(*kw, p);
-							foundValue = true;
-						} else if (!p.defaultChunk)
-							throw MissingArgumentError("Argument '" + p.name + "' cannot be omitted.", line, col);
-					}
-				}
-				if (!foundValue) {
-					if (p.defaultChunk != nullptr)
-						argVal = executeDefault(p.defaultChunk, line, std::vector<Value>(finalArgs.begin(), finalArgs.begin() + i));
-					else
-					{
-						MissingArgumentError err("Missing required argument '" + p.name + "'", line, col);
-						if (function && function->owner && i == 1 && p.name == "obj")
-							err.help("a method taken from a class (`let h = A.f`) cannot be called alone; call it as A.f(...) or on an object");
-						throw err;
-					}
-				}
-				if (!enumSlot(p, argVal) && !(p.type == ValueType::FIXED && p.spec) && !coerceToType(argVal, p.type))
-					throw typeMismatch(p, argVal);
-			}
-			bool specConst = false;
-			if (p.spec && argVal.type != ValueType::OMIT_MARKER) {
-				const TypeSpec *alt = nullptr;
-				if (readInPlace(p, argVal) || (p.readOnly && isModuleValue(argVal) && typeStays(p, argVal)))
-					checkFitOnly(argVal, p.spec, "'" + p.name + "'", line, col); // the caller's own object: validate, attach nothing
-				else
-					alt = enforceType(argVal, p.spec, "'" + p.name + "'", line, col);
-				// an `@` argument always passes the reference, whether or not the parameter is typed (owner ruling 2026-12-15, F4)
-				if (alt && alt->isConst) {
-					argVal.isConst = true;
-					specConst = true;
-				}
-			}
+			argVal = Value::Dict(dict->items);
 			if (p.isConst)
 				argVal.isConst = true;
-			else if (!specConst && argVal.type != ValueType::REFERENCE && argVal.type != ValueType::INSTANCE && !(function->owner && i == 0) && !function->keepArgFlags)
-				argVal.isConst = false; // see inlineCall: const does not travel by value
-			if (p.type != ValueType::NOTYPE)
-				argVal.isLocked = true;
 			finalArgs[i] = argVal;
-		}
-		// leftovers: extra positional values, or keywords that matched nothing
-		if (argIndex < providedArgs.size() && !isKwPack(providedArgs[argIndex]))
-			throw TooManyArgumentsError("Too many arguments: '" + lambdaName(function) + "' takes " + std::to_string(function->params.size() - implicitParams) + " but " + std::to_string(argCount - implicitParams) + " were given", line, col);
-		for (auto &pa : providedArgs)
-			if (isKwPack(pa))
-				for (const auto &entry : static_cast<PairedObject *>(pa.ref.get())->pairs)
-					if (!usedKeys.count(entry.first.asString()))
-						throw UnknownArgumentError("Unknown keyword argument '" + entry.first.asString() + "' for '" + lambdaName(function) + "'", line, col);
-		if (function->isCached) {
-			if (finalArgs.size() == 1) {
-				if (function->singleArgCache.count(finalArgs[0])) {
-					stack.push_back(function->singleArgCache[finalArgs[0]]);
-					return;
+			continue;
+		} else if (p.isVariadic) {
+			vector<Value> tupleItems;
+			while (argIndex < providedArgs.size()) {
+				if (isKwPack(providedArgs[argIndex]))
+					break;
+				Value v = providedArgs[argIndex];
+				if (p.mode == CopyMode::DEEP)
+					v = applyMode(v, p);
+				checkElement(v, p);
+				if (!p.isConst && v.type != ValueType::REFERENCE && v.type != ValueType::INSTANCE)
+					v.isConst = false; // const does not travel by value
+				tupleItems.push_back(v);
+				argIndex++;
+			}
+			argVal = Value::Tuple(tupleItems);
+			if (p.isConst)
+				argVal.isConst = true;
+			finalArgs[i] = argVal;
+			continue;
+		} else {
+			bool foundValue = false;
+			if (argIndex < providedArgs.size() &&
+				 !isKwPack(providedArgs[argIndex])) {
+				if (providedArgs[argIndex].type == ValueType::OMIT_MARKER) {
+					if (p.defaultChunk != nullptr) {
+						argVal = executeDefault(p.defaultChunk,
+							line, std::vector<Value>(finalArgs.begin(), finalArgs.begin() + i));
+						foundValue = true;
+					} else
+						throw MissingArgumentError(
+							"Argument '" + p.name + "' cannot be omitted.", line,
+							col);
+				} else {
+					argVal = applyMode(providedArgs[argIndex], p);
+					foundValue = true;
 				}
-			} else {
-				if (function->cache.count(finalArgs)) {
-					stack.push_back(function->cache[finalArgs]);
-					return;
+				argIndex++;
+				if (findKeyword(p.name))
+					throw TooManyArgumentsError("Argument '" + p.name + "' given twice (by position and by keyword)", line, col);
+			}
+			if (!foundValue) {
+				if (Value *kw = findKeyword(p.name)) {
+					usedKeys.insert(p.name);
+					if (kw->type != ValueType::OMIT_MARKER) { // `name = omit` means the default, like a positional omit
+						argVal = applyMode(*kw, p);
+						foundValue = true;
+					} else if (!p.defaultChunk)
+						throw MissingArgumentError("Argument '" + p.name + "' cannot be omitted.", line, col);
 				}
 			}
+			if (!foundValue) {
+				if (p.defaultChunk != nullptr)
+					argVal = executeDefault(p.defaultChunk, line, std::vector<Value>(finalArgs.begin(), finalArgs.begin() + i));
+				else
+				{
+					MissingArgumentError err("Missing required argument '" + p.name + "'", line, col);
+					if (function && function->owner && i == 1 && p.name == "obj")
+						err.help("a method taken from a class (`let h = A.f`) cannot be called alone; call it as A.f(...) or on an object");
+					throw err;
+				}
+			}
+			if (!enumSlot(p, argVal) && !(p.type == ValueType::FIXED && p.spec) && !coerceToType(argVal, p.type))
+				throw typeMismatch(p, argVal);
 		}
-		if (frame)
-			frame->ip = ip;
-		CallFrame newFrame;
-		newFrame.function = function;
-		newFrame.ip = function->chunk->code.data();
-		newFrame.basePointer = stack.size();
-		if (function->isCached) {
-			if (finalArgs.size() == 1) {
-				newFrame.singleCacheKey = finalArgs[0];
-			} else {
-				newFrame.cacheKey = finalArgs;
+		bool specConst = false;
+		if (p.spec && argVal.type != ValueType::OMIT_MARKER) {
+			const TypeSpec *alt = nullptr;
+			if (readInPlace(p, argVal) || (p.readOnly && isModuleValue(argVal) && typeStays(p, argVal)))
+				checkFitOnly(argVal, p.spec, "'" + p.name + "'", line, col); // the caller's own object: validate, attach nothing
+			else
+				alt = enforceType(argVal, p.spec, "'" + p.name + "'", line, col);
+			// an `@` argument always passes the reference, whether or not the parameter is typed (owner ruling 2026-12-15, F4)
+			if (alt && alt->isConst) {
+				argVal.isConst = true;
+				specConst = true;
 			}
 		}
-		for (const auto &v : finalArgs)
-			stack.push_back(v);
-		if (function->captured.size() != (size_t)function->captureSlots) // a damaged .ymc: the body was verified with that many captured locals on the stack
-			throw InternalError("function '" + function->name + "' needs " + std::to_string(function->captureSlots) + " captured values and has " + std::to_string(function->captured.size()), line, col);
-		for (const auto &v : function->captured)
-			stack.push_back(v);
-		if (anyModuleLoaded)
-			switchGlobals(*this, function, newFrame);
-		frames.push_back(newFrame);
-		frame = &frames.back();
-		ip = frame->ip;
+		if (p.isConst)
+			argVal.isConst = true;
+		else if (!specConst && argVal.type != ValueType::REFERENCE && argVal.type != ValueType::INSTANCE && !(function->owner && i == 0) && !function->keepArgFlags)
+			argVal.isConst = false; // see inlineCall: const does not travel by value
+		if (p.type != ValueType::NOTYPE)
+			argVal.isLocked = true;
+		finalArgs[i] = argVal;
+	}
+	// leftovers: extra positional values, or keywords that matched nothing
+	if (argIndex < providedArgs.size() && !isKwPack(providedArgs[argIndex]))
+		throw TooManyArgumentsError("Too many arguments: '" + lambdaName(function) + "' takes " + std::to_string(function->params.size() - implicitParams) + " but " + std::to_string(argCount - implicitParams) + " were given", line, col);
+	for (auto &pa : providedArgs)
+		if (isKwPack(pa))
+			for (const auto &entry : static_cast<PairedObject *>(pa.ref.get())->pairs)
+				if (!usedKeys.count(entry.first.asString()))
+					throw UnknownArgumentError("Unknown keyword argument '" + entry.first.asString() + "' for '" + lambdaName(function) + "'", line, col);
+	if (function->isCached) {
+		if (finalArgs.size() == 1) {
+			if (function->singleArgCache.count(finalArgs[0])) {
+				stack.push_back(function->singleArgCache[finalArgs[0]]);
+				return;
+			}
+		} else {
+			if (function->cache.count(finalArgs)) {
+				stack.push_back(function->cache[finalArgs]);
+				return;
+			}
+		}
+	}
+	if (frame)
+		frame->ip = ip;
+	CallFrame newFrame;
+	newFrame.function = function;
+	newFrame.ip = function->chunk->code.data();
+	newFrame.basePointer = stack.size();
+	if (function->isCached) {
+		if (finalArgs.size() == 1) {
+			newFrame.singleCacheKey = finalArgs[0];
+		} else {
+			newFrame.cacheKey = finalArgs;
+		}
+	}
+	for (const auto &v : finalArgs)
+		stack.push_back(v);
+	if (function->captured.size() != (size_t)function->captureSlots) // a damaged .ymc: the body was verified with that many captured locals on the stack
+		throw InternalError("function '" + function->name + "' needs " + std::to_string(function->captureSlots) + " captured values and has " + std::to_string(function->captured.size()), line, col);
+	for (const auto &v : function->captured)
+		stack.push_back(v);
+	if (anyModuleLoaded)
+		switchGlobals(*this, function, newFrame);
+	frames.push_back(newFrame);
+	frame = &frames.back();
+	ip = frame->ip;
 	}
 
 Value VM::prepareIterable(Value collection, int line, int col, bool ownKeys) {
@@ -1210,12 +1210,10 @@ std::pair<bool, Value> tryCastDunder(Value v, const std::string &dunderName, int
 		auto *inst = static_cast<InstanceObject *>(v.ref.get());
 		ClassObject *cls = inst->klass;
 		ClassObject::MethodInfo *dunderMethod = nullptr;
-		ClassObject *methodOwner = nullptr;
 
 		for (auto *ancestor : cls->mro) {
 			if (ancestor->methods.count(dunderName)) {
 				dunderMethod = &ancestor->methods[dunderName];
-				methodOwner = ancestor;
 				break;
 			}
 		}
@@ -1279,12 +1277,10 @@ bool lessValue(const Value &a, const Value &b, const std::shared_ptr<Env> &globa
 		auto *instA = static_cast<InstanceObject *>(a.ref.get());
 		ClassObject *clsA = instA->klass;
 		ClassObject::MethodInfo *lessMethod = nullptr;
-		ClassObject *methodOwner = nullptr;
 
 		for (auto *ancestor : clsA->mro) {
 			if (ancestor->methods.count("__less__")) {
 				lessMethod = &ancestor->methods["__less__"];
-				methodOwner = ancestor;
 				break;
 			}
 		}

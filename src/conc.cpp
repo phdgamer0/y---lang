@@ -1796,7 +1796,6 @@ Value rwAcquire(const std::shared_ptr<RwRec> &r, bool write, bool tryOnly, int l
 }
 
 // ---------------------------------------------------------------- atomic
-int64_t atomMin(const AtomicRec &a) { return a.kind ? (int64_t)fwMin(a.kind) : INT64_MIN; }
 Value atomValue(const AtomicRec &a) {
 	if (a.isBool)
 		return Value::Bool(a.v != 0);

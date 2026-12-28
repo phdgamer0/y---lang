@@ -65,7 +65,7 @@ const std::vector<LintInfo> &lintTable() {
 }
 
 static std::string numbered(char letter, size_t n) {
-	char buf[16];
+	char buf[32];
 	std::snprintf(buf, sizeof buf, "%c%04zu", letter, n);
 	return buf;
 }

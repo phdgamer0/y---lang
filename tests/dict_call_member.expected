@@ -1,0 +1,12 @@
+6
+15
+5
+14
+11
+1
+12
+Object is not callable: int()
+Missing required argument 'x'
+dict() has no method 'zz'
+Program finished successfully in X seconds with code 0
+rc=0

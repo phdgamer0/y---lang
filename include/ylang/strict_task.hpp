@@ -177,7 +177,7 @@ ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner, int prio, bool 
 void set_deadline_secs(long id, double secs);
 void error_from(const std::exception_ptr &e, int line, int col); // rethrows e as a ys::Error
 // prio: 0 low, 1 normal, 2 high, -1 the spawning task's own level (`spawn f(x) at low`); thread: a `Thread.start` task (named "thread N")
-template <class R, class F> Task<R> spawn(F f, int line = 0, int col = 0, int prio = -1, bool thread = false) {
+template <class R, class F> Task<R> spawn(F f, int /*line*/ = 0, int /*col*/ = 0, int prio = -1, bool thread = false) {
 	auto *s = new TaskSt<R>();
 	Task<R> keep(s);
 	ys::SchedLock lk_;

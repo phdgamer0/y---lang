@@ -168,8 +168,8 @@ struct Em {
 	K k = K::X;
 	bool big = false; // int-typed: c is a ys::I (may hold a BigInt); otherwise native
 	TypeP ty = nullptr; // the static type (set by ex for every expression)
-	std::shared_ptr<FT> ft; // big: how c was built (valid only while ftc === c)
-	std::string ftc;
+	std::shared_ptr<FT> ft{}; // big: how c was built (valid only while ftc === c)
+	std::string ftc{};
 };
 
 bool tupRes(TypeP t); // a tuple that only a function result can be (K::TR)
@@ -298,7 +298,7 @@ public:
 	// an import of a strict module file: validates the names and returns the call that runs the module's top level
 	std::set<LetStmt *> splitVars; // module variables that the importer got its own copy of (see splitImportedVars)
 	std::string fileImport(ImportStmt *im, bool scoped);
-	struct LoopCtx { std::string skipStep; bool isSwitch = false; std::string label; std::string rng; }; // skipStep: C++ statement a `skip n` performs; a switch is a `for (;;)` entry; label: the end of the body a `continue` inside a switch jumps to
+	struct LoopCtx { std::string skipStep; bool isSwitch = false; std::string label{}; std::string rng{}; }; // skipStep: C++ statement a `skip n` performs; a switch is a `for (;;)` entry; label: the end of the body a `continue` inside a switch jumps to
 	std::vector<LoopCtx> loops;
 	// try with finally: a return / break / continue inside it sets a flag and jumps to the end of the try, the finally block runs, then the jump goes on
 	struct FinCtx { std::string id; size_t depth; bool ret = false, brk = false, cnt = false; std::string retT; };

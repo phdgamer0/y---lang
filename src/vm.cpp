@@ -140,7 +140,7 @@ struct QRes {
 #else
 #define YLANG_FORCE_INLINE
 #endif
-YLANG_FORCE_INLINE static inline bool quickBin(uint8_t op, const Value &a, const Value &b, QRes &r) {
+[[maybe_unused]] YLANG_FORCE_INLINE static inline bool quickBin(uint8_t op, const Value &a, const Value &b, QRes &r) {
 	if (a.type == ValueType::INT && b.type == ValueType::INT) {
 		const long long x = a.iVal, y = b.iVal;
 		long long res;
@@ -247,7 +247,8 @@ __attribute__((noinline)) std::vector<Value> bindNamedMethodValues(const Value &
 	const char *scope = recv.type == ValueType::STRING ? "str" : recv.type == ValueType::LIST ? "list" : recv.type == ValueType::TUPLE ? "tuple" : recv.type == ValueType::SET ? "set" : recv.type == ValueType::DICT ? "dict"
 		: (recv.type == ValueType::INT || recv.type == ValueType::FLOAT || recv.type == ValueType::BIGINT) ? "num" : recv.type == ValueType::RANGE ? "range" : recv.type == ValueType::BYTES ? "bytes" : recv.type == ValueType::VECTOR ? "vector" : "";
 	std::string shown = std::string(typeName(recv.type)) + "." + method + "()";
-	auto &rows = strictRows(scope, method);
+	const std::string scopeKey = scope;
+	auto &rows = strictRows(scopeKey, method);
 	if (rows.empty()) throw UnknownArgumentError(shown + " has no parameter names to bind (named arguments need a built-in method with a documented signature)", line, col);
 	std::vector<std::string> given;
 	std::vector<Value> vals;
@@ -1379,10 +1380,7 @@ void VM::run(Chunk &chunk) {
 								userDefined = userDefined || c->methods.count(name) || c->staticFields.count(name);
 							if (!userDefined && reflectProperty(obj, name, reflected)) { // a member of that name in the class shadows the built-in view
 								push(reflected);
-								reflected = Value::NoType(); // release by hand: DISPATCH() skips destructors
-								target = Value::NoType();
-								obj = Value::NoType();
-								DISPATCH();
+								DISPATCH_SCOPED();
 							}
 						}
 						if (!userDefined && name[0] == '_' && (name == "__mro__" || name == "__var_count__" || name == "__var_names__" ||
@@ -2138,11 +2136,9 @@ void VM::run(Chunk &chunk) {
 							auto *inst = static_cast<InstanceObject *>(callee.ref.get());
 							ClassObject *cls = inst->klass;
 							ClassObject::MethodInfo *callMethod = nullptr;
-							ClassObject *methodOwner = nullptr;
 							for (auto *ancestor : cls->mro) {
 								if (ancestor->methods.count("__call__")) {
 									callMethod = &ancestor->methods["__call__"];
-									methodOwner = ancestor;
 									break;
 								}
 							}
@@ -2630,7 +2626,6 @@ void VM::run(Chunk &chunk) {
 					{
 						Value index = pop();
 						Value base = pop();
-						Value *ptr = nullptr;
 						std::shared_ptr<HeapObject> owner = base.ref;
 						if (base.type == ValueType::LIST) {
 							auto *list = static_cast<ListObject *>(base.ref.get());
@@ -2917,7 +2912,7 @@ void VM::run(Chunk &chunk) {
 						}
 						if (b.iVal == -1 && a.iVal == LLONG_MIN) { // the one quotient that does not fit: no hardware trap
 							stack.push_back(BigIntObject::sub(Value::Int(0), Value::BigInt(a.iVal)));
-							DISPATCH();
+							DISPATCH_SCOPED();
 						}
 						long long q = a.iVal / b.iVal, r = wrapSub(a.iVal, wrapMul(q, b.iVal));
 						stack.push_back(Value::Int((r != 0 && ((r ^ b.iVal) < 0)) ? q - 1 : q));
@@ -3580,9 +3575,7 @@ void VM::run(Chunk &chunk) {
 						Value b = pop();
 						Value a = pop();
 						if (invokeBinaryDunder(a, b, "__xor__", "__r_xor__", line, col)) {
-							a = Value::NoType(); // (a computed goto out of this block skips the destructors: release the locals by hand)
-							b = Value::NoType();
-							DISPATCH();
+							DISPATCH_SCOPED();
 						}
 						stack.push_back(Value::Bool(truthyOf(a, line, col, globals, methodResolver, importResolver) != truthyOf(b, line, col, globals, methodResolver, importResolver)));
 					}
@@ -3593,9 +3586,7 @@ void VM::run(Chunk &chunk) {
 						Value b = pop();
 						Value a = pop();
 						if (invokeBinaryDunder(a, b, "__nxor__", "__r_nxor__", line, col)) {
-							a = Value::NoType(); // (a computed goto out of this block skips the destructors: release the locals by hand)
-							b = Value::NoType();
-							DISPATCH();
+							DISPATCH_SCOPED();
 						}
 						stack.push_back(Value::Bool(truthyOf(a, line, col, globals, methodResolver, importResolver) == truthyOf(b, line, col, globals, methodResolver, importResolver)));
 					}
@@ -3606,9 +3597,7 @@ void VM::run(Chunk &chunk) {
 						Value b = pop();
 						Value a = pop();
 						if (invokeBinaryDunder(a, b, "__nand__", "__r_nand__", line, col)) {
-							a = Value::NoType(); // (a computed goto out of this block skips the destructors: release the locals by hand)
-							b = Value::NoType();
-							DISPATCH();
+							DISPATCH_SCOPED();
 						}
 						stack.push_back(Value::Bool(!(truthyOf(a, line, col, globals, methodResolver, importResolver) && truthyOf(b, line, col, globals, methodResolver, importResolver))));
 					}
@@ -3619,9 +3608,7 @@ void VM::run(Chunk &chunk) {
 						Value b = pop();
 						Value a = pop();
 						if (invokeBinaryDunder(a, b, "__nor__", "__r_nor__", line, col)) {
-							a = Value::NoType(); // (a computed goto out of this block skips the destructors: release the locals by hand)
-							b = Value::NoType();
-							DISPATCH();
+							DISPATCH_SCOPED();
 						}
 						stack.push_back(Value::Bool(!(truthyOf(a, line, col, globals, methodResolver, importResolver) || truthyOf(b, line, col, globals, methodResolver, importResolver))));
 					}
@@ -3639,8 +3626,7 @@ void VM::run(Chunk &chunk) {
 						Value v = pop();
 						if (v.type == ValueType::INSTANCE) {
 							if (invokeUnaryDunder(v, "__invert__", line, col)) {
-								v = Value::NoType();
-								DISPATCH();
+								DISPATCH_SCOPED();
 							}
 							throw TypeError("Unsupported operand type for !!: " + static_cast<InstanceObject *>(v.ref.get())->klass->name, line, col)
 								.help("define __invert__ in the class");
@@ -3671,8 +3657,7 @@ void VM::run(Chunk &chunk) {
 							v = *v.get_ptr_safe();
 						if (v.type == ValueType::INSTANCE) {
 							if (invokeUnaryDunder(v, "__negative__", line, col) || binaryDunderSlow(Value::Int(0), v, "__minus__", "__r_minus__", line, col)) { // __r_minus__(0) is the fallback
-								v = Value::NoType();
-								DISPATCH();
+								DISPATCH_SCOPED();
 							}
 							throw TypeError("Unsupported operand type for unary -: " + static_cast<InstanceObject *>(v.ref.get())->klass->name, line, col)
 								.help("define __negative__ in the class");
@@ -4379,11 +4364,13 @@ void VM::run(Chunk &chunk) {
 									ip = jumpOffsetAddr + 2 + offset;
 									DISPATCH();
 								}
-								Value v = r->isFloat ? Value::Float(current) : Value::Int((long long)current);
-								if (constMask & 1)
-									v.isConst = true;
-								indexVal.iVal++; // before the push: it may move the stack
-								stack.push_back(std::move(v));
+								{ // a block of its own: DISPATCH() is a computed goto, it runs no destructors
+									Value v = r->isFloat ? Value::Float(current) : Value::Int((long long)current);
+									if (constMask & 1)
+										v.isConst = true;
+									indexVal.iVal++; // before the push: it may move the stack
+									stack.push_back(std::move(v));
+								}
 								DISPATCH();
 							}
 							if (one.type == ValueType::LIST) {
@@ -4392,25 +4379,27 @@ void VM::run(Chunk &chunk) {
 									ip = jumpOffsetAddr + 2 + offset;
 									DISPATCH();
 								}
-								Value v = list->elements[stepCount];
-								const bool keepConst = constInstance(v, isConstView(one));
-								if (!(refMask & 0x80) && v.type != ValueType::REFERENCE) {
-									if (v.ref)
-										v = shallowCopy(v);
-									v.isLocked = false;
-									v.isConst = false;
-									if (v.type == ValueType::INSTANCE) {
-										const void *before = v.ref.get();
-										bindCopyHook(v, line, col); // the loop variable is a bound copy: __copy__ runs (ruling 3, 2026-12-14)
-										if (keepConst && v.ref.get() == before)
-											v.frozen = true;
-									}
-								} else if (keepConst && v.type == ValueType::INSTANCE)
-									v.frozen = true;
-								if (constMask & 1)
-									v.isConst = true;
-								stack.back().iVal++; // (the loop counter is on top; a __copy__ above may have moved the stack, so indexVal can dangle)
-								stack.push_back(std::move(v));
+								{ // a block of its own: DISPATCH() is a computed goto, it runs no destructors
+									Value v = list->elements[stepCount];
+									const bool keepConst = constInstance(v, isConstView(one));
+									if (!(refMask & 0x80) && v.type != ValueType::REFERENCE) {
+										if (v.ref)
+											v = shallowCopy(v);
+										v.isLocked = false;
+										v.isConst = false;
+										if (v.type == ValueType::INSTANCE) {
+											const void *before = v.ref.get();
+											bindCopyHook(v, line, col); // the loop variable is a bound copy: __copy__ runs (ruling 3, 2026-12-14)
+											if (keepConst && v.ref.get() == before)
+												v.frozen = true;
+										}
+									} else if (keepConst && v.type == ValueType::INSTANCE)
+										v.frozen = true;
+									if (constMask & 1)
+										v.isConst = true;
+									stack.back().iVal++; // (the loop counter is on top; a __copy__ above may have moved the stack, so indexVal can dangle)
+									stack.push_back(std::move(v));
+								}
 								DISPATCH();
 							}
 						}
@@ -4504,11 +4493,9 @@ void VM::run(Chunk &chunk) {
 								auto *inst = static_cast<InstanceObject *>(stream.ref.get());
 								ClassObject *cls = inst->klass;
 								ClassObject::MethodInfo *advMethod = nullptr;
-								ClassObject *methodOwner = nullptr;
 								for (auto *ancestor : cls->mro) {
 									if (ancestor->methods.count("__advance__")) {
 										advMethod = &ancestor->methods["__advance__"];
-										methodOwner = ancestor;
 										break;
 									}
 								}
@@ -4577,7 +4564,7 @@ void VM::run(Chunk &chunk) {
 						if (__builtin_sub_overflow(skipN, 1LL, &skipN)) // `skip n` ends the round and skips n - 1 more elements
 							skipN = LLONG_MIN;
 						int absoluteSlot = frame->basePointer + slot;
-						if (absoluteSlot >= stack.size())
+						if ((size_t)absoluteSlot >= stack.size())
 							throw IndexError("Skip iterator slot out of bounds", line,
 								col);
 						if (stack[absoluteSlot].type != ValueType::INT)
@@ -4762,9 +4749,7 @@ void VM::run(Chunk &chunk) {
 							DISPATCH_SCOPED();
 						}
 						if (invokeBinaryDunder(a, b, "__xor__", "__r_xor__", line, col)) {
-							a = Value::NoType();
-							b = Value::NoType();
-							DISPATCH();
+							DISPATCH_SCOPED();
 						}
 						stack.push_back(Value::Bool(truthyOf(a, line, col, globals, methodResolver, importResolver) != truthyOf(b, line, col, globals, methodResolver, importResolver)));
 					}
@@ -4795,11 +4780,13 @@ void VM::run(Chunk &chunk) {
 							const auto &el = static_cast<ListObject *>(fb.ref.get())->elements;
 							long long k = fi.iVal < 0 ? fi.iVal + (long long)el.size() : fi.iVal;
 							if (k >= 0 && k < (long long)el.size()) {
-								Value e = el[k];
-								if (fb.isConst)
-									e.isConst = true; // an element of a const value is const
-								stack.pop_back();
-								stack.back() = std::move(e);
+								{ // a block of its own: DISPATCH() is a computed goto, it runs no destructors
+									Value e = el[k];
+									if (fb.isConst)
+										e.isConst = true; // an element of a const value is const
+									stack.pop_back();
+									stack.back() = std::move(e);
+								}
 								DISPATCH();
 							}
 						}
@@ -4860,11 +4847,9 @@ void VM::run(Chunk &chunk) {
 							auto *inst = static_cast<InstanceObject *>(base.ref.get());
 							ClassObject *cls = inst->klass;
 							ClassObject::MethodInfo *putMethod = nullptr;
-							ClassObject *methodOwner = nullptr;
 							for (auto *ancestor : cls->mro) {
 								if (ancestor->methods.count("__put__")) {
 									putMethod = &ancestor->methods["__put__"];
-									methodOwner = ancestor;
 									break;
 								}
 							}
@@ -5091,7 +5076,7 @@ void VM::run(Chunk &chunk) {
 							long long i = index.iVal;
 							if (i < 0)
 								i += listObj->elements.size();
-							if (i < 0 || i >= listObj->elements.size())
+							if (i < 0 || i >= (long long)listObj->elements.size())
 								throw IndexError("List index out of bounds", line, col);
 							oldVal = listObj->elements[i];
 						} else if (obj.type == ValueType::VECTOR || obj.type == ValueType::BYTES) {
@@ -5698,8 +5683,7 @@ void VM::run(Chunk &chunk) {
 							if (auto dd = dr->dict.lock())
 								{ dd->items.erase(dr->key); ++dd->gen; }
 							stack.push_back(Value::None());
-							refVal = Value::NoType(); // release by hand: DISPATCH() skips destructors
-							DISPATCH();
+							DISPATCH_SCOPED();
 						}
 						Value actualVal = *target;
 						*target = Value::NoType();

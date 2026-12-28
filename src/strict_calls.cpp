@@ -1852,7 +1852,8 @@ TypeP StrictTc::builtinMethod(MethodCallExpr *m, TypeP recv, TypeP) {
 	bool vmHas = false;
 	for (auto &k : vmKind)
 		if (key == k[0]) {
-			auto &names = builtinMethodNames(k[1]);
+			const std::string kind = k[1];
+			auto &names = builtinMethodNames(kind);
 			vmHas = std::find(names.begin(), names.end(), m->method) != names.end();
 		}
 	if (vmHas) {

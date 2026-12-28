@@ -88,7 +88,7 @@ const std::vector<string> &builtinMethodNames(const string &kind) { return metho
 
 // is `name` a method of any built-in container (a property read of anything else is an error)
 bool isMethodName(const string &name) {
-	for (const char *kind : {"string", "range", "list", "set", "tuple", "dict", "file", "vector", "int", "bytes"}) {
+	for (const string kind : {"string", "range", "list", "set", "tuple", "dict", "file", "vector", "int", "bytes"}) {
 		auto &n = methodNames(kind);
 		if (std::find(n.begin(), n.end(), name) != n.end())
 			return true;
@@ -123,11 +123,11 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		Value v = eval(m->args[i]);
 		while (v.type == ValueType::REFERENCE && v.get_ptr_safe())
 			v = *v.get_ptr_safe();
-		if (v.type == ValueType::BIGINT)
+		if (v.type == ValueType::BIGINT) {
 			if (m->method == "get" || m->method == "insert" || m->method == "pop")
 				throw IndexError(m->method == "pop" ? "pop index out of bounds" : "Index out of bounds", m->line, m->col);
-			else
-				throw ValueError(m->method + "() argument is too large", m->line, m->col);
+			throw ValueError(m->method + "() argument is too large", m->line, m->col);
+		}
 		if (v.type != ValueType::INT)
 			throw TypeError(m->method + "() needs an int argument, got " + typeSpecName(v.type), m->line, m->col);
 		return v.iVal;
@@ -161,16 +161,9 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 	auto iRes = [this](std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> targetEnv) {
 		this->resolveImport(lib, sym, targetEnv);
 	};
-	if (dynamic_cast<VarExpr *>(m->object) ||
-		 dynamic_cast<IndexExpr *>(m->object)) {
-		LValue lv = resolveLValue(m->object);
-		targetPtr = lv.ref;
-		isConstView = lv.isConstView;
-	} else {
-		tempVal = eval(m->object);
-		targetPtr = &tempVal;
-		isConstView = tempVal.isConst;
-	}
+	tempVal = eval(m->object);
+	targetPtr = &tempVal;
+	isConstView = tempVal.isConst;
 	Value &target = *targetPtr;
 	while (target.type == ValueType::REFERENCE) {
 		if (!target.get_ptr_safe())
@@ -265,10 +258,6 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			error("adress() takes no arguments", "ArgumentError");
 		if (target.ref) {
 			return Value::pInt(target.ref.get());
-		}
-		if (dynamic_cast<VarExpr *>(m->object) ||
-			 dynamic_cast<IndexExpr *>(m->object)) {
-			return Value::pInt(targetPtr);
 		}
 		return Value::pInt(nullptr);
 	}
@@ -414,7 +403,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		switch (target.type) {
 		case ValueType::LIST: {
 			auto *val = static_cast<ListObject *>(target.ref.get());
-			if (v.asInt() <= val->elements.capacity())
+			if (v.asInt() <= (long long)val->elements.capacity())
 				return warnAndReturn(RuntimeWarning("reserve() has no effect: the container already has at least the requested capacity", m->line, m->col));
 			val->elements.reserve(v.asInt());
 			break;
@@ -428,7 +417,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		}
 		case ValueType::STRING: {
 			auto *val = static_cast<StringObject *>(target.ref.get());
-			if (v.asInt() <= val->value.capacity())
+			if (v.asInt() <= (long long)val->value.capacity())
 				return warnAndReturn(RuntimeWarning("reserve() has no effect: the container already has at least the requested capacity", m->line, m->col));
 			val->value.reserve(v.asInt());
 			break;
@@ -1162,7 +1151,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			auto idx = intArg(0);
 			if (idx < 0 && elems.size() > elems.size() + idx)
 				return elems[idx + elems.size()];
-			else if (idx >= 0 and elems.size() > idx)
+			else if (idx >= 0 and (long long)elems.size() > idx)
 				return elems[idx];
 			if (m->args.size() == 2)
 				return eval(m->args[1]);
@@ -1390,7 +1379,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			vector<Value> current;
 			for (const auto &el : elems) {
 				current.push_back(el);
-				if (current.size() == size) {
+				if ((long long)current.size() == size) {
 					chunks.push_back(Value::List(current));
 					current.clear();
 				}
@@ -1918,15 +1907,10 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		}
 		if (d->items.count(Value::String(m->method))) {
 			Value callee = d->items[Value::String(m->method)];
-			vector<CallArg> callArgs;
-			vector<CopyMode> modes;
-			for (size_t i = 0; i < m->args.size(); i++) {
-				CallArg ca;
-				ca.value = eval(m->args[i]);
-				callArgs.push_back(ca);
-				modes.push_back(CopyMode::SHALLOW);
-			}
-			return this->call(callee, callArgs, modes, m->line, m->col);
+			vector<Value> callArgs;
+			for (Expr *a : m->args)
+				callArgs.push_back(eval(a));
+			return callFunction(callee, callArgs.data(), callArgs.size(), m->line, m->col);
 		}
 		noMethod("dict");
 	}
@@ -2322,7 +2306,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 	}
 	{
 		LangError e = AttributeError(string(typeName(target.type)) + "() has no method '" + m->method + "'", m->line, m->col + 1); // m->col is the dot
-		for (const char *kind : {"string", "list", "dict", "set", "tuple", "range", "vector", "file"})
+		for (const string kind : {"string", "list", "dict", "set", "tuple", "range", "vector", "file"})
 			for (auto &name : methodNames(kind))
 				if (name == m->method) {
 					e.help("'" + name + "' is a " + kind + " method; this value is " + (std::strchr("aeiou", typeName(target.type)[0]) ? "an " : "a ") + typeName(target.type) + "()");

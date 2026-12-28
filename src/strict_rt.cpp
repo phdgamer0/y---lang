@@ -1435,7 +1435,7 @@ struct MainArgs {
 };
 static int runBody(void (*body)(), size_t room) {
 	char probe;
-	stack_floor = &probe - room;
+	stack_floor = reinterpret_cast<char *>(reinterpret_cast<std::uintptr_t>(&probe) - room); // an address far below this frame, not an element of probe
 	soft_depth = default_soft_depth();
 	int rc = 0;
 	try {
