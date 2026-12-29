@@ -357,6 +357,35 @@ bool Emitter::listMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, b
 		if (n == 2) B(1);
 		c.tmpl = std::string("(ys::sm::l_sort_by($R, $0, ") + (n == 2 ? "$1" : "false") + "), 0)";
 		rk = K::N;
+	} else if (mn == "contains" && n == 1 && elemKind(m->args[0]->sty)) {
+		X(0);
+		c.tmpl = "ys::sm::l_contains($R, $0)";
+		rk = K::B;
+	} else if (mn == "swap" && n == 2 && mutator && !isGS && isTy(0, TK::Int) && isTy(1, TK::Int) && !bigT(m->args[0]->sty) && !bigT(m->args[1]->sty)) {
+		I(0);
+		I(1);
+		c.tmpl = "(ys::sm::l_swap($R, $0, $1, " + wh + "), 0)";
+		rk = K::N;
+	} else if (mn == "copy" && n == 0 && !isGS) {
+		c.tmpl = "ys::sm::l_copy($R)";
+		rk = recv.k;
+		rty = recv.ty;
+	} else if ((mn == "take" || mn == "drop") && n == 1 && !isGS && isTy(0, TK::Int) && !bigT(m->args[0]->sty)) {
+		I(0);
+		c.tmpl = std::string("ys::sm::l_") + mn + "($R, $0, " + wh + ")";
+		rk = recv.k;
+		rty = recv.ty;
+	} else if ((mn == "any" || mn == "all") && n == 1 && isTy(0, TK::Func) && m->args[0]->sty->args.size() == 1 && elemKind(m->args[0]->sty->args[0]) && kindIs(m->args[0]->sty->ret, TK::Bool)) {
+		FN(0);
+		c.tmpl = std::string("ys::sm::l_") + mn + "($R, $0)";
+		rk = K::B;
+	} else if (mn == "sorted_by" && n >= 1 && n <= 2 && !isGS && isTy(0, TK::Func) && m->args[0]->sty->args.size() == 1 && elemKind(m->args[0]->sty->args[0]) && m->args[0]->sty->ret
+		&& (kindIs(m->args[0]->sty->ret, TK::Int) || kindIs(m->args[0]->sty->ret, TK::Float) || kindIs(m->args[0]->sty->ret, TK::Str)) && (n == 1 || isTy(1, TK::Bool))) {
+		FN(0);
+		if (n == 2) B(1);
+		c.tmpl = std::string("ys::sm::l_sorted_by_k($R, $0, ") + (n == 2 ? "$1" : "false") + ")";
+		rk = recv.k;
+		rty = recv.ty;
 	} else return false;
 	if (!ok) return false;
 	gUsesMeth = true;

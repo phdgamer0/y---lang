@@ -1,0 +1,46 @@
+warning[W0044 never-changed]: 'name' is never changed
+ --> list_methods_native2.Y:2:19
+  |
+2 | define function t(name: str, f: function[() -> None]) -> None: {
+  |                   ^^^^ only read
+  = help: write `const name` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const name`
+2 ~ define function t(const name: str, f: function[() -> None]) -> None: {
+
+warning[W0044 never-changed]: 'f' is never changed
+ --> list_methods_native2.Y:2:30
+  |
+2 | define function t(name: str, f: function[() -> None]) -> None: {
+  |                              ^ only read
+  = help: write `const f` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const f`
+2 ~ define function t(name: str, const f: function[() -> None]) -> None: {
+
+warning[W0030 division-by-zero]: division by zero
+ --> list_methods_native2.Y:7:36
+  |
+7 |    let fs: list[float] = [1.5, 0.0 / 0.0 if false else 2.5, -0.0]
+  |                                    ^
+  = help: this raises DivisionByZeroError every time it runs
+
+warning: list_methods_native2.Y (3 warnings)
+true false true true true false
+false [] [] [] []
+[5, 3, 9, 3] [100, 3, 9, 3, 1]
+[5, 3] [] [5, 3, 9, 3] [9, 3] [5, 3, 9, 3] [] [1.5] [-0.0]
+take instance list.take() needs n >= 0, got -1
+drop instance list.drop() needs n >= 0, got -2
+[3, 3, 5, 9]
+[-0.0, 2.5, 1.5]
+swap1 instance list.swap() index 4 is out of range for a list of 4
+swap2 instance list.swap() index -5 is out of range for a list of 4
+[3, 3, 5, 9]
+true true false true
+true true false
+true 4
+[10, 12, 14, 21, 23] [10, 21, 12, 23, 14]
+[10, 12, 14, 21, 23] [2.5, 1.5, -0.0]
+["b", "a", "b"]
+[0, 10, 20, 30, 40, 50, 60, 70] [37, 74] true
+Program finished successfully in X seconds with code 0
+rc=0

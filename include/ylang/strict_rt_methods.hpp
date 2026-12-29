@@ -332,6 +332,25 @@ template <class L, class F> inline i64 l_find_index(const L &v, F &&f) { L snap(
 template <class L, class F> inline void l_each(const L &v, F &&f) { L snap(v); for (auto &e : snap) f(elv(e)); }
 template <class L, class F> inline typename L::value_type l_find_o(const L &v, F &&f) { L snap(v); for (auto &e : snap) if ((bool)f(e)) return e; return nullptr; }
 template <class L, class A, class F> inline A l_fold_o(L v, A acc, F &&f) { for (auto &e : v) acc = f(acc, e); return acc; } // v is the snapshot the callback may not change
+// list.contains / swap / copy / take / drop / any / all / sorted_by on lists of numbers (src/methods_ext.cpp): the VM's own method raises every error
+template <class L, class X> inline bool l_contains(const L &v, const X &x) { for (auto &e : v) if (elv(e) == x) return true; return false; }
+template <class L> inline void l_swap(L &v, i64 i, i64 j, int line, int col) {
+	const i64 n = (i64)v.size(), a = i < 0 ? i + n : i, b = j < 0 ? j + n : j;
+	if (__builtin_expect(a < 0 || a >= n || b < 0 || b >= n, 0)) lraise(v, "swap", {V::of(i), V::of(j)}, line, col);
+	std::swap(v[(size_t)a], v[(size_t)b]);
+}
+template <class L> inline L l_copy(const L &v) { return v; }
+template <class L> inline L l_take(const L &v, i64 n, int line, int col) {
+	if (__builtin_expect(n < 0, 0)) lraise(v, "take", {V::of(n)}, line, col);
+	return L(v.begin(), v.begin() + (std::ptrdiff_t)std::min<size_t>((size_t)n, v.size()));
+}
+template <class L> inline L l_drop(const L &v, i64 n, int line, int col) {
+	if (__builtin_expect(n < 0, 0)) lraise(v, "drop", {V::of(n)}, line, col);
+	return L(v.begin() + (std::ptrdiff_t)std::min<size_t>((size_t)n, v.size()), v.end());
+}
+template <class L, class F> inline bool l_any(const L &v, F &&f) { L snap(v); for (auto &e : snap) if ((bool)f(elv(e))) return true; return false; }
+template <class L, class F> inline bool l_all(const L &v, F &&f) { L snap(v); for (auto &e : snap) if (!(bool)f(elv(e))) return false; return true; }
+template <class L, class F> inline L l_sorted_by_k(const L &v, F &&f, bool rev) { L r(v); if (!r.empty()) l_sort_by(r, f, rev); return r; }
 template <class L, class F> inline void l_sort_by_o(L &v, F &&f) { if (!v.empty()) l_sort_by(v, f, false); }
 template <class L, class F> inline L l_sorted_by(const L &v, F &&f) { L r(v); l_sort_by_o(r, f); return r; }
 template <class T> inline T l_end_o(const std::vector<T> &v, bool last, int line, int col) {
