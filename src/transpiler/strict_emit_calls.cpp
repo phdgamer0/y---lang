@@ -1990,6 +1990,13 @@ Em Emitter::callExpr(CallExpr *c) {
 			Em av = ex(c->args[i]);
 			if (sumComp) { compSinkExpr = oldSink; compSinkPrint = oldPrint; compSinkSum = oldSum; }
 			if (compSumDone) { compSumDone = false; return av; }
+			if (sumComp && !getenv("YMM_NO_METHODS") && c->args[0]->sty && c->args[0]->sty->k == TK::List && c->args[0]->sty->args.size() == 1) { // `sum([e for ...])` of ints the comprehension built as a plain vector: the sum of N8 (floats stay as they were: the VM's sum of an empty comprehension is the int 0)
+				TypeP et = c->args[0]->sty->args[0];
+				if (!bigT(et) && !av.big && et->k == TK::Int && kindOf(c->args[0]->sty) == K::LI && av.k == K::LI) {
+					gUsesMeth = true;
+					return Em{"ys::sm::f_sum_i(" + av.c + ", " + where + ")", K::I, true};
+				}
+			}
 			if (av.k == K::RG && !rangeKnown(c->args[i])) unsup("range of unknown element type passed to " + n + "()", c->line, c->col);
 			if (c->args[i]->sty && c->args[i]->sty->k == TK::Bytes && !(n == "list" || n == "sorted" || n == "sum" || n == "bytes" || n == "repr" || n == "string")) unsup("bytes passed to " + n + "()", c->line, c->col);
 			if (av.k == K::VC) { // LT3: only the folds whose result kind follows from the element kind

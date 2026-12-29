@@ -207,6 +207,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		}
 		dropUnusedMethods(program);
 		collectClasses(program);
+		sinkInits(program); // (after collectClasses: the kind of a list of objects needs the class names)
 		computeBoxed(program);
 		computeTO(program);
 		computeConstTags(program);

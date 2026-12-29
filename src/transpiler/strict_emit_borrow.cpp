@@ -51,7 +51,7 @@ bool Emitter::objParamBorrowed(const FuncStmt *f, const FnInfo &fi, size_t i) {
 	return true;
 }
 
-// speed/objects 2b: `for const s in xs` over a list of objects binds s to the slot of the list (`const op<T> &`, no count change per element) when nothing the body runs can
+// speed/objects 2b: `for const s in xs` (or `for s in xs` when the body never rebinds s) over a list of objects binds s to the slot of the list (`const op<T> &`, no count change per element) when nothing the body runs can
 // replace, add or remove a slot of a list that holds such objects. Everything the body stores (statements, in-place methods, the calls' write sets) is looked at by the
 // type of the element: one that mentions the element handle type anywhere refuses. A program with native tasks refuses (another task runs at each loop turn).
 // the classes whose instances another task can reach: the types of the globals (and the modules' globals), what their fields hold, their descendants; a Mutex / Channel / Atomic
@@ -81,7 +81,7 @@ const std::set<std::string> &Emitter::taskShared() {
 
 bool Emitter::loopElemStable(ForEachStmt *f, Expr *col) {
 	if (getenv("YS_NO_BORROW") || f->varStys.empty() || !f->varStys[0] || f->loopVars.size() != 1 || f->collections.size() != 1) return false;
-	if (f->isConst.empty() || !f->isConst[0] || handleRebound(f->body, f->loopVars[0])) return false;
+	if (handleRebound(f->body, f->loopVars[0])) return false; // (a loop variable that is not const is a copy of the handle too: as long as the body never rebinds it, the slot does)
 	if (gSpawnTicks) { // another task runs at each loop turn: the list must be one only this task can reach
 		if (col->type == ExprType::VAR) { if (!localArg(col, K::LO)) return false; }
 		else if (col->type == ExprType::GET) {

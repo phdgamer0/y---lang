@@ -2651,6 +2651,32 @@ template <class V> inline V dget_ch(const Dict<std::string, V> &d, char c, const
 template <class V> inline void dput_ch(Dict<std::string, V> &d, char c, V v) {
 	d.slot_hashed(sh_hash(&c, 1), [c](const std::string &k) { return k.size() == 1 && k[0] == c; }, [c] { return std::string(1, c); }) = std::move(v);
 }
+// A local `dict[str, V]` of scalars that the function touches only by `d[s[i]] = v` and `d.get(s[i], dflt)` (Emitter::chDictLocals): nothing can see the insertion order, the count or
+// the keys, so a table of bytes does. Up to 8 keys sit in two small arrays (one scan, no allocation); the ninth moves them into a 256-slot table.
+template <class V> struct ChDict {
+	struct Big { V val[256]; bool has[256]; };
+	unsigned n = 0;
+	char k[8];
+	V v[8];
+	std::unique_ptr<Big> big;
+	V get(char c, const V &dflt) const {
+		if (big) return big->has[(unsigned char)c] ? big->val[(unsigned char)c] : dflt;
+		for (unsigned j = 0; j < n; j++) if (k[j] == c) return v[j];
+		return dflt;
+	}
+	void put(char c, V x) {
+		if (big) { big->has[(unsigned char)c] = true; big->val[(unsigned char)c] = std::move(x); return; }
+		for (unsigned j = 0; j < n; j++) if (k[j] == c) { v[j] = std::move(x); return; }
+		if (n < 8) { k[n] = c; v[n] = std::move(x); n++; return; }
+		big.reset(new Big());
+		for (unsigned j = 0; j < 8; j++) { big->has[(unsigned char)k[j]] = true; big->val[(unsigned char)k[j]] = std::move(v[j]); }
+		big->has[(unsigned char)c] = true;
+		big->val[(unsigned char)c] = std::move(x);
+	}
+};
+template <class V> inline V dget_ch(const ChDict<V> &d, char c, const V &dflt) { return d.get(c, dflt); }
+template <class V> inline void dput_ch(ChDict<V> &d, char c, V v) { d.put(c, std::move(v)); }
+template <class V> inline V dget(const ChDict<V> &d, const std::string &k, const V &dflt) { return d.get(k[0], dflt); } // (the key is always one character)
 template <class K, class V> inline V dget(const Dict<K, V> &d, const K &k, const V &dflt) { auto it = d.find(k); return it == d.end() ? dflt : it->second; }
 template <class K, class V> inline std::vector<std::pair<K, V>> dsnap(const Dict<K, V> &d) { return std::vector<std::pair<K, V>>(d.begin(), d.end()); } // a loop runs over a snapshot (probed)
 template <class K, class V> inline std::vector<std::pair<K, char>> dsnap_k(const Dict<K, V> &d) { std::vector<std::pair<K, char>> r; r.reserve(d.size()); for (auto &kv : d) r.emplace_back(kv.first, 0); return r; } // a reference loop over objects: keys only, so a replaced object is freed at once

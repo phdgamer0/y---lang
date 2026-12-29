@@ -1,0 +1,24 @@
+warning[W0040 loop-variable-reassigned]: the loop variable 't' is overwritten
+  --> loop_var_slot.Y:51:13
+   |
+51 |             t = Item("r", 9)
+   |             ^
+   = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @t in ...` to change the elements, or use another name
+
+warning: loop_var_slot.Y (1 warning)
+6
+2
+9
+true
+abc
+10
+6
+abca!b!c!
+abza!b!c!
+abza!b!c!
+arbrzra!rb!rc!ra
+abza!b!c!
+azb!3
+a!b!c!
+Program finished successfully in X seconds with code 0
+rc=0

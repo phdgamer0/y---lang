@@ -1122,6 +1122,13 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 					out += I + "    ys::dput_ch(" + base.c + ", " + key + ", std::move(" + val + "));\n" + I + "}\n";
 					return;
 				}
+				if (chDictVar(ix->base)) { // a ys::ChDict whose key is `s[i]` in another shape (a character of a list element, of a call): still one character (chDictLocals)
+					std::string ks = tmp();
+					out += I + "{\n" + I + "    std::string " + ks + " = " + conv(idx, kk, ksk, ix->line, ix->col, kt) + ";\n";
+					out += I + "    " + cppT(vt) + " " + val + " = " + convE(a->value, vk, vsk, vt) + ";\n";
+					out += I + "    ys::dput_ch(" + base.c + ", " + ks + "[0], std::move(" + val + "));\n" + I + "}\n";
+					return;
+				}
 				out += I + "{\n" + I + "    " + cppKey(kt) + " " + key + " = " + conv(idx, kk, ksk, ix->line, ix->col, kt) + ";\n";
 				if (dictCell(vt)) {
 					if (a->op == TokenType::ASSIGN && cellShape(a->value, false)) { // generics v5.1: `d[k] = first(xs)`: the dict holds the very list

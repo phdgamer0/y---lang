@@ -1,0 +1,115 @@
+#mode=strict
+~ a local dict[str, scalar] that only `d[s[i]] = v` and `d.get(s[i], dflt)` touch is a table of bytes in native code; every other use keeps the real dict
+
+define function count_letters(const s: str) -> int: {
+   let seen: dict[str, int] = {}
+   for const i in 0..length(s) do: { seen[s[i]] = seen.get(s[i], 0) + 1 }
+   let best := 0
+   for const i in 0..length(s) do: { best = max(best, seen.get(s[i], 0)) }
+   return best
+}
+
+~ more than eight different keys: the small arrays turn into the 256-slot table
+define function many_keys(const s: str) -> int: {
+   let n: dict[str, int] = {}
+   for const i in 0..length(s) do: { n[s[i]] = n.get(s[i], 0) + i }
+   let total := 0
+   for const i in 0..length(s) do: { total += n.get(s[i], -1) * (i + 1) }
+   return total
+}
+
+define function floats(const s: str) -> float: {
+   let w: dict[str, float] = {}
+   for const i in 0..length(s) do: { w[s[i]] = w.get(s[i], 0.5) * 1.5 }
+   return w.get(s[0], 0.0) + w.get(s[-1], 0.0) + w.get("zz"[0], -1.0)
+}
+
+define function flags(const s: str) -> int: {
+   let f: dict[str, bool] = {}
+   for const i in 0..length(s) do: { f[s[i]] = not f.get(s[i], false) }
+   let odd := 0
+   for const i in 0..length(s) do: { if f.get(s[i], false): { odd += 1 } }
+   return odd
+}
+
+~ not a table: the loop shows the insertion order
+define function order(const s: str) -> str: {
+   let d: dict[str, int] = {}
+   for const i in 0..length(s) do: { d[s[i]] = d.get(s[i], 0) + 1 }
+   let out := ""
+   for const k, v in d do: { out += f"{k}{v}" }
+   return out
+}
+
+define function size_of(const s: str) -> int: {
+   let d: dict[str, int] = {}
+   for const i in 0..length(s) do: { d[s[i]] = i }
+   return length(d)
+}
+
+define function takes(const d: dict[str, int]) -> int: { return length(d) }
+define function passes(const s: str) -> int: {
+   let d: dict[str, int] = {}
+   for const i in 0..length(s) do: { d[s[i]] = i }
+   return takes(d)
+}
+
+~ a literal key, a compound assignment, a missing key read: the real dict
+define function other_keys(const s: str) -> int: {
+   let d: dict[str, int] = {}
+   d["a"] = 1
+   for const i in 0..length(s) do: { d[s[i]] = d.get(s[i], 0) + 1 }
+   d[s[0]] += 10
+   return d["a"] + d.get(s[0], 0)
+}
+
+define function twice(const s: str) -> int: {
+   if length(s) > 1: {
+      let d: dict[str, int] = {}
+      d[s[1]] = 2
+      return d.get(s[1], 0)
+   } else: {
+      let d: dict[str, int] = {}
+      d[s[0]] = 1
+      return d.get(s[0], 0)
+   }
+}
+
+define function missing(const s: str, const at: int) -> int: {
+   let d: dict[str, int] = {}
+   d[s[0]] = 7
+   d[s[at]] = 8
+   return d.get(s[0], 0)
+}
+
+~ the key is a character of a list element, of a call or of a dict value: not one plain read of a string variable, still one character
+define function of_words(const ws: list[str]) -> float: {
+   let d: dict[str, float] = {}
+   for const w in ws do: {
+      for const j in 0..length(w) do: { d[w[j]] = d.get(w[j], 0.5) * 2.0 }
+   }
+   return d.get(ws[0][0], -1.0) + d.get(ws[length(ws) - 1][-1], -2.0)
+}
+define function tag(const i: int) -> str: { return "n" + string(i) }
+define function of_calls(const m: dict[str, str]) -> int: {
+   let d: dict[str, int] = {}
+   for const i in 0..4 do: { d[tag(i)[1]] = i * 10 }
+   d[m["k"][1]] = d.get(m["k"][1], 3) + 1
+   return d.get(tag(3)[-1], -1) + d.get(m["k"][-1], 0)
+}
+
+define function main() -> None: {
+   println(count_letters("mississippi"))
+   println(many_keys("the quick brown fox jumps over the lazy dog"))
+   println(floats("abcab"))
+   println(flags("abracadabra"))
+   println(order("mississippi"))
+   println(size_of("mississippi"))
+   println(passes("hello world"))
+   println(other_keys("xyzxy"))
+   println(twice("pq"))
+   println(twice("p"))
+   println(missing("abc", 2))
+   try: { println(missing("abc", 5)) } catch IndexError as e do: { println(f"IndexError: {e.message}") }
+   println(of_words(["abca", "zzb"]), of_calls({"k": "xy"}))
+}
