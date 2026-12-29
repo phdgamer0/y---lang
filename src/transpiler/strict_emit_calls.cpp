@@ -2569,7 +2569,6 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 				std::string r = tmp(), tk = tmp(), td = tmp();
 				if (kk == K::S && cppT(kt) == "std::string" && vt->k != TK::Class && isOneStrAt(k.c)) // sp10: `d.get(s[i], dflt)`: the key is one byte, looked up without making a string
 					return Em{"\001 auto &&" + r + " = " + recv.c + "; char " + tk + " = ys::str_ch(" + k.c.substr(sizeof "ys::str_at1(" - 1) + "; " + cppT(vt) + " " + td + " = " + conv(dv, vk, sk, m->line, m->col, vt) + "; ys::dget_ch(" + r + ", " + tk + ", " + td + "); })", vk, false, vt};
-				if (chDictVar(m->object)) unsup("a one-byte key dict used in another way than the analysis allowed", m->line, m->col);
 				return Em{"\001 auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; " + cppT(vt) + " " + td + " = " + conv(dv, vk, sk, m->line, m->col, vt) + "; ys::dget(" + r + ", " + tk + ", " + td + "); })", vk, false, vt};
 			}
 			if (kindOf(m->sty) == K::O && vt->k == TK::Class) { std::string r = tmp(), tk = tmp(); return Em{"\001 auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; ys::dget(" + r + ", " + tk + ", " + cppT(vt) + "()); })", K::O, false, m->sty}; } // a missing key: the null handle

@@ -2676,6 +2676,7 @@ template <class V> struct ChDict {
 };
 template <class V> inline V dget_ch(const ChDict<V> &d, char c, const V &dflt) { return d.get(c, dflt); }
 template <class V> inline void dput_ch(ChDict<V> &d, char c, V v) { d.put(c, std::move(v)); }
+template <class V> inline V dget(const ChDict<V> &d, const std::string &k, const V &dflt) { return d.get(k[0], dflt); } // (the key is always one character)
 template <class K, class V> inline V dget(const Dict<K, V> &d, const K &k, const V &dflt) { auto it = d.find(k); return it == d.end() ? dflt : it->second; }
 template <class K, class V> inline std::vector<std::pair<K, V>> dsnap(const Dict<K, V> &d) { return std::vector<std::pair<K, V>>(d.begin(), d.end()); } // a loop runs over a snapshot (probed)
 template <class K, class V> inline std::vector<std::pair<K, char>> dsnap_k(const Dict<K, V> &d) { std::vector<std::pair<K, char>> r; r.reserve(d.size()); for (auto &kv : d) r.emplace_back(kv.first, 0); return r; } // a reference loop over objects: keys only, so a replaced object is freed at once

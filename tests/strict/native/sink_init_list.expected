@@ -19,5 +19,9 @@ p+q
 1
 1
 22
+[[9, 5]]
+70
+ConstError [[1], [2]]
+ConstError 1
 Program finished successfully in X seconds with code 0
 rc=0

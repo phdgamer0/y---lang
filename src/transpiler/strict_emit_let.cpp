@@ -1828,6 +1828,8 @@ std::string Emitter::truthy(const Em &v) {
 
 // `let x := y` of a list, then an `if` that gives x a new list on some path before anything reads x (`let partners := live  if probe >= 0: { partners = buckets[k] }`):
 // the VM shares the list, native copies it, and the copy is wasted on the paths that assign. The let loses its value; every other path of the `if` starts with `x = y`.
+// The elements of a list of lists, objects or strings carry a const mark when y is const, and the rewrite would hide the `let` that sets it: then x may only be read
+// (onlyReadList); a list of numbers has no such mark.
 // Proved: y is a const name declared once (it cannot change between the let and the `if`), x is declared once, the conditions of the `if` mention neither and run no call
 // (nothing can change y or look at x before the fill), a branch counts as assigning only when assignFlow says every path through it assigns x before mentioning it.
 // The rewrite is done on the tree before the analyses, which then see an ordinary valueless let and ordinary assignments.
@@ -1861,6 +1863,27 @@ void Emitter::sinkInits(const std::vector<Stmt *> &program) {
 			});
 			return ok;
 		};
+		// every mention of the list x is `x = ...`, `length(x)` or `for const r in x` with a body that writes nothing through r
+		auto onlyReadList = [&](const std::string &x) {
+			std::set<const Expr *> good;
+			auto isX = [&](Expr *e) { return e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == x; };
+			bool known = true;
+			visitStmts(f->body, [&](Stmt *st) {
+				if (st->type == StmtType::ASSIGN) { auto *a = static_cast<AssignStmt *>(st); if (a->op == TokenType::ASSIGN && isX(a->target)) good.insert(a->target); }
+				if (st->type == StmtType::FOR_EACH) {
+					auto *fe = static_cast<ForEachStmt *>(st);
+					if (fe->collections.size() == 1 && isX(fe->collections[0]) && fe->loopVars.size() == 1 && fe->isConst.size() == 1 && fe->isConst[0] && !(fe->isRef.size() == 1 && fe->isRef[0]) && loopReads(fe)) good.insert(fe->collections[0]);
+				}
+			}, [&](Expr *e) {
+				if (e->type == ExprType::LAMBDA) known = false;
+				if (e->type != ExprType::CALL) return;
+				auto *c = static_cast<CallExpr *>(e);
+				if (!c->callee && c->res && c->res->kind == Resolved::Builtin && c->name == "length" && c->args.size() == 1 && isX(c->args[0])) good.insert(c->args[0]);
+			});
+			visitStmts(f->body, [](Stmt *) {}, [&](Expr *e) { if (isX(e) && !good.count(e)) known = false; });
+			return known;
+		};
+		auto numbers = [](TypeP t) { return t && t->k == TK::List && t->args.size() == 1 && t->args[0] && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Float || t->args[0]->k == TK::Bool); };
 		std::function<void(std::vector<Stmt *> &)> block = [&](std::vector<Stmt *> &b) {
 			for (size_t i = 0; i < b.size(); i++) {
 				Stmt *s = b[i];
@@ -1877,6 +1900,7 @@ void Emitter::sinkInits(const std::vector<Stmt *> &program) {
 					}
 					if (ok) ok = noCall(c->condition) && !mentionsExpr(c->condition, l->name) && !mentionsExpr(c->condition, y);
 					for (auto &el : c->elifs) if (ok) ok = noCall(el.first) && !mentionsExpr(el.first, l->name) && !mentionsExpr(el.first, y);
+					if (ok) ok = numbers(l->sty) || onlyReadList(l->name);
 					std::vector<std::vector<Stmt *> *> branches{&c->body};
 					for (auto &el : c->elifs) branches.push_back(&el.second);
 					branches.push_back(&c->elseBody); // (empty: no else, the fill makes one)

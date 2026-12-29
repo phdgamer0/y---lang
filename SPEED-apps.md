@@ -41,3 +41,9 @@ Instruction ratios native / hand, `scripts/app_bench.py --runs 2` (base b7a89d1d
 - tarn: `ys::Cp<variant>` list elements.
 - logmill, ledger: flat profiles (malloc, bigint through the VM bridge, regex, strings).
 - glimmer: Vec allocation and refcounts. chess: `attacked` copies with IT adds. sudoku: Frame, checked `ys::at`.
+
+## After the review
+
+* The table of bytes takes a key of any shape that is one character (`d[w[j]]` with `w` a list element, a call's result, a dict's value): the first version refused such programs natively.
+* The delayed copy (`let x := y`, then an `if`) is only made for a list of numbers, or when x is only assigned, measured and looped over with `for const`: for a const list of lists or objects
+  the rewrite hid the `let` that marks the elements const, and a write through the result reached the caller's list (the VM raises ConstError).

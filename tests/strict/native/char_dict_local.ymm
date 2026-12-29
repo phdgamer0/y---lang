@@ -82,6 +82,22 @@ define function missing(const s: str, const at: int) -> int: {
    return d.get(s[0], 0)
 }
 
+~ the key is a character of a list element, of a call or of a dict value: not one plain read of a string variable, still one character
+define function of_words(const ws: list[str]) -> float: {
+   let d: dict[str, float] = {}
+   for const w in ws do: {
+      for const j in 0..length(w) do: { d[w[j]] = d.get(w[j], 0.5) * 2.0 }
+   }
+   return d.get(ws[0][0], -1.0) + d.get(ws[length(ws) - 1][-1], -2.0)
+}
+define function tag(const i: int) -> str: { return "n" + string(i) }
+define function of_calls(const m: dict[str, str]) -> int: {
+   let d: dict[str, int] = {}
+   for const i in 0..4 do: { d[tag(i)[1]] = i * 10 }
+   d[m["k"][1]] = d.get(m["k"][1], 3) + 1
+   return d.get(tag(3)[-1], -1) + d.get(m["k"][-1], 0)
+}
+
 define function main() -> None: {
    println(count_letters("mississippi"))
    println(many_keys("the quick brown fox jumps over the lazy dog"))
@@ -95,4 +111,5 @@ define function main() -> None: {
    println(twice("p"))
    println(missing("abc", 2))
    try: { println(missing("abc", 5)) } catch IndexError as e do: { println(f"IndexError: {e.message}") }
+   println(of_words(["abca", "zzb"]), of_calls({"k": "xy"}))
 }

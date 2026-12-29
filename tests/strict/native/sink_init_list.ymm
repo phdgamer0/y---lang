@@ -75,6 +75,18 @@ define function in_loop(const src: list[int]) -> int: {
    return out
 }
 
+~ the elements of a const list stay const in the result: no rewrite (it would lose the mark and a write would reach the caller's list)
+define function keeps_mark(const src: list[list[int]], const flag: bool) -> list[list[int]]: {
+   let part := src
+   if flag: { part = [[9]] }
+   return part
+}
+define function keeps_mark_obj(const src: list[Row], const flag: bool) -> list[Row]: {
+   let part := src
+   if flag: { part = [Row(9)] }
+   return part
+}
+
 define function main() -> None: {
    let xs: list[int] = [5, 6, 7]
    println(pick(xs, 0))
@@ -97,4 +109,11 @@ define function main() -> None: {
    println(early(xs, 5))
    println(early(xs, 5))
    println(in_loop(xs))
+   let m: list[list[int]] = [[1], [2]]
+   for const flag in [true, false] do: {
+      let a := keeps_mark(m, flag)
+      let b := keeps_mark_obj(rs, flag)
+      try: { a[0].append(5) println(a) } catch ConstError as _e do: { println("ConstError", m) }
+      try: { b[0].id = 70 println(b[0].id) } catch ConstError as _e do: { println("ConstError", rs[0].id) }
+   }
 }
