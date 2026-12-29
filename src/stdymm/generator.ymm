@@ -1,7 +1,45 @@
 #mode=strict
+import Math
 ~ Random.Generator(seed): a random number generator with its own state, apart from the global Random.Seed. xoshiro128** on four
 ~ 32-bit words (every step stays inside int, so there is no overflow), seeded from `seed` by a mixer. The same seed gives the same
 ~ sequence on every platform and in the VM and the native backend. Not for cryptography.
+~ The distributions use only + - * / and Math.Sqrt (all correctly rounded by IEEE 754) and the exp / ln below, written with those operations: a libm
+~ log, exp or cos may differ in the last bit between platforms, which would change the numbers drawn from one seed.
+~ ln x for x > 0: x = m * 2**e with m near 1, ln m = 2 atanh((m - 1) / (m + 1)) (a series), plus e ln 2
+define function _ymm_ln(const x: float) -> float: {
+   let m: float = x
+   let e: int = 0
+   while m >= 1.4142135623730951 do: {
+      m = m / 2.0
+      e += 1
+   }
+   while m < 0.7071067811865476 do: {
+      m = m * 2.0
+      e -= 1
+   }
+   let z: float = (m - 1.0) / (m + 1.0)
+   let z2: float = z * z
+   let term: float = z
+   let sum: float = 0.0
+   for const i in 0..14 do: {
+      sum += term / float(2 * i + 1)
+      term *= z2
+   }
+   return 2.0 * sum + float(e) * 0.6931471805599453
+}
+~ e**x for -700 < x <= 0: x = k ln 2 + r with |r| <= ln 2 / 2, the series of e**r, scaled by 2**k
+define function _ymm_exp_neg(const x: float) -> float: {
+   let k: int = Math.Floor(x / 0.6931471805599453 + 0.5)
+   let r: float = x - float(k) * 0.6931471805599453
+   let term: float = 1.0
+   let sum: float = 1.0
+   for const i in 1..20 do: {
+      term = term * r / float(i)
+      sum += term
+   }
+   for const _i in 0..(-k) do: { sum = sum * 0.5 }
+   return sum
+}
 define class Generator: {
    #public:
       define function __construct__(const seed: int = 0) -> object: {
@@ -10,6 +48,8 @@ define class Generator: {
          let self.s1: int = 0
          let self.s2: int = 0
          let self.s3: int = 0
+         let self.spare: float = 0.0
+         let self.has_spare: bool = false
          self.reseed(seed)
       }
       ~ a 32-bit mixer (Thomas Mueller's hash: every product stays below 2**63)
@@ -21,6 +61,7 @@ define class Generator: {
       }
       define function reseed(const seed: int) -> None: {
          self.seed_value = seed
+         self.has_spare = false
          let lo: int = seed % 4294967296
          let hi: int = (seed // 4294967296) % 4294967296
          self.s0 = self.mix(lo + 1640531527)
@@ -85,6 +126,91 @@ define class Generator: {
          }
          return r
       }
+      ~ a normal (Gaussian) number with the given mean and standard deviation (Marsaglia's polar method; every second call uses the spare of the first)
+      define function normal(const mean: float = 0.0, const sd: float = 1.0) -> float: {
+         if not (sd >= 0.0): { throw ValueError("Generator.normal: sd must be 0 or more") }
+         if self.has_spare: {
+            self.has_spare = false
+            return mean + sd * self.spare
+         }
+         let u: float = 0.0
+         let v: float = 0.0
+         let q: float = 0.0
+         while q >= 1.0 or q === 0.0 do: {
+            u = 2.0 * self.next_float() - 1.0
+            v = 2.0 * self.next_float() - 1.0
+            q = u * u + v * v
+         }
+         let f: float = Math.Sqrt(-2.0 * _ymm_ln(q) / q)
+         self.spare = v * f
+         self.has_spare = true
+         return mean + sd * u * f
+      }
+      ~ an exponential number with the given rate (mean 1 / rate)
+      define function exponential(const rate: float = 1.0) -> float: {
+         if not (rate > 0.0): { throw ValueError("Generator.exponential: rate must be above 0") }
+         return -_ymm_ln(1.0 - self.next_float()) / rate
+      }
+      ~ true with probability p (0 .. 1)
+      define function bernoulli(const p: float) -> bool: {
+         if not (p >= 0.0 and p <= 1.0): { throw ValueError("Generator.bernoulli: p must be from 0 to 1") }
+         return self.next_float() < p
+      }
+      ~ a Poisson number with mean lam (0 .. 10 million): Knuth's product method on parts of at most 20, added up (so the work grows with lam)
+      define function poisson(const lam: float) -> int: {
+         if not (lam >= 0.0 and lam <= 10000000.0): { throw ValueError("Generator.poisson: lam must be from 0 to 10 million") }
+         let total: int = 0
+         let left: float = lam
+         while left > 0.0 do: {
+            let part: float = left
+            if part > 20.0: { part = 20.0 }
+            left -= part
+            let limit: float = _ymm_exp_neg(-part)
+            let k: int = 0
+            let prod: float = self.next_float()
+            while prod > limit do: {
+               k += 1
+               prod *= self.next_float()
+            }
+            total += k
+         }
+         return total
+      }
+      ~ the index of a weighted choice: i has the chance weights[i] / sum. ValueError for an empty list, a negative or NaN weight, or a sum of 0
+      define function weighted_index(const weights: list[float]) -> int: {
+         let total: float = 0.0
+         for const w in weights do: {
+            if not (w >= 0.0): { throw ValueError("Generator.weighted_index: a weight is negative or not a number") }
+            total += w
+         }
+         if not (total > 0.0): { throw ValueError("Generator.weighted_index: the weights must have a sum above 0") }
+         let pick: float = self.next_float() * total
+         let acc: float = 0.0
+         let last: int = 0
+         for const i, w in enumerate(weights) do: {
+            if w > 0.0: {
+               acc += w
+               last = i
+               if pick < acc: { return i }
+            }
+         }
+         return last
+      }
+      ~ k different numbers from 0 .. n - 1 in random order (Floyd's algorithm: k draws, no list of n); ValueError when k is below 0 or above n
+      define function sample_indices(const n: int, const k: int) -> list[int]: {
+         if k < 0 or k > n: { throw ValueError("Generator.sample_indices: k must be from 0 to " + string(n)) }
+         let seen: set[int] = set()
+         let picked: list[int] = []
+         for let j = n - k if j < n then j++ do: {
+            let t: int = self.below(j + 1)
+            if t is in seen: { t = j }
+            seen.add(t)
+            picked.append(t)
+         }
+         let out: list[int] = []
+         for const i in self.permutation(k) do: { out.append(picked[i]) }
+         return out
+      }
       ~ a copy of the state: the copy and the original produce the same numbers from here on
       define function copy() -> Generator: {
          let g := Generator(0)
@@ -93,9 +219,33 @@ define class Generator: {
          g.s1 = self.s1
          g.s2 = self.s2
          g.s3 = self.s3
+         g.spare = self.spare
+         g.has_spare = self.has_spare
          return g
       }
       define function __to_string__() -> str: { return "Generator(seed=" + string(self.seed_value) + ")" }
    #protected:
    #private:
+}
+
+~ Generic methods of a class do not compile natively when the class comes from a module, so these take the generator as the first argument.
+~ shuffle(g, @xs): the elements of xs in a random order, in place (Fisher-Yates, the same swaps as g.permutation(length(xs)))
+define function shuffle[T](g: Generator, @xs: list[T]) -> None: {
+   for let i = length(xs) - 1 if i > 0 then i-- do: {
+      let const j: int = g.below(i + 1)
+      let t: T = xs[i]
+      xs[i] = xs[j]
+      xs[j] = t
+   }
+}
+~ one element of xs (IndexError-free: ValueError for an empty list)
+define function choice[T](g: Generator, const xs: list[T]) -> T: {
+   if length(xs) === 0: { throw ValueError("choice: the list is empty") }
+   return xs[g.below(length(xs))]
+}
+~ k different elements of xs in random order (xs is not changed); ValueError when k is below 0 or above length(xs)
+define function sample[T](g: Generator, const xs: list[T], const k: int) -> list[T]: {
+   let out: list[T] = []
+   for const i in g.sample_indices(length(xs), k) do: { out.append(xs[i]) }
+   return out
 }

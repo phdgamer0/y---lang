@@ -117,7 +117,22 @@ Tests: `tests/strict/native/stdlib_zone` (a fixture embedded as hex, damaged var
 
 `Random.Generator(seed = 0)`: its own state, apart from the global `Random.Seed`. xoshiro128** on four 32-bit words kept inside `int` (no overflow), seeded from the 64-bit seed by a mixer, so the sequence is the same on every platform, on the VM and natively.
 `next_u32()`, `next_float()` (53 bits, `[0, 1)`), `below(n)` (`0 .. n-1`, no modulo bias, `n` up to 2**53, `ValueError` otherwise), `randint(lo, hi)` (both included), `uniform(lo, hi)`, `permutation(n)` (a random order of `0 .. n-1`), `reseed(seed)`, `copy()` (the same numbers from here on), `seed_value`.
-There is no `choice` / `shuffle`: a generic method does not compile natively. Use `xs[g.below(length(xs))]` and `[xs[i] for i in g.permutation(length(xs))]`. Not for cryptography.
+More laws and helpers (all in y--, VM and native alike):
+
+| | |
+|---|---|
+| `normal(mean = 0.0, sd = 1.0)` | Marsaglia's polar method; every second call returns the spare of the first (`reseed` drops it, `copy()` keeps it). `sd < 0` is `ValueError` |
+| `exponential(rate = 1.0)` | mean `1 / rate`; `rate <= 0` is `ValueError` |
+| `bernoulli(p)` | `true` with probability `p` in `0 .. 1` |
+| `poisson(lam)` | `0 <= lam <= 10 million`; Knuth's product method on parts of at most 20 that are added, so the work grows with `lam` |
+| `weighted_index(weights: list[float])` | index `i` with chance `weights[i] / sum`; `ValueError` for no weights, a negative or NaN weight, a zero sum |
+| `sample_indices(n, k)` | `k` different numbers of `0 .. n-1`, random order (Floyd: `k` draws, no list of `n`) |
+| `Random.shuffle(g, @xs)`, `Random.choice(g, xs)`, `Random.sample(g, xs, k)` | generic functions with the generator as first argument (`import shuffle, choice, sample from Random`; a generic *method* of a module class does not compile natively). `shuffle` is in place with the swaps of `permutation(length(xs))`; `sample` leaves `xs` alone |
+| float range | `uniform(lo, hi)` (already there) |
+
+Same numbers everywhere: the laws use only `+ - * /` and `Math.Sqrt` (correctly rounded by IEEE 754) and an `ln` / `exp` written with those operations (a series after range reduction; relative error about 1e-16 against `math.log`), never libm `log`, `exp` or `cos`, whose last bit can differ between platforms.
+Test: `tests/strict/native/stdlib_generator_dist` (fixed numbers; the first normals equal an independent python implementation of the same algorithm digit for digit; means, variances and probabilities within 5 sigma of the exact values). During development 100,000 draws per law were checked with a KS test (normal, exponential) and chi-square (Poisson 0.5 .. 300), and shuffle / sample were uniform.
+Not for cryptography.
 
 ## Process handles
 
@@ -148,7 +163,7 @@ The native emitter has name-based sharing rules (`docs/native-gap.md`) that fire
 * `DefaultDict[K, list[V]]`: `list method pop on a list of lists or strings` (its `remove`).
 * `OrderedMap[K, V]` with `V` a list or str where the program keeps the result of `m[k]` / `get`: the same sharing message; `OrderedMap` with int/float values is native.
 * The tuple results (`items`, `range`, `pop_first`) with a list `V`: "method result type list[tuple[...]]".
-* A generic method of the class (`choice[T]`, `shuffle[T]`) is "method result type T": left out of `Generator`.
+* A generic method of the class (`choice[T]`, `shuffle[T]`) does not compile natively once the class is imported from a module ("parameter type list[T]"): they are the functions `Random.choice/shuffle/sample(g, ...)`.
 * `__destruct__` inside an imported module is refused: `Process.Child` has `close()` and no destructor.
 
 The tests: `tests/strict/native/collections2_*.ymm`, `stdlib_generator`, `stdlib_datetime`, `stdlib_process_child`, `stdlib_process_close`, `stdlib_datetime_offset`, `filestream_buffered` (VM = native); `tests/strict/ok_collections2_vm.ymm` (VM only).
