@@ -77,15 +77,34 @@ define function main() -> None: {
    Os.SetEnv("TZDIR", dir)
    println(try_zone("Nowhere/Zone"))
 
-   ~ zones of the machine, on settled dates (python zoneinfo gave the numbers)
+   ~ zones of the machine, on settled dates (python zoneinfo gave the numbers); Windows and small containers have no zone files
    Os.SetEnv("TZDIR", "")
-   for const spec in ["Europe/Istanbul 2010-07-01T12:00:00", "America/New_York 2021-03-14T01:59:59", "America/New_York 2021-03-14T03:00:00", "America/New_York 2021-11-07T01:30:00", "Asia/Kolkata 2015-01-01T00:00:00", "Australia/Sydney 2015-01-01T00:00:00", "Europe/London 1970-06-01T00:00:00", "Europe/Paris 1900-01-01T00:00:00", "Asia/Kathmandu 2000-01-01T12:00:00", "Pacific/Chatham 2025-07-01T09:00:00"] do: {
-      let w: list[str] = spec.split(" ")
+   let const settled: list[list[str]] = [
+      ["Europe/Istanbul 2010-07-01T12:00:00", "Europe/Istanbul 2010-07-01T12:00:00+03:00 EEST true 2010-07-01T09:00:00 0"],
+      ["America/New_York 2021-03-14T01:59:59", "America/New_York 2021-03-14T01:59:59-05:00 EST false 2021-03-14T06:59:59 0"],
+      ["America/New_York 2021-03-14T03:00:00", "America/New_York 2021-03-14T03:00:00-04:00 EDT true 2021-03-14T07:00:00 0"],
+      ["America/New_York 2021-11-07T01:30:00", "America/New_York 2021-11-07T01:30:00-04:00 EDT true 2021-11-07T05:30:00 2"],
+      ["Asia/Kolkata 2015-01-01T00:00:00", "Asia/Kolkata 2015-01-01T00:00:00+05:30 IST false 2014-12-31T18:30:00 0"],
+      ["Australia/Sydney 2015-01-01T00:00:00", "Australia/Sydney 2015-01-01T00:00:00+11:00 AEDT true 2014-12-31T13:00:00 0"],
+      ["Europe/London 1970-06-01T00:00:00", "Europe/London 1970-06-01T00:00:00+01:00 BST false 1970-05-31T23:00:00 0"],
+      ["Europe/Paris 1900-01-01T00:00:00", "Europe/Paris 1900-01-01T00:00:00+00:09:21 PMT false 1899-12-31T23:50:39 0"],
+      ["Asia/Kathmandu 2000-01-01T12:00:00", "Asia/Kathmandu 2000-01-01T12:00:00+05:45 +0545 false 2000-01-01T06:15:00 0"],
+      ["Pacific/Chatham 2025-07-01T09:00:00", "Pacific/Chatham 2025-07-01T09:00:00+12:45 +1245 false 2025-06-30T20:15:00 0"]
+   ]
+   let wrong: int = 0
+   for const row in settled do: {
+      if not Os.Exists("/usr/share/zoneinfo"): { continue }
+      let w: list[str] = row[0].split(" ")
       let zz := Zone(w[0])
       let at := Time.datetime_parse_iso(w[1])
       let shown := datetime_zoned(zz, at.year, at.month, at.day, at.hour, at.minute, at.second)
-      println(w[0], shown, shown.abbreviation(), shown.is_dst(), shown.in_zone(zone_utc()), zz.kind_of(shown.wall_micros()))
+      let const got: str = f"{w[0]} {shown} {shown.abbreviation()} {shown.is_dst()} {shown.in_zone(zone_utc())} {zz.kind_of(shown.wall_micros())}"
+      if got !== row[1]: {
+         println("got", got, "expected", row[1])
+         wrong += 1
+      }
    }
+   println("settled dates, wrong:", wrong)
    println(zone_utc(), zone_utc().offset_at(1000000000000), Zone("UTC").abbreviation_at(0))
 
    ~ POSIX rules, alone and as TZ
@@ -101,6 +120,13 @@ define function main() -> None: {
    println(zone_local().name(), zone_local().offset_at(1000000000000000))
    Os.SetEnv("TZ", ":Fixture/Test")
    println(zone_local().name())
+   for const pre in ["", ":"] do: {
+      Os.SetEnv("TZ", pre + Os.Cwd() + "/" + dir + "/Fixture/Test")
+      println(zone_local().name(), zone_local().offset_at(1000000000000000))
+   }
+   Os.SetEnv("TZ", "/no/such/file")
+   try: { zone_local() } catch ValueError as e do: { println("local:", e.message) }
+   try: { zone_utc().instant_of(0, 7) } catch ValueError as e do: { println(e.message) }
    Os.SetEnv("TZ", "QRS-2")
    println(zone_local().info_at(0))
    Os.SetEnv("TZ", "")

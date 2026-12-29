@@ -7,7 +7,7 @@ define function main() -> None: {
       let d := timedelta_parse(t)
       println(t, d.total_micros(), d.to_text(), d)
    }
-   for const bad in ["", "-", "+", "h", "1", "1 s", "1s ", "1x", "1H", "1.5.5s", "1e3s", "--1s", "inf", "-inf", "1.", ".s", "9999999999h", "12345678901234567890s", "1s-1s"] do: {
+   for const bad in ["", "-", "+", "h", "1", "1 s", "1s ", "1x", "1H", "1.5.5s", "1e3s", "--1s", "inf", "-inf", "1.", ".s", "9999999999h", "12345678901234567890s", "1s-1s", "2500000000h2500000000h", "2500000000h17000000000000000us"] do: {
       try: { println(timedelta_parse(bad)) } catch ValueError as e do: { println(e.message) }
    }
    for const us in [0, 1, 999, 1000, 1001, 999999, 1000000, 1000001, 60000000, 3600000000, 3600000001, -1, -1500000, 86400000000, 262800500000, 1000000000000000, -999999999999993] do: {

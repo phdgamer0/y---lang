@@ -13,9 +13,10 @@ Generator.normal: sd must be 0 or more
 Generator.exponential: rate must be above 0
 Generator.bernoulli: p must be from 0 to 1
 Generator.poisson: lam must be from 0 to 10 million
-Generator.weighted_index: the weights must have a sum above 0
+Generator.weighted_index: the weights must have a finite sum above 0
 Generator.weighted_index: a weight is negative or not a number
-Generator.weighted_index: the weights must have a sum above 0
+Generator.weighted_index: the weights must have a finite sum above 0
+Generator.weighted_index: the weights must have a finite sum above 0
 Generator.sample_indices: k must be from 0 to 8
 Generator.sample_indices: k must be from 0 to 3
 Program finished successfully in X seconds with code 0

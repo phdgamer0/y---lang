@@ -44,6 +44,8 @@ timedelta_parse: a number was expected at position 0 of '.s'
 timedelta_parse: '9999999999h' is too large for a TimeDelta
 timedelta_parse: a number is too long at position 0 of '12345678901234567890s'
 timedelta_parse: a number was expected at position 2 of '1s-1s'
+timedelta_parse: '2500000000h2500000000h' is too large for a TimeDelta
+timedelta_parse: '2500000000h17000000000000000us' is too large for a TimeDelta
 0 0 true
 1 1us true
 999 999us true

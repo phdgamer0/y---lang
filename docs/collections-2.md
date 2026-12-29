@@ -89,11 +89,11 @@ Test: `tests/strict/native/stdlib_timedelta_text`.
 
 `Time.Zone(name)` reads the TZif file `name` (v1, v2+ with the POSIX rule at its end, so dates after the table work to any year) from `TZDIR` if set, then `/usr/share/zoneinfo`,
 `/usr/share/lib/zoneinfo`, `/usr/lib/zoneinfo`; `"UTC"` needs no file. Written in y-- (`src/stdymm/datetime.ymm`), so the VM and the native backend agree. Leap-second tables ("right/") are skipped. Each `Zone(...)` reads the file again (no cache).
-Compared with python's `zoneinfo` on ~600 zones, millions of instants from 1880 to 2100 and every transition (the script is not committed): same offset, abbreviation and daylight flag, same wall-to-instant results.
+Compared with python's `zoneinfo` on all 598 zone names of tzdata (230,711 instants from 1868 to 2100, among them both sides of every offset change since 1884, 714,779 wall clock times around the transitions; the script is not committed): same offset and abbreviation, same wall-to-instant results. The daylight flag was compared too, except for the zones with negative daylight time (Dublin, Casablanca, El Aaiun, Windhoek).
 
 | | |
 |---|---|
-| `Zone(name)`, `zone_utc()`, `zone_local()`, `zone_posix(rule)` | `zone_local()`: `TZ` (a zone name, with or without a leading `:`, or a POSIX rule; empty = UTC), else `/etc/localtime`; `ValueError` if neither works. `zone_posix("CET-1CEST,M3.5.0,M10.5.0/3")` is a zone made of a rule alone; `zone_dirs()` lists the folders searched |
+| `Zone(name)`, `zone_utc()`, `zone_local()`, `zone_posix(rule)` | `zone_local()`: `TZ` (a zone name or the full path of a zone file, with or without a leading `:`, or a POSIX rule; empty = UTC), else `/etc/localtime`; `ValueError` if neither works. `zone_posix("CET-1CEST,M3.5.0,M10.5.0/3")` is a zone made of a rule alone; `zone_dirs()` lists the folders searched |
 | `z.name()`, `z.info_at(us) -> (offset seconds, abbreviation, is_dst)`, `z.offset_at(us)`, `z.abbreviation_at(us)`, `z.is_dst_at(us)` | the instant `us` is in microseconds since the epoch; an offset is seconds east of UTC |
 | `dt.in_zone(z)` | the same instant on the clock of `z`; the value keeps `z`: `dt.zone_name()`, `dt.abbreviation()`, `dt.is_dst()`, `utc_offset()` (exact seconds) |
 | `datetime_zoned(z, year, month, day, hour = 0, minute = 0, second = 0, micro = 0, pick = 0)` | from a wall clock time to an instant, see below |
@@ -125,7 +125,7 @@ More laws and helpers (all in y--, VM and native alike):
 | `exponential(rate = 1.0)` | mean `1 / rate`; `rate <= 0` is `ValueError` |
 | `bernoulli(p)` | `true` with probability `p` in `0 .. 1` |
 | `poisson(lam)` | `0 <= lam <= 10 million`; Knuth's product method on parts of at most 20 that are added, so the work grows with `lam` |
-| `weighted_index(weights: list[float])` | index `i` with chance `weights[i] / sum`; `ValueError` for no weights, a negative or NaN weight, a zero sum |
+| `weighted_index(weights: list[float])` | index `i` with chance `weights[i] / sum`; `ValueError` for no weights, a negative or NaN weight, a sum that is zero or infinite |
 | `sample_indices(n, k)` | `k` different numbers of `0 .. n-1`, random order (Floyd: `k` draws, no list of `n`) |
 | `Random.shuffle(g, @xs)`, `Random.choice(g, xs)`, `Random.sample(g, xs, k)` | generic functions with the generator as first argument (`import shuffle, choice, sample from Random`; a generic *method* of a module class does not compile natively). `shuffle` is in place with the swaps of `permutation(length(xs))`; `sample` leaves `xs` alone |
 | float range | `uniform(lo, hi)` (already there) |

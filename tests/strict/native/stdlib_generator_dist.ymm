@@ -61,7 +61,7 @@ define function main() -> None: {
    }
    println("weights", hits[1], abs(float(hits[0]) / float(n) - 0.25) < 0.025, abs(float(ones) / float(n) - 0.25) < 0.025, [abs(float(f) / float(n) - 0.25) < 0.025 for f in firsts])
 
-   for const bad in ["normal", "exponential", "bernoulli", "poisson", "weights_empty", "weights_neg", "weights_zero", "sample", "indices"] do: {
+   for const bad in ["normal", "exponential", "bernoulli", "poisson", "weights_empty", "weights_neg", "weights_zero", "weights_inf", "sample", "indices"] do: {
       try: {
          if bad === "normal": { g.normal(0.0, -1.0) }
          elif bad === "exponential": { g.exponential(0.0) }
@@ -70,6 +70,7 @@ define function main() -> None: {
          elif bad === "weights_empty": { g.weighted_index([]) }
          elif bad === "weights_neg": { g.weighted_index([1.0, -1.0]) }
          elif bad === "weights_zero": { g.weighted_index([0.0, 0.0]) }
+         elif bad === "weights_inf": { g.weighted_index([1.0, Math.INF]) }
          elif bad === "sample": { sample(g, xs, 9) }
          else: { g.sample_indices(3, -1) }
          println(bad, "no error")

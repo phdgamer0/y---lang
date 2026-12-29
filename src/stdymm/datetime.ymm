@@ -543,6 +543,7 @@ define class Zone: {
       ~ the instant (microseconds since the epoch) of a wall clock time (microseconds, as if UTC). A time that exists once has one instant; for a skipped or
       ~ repeated time `pick` decides: EARLIER, LATER or TRANSITION (see Pick), STRICT raises ValueError.
       define function instant_of(const wall_us: int, const pick: int = 0) -> int: {
+         if pick < 0 or pick > 3: { throw ValueError("Time.Zone: pick must be one of Time.Pick (0 to 3), not " + string(pick)) }
          let ws: int = wall_us // 1000000
          let frac: int = wall_us - ws * 1000000
          let c: list[int] = self.candidates(ws)
@@ -586,23 +587,31 @@ define function zone_posix(const text: str) -> Zone: {
    z.zname = text
    return z
 }
-~ the machine's zone: TZ (a zone name, optionally after ':', or a POSIX rule; empty = UTC), else the file /etc/localtime. ValueError when neither exists.
+~ the zone of one file; it is called by the name after "zoneinfo/" in the path, else "Local"
+define function _ymm_zone_of_file(const path: str) -> Zone: {
+   let data: bytes = _ymm_read_file(path)
+   if length(data) === 0: { throw ValueError("zone_local: the file '" + path + "' cannot be read") }
+   let z := Zone("UTC")
+   z.parse(data, path)
+   let const at: int = path.find("zoneinfo/")
+   z.zname = "Local"
+   if at >= 0: { z.zname = path[at + 9:] }
+   return z
+}
+~ the machine's zone: TZ (a zone name or the full path of a zone file, optionally after ':', or a POSIX rule; empty = UTC), else the file /etc/localtime.
+~ ValueError when neither exists.
 define function zone_local() -> Zone: {
    let env: str | None = Os.Env("TZ")
    if env is str as tz: {
       let name: str = tz
       if length(name) > 0 and name[0] === ":": { name = name[1:] }
       if name === "": { return zone_utc() }
+      if name[0] === "/" or (length(name) > 2 and name[1] === ":"): { return _ymm_zone_of_file(name) }
       try: { return Zone(name) } catch ValueError as e do: {
          try: { return zone_posix(name) } catch ValueError as e2 do: { throw ValueError("zone_local: TZ='" + tz + "' is neither a zone file (" + e.message + ") nor a POSIX rule (" + e2.message + ")") }
       }
    }
-   let data: bytes = _ymm_read_file("/etc/localtime")
-   if length(data) === 0: { throw ValueError("zone_local: TZ is not set and /etc/localtime cannot be read") }
-   let z := Zone("UTC")
-   z.parse(data, "/etc/localtime")
-   z.zname = "Local"
-   return z
+   return _ymm_zone_of_file("/etc/localtime")
 }
 
 ~ v / unit as decimal text without trailing zeros (unit is 1000 or 1000000)
@@ -898,7 +907,7 @@ define function timedelta_parse(const text: str) -> TimeDelta: {
          micros += whole // 1000
          acc += (whole % 1000) * 1000000 + f9 // 1000
       } else: {
-         if whole > 9000000000000000000 // per: { throw ValueError("timedelta_parse: '" + text + "' is too large for a TimeDelta") }
+         if whole > (9000000000000000000 - micros) // per: { throw ValueError("timedelta_parse: '" + text + "' is too large for a TimeDelta") }
          micros += whole * per
          let t: int = f9 * per
          micros += t // 1000000000

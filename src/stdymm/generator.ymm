@@ -176,14 +176,14 @@ define class Generator: {
          }
          return total
       }
-      ~ the index of a weighted choice: i has the chance weights[i] / sum. ValueError for an empty list, a negative or NaN weight, or a sum of 0
+      ~ the index of a weighted choice: i has the chance weights[i] / sum. ValueError for an empty list, a negative or NaN weight, or a sum that is 0 or infinite
       define function weighted_index(const weights: list[float]) -> int: {
          let total: float = 0.0
          for const w in weights do: {
             if not (w >= 0.0): { throw ValueError("Generator.weighted_index: a weight is negative or not a number") }
             total += w
          }
-         if not (total > 0.0): { throw ValueError("Generator.weighted_index: the weights must have a sum above 0") }
+         if not (total > 0.0 and total < Math.INF): { throw ValueError("Generator.weighted_index: the weights must have a finite sum above 0") }
          let pick: float = self.next_float() * total
          let acc: float = 0.0
          let last: int = 0
