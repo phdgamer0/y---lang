@@ -34,6 +34,9 @@
 #include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#ifdef __APPLE__
+extern char **environ; // no header of macOS declares it (glibc does, a second declaration there is a warning)
+#endif
 #endif
 
 namespace fs = std::filesystem;
