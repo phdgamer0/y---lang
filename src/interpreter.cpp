@@ -204,7 +204,7 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 		if (!theirs)
 			throw ImportError(where + " has no ABI stamp: it was built against older ymm headers", 0, 0)
 				.help("rebuild it with the current headers (`yenv install " + lib + "`, or the library's own build)");
-		if (std::memcmp(theirs, &mine, sizeof(YlangAbiStamp)) != 0)
+		if (theirs->version != mine.version || std::memcmp(theirs, &mine, sizeof(YlangAbiStamp)) != 0)
 			throw ImportError(where + " was built for ABI " + std::to_string(theirs->version) + " (object sizes " + std::to_string(theirs->sizeofValue) + "/" +
 				std::to_string(theirs->sizeofClassObject) + "/" + std::to_string(theirs->sizeofInstanceObject) + "/" + std::to_string(theirs->sizeofFunctionObject) +
 				") but this ymm is ABI " + std::to_string(mine.version) + " (" + std::to_string(mine.sizeofValue) + "/" + std::to_string(mine.sizeofClassObject) + "/" +

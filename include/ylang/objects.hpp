@@ -2261,7 +2261,7 @@ struct CTLEAbort : public std::exception {};
 // the stamp every library carries (include/ylang/abi.hpp); the sizes are those of the objects a library shares with ymm
 extern "C" {
 YLANG_ABI_EXPORT inline const YlangAbiStamp ylang_abi_stamp = {YLANG_ABI_VERSION, (unsigned)sizeof(Value), (unsigned)sizeof(ClassObject),
-	(unsigned)sizeof(InstanceObject), (unsigned)sizeof(FunctionObject)};
+	(unsigned)sizeof(InstanceObject), (unsigned)sizeof(FunctionObject), (unsigned)sizeof(Interpreter)};
 }
 
 #endif // YLANG_OBJECTS_HPP

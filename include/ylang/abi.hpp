@@ -14,7 +14,7 @@
 #include "msvc_compat.hpp" // like the other public headers (the export macro below has its own _WIN32 branch)
 #endif
 
-#define YLANG_ABI_VERSION 4u // 4: HeapObject has no name field (32 bytes less per heap object, D213). 3: g_hot / g_taskCtx / the copy flags are thread_local (not MSVC), g_envShape / g_classEpoch are atomics (N2, D197). 2: the collector list and the recursion guards live in TaskCtx (taskCtx()), not in inline globals
+#define YLANG_ABI_VERSION 5u // 5: Interpreter lost the fields of the tree-walking evaluator, the stamp has its size. 4: HeapObject has no name field (32 bytes less per heap object, D213). 3: g_hot / g_taskCtx / the copy flags are thread_local (not MSVC), g_envShape / g_classEpoch are atomics (N2, D197). 2: the collector list and the recursion guards live in TaskCtx (taskCtx()), not in inline globals
 
 #if defined(_WIN32)
 #define YLANG_ABI_EXPORT __declspec(dllexport)
@@ -25,5 +25,6 @@
 struct YlangAbiStamp {
 	unsigned version;
 	unsigned sizeofValue, sizeofClassObject, sizeofInstanceObject, sizeofFunctionObject;
+	unsigned sizeofInterpreter; // since version 5: compare `version` first, an older stamp ends before it
 };
 #endif // YLANG_ABI_HPP

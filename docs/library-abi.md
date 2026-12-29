@@ -6,7 +6,7 @@ change (for example the `fieldOrder` added to `ClassObject`) crashes in ymm (`fr
 
 Every translation unit that includes `objects.hpp` (so every library) defines the exported symbol
 `ylang_abi_stamp` (`include/ylang/abi.hpp`): `YLANG_ABI_VERSION` plus `sizeof` of `Value`, `ClassObject`,
-`InstanceObject` and `FunctionObject`. `Interpreter::resolveImport` compares it with its own stamp after `dlopen` and
+`InstanceObject`, `FunctionObject` and `Interpreter` (the kit's `Caller` owns one). `Interpreter::resolveImport` compares it with its own stamp after `dlopen` and
 before `YlangLoadModule`. A library without the symbol, or with another stamp, gives an `ImportError` that names the
 library and its path and says to rebuild it.
 
@@ -14,6 +14,10 @@ library and its path and says to rebuild it.
 * Bump `YLANG_ABI_VERSION` by hand for what the sizes cannot see: a member moved or retyped without a size change, a
   virtual added or reordered, an opcode renumbered, a signature changed in a header libraries use.
 * Rebuild every library after a bump: `libtest.sh <library folder> <y---lang folder>` (y-lib-kit), or `yenv install <Name>`.
+
+## Version 5: Interpreter
+`Interpreter` lost the fields of the removed tree-walking evaluator. The kit's `Caller` frees one inside the library, so a library built before the
+change crashed at exit (`free(): invalid pointer`). The stamp now has the size of `Interpreter` too. Rebuild a library; its source does not change.
 
 ## Version 4 (D213): smaller heap objects
 `HeapObject` has no `name` field any more: every string, list, dict and object is 32 bytes smaller. Only `FunctionObject` has a name of its own.
