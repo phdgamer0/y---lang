@@ -3373,6 +3373,11 @@ void Emitter::stackListLocals(FuncStmt *f) {
 				if (fe->collections.size() == 1 && fe->collections[0]->type == ExprType::VAR && !ref) allowed.insert(fe->collections[0]);
 				break;
 			}
+			case StmtType::DELETE: { // `delete v[i]` takes the element out of the list
+				Expr *t = static_cast<DeleteStmt *>(st)->target;
+				if (t && t->type == ExprType::INDEX && static_cast<IndexExpr *>(t)->base->type == ExprType::VAR) declared[static_cast<VarExpr *>(static_cast<IndexExpr *>(t)->base)->name] += 2;
+				break;
+			}
 			case StmtType::TRY: for (auto &c : static_cast<TryStmt *>(st)->catches) if (!c.binding.empty()) declared[c.binding]++; break;
 			case StmtType::FUNC: case StmtType::CLASS: bail = true; break;
 			default: break;

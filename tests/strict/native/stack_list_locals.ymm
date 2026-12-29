@@ -38,9 +38,44 @@ define function c(k: int) -> int: {
    w[0] = 100
    return s + v[k]
 }
+~ references to elements, `delete` (the list shrinks, so it stays a list), indexes out of range
+define function inc(@x: int) -> None: { x += 1 }
+define function refs() -> None: {
+	let v := [0] * 4
+	inc(@v[2])
+	inc(@v[-1])
+	println(v[2], v[3], length(v))
+	let r: int = @v[1]
+	r += 5
+	println(v[1], r)
+}
+define function dels() -> None: {
+	let v := [7] * 4
+	v[1] = 9
+	delete v[0]
+	println(length(v), v[0])
+}
+define function swaps() -> None: {
+	let v := [0] * 5
+	for i in 0..5 do: { v[i] = i * i }
+	let t := v[0]
+	v[0] = v[4]
+	v[4] = t
+	println(v[0], v[4], v[-2])
+	let s := 0
+	for x in v do: { s += x  v[1] = 100 }
+	println(s)
+	try: { println(v[5]) } catch IndexError as e do: { println(e.message) }
+	try: { v[-6] = 1 } catch IndexError as e do: { println(e.message) }
+	v[2]++
+	println(v[2])
+}
 define function main() -> None: {
    println(a(0), a(3))
    try: { println(a(9)) } catch IndexError as e do: { println(e.message) }
    println(b())
    println(c(2))
+   refs()
+   dels()
+   swaps()
 }
