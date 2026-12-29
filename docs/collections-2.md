@@ -55,7 +55,7 @@ Proleptic Gregorian calendar, microsecond resolution (a `DateTime` has a fixed U
 | `date_from_days(n)`, `date_today()`, `datetime_at(secs, offset = 0)`, `datetime_from_micros(us, offset = 0)`, `datetime_now()`, `datetime_local_now()`, `datetime_parse(text, fmt)`, `datetime_parse_iso(text)` | constructors; `datetime_parse` is `Time.Parse` (UTC, `ValueError` on a mismatch) turned into a `DateTime`; `datetime_parse_iso` reads ISO 8601 with an offset |
 
 `format(fmt)` knows `%Y %y %m %d %e %H %I %M %S %f %p %j %a %A %b %B %z %%` (English names; anything else stays as written). `Time.Format` is not used: it formats in local time, these classes are UTC.
-Not done: named time zones (no tz database), a time-of-day class without a date, week numbers, `strptime` of names (`%b`). The module `Time` keeps its functions (`Now`, `Format`, `Parse`, ...).
+Named zones: section "Named time zones". Not done: a time-of-day class without a date, week numbers, `strptime` of names (`%b`). The module `Time` keeps its functions (`Now`, `Format`, `Parse`, ...).
 
 ### Offsets and local time (D188)
 
@@ -68,13 +68,41 @@ A `DateTime` is an instant plus a fixed offset: the fields (`year` .. `micro`) a
 | `local()` | the same instant on the machine's local clock: its UTC offset at that instant (DST included, rounded to the minute). The `TZ` variable decides (it is read at every call); POSIX rule strings such as `XYZ-3` (3 hours east) work without a database |
 | `plus(delta)`, `dt + delta` | move the instant, keep the offset |
 | `iso()` | as before for UTC (no suffix), `...+03:00` for another offset; `iso_offset()` always has it (`...Z` for UTC); `iso_local()` never |
-| `format(fmt)` | `%z` gives `+0300` |
+| `format(fmt)` | `%z` gives `+0300`, `%Z` the zone abbreviation of a zoned value (empty for a fixed offset) |
 | `datetime_parse_iso(text)` | `YYYY-MM-DDTHH:MM:SS[.f..][Z or +hh:mm or -hh:mm or +hhmm or +hh]` (a space may stand for `T`; 1 to 6 fraction digits; no suffix means UTC). Anything else is a `ValueError` |
 | `datetime_local_now()`, `datetime_at(secs, offset)` | local now; an epoch time shown with an offset |
 
 `Time.UtcOffset(timestamp) -> int` (native, `src/stdlib/time.cpp`) is the machine's offset in seconds at an epoch time. Weekday, `date()` and `%j` follow the wall clock. A date-only `Date` is unchanged.
-Not done: named zones and a tz database; seconds in an offset (the local offset is rounded to the minute).
+A `DateTime` of a named zone keeps its offset in seconds (`utc_offset()` is exact; `utc_offset_minutes()` is rounded). `local()` still rounds the machine's offset to the minute.
 The test `tests/strict/native/stdlib_datetime_offset` sets `TZ` itself with `Os.SetEnv`, so it does not depend on the machine's zone.
+
+### Named time zones
+
+`Time.Zone(name)` reads the TZif file `name` (v1, v2+ with the POSIX rule at its end, so dates after the table work to any year) from `TZDIR` if set, then `/usr/share/zoneinfo`,
+`/usr/share/lib/zoneinfo`, `/usr/lib/zoneinfo`; `"UTC"` needs no file. Written in y-- (`src/stdymm/datetime.ymm`), so the VM and the native backend agree. Leap-second tables ("right/") are skipped. Each `Zone(...)` reads the file again (no cache).
+Compared with python's `zoneinfo` on ~600 zones, millions of instants from 1880 to 2100 and every transition (the script is not committed): same offset, abbreviation and daylight flag, same wall-to-instant results.
+
+| | |
+|---|---|
+| `Zone(name)`, `zone_utc()`, `zone_local()`, `zone_posix(rule)` | `zone_local()`: `TZ` (a zone name, with or without a leading `:`, or a POSIX rule; empty = UTC), else `/etc/localtime`; `ValueError` if neither works. `zone_posix("CET-1CEST,M3.5.0,M10.5.0/3")` is a zone made of a rule alone; `zone_dirs()` lists the folders searched |
+| `z.name()`, `z.info_at(us) -> (offset seconds, abbreviation, is_dst)`, `z.offset_at(us)`, `z.abbreviation_at(us)`, `z.is_dst_at(us)` | the instant `us` is in microseconds since the epoch; an offset is seconds east of UTC |
+| `dt.in_zone(z)` | the same instant on the clock of `z`; the value keeps `z`: `dt.zone_name()`, `dt.abbreviation()`, `dt.is_dst()`, `utc_offset()` (exact seconds) |
+| `datetime_zoned(z, year, month, day, hour = 0, minute = 0, second = 0, micro = 0, pick = 0)` | from a wall clock time to an instant, see below |
+| `dt + delta`, `dt.plus(delta)` | elapsed time (as `absl::Time + Duration`): the new instant shown in the same zone, so the offset may change. A fixed-offset value keeps its offset |
+
+A wall clock time can have no instant (the clock skipped it: 02:30 on the night clocks jump from 02:00 to 03:00) or two (the clock ran it twice). `z.kind_of(wall_us)` says which (0 = once, 1 = skipped, 2 = twice);
+`z.instant_of(wall_us, pick)` and `datetime_zoned(..., pick)` choose with the Enum `Time.Pick` (pass its number; native code needs a constant default):
+
+| `pick` | time that exists twice | time that does not exist |
+|---|---|---|
+| `Pick.EARLIER` (0, default) | the first pass (summer time) | read with the offset from before the change: 02:30 becomes 03:30 (Abseil `pre`, python `fold=0`) |
+| `Pick.LATER` (1) | the second pass | read with the offset from after the change: 02:30 becomes 01:30 (`post`, `fold=1`) |
+| `Pick.TRANSITION` (2) | the instant of the change | the instant of the change (03:00) (`trans`) |
+| `Pick.STRICT` (3) | `ValueError` | `ValueError` |
+
+A name with `..`, a leading `/` or `\`, or a `:` is a `ValueError` (the file system is never asked). A name no folder has: `ValueError` that lists the folders searched (on Windows there are none unless `TZDIR` is set). A damaged file (bad magic, counts that do not fit the file, unordered transitions, a type or abbreviation out of range, an unreadable footer) is a `ValueError`; every read is bounds-checked, nothing loops on file data.
+Limits: `candidates` looks at the offsets one day either side of a wall time, so two changes within 48 hours may be mis-read; a v2 file without a footer is accepted and uses its last transition forever; `datetime_parse_iso` reads minutes only (a zone of the 19th century with seconds prints `+00:09:21`).
+Tests: `tests/strict/native/stdlib_zone` (a fixture embedded as hex, damaged variants of every byte range, real zones on settled dates), `tests/time_zone_fixture` (the zic output in `tests/modules_data/tzdata`, source `fixture.zi`).
 
 ## Random.Generator
 

@@ -1,6 +1,8 @@
 #mode=strict
 import Math
 import Time
+import Os
+import FileStream
 ~ Time.Date, Time.DateTime, Time.TimeDelta: calendar values (proleptic Gregorian calendar, UTC, microsecond resolution) built on integers,
 ~ so the VM and the native backend agree. Weekdays count from Monday = 0. Public helper functions: date_from_days, date_today, datetime_at,
 ~ datetime_now, datetime_parse (on top of Time.Parse). D188: a DateTime has a fixed UTC offset (minutes east, 0 = UTC) and can be converted to the
@@ -58,19 +60,27 @@ define function _ymm_month_name(const m: int) -> str: {
    return r
 }
 ~ "+03:00" / "-05:30"; zulu: "Z" for 0; colon = false gives "+0300"
-define function _ymm_offset_text(const minutes: int, const colon: bool, const zulu: bool) -> str: {
-   if minutes === 0 and zulu: { return "Z" }
+define function _ymm_offset_text(const minutes: int, const colon: bool, const zulu: bool) -> str: { return _ymm_offset_text_s(minutes * 60, colon, zulu) }
+~ the same for seconds: a part of a minute (old local mean times) is written as +hh:mm:ss
+define function _ymm_offset_text_s(const secs: int, const colon: bool, const zulu: bool) -> str: {
+   if secs === 0 and zulu: { return "Z" }
    let sign: str = "+"
-   let m: int = minutes
-   if minutes < 0: {
+   let m: int = secs
+   if secs < 0: {
       sign = "-"
-      m = -minutes
+      m = -secs
    }
-   if colon: { return sign + _ymm_pad_num(m // 60, 2) + ":" + _ymm_pad_num(m % 60, 2) }
-   return sign + _ymm_pad_num(m // 60, 2) + _ymm_pad_num(m % 60, 2)
+   let tail: str = ""
+   if m % 60 !== 0: {
+      tail = _ymm_pad_num(m % 60, 2)
+      if colon: { tail = ":" + tail }
+   }
+   m = m // 60
+   if colon: { return sign + _ymm_pad_num(m // 60, 2) + ":" + _ymm_pad_num(m % 60, 2) + tail }
+   return sign + _ymm_pad_num(m // 60, 2) + _ymm_pad_num(m % 60, 2) + tail
 }
-~ strftime-like: %Y %y %m %d %e %H %I %M %S %f %p %j %a %A %b %B %z %% (the rest of the text stays); %z is +hhmm (offset in minutes: `off`)
-define function _ymm_format_parts(const fmt: str, const y: int, const mo: int, const d: int, const h: int, const mi: int, const s: int, const us: int, const off: int = 0) -> str: {
+~ strftime-like: %Y %y %m %d %e %H %I %M %S %f %p %j %a %A %b %B %z %Z %% (the rest of the text stays); %z is +hhmm (offset in minutes: `off`), %Z the zone abbreviation `abbr`
+define function _ymm_format_parts(const fmt: str, const y: int, const mo: int, const d: int, const h: int, const mi: int, const s: int, const us: int, const off: int = 0, const abbr: str = "") -> str: {
    let wd: int = (_ymm_days_from_civil(y, mo, d) + 3) % 7
    let doy: int = _ymm_days_from_civil(y, mo, d) - _ymm_days_from_civil(y, 1, 1) + 1
    let out: list[str] = []
@@ -108,10 +118,491 @@ define function _ymm_format_parts(const fmt: str, const y: int, const mo: int, c
       elif f === "b": { out.append(_ymm_month_name(mo)[0:3]) }
       elif f === "B": { out.append(_ymm_month_name(mo)) }
       elif f === "z": { out.append(_ymm_offset_text(off, false, false)) }
+      elif f === "Z": { out.append(abbr) }
       elif f === "%": { out.append("%") }
       else: { out.append("%" + f) }
    }
    return out.join("")
+}
+
+~ ---- Named time zones (D-abseil): the zone files of the machine (TZif, RFC 8536), read in y-- ----
+~ Time.Zone(name) reads <dir>/<name> from TZDIR, /usr/share/zoneinfo, /usr/share/lib/zoneinfo or /usr/lib/zoneinfo (the first that has it). The table of the
+~ file covers the past; for instants after its last transition the POSIX rule at the end of the file (v2+) decides, so any year works. Leap-second
+~ tables ("right/" zones) are skipped: the zone follows POSIX time like the rest of Time. A zone is read once per Zone(...) call (no cache).
+
+~ what to do with a wall-clock time that has no instant (the clock skipped it) or two (the clock ran it twice); see Zone.instant_of
+~ (the parameters take the number: Pick.EARLIER is 0, the default)
+define class Pick: inherits Enum: {
+   #public:
+      ~ the first instant: before the change (a skipped time is read with the old offset; a repeated one is the first of its two passes)
+      let EARLIER = 0
+      ~ the second: after the change (a skipped time is read with the new offset; a repeated one is the second pass)
+      let LATER = 1
+      ~ the instant of the change itself
+      let TRANSITION = 2
+      ~ ValueError
+      let STRICT = 3
+   #protected:
+   #private:
+}
+
+define function _ymm_u32(const d: bytes, const p: int) -> int: {
+   return int(d[p]) * 16777216 + int(d[p + 1]) * 65536 + int(d[p + 2]) * 256 + int(d[p + 3])
+}
+define function _ymm_s32(const d: bytes, const p: int) -> int: {
+   let v: int = _ymm_u32(d, p)
+   if v >= 2147483648: { return v - 4294967296 }
+   return v
+}
+define function _ymm_s64(const d: bytes, const p: int) -> int: {
+   return _ymm_s32(d, p) * 4294967296 + _ymm_u32(d, p + 4)
+}
+
+~ the day of a POSIX rule [kind, a, b, c, time] in `year`, as a UTC instant in seconds; the rule's clock is `off` seconds east of UTC
+~ kind 0 = Mm.w.d (a = month, b = week 1..5, c = weekday Sunday 0), kind 1 = Jn (1..365, February 29 not counted), kind 2 = n (0..365)
+define function _ymm_rule_instant(const r: list[int], const year: int, const off: int) -> int: {
+   let days: int = 0
+   if r[0] === 0: {
+      let first: int = _ymm_days_from_civil(year, r[1], 1)
+      let wd: int = (first + 4) % 7
+      let day: int = 1 + (r[3] - wd + 7) % 7 + (r[2] - 1) * 7
+      if day > _ymm_days_in_month(year, r[1]): { day -= 7 }
+      days = first + day - 1
+   } elif r[0] === 1: {
+      days = _ymm_days_from_civil(year, 1, 1) + r[1] - 1
+      if r[1] >= 60 and _ymm_is_leap_year(year): { days += 1 }
+   } else: { days = _ymm_days_from_civil(year, 1, 1) + r[1] }
+   return days * 86400 + r[4] - off
+}
+
+~ a POSIX TZ rule: "EST5EDT,M3.2.0,M11.1.0", "<+03>-3", "CET-1CEST,M3.5.0,M10.5.0/3"
+define class PosixRule: {
+   #public:
+      define function __construct__() -> object: {
+         let self.valid: bool = false
+         let self.std_abbr: str = "UTC"
+         let self.std_off: int = 0
+         let self.has_dst: bool = false
+         let self.dst_abbr: str = ""
+         let self.dst_off: int = 0
+         let self.start: list[int] = [0, 3, 2, 0, 7200]
+         let self.end: list[int] = [0, 11, 1, 0, 7200]
+      }
+      ~ is daylight time in force at the UTC instant t (seconds)?
+      define function dst_at(const t: int) -> bool: {
+         if not self.has_dst: { return false }
+         let p: tuple[int, int, int] = _ymm_civil_from_days((t + self.std_off) // 86400)
+         let s: int = _ymm_rule_instant(self.start, p[0], self.std_off)
+         let e: int = _ymm_rule_instant(self.end, p[0], self.dst_off)
+         if s < e: { return t >= s and t < e }
+         return not (t >= e and t < s)
+      }
+   #protected:
+   #private:
+}
+
+~ an abbreviation: 3 or more letters, or anything but '>' between < and >
+define function _ymm_posix_name(const text: str, const at: int) -> tuple[str, int]: {
+   let n: int = length(text)
+   let i: int = at
+   if i < n and text[i] === "<": {
+      let j: int = i + 1
+      while j < n and text[j] !== ">" do: { j += 1 }
+      if j >= n or j - i - 1 < 3: { throw ValueError("zone rule '" + text + "': " + "a zone abbreviation <...> of 3 or more characters was expected at position " + string(at)) }
+      return (text[i + 1:j], j + 1)
+   }
+   while i < n and ((text[i] >= "a" and text[i] <= "z") or (text[i] >= "A" and text[i] <= "Z")) do: { i += 1 }
+   if i - at < 3: { throw ValueError("zone rule '" + text + "': " + "a zone abbreviation of 3 or more letters was expected at position " + string(at)) }
+   return (text[at:i], i)
+}
+define function _ymm_posix_int(const text: str, const at: int, const most: int) -> tuple[int, int]: {
+   let i: int = at
+   let v: int = 0
+   while i < length(text) and i - at < most and text[i] >= "0" and text[i] <= "9" do: {
+      v = v * 10 + (ord(text[i]) - 48)
+      i += 1
+   }
+   if i === at: { throw ValueError("zone rule '" + text + "': " + "a number was expected at position " + string(at)) }
+   return (v, i)
+}
+~ [+-]hh[:mm[:ss]] in seconds (hours up to 3 digits: the rule times of tzdata go beyond 24)
+define function _ymm_posix_hms(const text: str, const at: int) -> tuple[int, int]: {
+   let i: int = at
+   let sign: int = 1
+   if i < length(text) and (text[i] === "+" or text[i] === "-"): {
+      if text[i] === "-": { sign = -1 }
+      i += 1
+   }
+   let h: tuple[int, int] = _ymm_posix_int(text, i, 3)
+   i = h[1]
+   let secs: int = h[0] * 3600
+   if i < length(text) and text[i] === ":": {
+      let m: tuple[int, int] = _ymm_posix_int(text, i + 1, 2)
+      if m[0] > 59: { throw ValueError("zone rule '" + text + "': " + "minutes must be 0..59") }
+      secs += m[0] * 60
+      i = m[1]
+      if i < length(text) and text[i] === ":": {
+         let s: tuple[int, int] = _ymm_posix_int(text, i + 1, 2)
+         if s[0] > 59: { throw ValueError("zone rule '" + text + "': " + "seconds must be 0..59") }
+         secs += s[0]
+         i = s[1]
+      }
+   }
+   return (sign * secs, i)
+}
+~ the zone offset: POSIX counts west, the result is east of UTC and below 24 hours
+define function _ymm_posix_offset(const text: str, const at: int) -> tuple[int, int]: {
+   let r: tuple[int, int] = _ymm_posix_hms(text, at)
+   if r[0] > 86339 or r[0] < -86339: { throw ValueError("zone rule '" + text + "': " + "the offset must be less than 24 hours") }
+   return (-r[0], r[1])
+}
+define function _ymm_posix_date(const text: str, const at: int) -> tuple[list[int], int]: {
+   let r: list[int] = [0, 0, 0, 0, 7200]
+   let i: int = at
+   if i >= length(text): { throw ValueError("zone rule '" + text + "': " + "a date rule was expected") }
+   if text[i] === "M": {
+      let m: tuple[int, int] = _ymm_posix_int(text, i + 1, 2)
+      if m[1] >= length(text) or text[m[1]] !== ".": { throw ValueError("zone rule '" + text + "': " + "'.' expected in Mm.w.d") }
+      let w: tuple[int, int] = _ymm_posix_int(text, m[1] + 1, 1)
+      if w[1] >= length(text) or text[w[1]] !== ".": { throw ValueError("zone rule '" + text + "': " + "'.' expected in Mm.w.d") }
+      let d: tuple[int, int] = _ymm_posix_int(text, w[1] + 1, 1)
+      if m[0] < 1 or m[0] > 12 or w[0] < 1 or w[0] > 5 or d[0] > 6: { throw ValueError("zone rule '" + text + "': " + "Mm.w.d out of range") }
+      r[0] = 0
+      r[1] = m[0]
+      r[2] = w[0]
+      r[3] = d[0]
+      i = d[1]
+   } elif text[i] === "J": {
+      let n: tuple[int, int] = _ymm_posix_int(text, i + 1, 3)
+      if n[0] < 1 or n[0] > 365: { throw ValueError("zone rule '" + text + "': " + "Jn must be 1..365") }
+      r[0] = 1
+      r[1] = n[0]
+      i = n[1]
+   } else: {
+      let n: tuple[int, int] = _ymm_posix_int(text, i, 3)
+      if n[0] > 365: { throw ValueError("zone rule '" + text + "': " + "n must be 0..365") }
+      r[0] = 2
+      r[1] = n[0]
+      i = n[1]
+   }
+   if i < length(text) and text[i] === "/": {
+      let t: tuple[int, int] = _ymm_posix_hms(text, i + 1)
+      if t[0] > 601200 or t[0] < -601200: { throw ValueError("zone rule '" + text + "': " + "the rule time is out of range") }
+      r[4] = t[0]
+      i = t[1]
+   }
+   return (r, i)
+}
+define function _ymm_parse_posix(const text: str) -> PosixRule: {
+   let rule := PosixRule()
+   let a: tuple[str, int] = _ymm_posix_name(text, 0)
+   rule.std_abbr = a[0]
+   let o: tuple[int, int] = _ymm_posix_offset(text, a[1])
+   rule.std_off = o[0]
+   let i: int = o[1]
+   if i < length(text): {
+      let b: tuple[str, int] = _ymm_posix_name(text, i)
+      rule.dst_abbr = b[0]
+      rule.has_dst = true
+      rule.dst_off = rule.std_off + 3600
+      i = b[1]
+      if i < length(text) and text[i] !== ",": {
+         let d: tuple[int, int] = _ymm_posix_offset(text, i)
+         rule.dst_off = d[0]
+         i = d[1]
+      }
+      if i < length(text): {
+         if text[i] !== ",": { throw ValueError("zone rule '" + text + "': " + "',' expected at position " + string(i)) }
+         let s: tuple[list[int], int] = _ymm_posix_date(text, i + 1)
+         i = s[1]
+         if i >= length(text) or text[i] !== ",": { throw ValueError("zone rule '" + text + "': " + "the end rule is missing") }
+         let e: tuple[list[int], int] = _ymm_posix_date(text, i + 1)
+         i = e[1]
+         rule.start = s[0].copy()
+         rule.end = e[0].copy()
+      }
+      ~ no rules after the daylight name: the rules of the USA, as glibc does
+   }
+   if i !== length(text): { throw ValueError("zone rule '" + text + "': " + "unexpected text at position " + string(i)) }
+   rule.valid = true
+   return rule
+}
+
+~ the contents of a file, or no bytes when it cannot be read; a file larger than 4 MB is not a zone file
+define function _ymm_read_file(const path: str) -> bytes: {
+   let out: bytes = bytes()
+   if not Os.IsFile(path): { return out }
+   if Os.FileSize(path) > 4194304: { throw ValueError("Time.Zone: '" + path + "' is too large for a zone file") }
+   try: {
+      let const f := FileStream.open(path, FileStream.Direction.READ, FileStream.Mode.BINARY)
+      out = f.read_bytes()
+      f.close()
+   } catch Error as e do: { return bytes() }
+   return out
+}
+~ the folders searched for zone names, in order
+define function zone_dirs() -> list[str]: {
+   let dirs: list[str] = []
+   let env: str | None = Os.Env("TZDIR")
+   if env is str as e: {
+      if e !== "": { dirs.append(e) }
+   }
+   for const d in ["/usr/share/zoneinfo", "/usr/share/lib/zoneinfo", "/usr/lib/zoneinfo"] do: {
+      if not (d is in dirs): { dirs.append(d) }
+   }
+   return dirs
+}
+define function _ymm_zone_name_ok(const name: str) -> bool: {
+   if name === "" or name[0] === "/" or name[0] === "\\": { return false }
+   if name.find("..") >= 0 or name.find("\\") >= 0 or name.find(":") >= 0 or name.find(chr(0)) >= 0: { return false }
+   return true
+}
+
+define class Zone: {
+   #public:
+      ~ Zone("Europe/Istanbul"); "UTC" needs no file. ValueError: a name with ".." or a leading "/", a name no folder has (the message lists the folders), a damaged file.
+      define function __construct__(const name: str = "UTC") -> object: {
+         let self.zname: str = "UTC"
+         let self.times: list[int] = []
+         let self.kinds: list[int] = []
+         let self.t_off: list[int] = [0]
+         let self.t_dst: list[bool] = [false]
+         let self.t_abbr: list[str] = ["UTC"]
+         let self.before: int = 0
+         let self.rule: PosixRule = PosixRule()
+         if name !== "UTC": {
+            if not _ymm_zone_name_ok(name): { throw ValueError("Time.Zone: '" + name + "' is not a zone name (no '..', no leading '/', no ':' or backslash)") }
+            let dirs: list[str] = zone_dirs()
+            let data: bytes = bytes()
+            for const d in dirs do: {
+               if length(data) === 0: { data = _ymm_read_file(d + "/" + name) }
+            }
+            if length(data) === 0: { throw ValueError("Time.Zone: no zone file for '" + name + "' in " + dirs.join(", ")) }
+            self.parse(data, name)
+            self.zname = name
+         }
+      }
+      ~ the zone from a TZif file's bytes (the name is for the messages)
+      define function parse(const d: bytes, const name: str) -> None: {
+         let n: int = length(d)
+         let hd: list[int] = self.header(d, 0, name)
+         let version: int = int(d[4])
+         let tsz: int = 4
+         let base: int = 44
+         if version >= 50: {
+            ~ skip the 32-bit block; the second header and data hold 64-bit times
+            base = 44 + hd[3] * 5 + hd[4] * 6 + hd[5] + hd[2] * 8 + hd[1] + hd[0]
+            hd = self.header(d, base, name)
+            tsz = 8
+            base += 44
+         }
+         let timecnt: int = hd[3]
+         let typecnt: int = hd[4]
+         let charcnt: int = hd[5]
+         let at_types: int = base + timecnt * tsz + timecnt
+         let at_chars: int = at_types + typecnt * 6
+         let end: int = at_chars + charcnt + hd[2] * (tsz + 4) + hd[1] + hd[0]
+         let times: list[int] = []
+         let kinds: list[int] = []
+         for const i in 0..timecnt do: {
+            let t: int = 0
+            if tsz === 8: { t = _ymm_s64(d, base + i * 8) } else: { t = _ymm_s32(d, base + i * 4) }
+            if length(times) > 0 and t < times[length(times) - 1]: { throw ValueError("Time.Zone '" + name + "': damaged file (the transitions are not in order)") }
+            let k: int = int(d[base + timecnt * tsz + i])
+            if k >= typecnt: { throw ValueError("Time.Zone '" + name + "': damaged file (a transition names a type that does not exist)") }
+            times.append(t)
+            kinds.append(k)
+         }
+         let offs: list[int] = []
+         let dsts: list[bool] = []
+         let abbrs: list[str] = []
+         for const i in 0..typecnt do: {
+            let p: int = at_types + i * 6
+            let off: int = _ymm_s32(d, p)
+            if off > 86339 or off < -86339: { throw ValueError("Time.Zone '" + name + "': damaged file (an offset of " + string(off) + " seconds)") }
+            let isdst: int = int(d[p + 4])
+            let ai: int = int(d[p + 5])
+            if isdst > 1 or ai >= charcnt: { throw ValueError("Time.Zone '" + name + "': damaged file (a type is out of range)") }
+            let j: int = ai
+            let letters: list[str] = []
+            while j < charcnt and int(d[at_chars + j]) !== 0 do: {
+               letters.append(chr(int(d[at_chars + j])))
+               j += 1
+            }
+            if j >= charcnt: { throw ValueError("Time.Zone '" + name + "': damaged file (an abbreviation has no end)") }
+            offs.append(off)
+            dsts.append(isdst === 1)
+            abbrs.append(letters.join(""))
+         }
+         let rule := PosixRule()
+         if version >= 50 and end < n: {
+            if int(d[end]) !== 10: { throw ValueError("Time.Zone '" + name + "': damaged file (the footer does not start with a newline)") }
+            let j: int = end + 1
+            let text: list[str] = []
+            while j < n and int(d[j]) !== 10 do: {
+               text.append(chr(int(d[j])))
+               j += 1
+            }
+            if j >= n: { throw ValueError("Time.Zone '" + name + "': damaged file (the footer has no end)") }
+            if length(text) > 0: {
+               try: { rule = _ymm_parse_posix(text.join("")) } catch ValueError as e do: { throw ValueError("Time.Zone '" + name + "': damaged file (" + e.message + ")") }
+            }
+         }
+         self.times = times
+         self.kinds = kinds
+         self.t_off = offs
+         self.t_dst = dsts
+         self.t_abbr = abbrs
+         self.rule = rule
+         self.before = 0
+         for const i in 0..typecnt do: {
+            if not dsts[typecnt - 1 - i]: { self.before = typecnt - 1 - i }
+         }
+      }
+      ~ the six counts of the header at `pos`, after checking the magic and that the data fits in the file: isutcnt, isstdcnt, leapcnt, timecnt, typecnt, charcnt
+      define function header(const d: bytes, const pos: int, const name: str) -> list[int]: {
+         let n: int = length(d)
+         if pos + 44 > n or int(d[pos]) !== 84 or int(d[pos + 1]) !== 90 or int(d[pos + 2]) !== 105 or int(d[pos + 3]) !== 102: {
+            throw ValueError("Time.Zone '" + name + "': damaged file (it is not a TZif file)")
+         }
+         let v: int = int(d[pos + 4])
+         if v !== 0 and (v < 50 or v > 57): { throw ValueError("Time.Zone '" + name + "': damaged file (unknown version)") }
+         let hd: list[int] = []
+         for const i in 0..6 do: { hd.append(_ymm_u32(d, pos + 20 + i * 4)) }
+         if hd[4] < 1 or hd[5] < 1: { throw ValueError("Time.Zone '" + name + "': damaged file (no types)") }
+         let tsz: int = 4
+         if pos > 0: { tsz = 8 }
+         let need: int = hd[3] * (tsz + 1) + hd[4] * 6 + hd[5] + hd[2] * (tsz + 4) + hd[1] + hd[0]
+         if pos + 44 + need > n: { throw ValueError("Time.Zone '" + name + "': damaged file (it ends too early)") }
+         return hd
+      }
+      define function name() -> str: { return self.zname }
+      ~ the type of the table at the UTC instant t (seconds): an index, or -1 / -2 for the standard / daylight part of the POSIX rule
+      define function find(const t: int) -> int: {
+         let n: int = length(self.times)
+         if n === 0 or t >= self.times[n - 1]: {
+            if self.rule.valid: {
+               if self.rule.dst_at(t): { return -2 }
+               return -1
+            }
+            if n === 0: { return self.before }
+            return self.kinds[n - 1]
+         }
+         if t < self.times[0]: { return self.before }
+         let lo: int = 0
+         let hi: int = n - 1
+         while lo < hi do: {
+            let mid: int = (lo + hi + 1) // 2
+            if self.times[mid] <= t: { lo = mid } else: { hi = mid - 1 }
+         }
+         return self.kinds[lo]
+      }
+      ~ (offset east of UTC in seconds, abbreviation, daylight saving time?) at the instant `us` (microseconds since the epoch)
+      define function info_at(const us: int) -> tuple[int, str, bool]: {
+         let k: int = self.find(us // 1000000)
+         if k === -1: { return (self.rule.std_off, self.rule.std_abbr, false) }
+         if k === -2: { return (self.rule.dst_off, self.rule.dst_abbr, true) }
+         return (self.t_off[k], self.t_abbr[k], self.t_dst[k])
+      }
+      define function offset_at(const us: int) -> int: { return self.info_at(us)[0] }
+      define function abbreviation_at(const us: int) -> str: { return self.info_at(us)[1] }
+      define function is_dst_at(const us: int) -> bool: { return self.info_at(us)[2] }
+      ~ the first second (UTC, seconds) in lo+1 .. hi whose offset differs from the one at lo; the offsets at lo and hi must differ
+      define function change_between(const lo: int, const hi: int) -> int: {
+         let a: int = lo
+         let b: int = hi
+         let o: int = self.offset_at(a * 1000000)
+         while b - a > 1 do: {
+            let mid: int = a + (b - a) // 2
+            if self.offset_at(mid * 1000000) === o: { a = mid } else: { b = mid }
+         }
+         return b
+      }
+      ~ the instants (UTC seconds, ascending) that show the wall clock `ws` (seconds, as if the clock were UTC): none (skipped), one, or two (repeated)
+      define function candidates(const ws: int) -> list[int]: {
+         let offs: list[int] = []
+         for const k in 0..3 do: {
+            let o: int = self.offset_at((ws + (k - 1) * 86400) * 1000000)
+            if not (o is in offs): { offs.append(o) }
+         }
+         let found: list[int] = []
+         for const o in offs do: {
+            let t: int = ws - o
+            if self.offset_at(t * 1000000) === o and not (t is in found): { found.append(t) }
+         }
+         found.sort()
+         return found
+      }
+      ~ 0 = the wall clock time exists once, 1 = the clock skipped it, 2 = the clock showed it twice
+      define function kind_of(const wall_us: int) -> int: {
+         let n: int = length(self.candidates(wall_us // 1000000))
+         if n === 0: { return 1 }
+         if n === 1: { return 0 }
+         return 2
+      }
+      ~ the instant (microseconds since the epoch) of a wall clock time (microseconds, as if UTC). A time that exists once has one instant; for a skipped or
+      ~ repeated time `pick` decides: EARLIER, LATER or TRANSITION (see Pick), STRICT raises ValueError.
+      define function instant_of(const wall_us: int, const pick: int = 0) -> int: {
+         let ws: int = wall_us // 1000000
+         let frac: int = wall_us - ws * 1000000
+         let c: list[int] = self.candidates(ws)
+         if length(c) === 1: { return c[0] * 1000000 + frac }
+         if length(c) === 0: {
+            ~ skipped: read it with the offset before the change (EARLIER, an instant after the change) or after it (LATER, an instant before it)
+            let before: int = self.offset_at((ws - 86400) * 1000000)
+            let after: int = self.offset_at((ws + 86400) * 1000000)
+            if pick === Pick.STRICT: { throw ValueError("Time.Zone '" + self.zname + "': the wall clock time does not exist (the clock skips it)") }
+            let early: int = ws - after
+            let late: int = ws - before
+            if early > late: {
+               ~ the offsets did not jump forward (two changes within two days): treat the sorted pair as the range
+               let t: int = early
+               early = late
+               late = t
+            }
+            if pick === Pick.TRANSITION: {
+               if self.offset_at(early * 1000000) === self.offset_at(late * 1000000): { return late * 1000000 }
+               return self.change_between(early, late) * 1000000
+            }
+            if pick === Pick.LATER: { return early * 1000000 + frac }
+            return late * 1000000 + frac
+         }
+         if pick === Pick.STRICT: { throw ValueError("Time.Zone '" + self.zname + "': the wall clock time is ambiguous (the clock shows it twice)") }
+         if pick === Pick.TRANSITION: { return self.change_between(c[0], c[length(c) - 1]) * 1000000 }
+         if pick === Pick.LATER: { return c[length(c) - 1] * 1000000 + frac }
+         return c[0] * 1000000 + frac
+      }
+      define function __to_string__() -> str: { return "Zone(" + self.zname + ")" }
+   #protected:
+   #private:
+}
+define function zone_utc() -> Zone: { return Zone("UTC") }
+~ a zone made of a POSIX rule alone: zone_posix("CET-1CEST,M3.5.0,M10.5.0/3"), zone_posix("<+03>-3")
+define function zone_posix(const text: str) -> Zone: {
+   let z := Zone("UTC")
+   z.rule = _ymm_parse_posix(text)
+   z.t_off = [z.rule.std_off]
+   z.t_abbr = [z.rule.std_abbr]
+   z.zname = text
+   return z
+}
+~ the machine's zone: TZ (a zone name, optionally after ':', or a POSIX rule; empty = UTC), else the file /etc/localtime. ValueError when neither exists.
+define function zone_local() -> Zone: {
+   let env: str | None = Os.Env("TZ")
+   if env is str as tz: {
+      let name: str = tz
+      if length(name) > 0 and name[0] === ":": { name = name[1:] }
+      if name === "": { return zone_utc() }
+      try: { return Zone(name) } catch ValueError as e do: {
+         try: { return zone_posix(name) } catch ValueError as e2 do: { throw ValueError("zone_local: TZ='" + tz + "' is neither a zone file (" + e.message + ") nor a POSIX rule (" + e2.message + ")") }
+      }
+   }
+   let data: bytes = _ymm_read_file("/etc/localtime")
+   if length(data) === 0: { throw ValueError("zone_local: TZ is not set and /etc/localtime cannot be read") }
+   let z := Zone("UTC")
+   z.parse(data, "/etc/localtime")
+   z.zname = "Local"
+   return z
 }
 
 define class TimeDelta: {
@@ -219,16 +710,38 @@ define class DateTime: {
          let self.micro: int = micro
          if offset <= -1440 or offset >= 1440: { throw ValueError("DateTime: the UTC offset must be within 23:59 of UTC, got " + string(offset) + " minutes") }
          let self.offset: int = offset
+         ~ the offset in seconds (a zone of the past may have a part of a minute), the zone it came from and the abbreviation and daylight flag at that instant
+         let self.offset_s: int = offset * 60
+         let self.zone: Zone | None = None
+         let self.abbr: str = ""
+         let self.dst: bool = false
       }
+      define function set_zone(const z: Zone, const off_s: int, const abbr: str, const dst: bool) -> None: {
+         self.offset_s = off_s
+         self.zone = z
+         self.abbr = abbr
+         self.dst = dst
+      }
+      ~ the same instant on the clock of zone z (offset, abbreviation and daylight saving time of z at that instant)
+      define function in_zone(const z: Zone) -> DateTime: { return _ymm_zoned_at(self.to_micros(), z) }
+      ~ "" when the value has a fixed offset only
+      define function zone_name() -> str: {
+         let z: Zone | None = self.zone
+         if z is Zone as zz: { return zz.name() }
+         return ""
+      }
+      ~ the zone's abbreviation at this instant ("CET", "+03"), "" when the value has a fixed offset only
+      define function abbreviation() -> str: { return self.abbr }
+      define function is_dst() -> bool: { return self.dst }
       ~ the wall clock as microseconds (the fields as if they were UTC)
       define function wall_micros() -> int: {
          return ((_ymm_days_from_civil(self.year, self.month, self.day) * 24 + self.hour) * 60 + self.minute) * 60000000 + self.second * 1000000 + self.micro
       }
       ~ microseconds since 1970-01-01 00:00:00 UTC (the instant: the offset is taken off)
-      define function to_micros() -> int: { return self.wall_micros() - self.offset * 60000000 }
+      define function to_micros() -> int: { return self.wall_micros() - self.offset_s * 1000000 }
       ~ minutes east of UTC (0 for UTC)
       define function utc_offset_minutes() -> int: { return self.offset }
-      define function utc_offset() -> TimeDelta: { return TimeDelta(0, 0, self.offset) }
+      define function utc_offset() -> TimeDelta: { return TimeDelta(0, 0, 0, self.offset_s) }
       ~ the same instant with another offset (minutes east): with_offset(180) shows it as +03:00
       define function with_offset(const minutes: int) -> DateTime: { return datetime_from_micros(self.to_micros(), minutes) }
       define function to_utc() -> DateTime: { return datetime_from_micros(self.to_micros(), 0) }
@@ -242,22 +755,26 @@ define class DateTime: {
       define function to_epoch() -> float: { return float(self.to_micros()) / 1000000.0 }
       define function date() -> Date: { return Date(self.year, self.month, self.day) }
       define function weekday() -> int: { return (_ymm_days_from_civil(self.year, self.month, self.day) + 3) % 7 }
-      ~ moves the instant, keeps the offset
-      define function plus(const d: TimeDelta) -> DateTime: { return datetime_from_micros(self.to_micros() + d.total_micros(), self.offset) }
+      ~ moves the instant (elapsed time, as absl::Time + Duration): a value with a zone shows the new instant in that zone (the offset may change), a fixed offset stays
+      define function plus(const d: TimeDelta) -> DateTime: {
+         let z: Zone | None = self.zone
+         if z is Zone as zz: { return _ymm_zoned_at(self.to_micros() + d.total_micros(), zz) }
+         return datetime_from_micros(self.to_micros() + d.total_micros(), self.offset)
+      }
       ~ "2026-12-21T13:05:09.000250"; a non-zero offset adds "+03:00" (UTC has no suffix, as before D188)
       define function iso() -> str: {
          let text: str = self.iso_local()
-         if self.offset !== 0: { text += _ymm_offset_text(self.offset, true, false) }
+         if self.offset_s !== 0: { text += _ymm_offset_text_s(self.offset_s, true, false) }
          return text
       }
       ~ always with the offset: "...Z" for UTC, "...+03:00" otherwise (ISO 8601, what datetime_parse_iso reads)
-      define function iso_offset() -> str: { return self.iso_local() + _ymm_offset_text(self.offset, true, true) }
+      define function iso_offset() -> str: { return self.iso_local() + _ymm_offset_text_s(self.offset_s, true, true) }
       define function iso_local() -> str: {
          let text: str = _ymm_pad_num(self.year, 4) + "-" + _ymm_pad_num(self.month, 2) + "-" + _ymm_pad_num(self.day, 2) + "T" + _ymm_pad_num(self.hour, 2) + ":" + _ymm_pad_num(self.minute, 2) + ":" + _ymm_pad_num(self.second, 2)
          if self.micro !== 0: { text += "." + _ymm_pad_num(self.micro, 6) }
          return text
       }
-      define function format(const fmt: str) -> str: { return _ymm_format_parts(fmt, self.year, self.month, self.day, self.hour, self.minute, self.second, self.micro, self.offset) }
+      define function format(const fmt: str) -> str: { return _ymm_format_parts(fmt, self.year, self.month, self.day, self.hour, self.minute, self.second, self.micro, self.offset, self.abbr) }
       define function __plus__(const d: TimeDelta) -> DateTime: { return self.plus(d) }
       define function __minus__(const o: DateTime) -> TimeDelta: { return TimeDelta(0, 0, 0, 0, 0, self.to_micros() - o.to_micros()) }
       define function __less__(const o: DateTime) -> bool: { return self.to_micros() < o.to_micros() }
@@ -285,6 +802,27 @@ define function datetime_from_micros(const us: int, const offset: int = 0) -> Da
    let p: tuple[int, int, int] = _ymm_civil_from_days(days)
    let secs: int = rest // 1000000
    return DateTime(p[0], p[1], p[2], secs // 3600, (secs % 3600) // 60, secs % 60, rest % 1000000, offset)
+}
+~ the DateTime that shows the instant `us` on the clock of zone z
+define function _ymm_zoned_at(const us: int, const z: Zone) -> DateTime: {
+   let info: tuple[int, str, bool] = z.info_at(us)
+   let dt: DateTime = datetime_from_micros_s(us, info[0])
+   dt.set_zone(z, info[0], info[1], info[2])
+   return dt
+}
+~ the same for an offset in seconds; the minutes field is rounded (offset_s is exact)
+define function datetime_from_micros_s(const us: int, const off_s: int) -> DateTime: {
+   let wall: int = us + off_s * 1000000
+   let days: int = wall // 86400000000
+   let rest: int = wall - days * 86400000000
+   let p: tuple[int, int, int] = _ymm_civil_from_days(days)
+   let secs: int = rest // 1000000
+   return DateTime(p[0], p[1], p[2], secs // 3600, (secs % 3600) // 60, secs % 60, rest % 1000000, (off_s + 30) // 60)
+}
+~ a wall clock time in zone z; `pick` says which instant to take for a time the clock skipped or showed twice (Pick.STRICT raises ValueError)
+define function datetime_zoned(const z: Zone, const year: int, const month: int, const day: int, const hour: int = 0, const minute: int = 0, const second: int = 0, const micro: int = 0, const pick: int = 0) -> DateTime: {
+   let wall: DateTime = DateTime(year, month, day, hour, minute, second, micro)
+   return _ymm_zoned_at(z.instant_of(wall.wall_micros(), pick), z)
 }
 ~ the DateTime of `secs` seconds since the epoch (UTC), rounded to the microsecond
 define function datetime_at(const secs: float, const offset: int = 0) -> DateTime: { return datetime_from_micros(int(Math.Floor(secs * 1000000.0 + 0.5)), offset) }

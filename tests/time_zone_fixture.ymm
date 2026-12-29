@@ -1,0 +1,15 @@
+#mode=strict
+import Os
+import Zone, Pick, DateTime, TimeDelta, datetime_zoned, zone_dirs from Time
+
+~ the committed zic output tests/modules_data/tzdata/Fixture/Test (source: fixture.zi next to it), found through TZDIR; the numbers come from python's zoneinfo
+define function main() -> None: {
+   Os.SetEnv("TZDIR", "modules_data/tzdata")
+   println(zone_dirs()[0], length(zone_dirs()))
+   let z := Zone("Fixture/Test")
+   println(z, z.offset_at(315532800000000), z.abbreviation_at(315532800000000), z.offset_at(1774746000000000), z.abbreviation_at(1774746000000000), z.is_dst_at(1774746000000000))
+   let gap := datetime_zoned(z, 2026, 3, 29, 2, 30)
+   let dup := datetime_zoned(z, 2026, 10, 25, 2, 30, 0, 0, Pick.LATER)
+   println(gap, gap.to_micros() // 1000000, dup, dup.to_micros() // 1000000)
+   println(DateTime(2100, 7, 1).in_zone(z), DateTime(1970).in_zone(z).utc_offset())
+}
