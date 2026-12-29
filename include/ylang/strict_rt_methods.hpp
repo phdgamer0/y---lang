@@ -9,6 +9,9 @@
 #include <vector>
 #include <algorithm>
 #include <optional>
+#include <cerrno>
+#include <cctype>
+#include <cstdlib>
 
 namespace ys {
 // list.compact(): the None elements leave the list, in place
@@ -25,6 +28,25 @@ inline std::string &lv(std::string &&s) { return s; } // a temporary string as t
 
 // the VM's own method raises the error (and would do the work); never returns
 [[noreturn]] void vm_raise(const std::string &s, const char *name, std::initializer_list<V> args, int line, int col);
+
+// str.to_int() / to_float(): the plain case parsed here, with the VM's own tests (src/methods_ext_str.cpp); a failure, a bigint result or any doubt runs the VM's method (its error, its bigint)
+inline I s_to_int(const std::string &s, int line, int col) {
+	if (!s.empty() && !std::isspace((unsigned char)s[0]) && !std::isspace((unsigned char)s.back())) {
+		errno = 0;
+		char *end = nullptr;
+		long long v = std::strtoll(s.c_str(), &end, 10);
+		if (end == s.c_str() + s.size() && errno != ERANGE) return mk(v);
+	}
+	return as_I(mcall(s, "to_int", {}, line, col));
+}
+inline double s_to_float(const std::string &s, int line, int col) {
+	if (!s.empty() && !std::isspace((unsigned char)s[0]) && !std::isspace((unsigned char)s.back())) {
+		char *end = nullptr;
+		double v = std::strtod(s.c_str(), &end);
+		if (end == s.c_str() + s.size()) return v;
+	}
+	return as_f(mcall(s, "to_float", {}, line, col));
+}
 
 // ---- tests (no arguments)
 bool s_isalpha(const std::string &s);

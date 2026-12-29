@@ -75,6 +75,7 @@ bool Emitter::strMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bo
 	const std::string rlv = lvalue ? recv.c : "ys::sm::lv(std::string(" + recv.c + "))";
 	bool inplace = false; // the result is the receiver (a std::string &)
 	K rk = K::S;
+	bool rbig = false;
 	TypeP rty = nullptr;
 	auto flagTest = [&](const char *fn) { c.tmpl = std::string("ys::sm::") + fn + "($R)"; c.recv = recv.c; rk = K::B; };
 
@@ -84,6 +85,12 @@ bool Emitter::strMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bo
 	auto listStr = [&] { return m->sty && m->sty->k == TK::List && m->sty->args.size() == 1 && m->sty->args[0]->k == TK::Str && kindOf(m->sty) == K::G; };
 	auto it = tests.find(mn);
 	if (it != tests.end() && n == 0) flagTest(it->second);
+	else if ((mn == "to_int" || mn == "to_float") && n == 0) {
+		c.recv = recv.c;
+		c.tmpl = std::string("ys::sm::s_") + mn + "($R, " + wh + ")";
+		rk = mn == "to_int" ? K::I : K::F;
+		rbig = mn == "to_int";
+	}
 	else if ((mn == "startswith" || mn == "starts_with" || mn == "endswith" || mn == "ends_with" || mn == "contains") && n == 1 && isS(0)) {
 		S(0);
 		c.tmpl = std::string("ys::sm::s_") + (mn[0] == 's' ? "startswith" : mn[0] == 'e' ? "endswith" : "contains") + "($R, $0)";
@@ -202,7 +209,7 @@ bool Emitter::strMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bo
 		if (disc) out = Em{"((void)" + call + ")", K::N};
 		else out = Em{"std::string(" + call + ")", K::S};
 	} else {
-		out = Em{call, rk, false, rty};
+		out = Em{call, rk, rbig, rty};
 		if (rk == K::T || rk == K::G) out.ty = rty;
 	}
 	return true;
