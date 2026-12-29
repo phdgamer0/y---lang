@@ -60,7 +60,7 @@ struct WaitList {
 };
 
 // ---- configuration: call before the first spawn/run -------------------------------------------------
-void set_task_stack(size_t bytes);              // usable stack per task, rounded up to 4 KB, min 16 KB; default 64 KB
+void set_task_stack(size_t bytes);              // usable stack per task, rounded up to 4 KB, min 16 KB; default 64 KB (128 KB on macOS arm64)
 void set_guard_slots(size_t n);                 // stacks with a guard page (VMAs are limited); default 20000
 void set_deterministic(uint64_t seed);          // seeded run-queue choice + virtual clock (--deterministic=SEED)
 void set_budget(int back_edges);

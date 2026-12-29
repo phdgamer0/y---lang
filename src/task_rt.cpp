@@ -121,9 +121,11 @@ namespace {
 #if defined(__APPLE__) && defined(__aarch64__) // 16 KB pages: mprotect rounds a 4 KB guard up to 16 KB (and refuses an unaligned slot), and the macOS unwinder needs more room than glibc's
 constexpr size_t kGuard = 16384;
 constexpr size_t kHeadroom = 65536;
+constexpr size_t kStackDefault = 128 * 1024; // clang's arm64 frames are about twice as large: the same recursion depth as elsewhere
 #else
 constexpr size_t kGuard = 4096;     // lowest page of every slot: PROT_NONE when the slot is guarded
 constexpr size_t kHeadroom = 16384; // software limit sits this far above the guard: raising an exception on a nearly full stack needs ~12 KB (the unwinder), glibc lazy binding ~4 KB; the slot is that much larger, the usable stack stays as set
+constexpr size_t kStackDefault = 64 * 1024;
 #endif
 constexpr size_t kChunkSlots = 256;
 
@@ -202,7 +204,7 @@ struct TimerLess {
 
 // Process-wide configuration of the pool (set before the first task) and the chunk table the SIGSEGV guard check reads: append-only, the count is atomic.
 struct PoolCfg {
-	size_t stack = 64 * 1024, guard_slots = 20000, slot_bytes = 0;
+	size_t stack = kStackDefault, guard_slots = 20000, slot_bytes = 0;
 	std::atomic<size_t> guarded{0};
 	bool started = false;
 };

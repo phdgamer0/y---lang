@@ -1334,6 +1334,7 @@ public:
 	static V slice(const V &lo, const V &hi, const V &step); // the VM's slice object (a missing part is None)
 	static V of(i64 x) { return i(x); }
 	static V of(int x) { return i(x); } // a literal without a suffix
+	static V of(std::conditional_t<std::is_same_v<i64, long>, long long, long> x) { return i(x); } // the other 64-bit type: a big literal is a `long` on macOS, where i64 is `long long`
 	static V of(I x) { return I_(x); }
 	static V of(double x) { return f(x); }
 	static V of(bool x) { return b(x); }

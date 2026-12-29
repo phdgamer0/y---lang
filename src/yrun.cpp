@@ -34,6 +34,7 @@ const std::vector<std::string> &builtinMethodNames(const std::string &kind);
 #include <exception>
 #include <pthread.h>
 #include <sys/file.h>
+#include <sys/resource.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #else
@@ -543,6 +544,12 @@ void ymmInstallCrashTrace(); // src/crash_trace.cpp
 #endif
 int main(int argc, char *argv[]) {
 	tuneAllocator();
+#ifdef __linux__ // 500 nested native-to-VM calls are allowed (VM::run): 8.8 MB in a clang build, and the usual limit is 8 MB. The main stack grows on demand up to the soft limit
+	if (struct rlimit rl; getrlimit(RLIMIT_STACK, &rl) == 0 && rl.rlim_cur < (rlim_t)32 << 20) {
+		rl.rlim_cur = std::min<rlim_t>(rl.rlim_max, (rlim_t)32 << 20);
+		setrlimit(RLIMIT_STACK, &rl);
+	}
+#endif
 #ifdef _MSC_VER
 	if (std::getenv("YMM_CRASH_TRACE")) ymmInstallCrashTrace();
 #endif
