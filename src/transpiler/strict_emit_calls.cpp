@@ -402,7 +402,7 @@ Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int
 				bound[vIdx] = le;
 			}
 		}
-struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = false; std::string refName; std::string refDecl; bool keep = false, cp = false; }; // keep: bound as it is (no temporary copy); cp: copied before the call
+struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = false; std::string refName; std::string refDecl; bool keep = false, cp = false, asIs = false; }; // keep: bound as it is (no temporary copy); cp: copied before the call; asIs: a place the call can bind once the other arguments ran
 		std::vector<Arg> args(np);
 		for (size_t i = 0; i < np; i++) {
 			const ParamSpec &p = fd->params[i];
@@ -671,6 +671,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				bool safe = localArg(x, ar.want);
 				if (safe) for (size_t q = 0; q < np; q++) if (bound[q] && fd->params[q].mode == CopyMode::REF) visit(bound[q], [&](Expr *y) { if (y->type == ExprType::VAR && static_cast<VarExpr *>(y)->name == static_cast<VarExpr *>(x)->name) safe = false; });
 				if (!safe && mayOverwrite(fd, fi.cls != nullptr, x, ar.wantTy)) ar.cp = true;
+				else ar.asIs = true;
 			}
 			if (constTags && markWant.count(x)) { // D217: the callee can change, store or return an element: it gets a copy whose elements carry the const mark
 				if (ar.e.k != ar.want || ar.e.big || ar.e.c.empty() || ar.e.c[0] == '\001' || i == vIdx || i == kIdx) unsup("a const list / dict / object given to a parameter of another form (marked elements are not carried through the conversion)", line, col);
@@ -732,7 +733,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 						if (seenMe && place && !args[k].ref && bound[k] && laterWrites(bx, bound[k]) == 1) place = false;
 					}
 					if (!place && seenMe && args[i].e.k == args[i].want && !args[i].e.big && args[i].want != K::S && [&] { std::vector<Expr *> later; bool past = false; for (size_t k : evalOrder) { if (past && !args[k].ref && bound[k]) later.push_back(bound[k]); if (k == i) past = true; } return holdFor(bx, later, pre, args[i].e.c) || (bx && (bx->type == ExprType::VAR || (bx->type == ExprType::GET && simpleObj(bx))) && heldKind(args[i].want) && !rebinds(effOf(later), bx, false)); }()) place = true;
-					if (place) { lateCopy[i] = true; continue; }
+					if (place) { lateCopy[i] = !args[i].asIs; continue; }
 				}
 				std::string t = tmp();
 				if (effArgs == 1 && !trivial(bound[i]) && args[i].want == K::I && !bigT(args[i].wantTy) && ftOk(e)) {

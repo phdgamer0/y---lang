@@ -845,7 +845,7 @@ void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 
 		for (size_t i = 0; i < func->params.size(); i++) { // read-only by-value parameters (see RoWalk)
 			const auto &p = func->params[i];
-			bool ro = !func->isCached && p.mode == CopyMode::SHALLOW && !p.isVariadic && !p.isKwargs && !p.spec && !p.isConst && info.paramTypeStrs[i] == "Value";
+			bool ro = !func->isCached && p.mode == CopyMode::SHALLOW && !p.isVariadic && !p.isKwargs && !p.spec && (info.paramTypeStrs[i] == "Value" || info.paramTypeStrs[i] == "const Value&");
 			if (ro) {
 				RoWalk w(p.name);
 				w.stmts(func->body);

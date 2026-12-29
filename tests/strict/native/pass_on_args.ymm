@@ -1,0 +1,51 @@
+#mode=strict
+~ containers and strings passed on by a call whose other arguments have effects: bound as they are only where the callee cannot change them
+let glob: list[int] = [7, 8]
+let words: list[str] = ["a", "b"]
+define class Box: {
+#public:
+	define function __construct__() -> object: {
+		let self.d: dict[int, int] = {1: 10}
+		let self.s: str = "start"
+		let self.xs: list[int] = [1, 2]
+	}
+	define function look(const d: dict[int, int], const n: int, const m: int) -> int: { self.d[n] = m  return length(d) }
+	define function text(const s: str, const n: int, const m: int) -> str: { self.s = "changed" + string(n)  return s + string(m) }
+	define function grow(const xs: list[int], const n: int, const m: int) -> int: { self.xs.append(n)  return length(xs) + m }
+	define function run(k: int) -> None: {
+		println(self.look(self.d, k + 1, k * 2), self.text(self.s, k + 1, k * 3), self.grow(self.xs, k + 5, k * 4))
+		println(self.d, self.s, self.xs)
+	}
+#protected:
+#private:
+}
+define function inner(const d: list[int], const n: int, const m: int) -> int: {
+	glob.append(n)
+	glob[0] = m
+	return length(d) * 100 + d[0]
+}
+define function outer(const d: list[int], const k: int) -> int: { return inner(d, k + 7, k * 9) }
+define function first(const ws: list[str], const n: int, const m: int) -> str: { words[0] = "z" + string(n + m)  return ws[0] }
+define function deep(const d: dict[int, list[int]], const at: int, const depth: int, @out: list[int]) -> None: {
+	if at is not in d: { return }
+	for const k in d[at] do: {
+		out.append(k * 10 + depth)
+		deep(d, k, depth + 1, @out)
+	}
+}
+define function next_(@n: int) -> int: { n++  return n }
+define function main() -> None: {
+	let k := 3
+	println(inner(glob, k + 1, k * 5), glob)
+	println(outer(glob, k), glob)
+	println(first(words, k + 1, k * 2), words)
+	Box().run(k)
+	let out: list[int] = []
+	deep({0: [1, 2], 1: [3], 3: [4]}, 0, 0, @out)
+	println(out)
+	let d: list[int] = [5]
+	let n := 0
+	println(inner(d, next_(@n), next_(@n)), n)
+	d = glob
+	println(inner(d, k + 100, k * 100), length(d), length(glob))
+}

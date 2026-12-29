@@ -1,0 +1,26 @@
+~ the same for scalars in dicts and lists of strings, typed and untyped parameters
+let glob = {1: 1}
+let words = ["a", "b"]
+define function inner(const d, n, m): {
+	glob[n] = m
+	return length(d) * 100 + d[1]
+}
+define function inner2(d, n, m): {
+	glob[n] = m
+	return length(d) * 100 + d[1]
+}
+define function inner3(const d: dict[int, int], n: int, m: int) -> int: {
+	glob[n] = m
+	return length(d) * 100 + d[1]
+}
+define function first(const ws, n): { words[0] = "z" + string(n)  return ws[0] }
+define function first2(ws: list[str], n): { words[0] = "y" + string(n)  return ws[0] }
+define function first3(const ws: list[str], n): { words[0] = "x" + string(n)  return ws[0] }
+define function main(): {
+	println(inner(glob, 4, 5), glob)
+	println(inner2(glob, 5, 5), glob)
+	println(inner3(glob, 6, 5), glob)
+	println(first(words, 1), words)
+	println(first2(words, 2), words)
+	println(first3(words, 3), words)
+}

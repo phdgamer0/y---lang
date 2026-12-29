@@ -1,0 +1,72 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> const_param_copy2.Y:4:32
+  |
+4 | define function inner(const d, n, m): {
+  |                                ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+4 ~ define function inner(const d, const n, m): {
+
+warning[W0044 never-changed]: 'd' is never changed
+ --> const_param_copy2.Y:8:24
+  |
+8 | define function inner2(d, n, m): {
+  |                        ^ only read
+  = help: write `const d` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const d`
+8 ~ define function inner2(const d, n, m): {
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> const_param_copy2.Y:8:27
+  |
+8 | define function inner2(d, n, m): {
+  |                           ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+8 ~ define function inner2(d, const n, m): {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> const_param_copy2.Y:12:49
+   |
+12 | define function inner3(const d: dict[int, int], n: int, m: int) -> int: {
+   |                                                 ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+12 ~ define function inner3(const d: dict[int, int], const n: int, m: int) -> int: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> const_param_copy2.Y:16:33
+   |
+16 | define function first(const ws, n): { words[0] = "z" + string(n)  return ws[0] }
+   |                                 ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+16 ~ define function first(const ws, const n): { words[0] = "z" + string(n)  return ws[0] }
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> const_param_copy2.Y:17:39
+   |
+17 | define function first2(ws: list[str], n): { words[0] = "y" + string(n)  return ws[0] }
+   |                                       ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+17 ~ define function first2(ws: list[str], const n): { words[0] = "y" + string(n)  return ws[0] }
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> const_param_copy2.Y:18:45
+   |
+18 | define function first3(const ws: list[str], n): { words[0] = "x" + string(n)  return ws[0] }
+   |                                             ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+18 ~ define function first3(const ws: list[str], const n): { words[0] = "x" + string(n)  return ws[0] }
+
+warning: const_param_copy2.Y (7 warnings)
+101 {1 : 1, 4 : 5}
+201 {1 : 1, 4 : 5, 5 : 5}
+301 {1 : 1, 4 : 5, 5 : 5, 6 : 5}
+a ["z1", "b"]
+z1 ["y2", "b"]
+y2 ["x3", "b"]
+Program finished successfully in X seconds with code 0
+rc=0

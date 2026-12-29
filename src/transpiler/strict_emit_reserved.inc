@@ -312,6 +312,7 @@
 "fdivo",
 "fdivp",
 "feq",
+"feq_each",
 "fetch_add",
 "fetch_sub",
 "ffloor",

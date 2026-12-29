@@ -1,0 +1,51 @@
+warning[W0003 shadowed-builtin]: 'set' hides the built-in of the same name
+ --> object_fields_equal.Y:6:18
+  |
+6 |  define function set(v: int) -> None: { self.v = v }
+  |                  ^^^
+  = help: rename it; while it exists, calls to the built-in 'set' reach this variable instead
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> object_fields_equal.Y:32:20
+   |
+32 | define function eq(a: T, b: T) -> None: { println(a === b, b === a, a !== b) }
+   |                    ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+32 ~ define function eq(const a: T, b: T) -> None: { println(a === b, b === a, a !== b) }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> object_fields_equal.Y:32:26
+   |
+32 | define function eq(a: T, b: T) -> None: { println(a === b, b === a, a !== b) }
+   |                          ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+32 ~ define function eq(a: T, const b: T) -> None: { println(a === b, b === a, a !== b) }
+
+warning: object_fields_equal.Y (3 warnings)
+true true false
+false false true
+true true false
+false false true
+true true false
+true true false
+false false true
+true true false
+false false true
+false false true
+true true false
+true true false
+false false true
+true true false
+true true false
+false false true
+true true false
+false false true
+false false true
+true true false
+false false true
+false false true
+true true false
+Program finished successfully in X seconds with code 0
+rc=0

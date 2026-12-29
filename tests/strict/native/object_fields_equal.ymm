@@ -1,0 +1,97 @@
+#mode=strict
+~ `===` of two objects looks into dicts, nested lists, tuples and unions held by their fields and compares the objects there by their fields
+define class M: {
+#public:
+	define function __construct__(v: int) -> object: { let self.v: int = v }
+	define function set(v: int) -> None: { self.v = v }
+#protected:
+#private:
+}
+define class V: {
+#public:
+	define function __construct__(v: int) -> object: { let self.v: int = v }
+#protected:
+#private:
+}
+define class T: {
+#public:
+	define function __construct__() -> object: {
+		let self.d: dict[str, M] = {}
+		let self.e: dict[int, V] = {}
+		let self.f: dict[str, list[M]] = {}
+		let self.g: dict[str, dict[str, V]] = {}
+		let self.h: list[list[M]] = []
+		let self.i: list[tuple[M, int]] = []
+		let self.j: list[M | int] = []
+		let self.k: M | str = ""
+		let self.m: M | None = None
+	}
+#protected:
+#private:
+}
+define function eq(a: T, b: T) -> None: { println(a === b, b === a, a !== b) }
+define function main() -> None: {
+	let a := T()
+	let b := T()
+	eq(a, b)
+	a.d["x"] = M(1)
+	eq(a, b)
+	b.d["x"] = M(1)
+	eq(a, b)
+	b.d["x"].set(2)
+	eq(a, b)
+	a.d["x"].set(2)
+	a.d["y"] = M(3)
+	a.d["z"] = M(4)
+	b.d["z"] = M(4)
+	b.d["y"] = M(3)
+	eq(a, b)
+	a.e[1] = V(1)
+	b.e[1] = V(1)
+	eq(a, b)
+	b.e[1] = V(2)
+	eq(a, b)
+	b.e[1] = V(1)
+	a.f["l"] = [M(1), M(2)]
+	b.f["l"] = [M(1), M(2)]
+	eq(a, b)
+	a.f["l"][1].set(9)
+	eq(a, b)
+	b.f["l"][1].set(9)
+	a.g["q"] = {"r": V(1)}
+	eq(a, b)
+	b.g["q"] = {"r": V(1)}
+	eq(a, b)
+	a.h = [[M(1)], []]
+	b.h = [[M(1)], []]
+	eq(a, b)
+	b.h[1].append(M(0))
+	eq(a, b)
+	b.h[1].pop()
+	eq(a, b)
+	a.i.append((M(1), 2))
+	b.i.append((M(1), 2))
+	eq(a, b)
+	a.i.append((M(1), 3))
+	b.i.append((M(2), 3))
+	eq(a, b)
+	a.i.pop()
+	b.i.pop()
+	a.j = [M(1), 5, M(2)]
+	b.j = [M(1), 5, M(2)]
+	eq(a, b)
+	b.j[1] = M(5)
+	eq(a, b)
+	b.j[1] = 5
+	a.k = M(4)
+	eq(a, b)
+	b.k = M(4)
+	eq(a, b)
+	b.k = M(5)
+	eq(a, b)
+	b.k = M(4)
+	a.m = M(1)
+	eq(a, b)
+	b.m = M(1)
+	eq(a, b)
+}

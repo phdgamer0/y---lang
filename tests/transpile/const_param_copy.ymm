@@ -1,0 +1,37 @@
+~ a const parameter binds a copy, like a plain one: the function changes the original through another name (a global, an element, a dict value, an @ argument) and the parameter keeps its value
+let glob = [1, 2]
+let nest = [[1, 2], [3]]
+let book = {"k": [1]}
+define class Box: {
+#public:
+	define function __construct__(): { let self.xs = [1, 2]  let self.d = {"a": 1} }
+	define function f(const ys, n): { self.xs.append(n)  return length(ys) }
+	define function g(ys, n): { self.xs.append(n)  return length(ys) }
+	define function h(const d: dict[str, int], n): { self.d["z" + string(n)] = n  return length(d) }
+	define function run(): { println(self.f(self.xs, 5), self.g(self.xs, 6), self.h(self.d, 1), self.xs, self.d) }
+#protected:
+#private:
+}
+define function inner(const d, n): { glob.append(n)  return length(d) }
+define function outer(const d, n): { return inner(d, n) }
+define function row(const r, n): { nest[0].append(n)  return length(r) }
+define function row2(r, n): { nest[0].append(n)  return length(r) }
+define function val(const r: list[int], n: int) -> int: { book["k"].append(n)  return length(r) }
+define function both(const a, @b): { b.append(1)  return length(a) }
+define function again(const a, n): { glob = [n]  return length(a) }
+define function loop_(const a): { let s = 0  for x in a do: { if length(glob) < 9: { glob.append(x) }  s += x }  return s }
+define function main(): {
+	println(outer(glob, 3), glob)
+	println(row(nest[0], 5), nest)
+	println(row2(nest[0], 5), nest)
+	println(val(book["k"], 5), book)
+	Box().run()
+	let l = [1, 2, 3]
+	println(both(l, @l), l)
+	println(again(glob, 9), glob)
+	println(loop_(glob), glob)
+	let b = Box()
+	println(b.f(b.xs, 1), b.xs)
+	define function add<<@l>>(const q, n): { l.append(n)  return length(q) }
+	println(add(l, 7), l)
+}

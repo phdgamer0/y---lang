@@ -735,7 +735,8 @@ inline Value __y_fresh_const(const Value &c) {
 // what the VM's binder does with a by-value argument: a shallow copy of whatever has storage (list, set, tuple, dict, vector, string; objects stay shared)
 inline void __y_bind_copy(Value &a) { if (a.ref) a = (shallowCopy)(a); }
 inline Value __y_nt(Value v) { return v.type == ValueType::NOTYPE ? Value::None() : std::move(v); }
-inline Value __y_shallow(Value v) {
+inline Value __y_shallow(Value v, bool constParam = false) {
+    if (constParam && isModuleValue(v)) return v; // a module goes to a const parameter as it is
     if (v.type == ValueType::REFERENCE || v.type == ValueType::INSTANCE || v.type == ValueType::CLASS) return v;
     if (!v.ref) return v; // a scalar keeps the const / lock flags of its variable, as the VM's binder leaves it
     // only a value that shallowCopy really copies (string, collections) comes out without the flags: a BigInt, a function ... is passed on as it is
@@ -1835,7 +1836,7 @@ inline bool __y_only_scalars(const Value &v) {
     }
     return true;
 }
-inline Value __y_shallow_ro(Value v, std::initializer_list<const char *> calls) {
+inline Value __y_shallow_ro(Value v, std::initializer_list<const char *> calls, bool constParam = false) {
     if (v.type == ValueType::LIST || v.type == ValueType::DICT) {
         bool intact = true;
         for (const char *n : calls) {
@@ -1845,7 +1846,7 @@ inline Value __y_shallow_ro(Value v, std::initializer_list<const char *> calls) 
         }
         if (intact && __y_only_scalars(v)) return v; // an element object could run an operator method that writes this list
     }
-    return __y_shallow(std::move(v));
+    return __y_shallow(std::move(v), constParam);
 }
 inline void __y_check_imports(const char *lib, std::initializer_list<const char *> syms, int line, int col) {
     for (const char *sym : syms)
