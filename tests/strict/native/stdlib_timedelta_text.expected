@@ -1,0 +1,65 @@
+0 0 0 0:00:00
++0 0 0 0:00:00
+-0 0 0 0:00:00
+1h30m 5400000000 1h30m 1:30:00
+250ms 250000 250ms 0:00:00.250000
+-1.5s -1500000 -1.5s -1 day, 23:59:58.500000
+2h45m 9900000000 2h45m 2:45:00
+-1.5h -5400000000 -1h30m -1 day, 22:30:00
+1.5us 2 2us 0:00:00.000002
+1500ns 2 2us 0:00:00.000002
+499ns 0 0 0:00:00
+500ns 1 1us 0:00:00.000001
+-500ns -1 -1us -1 day, 23:59:59.999999
+1h1m1s1ms1us1ns 3661001001 1h1m1.001001s 1:01:01.001001
+.5s 500000 500ms 0:00:00.500000
+5.s 5000000 5s 0:00:05
+72h3m0.5s 259380500000 72h3m0.5s 3 days, 0:03:00.500000
+3600s 3600000000 1h 1:00:00
+90m 5400000000 1h30m 1:30:00
+0.3s 300000 300ms 0:00:00.300000
+1.0000005s 1000001 1.000001s 0:00:01.000001
+0.000000500s 1 1us 0:00:00.000001
+00001s 1000000 1s 0:00:01
+1m60s 120000000 2m 0:02:00
+0h0m0s 0 0 0:00:00
+100000000h 360000000000000000 100000000h 4166666 days, 16:00:00
+2562047h47m16.854775807s 9223372036854776 2562047h47m16.854776s 106751 days, 23:47:16.854776
+timedelta_parse: no duration in ''
+timedelta_parse: no duration in '-'
+timedelta_parse: no duration in '+'
+timedelta_parse: a number was expected at position 0 of 'h'
+timedelta_parse: a unit (ns us ms s m h) was expected at position 1 of '1'
+timedelta_parse: a unit (ns us ms s m h) was expected at position 1 of '1 s'
+timedelta_parse: a number was expected at position 2 of '1s '
+timedelta_parse: unknown unit 'x' in '1x' (use ns us ms s m h)
+timedelta_parse: a unit (ns us ms s m h) was expected at position 1 of '1H'
+timedelta_parse: a unit (ns us ms s m h) was expected at position 3 of '1.5.5s'
+timedelta_parse: unknown unit 'e' in '1e3s' (use ns us ms s m h)
+timedelta_parse: a number was expected at position 1 of '--1s'
+timedelta_parse: a number was expected at position 0 of 'inf'
+timedelta_parse: a number was expected at position 1 of '-inf'
+timedelta_parse: a unit (ns us ms s m h) was expected at position 2 of '1.'
+timedelta_parse: a number was expected at position 0 of '.s'
+timedelta_parse: '9999999999h' is too large for a TimeDelta
+timedelta_parse: a number is too long at position 0 of '12345678901234567890s'
+timedelta_parse: a number was expected at position 2 of '1s-1s'
+0 0 true
+1 1us true
+999 999us true
+1000 1ms true
+1001 1.001ms true
+999999 999.999ms true
+1000000 1s true
+1000001 1.000001s true
+60000000 1m true
+3600000000 1h true
+3600000001 1h0.000001s true
+-1 -1us true
+-1500000 -1.5s true
+86400000000 24h true
+262800500000 73h0.5s true
+1000000000000000 277777h46m40s true
+-999999999999993 -277777h46m39.999993s true
+Program finished successfully in X seconds with code 0
+rc=0

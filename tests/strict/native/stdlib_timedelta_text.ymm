@@ -1,0 +1,17 @@
+#mode=strict
+import TimeDelta, timedelta_parse from Time
+
+~ absl::ParseDuration / FormatDuration (the numbers were checked against Abseil itself)
+define function main() -> None: {
+   for const t in ["0", "+0", "-0", "1h30m", "250ms", "-1.5s", "2h45m", "-1.5h", "1.5us", "1500ns", "499ns", "500ns", "-500ns", "1h1m1s1ms1us1ns", ".5s", "5.s", "72h3m0.5s", "3600s", "90m", "0.3s", "1.0000005s", "0.000000500s", "00001s", "1m60s", "0h0m0s", "100000000h", "2562047h47m16.854775807s"] do: {
+      let d := timedelta_parse(t)
+      println(t, d.total_micros(), d.to_text(), d)
+   }
+   for const bad in ["", "-", "+", "h", "1", "1 s", "1s ", "1x", "1H", "1.5.5s", "1e3s", "--1s", "inf", "-inf", "1.", ".s", "9999999999h", "12345678901234567890s", "1s-1s"] do: {
+      try: { println(timedelta_parse(bad)) } catch ValueError as e do: { println(e.message) }
+   }
+   for const us in [0, 1, 999, 1000, 1001, 999999, 1000000, 1000001, 60000000, 3600000000, 3600000001, -1, -1500000, 86400000000, 262800500000, 1000000000000000, -999999999999993] do: {
+      let d := TimeDelta(0, 0, 0, 0, 0, us)
+      println(us, d.to_text(), timedelta_parse(d.to_text()).total_micros() === us)
+   }
+}

@@ -605,6 +605,16 @@ define function zone_local() -> Zone: {
    return z
 }
 
+~ v / unit as decimal text without trailing zeros (unit is 1000 or 1000000)
+define function _ymm_decimal_text(const v: int, const unit: int) -> str: {
+   let whole: int = v // unit
+   let frac: int = v % unit
+   if frac === 0: { return string(whole) }
+   let digits: str = _ymm_pad_num(frac, length(string(unit)) - 1)
+   let end: int = length(digits)
+   while end > 0 and digits[end - 1] === "0" do: { end -= 1 }
+   return string(whole) + "." + digits[0:end]
+}
 define class TimeDelta: {
    #public:
       ~ a length of time in microseconds; the parts add up (TimeDelta(1, 2) is one day and two hours)
@@ -634,6 +644,29 @@ define class TimeDelta: {
       define function __distinct__(const o: TimeDelta) -> bool: { return self.us !== o.us }
       define function __equals__(const o: TimeDelta) -> bool: { return self.us === o.us }
       define function __differs__(const o: TimeDelta) -> bool: { return self.us !== o.us }
+      ~ the compact text of absl::FormatDuration: "1h30m", "72h3m0.5s" is written "72h3m0.5s", "250ms", "1.5ms", "17us", "-1.5s", "0" (zero parts are left out, no days);
+      ~ timedelta_parse reads it back
+      define function to_text() -> str: {
+         if self.us === 0: { return "0" }
+         let d: int = self.us
+         let out: str = ""
+         if d < 0: {
+            out = "-"
+            d = -d
+         }
+         if d < 1000000: {
+            if d >= 1000: { return out + _ymm_decimal_text(d, 1000) + "ms" }
+            return out + string(d) + "us"
+         }
+         let h: int = d // 3600000000
+         d = d % 3600000000
+         let m: int = d // 60000000
+         d = d % 60000000
+         if h > 0: { out += string(h) + "h" }
+         if m > 0: { out += string(m) + "m" }
+         if d > 0: { out += _ymm_decimal_text(d, 1000000) + "s" }
+         return out
+      }
       ~ "1 day, 2:03:04", "-1 day, 23:59:59", "0:00:01.500000"
       define function __to_string__() -> str: {
          let d: int = self.days_part()
@@ -802,6 +835,84 @@ define function datetime_from_micros(const us: int, const offset: int = 0) -> Da
    let p: tuple[int, int, int] = _ymm_civil_from_days(days)
    let secs: int = rest // 1000000
    return DateTime(p[0], p[1], p[2], secs // 3600, (secs % 3600) // 60, secs % 60, rest % 1000000, offset)
+}
+~ microseconds in one unit of a duration text: ns gives 0 (a part of a microsecond), an unknown unit -1
+define function _ymm_unit_micros(const unit: str) -> int: {
+   if unit === "ns": { return 0 }
+   if unit === "us": { return 1 }
+   if unit === "ms": { return 1000 }
+   if unit === "s": { return 1000000 }
+   if unit === "m": { return 60000000 }
+   if unit === "h": { return 3600000000 }
+   return -1
+}
+~ "1h30m", "250ms", "-1.5s", "2h45m", "0" (absl::ParseDuration): an optional sign, then numbers with an optional fraction, each followed by ns us ms s m h in any
+~ order; the sign is for the whole text. No spaces, no "inf" (a TimeDelta has no infinity). Microsecond resolution: a part of a microsecond is rounded to the nearest
+~ microsecond (half away from zero); at most 9 fraction digits count. ValueError for anything else, and for a text above the range of a TimeDelta.
+define function timedelta_parse(const text: str) -> TimeDelta: {
+   let n: int = length(text)
+   let i: int = 0
+   let neg: bool = false
+   if n > 0 and (text[0] === "-" or text[0] === "+"): {
+      neg = text[0] === "-"
+      i = 1
+   }
+   if i >= n: { throw ValueError("timedelta_parse: no duration in '" + text + "'") }
+   if text[i:] === "0": { return TimeDelta() }
+   let micros: int = 0
+   let acc: int = 0
+   while i < n do: {
+      let start: int = i
+      let whole: int = 0
+      while i < n and text[i] >= "0" and text[i] <= "9" do: {
+         if i - start >= 18: { throw ValueError("timedelta_parse: a number is too long at position " + string(start) + " of '" + text + "'") }
+         whole = whole * 10 + (ord(text[i]) - 48)
+         i += 1
+      }
+      let seen: int = i - start
+      let f9: int = 0
+      let used: int = 0
+      if i < n and text[i] === ".": {
+         i += 1
+         let fstart: int = i
+         while i < n and text[i] >= "0" and text[i] <= "9" do: {
+            if used < 9: {
+               f9 = f9 * 10 + (ord(text[i]) - 48)
+               used += 1
+            }
+            i += 1
+         }
+         seen += i - fstart
+      }
+      if seen === 0: { throw ValueError("timedelta_parse: a number was expected at position " + string(start) + " of '" + text + "'") }
+      while used < 9 do: {
+         f9 *= 10
+         used += 1
+      }
+      let ustart: int = i
+      while i < n and text[i] >= "a" and text[i] <= "z" do: { i += 1 }
+      if i === ustart: { throw ValueError("timedelta_parse: a unit (ns us ms s m h) was expected at position " + string(i) + " of '" + text + "'") }
+      let per: int = _ymm_unit_micros(text[ustart:i])
+      if per < 0: { throw ValueError("timedelta_parse: unknown unit '" + text[ustart:i] + "' in '" + text + "' (use ns us ms s m h)") }
+      if per === 0: {
+         micros += whole // 1000
+         acc += (whole % 1000) * 1000000 + f9 // 1000
+      } else: {
+         if whole > 9000000000000000000 // per: { throw ValueError("timedelta_parse: '" + text + "' is too large for a TimeDelta") }
+         micros += whole * per
+         let t: int = f9 * per
+         micros += t // 1000000000
+         acc += t % 1000000000
+      }
+      if acc >= 1000000000: {
+         micros += 1
+         acc -= 1000000000
+      }
+      if micros > 9000000000000000000: { throw ValueError("timedelta_parse: '" + text + "' is too large for a TimeDelta") }
+   }
+   if acc >= 500000000: { micros += 1 }
+   if neg: { micros = -micros }
+   return TimeDelta(0, 0, 0, 0, 0, micros)
 }
 ~ the DateTime that shows the instant `us` on the clock of zone z
 define function _ymm_zoned_at(const us: int, const z: Zone) -> DateTime: {

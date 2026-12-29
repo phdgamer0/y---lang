@@ -52,6 +52,7 @@ Proleptic Gregorian calendar, microsecond resolution (a `DateTime` has a fixed U
 | `TimeDelta(days = 0, hours = 0, minutes = 0, seconds = 0, millis = 0, micros = 0)` | a length of time; `total_seconds() total_micros() days_part() seconds_part() micros_part() abs()`, `+ - -x * int`, the comparisons, prints `1 day, 2:03:04` |
 | `Date(year = 1970, month = 1, day = 1)` | `ValueError` for a day that does not exist. `to_days()` (since 1970-01-01), `weekday()` (Monday = 0), `day_of_year() is_leap() plus_days(n) plus_months(n)` (the day is cut to the month: Jan 31 + 1 month = Feb 28/29), `iso() format(fmt)`, `date - date` is a `TimeDelta`, `date + delta` moves whole days, the comparisons, prints `2026-12-21` |
 | `DateTime(year, month, day, hour = 0, minute = 0, second = 0, micro = 0, offset = 0)` | `offset` is minutes east of UTC. `to_micros() to_epoch()` (the instant, seconds as `Time.Now()`), `date() weekday() plus(delta)`, `iso()` (`2026-12-21T13:05:09.000250`), `format(fmt)`, `dt - dt`, `dt + delta`, the comparisons (all on the instant); offsets: next section |
+| `timedelta_parse(text)`, `td.to_text()` | duration text, see "Durations as text" |
 | `date_from_days(n)`, `date_today()`, `datetime_at(secs, offset = 0)`, `datetime_from_micros(us, offset = 0)`, `datetime_now()`, `datetime_local_now()`, `datetime_parse(text, fmt)`, `datetime_parse_iso(text)` | constructors; `datetime_parse` is `Time.Parse` (UTC, `ValueError` on a mismatch) turned into a `DateTime`; `datetime_parse_iso` reads ISO 8601 with an offset |
 
 `format(fmt)` knows `%Y %y %m %d %e %H %I %M %S %f %p %j %a %A %b %B %z %%` (English names; anything else stays as written). `Time.Format` is not used: it formats in local time, these classes are UTC.
@@ -75,6 +76,14 @@ A `DateTime` is an instant plus a fixed offset: the fields (`year` .. `micro`) a
 `Time.UtcOffset(timestamp) -> int` (native, `src/stdlib/time.cpp`) is the machine's offset in seconds at an epoch time. Weekday, `date()` and `%j` follow the wall clock. A date-only `Date` is unchanged.
 A `DateTime` of a named zone keeps its offset in seconds (`utc_offset()` is exact; `utc_offset_minutes()` is rounded). `local()` still rounds the machine's offset to the minute.
 The test `tests/strict/native/stdlib_datetime_offset` sets `TZ` itself with `Os.SetEnv`, so it does not depend on the machine's zone.
+
+### Durations as text
+
+`Time.timedelta_parse(text) -> TimeDelta` and `td.to_text() -> str` are `absl::ParseDuration` / `FormatDuration` at microsecond resolution (`println(td)` keeps the long form `1 day, 2:03:04`).
+Text: an optional sign for the whole value, then one or more numbers (optional fraction) each followed by `ns us ms s m h`, in any order: `1h30m`, `250ms`, `-1.5s`, `2h45m`, `0`. No spaces, no `inf` (a `TimeDelta` has no infinity), no days.
+A part of a microsecond is rounded to the nearest microsecond, half away from zero (`1500ns` is `2us`); at most 9 fraction digits count. `ValueError` for any other text and for a value above the range of a `TimeDelta` (about 292,000 years).
+`to_text()`: `0`; below 1 s the unit is `ms` or `us` (`250ms`, `1.5ms`, `17us`); from 1 s `[N h][N m][N[.f] s]` with zero parts left out and hours not split into days (`72h3m0.5s`, `1h`). The texts were compared with Abseil on 1,500 random strings and 3,000 random values (ranges beyond Abseil's 292 years excepted: it saturates there, a `TimeDelta` does not).
+Test: `tests/strict/native/stdlib_timedelta_text`.
 
 ### Named time zones
 

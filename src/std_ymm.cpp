@@ -40,6 +40,7 @@ const Export kExports[] = {
     {"Time", "datetime_parse", "datetime.ymm"},
     {"Time", "datetime_parse_iso", "datetime.ymm"},
     {"Time", "datetime_local_now", "datetime.ymm"},
+    {"Time", "timedelta_parse", "datetime.ymm"},
     {"Time", "Zone", "datetime.ymm"},
     {"Time", "Pick", "datetime.ymm"},
     {"Time", "zone_utc", "datetime.ymm"},
