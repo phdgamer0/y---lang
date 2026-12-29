@@ -134,6 +134,19 @@ Same numbers everywhere: the laws use only `+ - * /` and `Math.Sqrt` (correctly 
 Test: `tests/strict/native/stdlib_generator_dist` (fixed numbers; the first normals equal an independent python implementation of the same algorithm digit for digit; means, variances and probabilities within 5 sigma of the exact values). During development 100,000 draws per law were checked with a KS test (normal, exponential) and chi-square (Poisson 0.5 .. 300), and shuffle / sample were uniform.
 Not for cryptography.
 
+## Strings (module `Strings`)
+
+Functions for what `str` has no method for, written in y-- (`src/stdymm/strings.ymm`): `import replace_many, split_any from Strings` or `Strings.replace_many(...)`. They are functions, not `str` methods, so the checker and both native backends needed no change; they work on characters like the `str` methods.
+
+| | |
+|---|---|
+| `replace_many(text, {"old": "new", ...}) -> str` | all replacements in one pass (`absl::StrReplaceAll`): read left to right, the longest key that matches at a place wins, a replacement is never searched again (`{"a": "b", "b": "a"}` swaps), an empty key is ignored (Abseil aborts on one). 1,500 random cases gave Abseil's text |
+| `split_any(text, seps, skip_empty = false) -> list[str]` | cut at every character of `seps`; `skip_empty = true` drops the empty parts (`absl::SkipEmpty`) |
+| `split_nonempty(text, sep) -> list[str]` | `text.split(sep)` without the empty parts |
+| `longest_common_prefix(items) / longest_common_suffix(items) -> str` | of a whole list (`""` for an empty list); `s.common_prefix(t)` stays for two strings |
+
+Test: `tests/strict/native/stdlib_strings`. Not done: a `common_suffix` method on `str`, `StrJoin` / `StrCat` / `Substitute` (the language has `join`, `+` and f-strings).
+
 ## Process handles
 
 `Process.start(args, cwd = "", env = [])` returns a `Process.Child` (also `Process.Child(args, cwd, env)`); no shell, `args[0]` on `PATH`; `FileNotFoundError` / `IOError` as `Process.run`. POSIX (Linux, macOS) and Windows. **The Windows side (`CreateProcess` + anonymous pipes + `PeekNamedPipe`) was written without a Windows machine: untested until CI** (the job `Windows native tasks` runs `tests/windows/process_child.ymm`). On Windows `kill` ignores the signal number (`TerminateProcess`, exit status 1).
