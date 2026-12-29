@@ -1367,7 +1367,7 @@ Expr *Parser::parsePrimary() {
 					if (tokens[k].type == TokenType::RETURN && tokens[k + 1].type != TokenType::RBRACE && tokens[k + 1].line == tokens[k].line)
 						returnsValue = true;
 				auto *lam = new LambdaExpr({}, returnsValue ? ValueType::NOTYPE : ValueType::NONE, {}, false, body, false, false);
-				lam->captures = caps;
+				lam->captures = std::move(caps);
 				lam->hasCaptures = true;
 				lam->retWritten = !returnsValue;
 				lam->spawnBody = returnsValue; // a strict file infers the result type from the `return`s // a task body that returns nothing is `-> None` (a strict file needs no annotation)
@@ -1419,7 +1419,7 @@ Expr *Parser::parsePrimary() {
 				if (tokens[k].type == TokenType::RETURN && tokens[k + 1].type != TokenType::RBRACE && tokens[k + 1].line == tokens[k].line)
 					returnsValue = true;
 			auto *lam = new LambdaExpr({}, returnsValue ? ValueType::NOTYPE : ValueType::NONE, {}, false, body, false, false);
-			lam->captures = caps;
+			lam->captures = std::move(caps);
 			lam->hasCaptures = true;
 			lam->retWritten = !returnsValue;
 			lam->spawnBody = returnsValue;
@@ -1775,7 +1775,7 @@ Expr *Parser::parsePrimary() {
 				}
 			}
 		} else if (match(TokenType::LT)) {
-			Token startTok = tokens[pos - 1];
+			Token firstTok = tokens[pos - 1];
 			vector<Expr *> elements;
 			if (peek().type != TokenType::GT) {
 				do {
@@ -1783,7 +1783,7 @@ Expr *Parser::parsePrimary() {
 				} while (match(TokenType::COMMA));
 			}
 			consume(TokenType::GT, "Expected '>' to close vector literal");
-			expr = setPos(new VectorExpr(elements), startTok);
+			expr = setPos(new VectorExpr(elements), firstTok);
 		} else {
 			Token current = peek();
 			Token prev = (pos > 0) ? tokens[pos - 1] : current;
@@ -2357,7 +2357,7 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel, bool elemConst) {
 		if (all) std::stable_sort(alts.begin(), alts.end(), [&](const std::shared_ptr<TypeSpec> &x, const std::shared_ptr<TypeSpec> &y) { int rx = rank(*x), ry = rank(*y); return rx != ry ? rx < ry : x->str() < y->str(); });
 	}
 	auto u = std::make_shared<TypeSpec>();
-	u->alts = alts;
+	u->alts = std::move(alts);
 	return u;
 }
 
@@ -2486,13 +2486,13 @@ Stmt *Parser::parseSelect() {
 		out.push_back(setPos(new ExprStmt(call(V(sel), c.isSend ? "send" : "recv", args)), c.tok));
 	}
 	out.push_back(setPos(new LetStmt(idx, call(V(sel), "wait", {}), false, true, AccessLevel::PUBLIC), st));
-	auto isIdx = [&](int i) { return static_cast<Expr *>(setPos(new BinExpr(V(idx), setPos(new NumberExpr(i, false, std::to_string(i)), st), TokenType::STRICT_EQ), st)); };
+	auto isIdx = [&](int i) { return static_cast<Expr *>(setPos(new BinExpr(V(idx), setPos(new NumberExpr((double)i, false, std::to_string(i)), st), TokenType::STRICT_EQ), st)); };
 	vector<Stmt *> first;
 	vector<std::pair<Expr *, vector<Stmt *>>> elifs;
 	for (size_t i = 0; i < cases.size(); i++) {
 		vector<Stmt *> body;
 		if (!cases[i].binding.empty())
-			body.push_back(setPos(new LetStmt(cases[i].binding, call(V(sel), "value", {setPos(new NumberExpr(i, false, std::to_string(i)), st)}), true, true, AccessLevel::PUBLIC), cases[i].tok)); // a received value is read-only in its case
+			body.push_back(setPos(new LetStmt(cases[i].binding, call(V(sel), "value", {setPos(new NumberExpr((double)i, false, std::to_string(i)), st)}), true, true, AccessLevel::PUBLIC), cases[i].tok)); // a received value is read-only in its case
 		body.insert(body.end(), cases[i].body.begin(), cases[i].body.end());
 		if (i == 0)
 			first = body;
@@ -2619,7 +2619,7 @@ Stmt *Parser::parseStmt() {
 						for (auto &sy : symbols)
 							if (!aliasDefs.count(sy) || aliasDefs[sy].module.empty()) keep.push_back(sy); // a type name of that file needs no import at run time
 						if (keep.empty()) aliasOnlyImport = true;
-						symbols = keep;
+						symbols = std::move(keep);
 					}
 					return setPos(new ImportStmt(libName, symbols), t);
 				}
@@ -2780,7 +2780,7 @@ Stmt *Parser::parseStmt() {
 				values.resize(names.size(), nullptr);
 			auto *ml = new MultiLetStmt(names, values, consts, isLocked, accesses);
 			ml->unpack = unpackOne;
-			ml->specs = specs;
+			ml->specs = std::move(specs);
 			ml->eqLine = eqLine;
 			ml->eqCol = eqCol;
 			return setPos(ml, t);
@@ -2941,7 +2941,7 @@ Stmt *Parser::parseStmt() {
 			cls->typeDefaults = typeDefaults;
 			bool anyArgs = false;
 			for (auto &pa : parentArgs) anyArgs |= !pa.empty();
-			if (anyArgs) cls->parentArgs = parentArgs;
+			if (anyArgs) cls->parentArgs = std::move(parentArgs);
 			if (!typeParams.empty()) cls->gsrc = captureGeneric(declFrom);
 			if (isInstance) cls->genericOrigin = genericName;
 			return setPos(cls, startTok);
@@ -3143,9 +3143,9 @@ Stmt *Parser::parseStmt() {
 				for (auto &p : params) unionParam = unionParam || (p.spec && !p.spec->alts.empty());
 			if (!typeParams.empty() || unionParam) fn->gsrc = captureGeneric(declFrom);
 			if (isInstance) fn->genericOrigin = genericName;
-			fn->captures = fcaptures;
+			fn->captures = std::move(fcaptures);
 			fn->hasCaptures = fHasCaptures;
-			fn->returnSpec = returnSpec;
+			fn->returnSpec = std::move(returnSpec);
 			if (!ffiKeys.empty() && body.size() == 1 && body[0]->type == StmtType::RETURN) {
 				auto *rs = static_cast<ReturnStmt *>(body[0]);
 				auto it = ffiKeys.find(fname);
@@ -3220,8 +3220,8 @@ Stmt *Parser::parseStmt() {
 				consume(TokenType::COLON, "Expected ':'");
 				vector<Stmt *> body = parseBlock();
 				auto *fe = new ForEachStmt(loopVars, collections, body);
-				fe->isRef = refs;
-				fe->isConst = consts;
+				fe->isRef = std::move(refs);
+				fe->isConst = std::move(consts);
 				return setPos(fe, t);
 			}
 			vector<Stmt *> inits;
@@ -3335,11 +3335,11 @@ Stmt *Parser::parseStmt() {
 				if (peek().type == TokenType::COLON)
 					error("'elif' needs a condition before ':'");
 				Expr *ec = parseExpr();
-				Stmt *asLet = parseAsBinding(ec);
+				Stmt *asBind = parseAsBinding(ec);
 				consume(TokenType::COLON, "Expected ':' after the elif condition");
 				elifs.push_back({ec, parseBlock()});
-				if (asLet)
-					elifs.back().second.insert(elifs.back().second.begin(), asLet);
+				if (asBind)
+					elifs.back().second.insert(elifs.back().second.begin(), asBind);
 			}
 			vector<Stmt *> elseBody;
 			if (match(TokenType::ELSE)) {
@@ -3561,12 +3561,12 @@ string TypeSpec::str() const {
 	if (isConst)
 		out += "const ";
 	if (isRef)
-		out += "@";
+		out += '@';
 	if (base == ValueType::CLASS) // `class[Shape]` is written class()[Shape], so that the text parses back
 		return out + "class()" + (className.empty() ? "" : "[" + className + "]");
 	out += !className.empty() ? className : base == ValueType::FIXED ? fwName(fw) + string("()") : (base == ValueType::BIGINT ? "bigint" : typeName(base)) + string("()");
 	if (!args.empty()) {
-		out += "[";
+		out += '[';
 		for (size_t i = 0; i < args.size(); i++)
 			out += (i ? ", " : "") + args[i]->str();
 		out += variadic ? ", ...]" : "]";

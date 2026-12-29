@@ -331,9 +331,9 @@ static Value stat(XCtx &x, int what) { // 0 median 1 variance 2 stddev
 	}
 	double mean = 0, var = 0;
 	for (double d : n) mean += d;
-	mean /= n.size();
+	mean /= (double)n.size();
 	for (double d : n) var += (d - mean) * (d - mean);
-	var /= n.size();
+	var /= (double)n.size();
 	return Value::Float(what == 1 ? var : std::sqrt(var));
 }
 static Value sortedCopy(XCtx &x, const Value *f, bool reverse) {
@@ -349,6 +349,7 @@ static Value sortedCopy(XCtx &x, const Value *f, bool reverse) {
 	else
 		stableSort(idx, less);
 	vector<Value> out;
+	out.reserve(idx.size());
 	for (size_t i : idx) out.push_back(v[i]);
 	return x.same(out);
 }
@@ -456,7 +457,8 @@ static XTable seqCommon() {
 		{"transpose", XF(x.argc(0, 0); auto &s = x.seq(); vector<vector<Value>> rows; size_t w = 0;
 			for (size_t i = 0; i < s.size(); i++) { if (s[i].type != ValueType::LIST && s[i].type != ValueType::TUPLE) x.fail<TypeError>(x.recv() + " needs a sequence of lists, got an element of type " + tn(s[i]));
 				x.a.push_back(s[i]); rows.push_back(x.iter(x.a.size() - 1, "row")); x.a.pop_back(); if (i && rows[i].size() != w) x.fail<ValueError>(x.recv() + " needs rows of equal length, got " + std::to_string(w) + " and " + std::to_string(rows[i].size())); w = rows[i].size(); }
-			vector<Value> out; for (size_t c = 0; c < w; c++) { vector<Value> col; for (auto &r : rows) col.push_back(r[c]); out.push_back(Value::List(col)); }
+			vector<Value> out; for (size_t c = 0; c < w; c++) { vector<Value> col; col.reserve(rows.size());
+			for (auto &r : rows) col.push_back(r[c]); out.push_back(Value::List(col)); }
 			return x.same(out);)},
 		{"sorted", XF(x.argc(0, 1); bool rev = x.a.empty() ? false : x.a[0].asBool(); return sortedCopy(x, nullptr, rev);)},
 		{"sorted_by", XF(x.argc(1, 2); Value f = x.fnArg(0); bool rev = x.a.size() > 1 ? x.a[1].asBool() : false; return sortedCopy(x, &f, rev);)},
@@ -466,9 +468,9 @@ static XTable seqCommon() {
 
 const XTable &extTupleTable() {
 	static const XTable t = [] {
-		XTable t = seqCommon();
-		t["reverse"] = XF(x.argc(0, 0); vector<Value> v(x.seq().rbegin(), x.seq().rend()); return Value::Tuple(v);); // tuples are immutable: a new tuple
-		return t;
+		XTable table = seqCommon();
+		table["reverse"] = XF(x.argc(0, 0); vector<Value> v(x.seq().rbegin(), x.seq().rend()); return Value::Tuple(v);); // tuples are immutable: a new tuple
+		return table;
 	}();
 	return t;
 }
@@ -483,26 +485,26 @@ static long long normIndex(XCtx &x, size_t i, const char *what, size_t n) {
 }
 const XTable &extListTable() {
 	static const XTable t = [] {
-		XTable t = seqCommon();
-		t["compact"] = XF(x.mut(); x.argc(0, 0); vector<Value> out; for (auto &e : x.elems()) if (e.type != ValueType::NONE) out.push_back(e); x.elems() = out; return x.self;);
-		t["dedup"] = XF(x.mut(); x.argc(0, 0); vector<Value> out; for (auto &e : x.elems()) if (out.empty() || !out.back().strictEquals(e)) out.push_back(e); x.elems() = out; return x.self;);
-		t["intersperse"] = XF(x.mut(); x.argc(1, 1); x.checkWrite(x.a[0]); vector<Value> out; auto &s = x.elems();
+		XTable table = seqCommon();
+		table["compact"] = XF(x.mut(); x.argc(0, 0); vector<Value> out; for (auto &e : x.elems()) if (e.type != ValueType::NONE) out.push_back(e); x.elems() = out; return x.self;);
+		table["dedup"] = XF(x.mut(); x.argc(0, 0); vector<Value> out; for (auto &e : x.elems()) if (out.empty() || !out.back().strictEquals(e)) out.push_back(e); x.elems() = out; return x.self;);
+		table["intersperse"] = XF(x.mut(); x.argc(1, 1); x.checkWrite(x.a[0]); vector<Value> out; auto &s = x.elems();
 			for (size_t i = 0; i < s.size(); i++) { if (i) out.push_back(x.a[0]); out.push_back(s[i]); } x.elems() = out; return x.self;);
-		t["interleave"] = XF(x.mut(); x.argc(1, 1); auto o = x.iter(0, "other"); vector<Value> out; auto &s = x.elems();
+		table["interleave"] = XF(x.mut(); x.argc(1, 1); auto o = x.iter(0, "other"); vector<Value> out; auto &s = x.elems();
 			for (size_t i = 0; i < std::max(s.size(), o.size()); i++) { if (i < s.size()) out.push_back(s[i]); if (i < o.size()) { x.checkWrite(o[i]); out.push_back(o[i]); } }
 			x.elems() = out; return x.self;);
-		t["swap"] = XF(x.mut(); x.argc(2, 2); auto &s = x.elems(); long long i = normIndex(x, 0, "index", s.size()), j = normIndex(x, 1, "index", s.size()); std::swap(s[i], s[j]); return x.self;);
-		t["insert_sorted"] = XF(x.mut(); x.argc(1, 1); x.checkWrite(x.a[0]); auto &s = x.elems(); size_t lo = 0, hi = s.size();
+		table["swap"] = XF(x.mut(); x.argc(2, 2); auto &s = x.elems(); long long i = normIndex(x, 0, "index", s.size()), j = normIndex(x, 1, "index", s.size()); std::swap(s[i], s[j]); return x.self;);
+		table["insert_sorted"] = XF(x.mut(); x.argc(1, 1); x.checkWrite(x.a[0]); auto &s = x.elems(); size_t lo = 0, hi = s.size();
 			while (lo < hi) { size_t mid = (lo + hi) / 2; if (x.less(x.a[0], s[mid])) hi = mid; else lo = mid + 1; }
 			s.insert(s.begin() + lo, x.a[0]); return x.self;);
-		t["remove_all"] = XF(x.mut(); x.argc(1, 1); vector<Value> out; for (auto &e : x.elems()) if (!e.strictEquals(x.a[0])) out.push_back(e); x.elems() = out; return x.self;);
-		t["remove_if"] = XF(x.mut(); x.argc(1, 1); Value f = x.fnArg(0); vector<Value> out; for (auto &e : vector<Value>(x.elems())) if (!x.test(f, e)) out.push_back(e); x.elems() = out; return x.self;);
-		t["retain"] = XF(x.mut(); x.argc(1, 1); Value f = x.fnArg(0); vector<Value> out; for (auto &e : vector<Value>(x.elems())) if (x.test(f, e)) out.push_back(e); x.elems() = out; return x.self;);
-		t["repeat"] = XF(x.mut(); x.argc(1, 1); long long n = x.intArg(0, "n"); if (n < 0) x.fail<ValueError>(x.recv() + " needs n >= 0, got " + std::to_string(n));
+		table["remove_all"] = XF(x.mut(); x.argc(1, 1); vector<Value> out; for (auto &e : x.elems()) if (!e.strictEquals(x.a[0])) out.push_back(e); x.elems() = out; return x.self;);
+		table["remove_if"] = XF(x.mut(); x.argc(1, 1); Value f = x.fnArg(0); vector<Value> out; for (auto &e : vector<Value>(x.elems())) if (!x.test(f, e)) out.push_back(e); x.elems() = out; return x.self;);
+		table["retain"] = XF(x.mut(); x.argc(1, 1); Value f = x.fnArg(0); vector<Value> out; for (auto &e : vector<Value>(x.elems())) if (x.test(f, e)) out.push_back(e); x.elems() = out; return x.self;);
+		table["repeat"] = XF(x.mut(); x.argc(1, 1); long long n = x.intArg(0, "n"); if (n < 0) x.fail<ValueError>(x.recv() + " needs n >= 0, got " + std::to_string(n));
 			x.sizeCap(n, x.elems().size()); vector<Value> out; for (long long i = 0; !x.elems().empty() && i < n; i++) for (auto &e : x.elems()) out.push_back(deepCopy(e)); x.elems() = out; return x.self;);
-		t["sort_by"] = XF(x.mut(); x.argc(1, 2); Value f = x.fnArg(0); bool rev = x.a.size() > 1 ? x.a[1].asBool() : false;
+		table["sort_by"] = XF(x.mut(); x.argc(1, 2); Value f = x.fnArg(0); bool rev = x.a.size() > 1 ? x.a[1].asBool() : false;
 			Value r = sortedCopy(x, &f, rev); x.elems() = static_cast<ListObject *>(r.ref.get())->elements; return x.self;);
-		return t;
+		return table;
 	}();
 	return t;
 }

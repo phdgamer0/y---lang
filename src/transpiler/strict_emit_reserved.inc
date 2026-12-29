@@ -645,7 +645,6 @@
 "pred",
 "prev",
 "print",
-"printWarning",
 "println",
 "pump",
 "push",

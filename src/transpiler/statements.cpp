@@ -40,7 +40,7 @@ std::string CppTranspiler::unwindTries(size_t, bool (*go)(const TryCtx &, size_t
 	}
 	code = output;
 	output = saved;
-	tryStack = savedTries;
+	tryStack = std::move(savedTries);
 	return code;
 }
 
@@ -445,14 +445,14 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 						output += "    __y_iadd_to(" + cpp + ", " + val + ");\n";
 						break;
 					}
-					if (assign->op == TokenType::ASSIGN && nv->si.spec.size()) // a reference to a typed variable
+					if (assign->op == TokenType::ASSIGN && !nv->si.spec.empty()) // a reference to a typed variable
 						val = "__y_typed(" + val + ", " + specRef(nv->si.spec) + ", " + cppStr(nv->si.owner.empty() ? v->name : nv->si.owner) + ")";
 					const char *helper = assign->op == TokenType::PLUS_EQ ? "__y_iadd" : assign->op == TokenType::MINUS_EQ ? "__y_isub" : assign->op == TokenType::STAR_EQ ? "__y_imul" : assign->op == TokenType::DIV_EQ ? "__y_idiv" : nullptr;
 					if (helper)
 						val = std::string(helper) + "(__y_rd(" + cpp + "), " + val + ")";
 					else if (!compoundCall(assign->op, "x", "y").empty())
 						val = compoundCall(assign->op, "__y_rd(" + cpp + ")", val);
-					if (assign->op != TokenType::ASSIGN && nv->si.spec.size()) // a compound result must fit the declared type too
+					if (assign->op != TokenType::ASSIGN && !nv->si.spec.empty()) // a compound result must fit the declared type too
 						val = "__y_typed(" + val + ", " + specRef(nv->si.spec) + ", " + cppStr(nv->si.owner.empty() ? v->name : nv->si.owner) + ")";
 					output += std::string(nv->isParam ? "    __y_assign_param(" : "    __y_assign_local(") + cpp + ", " + val + ");\n";
 					break;
@@ -552,8 +552,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				else if (assign->op == TokenType::DIV_EQ) nval = "__y_idiv(" + cur + ", __y_val(" + valStr + "))";
 				else if (!compoundCall(assign->op, "x", "y").empty()) nval = compoundCall(assign->op, cur, "__y_val(" + valStr + ")");
 				else nval = "__y_val(" + valStr + ")";
-				if (const SpecInfo *si = findSpec(v->name))
-					nval = "__y_typed(" + nval + ", " + specRef(si->spec) + ", " + cppStr(si->owner.empty() ? v->name : si->owner) + ")";
+				if (const SpecInfo *vs = findSpec(v->name))
+					nval = "__y_typed(" + nval + ", " + specRef(vs->spec) + ", " + cppStr(vs->owner.empty() ? v->name : vs->owner) + ")";
 				output += pre.empty() ? "    __y_assign(current_env, " + varName + ", " + nval + ");\n" : "    { " + pre + "__y_assign(current_env, " + varName + ", " + nval + "); }\n";
 				}
 			} else if (assign->target->type == ExprType::INDEX) {
@@ -831,8 +831,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			nativeScopes.back()[fe->loopVars[0]] = {"Value", false, false, valueCpp};
 			shadowConst(fe->loopVars[0]);
 		} else
-		for (size_t i = 0; i < fe->loopVars.size(); i++)
-			output += "            __y_bind_loop(current_env, \"" + fe->loopVars[i] + "\", " + lp + ".v[" + std::to_string(i) + "]);\n";
+			for (size_t i = 0; i < fe->loopVars.size(); i++)
+				output += "            __y_bind_loop(current_env, \"" + fe->loopVars[i] + "\", " + lp + ".v[" + std::to_string(i) + "]);\n";
 		for (auto stmt : fe->body)
 			transpileStmt(stmt);
 		endScope(_bs);
@@ -1246,8 +1246,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			break;
 		const auto &info = it->second;
 
-		std::string funcDef = "";
-		std::string paramsStr = "";
+		std::string funcDef;
+		std::string paramsStr;
 		for (size_t i = 0; i < info.params.size(); i++) {
 			paramsStr += info.paramTypeStrs[i] + " " + cppParam(info.params[i]);
 			if (i < info.params.size() - 1)

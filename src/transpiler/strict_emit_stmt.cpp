@@ -277,7 +277,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				scoped(i->elseBody, out, d + 1);
 				out += I + "}";
 			}
-			out += "\n";
+			out += '\n';
 			return;
 		}
 		case StmtType::WHILE: {
@@ -547,7 +547,7 @@ void Emitter::throwStmt(ThrowStmt *t, std::string &out, int d) {
 				bool caught = false;
 				for (auto &cts : tryCatches) for (auto &n : cts) if (std::find(lin.begin(), lin.end(), n) != lin.end()) caught = true;
 				bool objForm = t->errorType.empty() && t->message && t->message->sty && classOfType(t->message->sty) && (t->message->type == ExprType::CALL || t->message->type == ExprType::VAR);
-				if (!caught && !(t->errorType.size() && !classes.count(t->errorType) && isBuiltinErr(t->errorType) && !(t->message && t->message->type == ExprType::CALL)) && !objForm) unsup("throw of a Warning that no catch of its own try block takes (the VM shows it and goes on)", t->line, t->col);
+				if (!caught && !(!t->errorType.empty() && !classes.count(t->errorType) && isBuiltinErr(t->errorType) && !(t->message && t->message->type == ExprType::CALL)) && !objForm) unsup("throw of a Warning that no catch of its own try block takes (the VM shows it and goes on)", t->line, t->col);
 				if (!caught && objForm) softWarn = true; // LT1: shown by the VM when no active try takes it: ys::warn_obj
 			}
 			if (wn.empty() && t->errorType.empty() && anyWarnThrow && t->message && t->message->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(t->message)->name)) {
@@ -694,7 +694,7 @@ std::string Emitter::varAssignExpr(AssignStmt *a) {
 		if (k == K::S && a->op == TokenType::PLUS_EQ) {
 			const int ch = strChange(a->target, {a->value});
 			if (ch == 3) unsup("an operand that a later operand of the same expression both changes in place and replaces", a->line, a->col);
-			if (ch == 2) { const std::string t = tmp(), v = fmtAny(ex(a->value), a->line, a->col); return "\001 const std::string " + t + " = " + v + "; " + store(place + " + " + t) + "; })"; } // the change in place comes first
+			if (ch == 2) { const std::string t = tmp(), text = fmtAny(ex(a->value), a->line, a->col); return "\001 const std::string " + t + " = " + text + "; " + store(place + " + " + t) + "; })"; } // the change in place comes first
 		}
 		Em cur2{place, k, false, vi->ty};
 		Em res = compound(a, cur2);
@@ -753,7 +753,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 					VarInfo *yv = yn == "self" ? nullptr : find(yn);
 					bool param = false;
 					if (cur && cur->f) for (auto &cp : cur->f->params) if (cp.name == yn) param = true;
-					if (!yv || yv == rv || yv->k != rv->k || cppK(yv->k, yv->ty) != cppK(rv->k, rv->ty) || yv->global || yv->boxed || yv->dyn || yv->isAlias || yv->eref || yv->capBoxed || yv->borrowed || yv->bound != INFINITY || isConstName(yn) || (yv->ty && yv->ty->k == TK::Union) || !(yv->alive.size() || (param && yv->aliasOk)))
+					if (!yv || yv == rv || yv->k != rv->k || cppK(yv->k, yv->ty) != cppK(rv->k, rv->ty) || yv->global || yv->boxed || yv->dyn || yv->isAlias || yv->eref || yv->capBoxed || yv->borrowed || yv->bound != HUGE_VAL || isConstName(yn) || (yv->ty && yv->ty->k == TK::Union) || !(!yv->alive.empty() || (param && yv->aliasOk)))
 						unsup("reference variable that is assigned a reference again", a->line, a->col);
 					out += I + rv->cpp + ".bind_var(&" + yv->cpp + ", " + (yv->alive.empty() ? "nullptr" : yv->alive + ".a") + ");\n";
 					return;
@@ -779,7 +779,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			}
 			if (!rv || !rv->isAlias || !rv->aliasOk || rv->boxed || rv->refElem || rv->eref || rv->global || !scopes.back().count(tn)) unsup("reference variable that is assigned a reference again", a->line, a->col);
 			bool globalOk = yv && yv->global && !yv->dyn && (yv->k == K::I || yv->k == K::F || yv->k == K::B || yv->k == K::S || yv->k == K::LI || yv->k == K::LF || yv->k == K::LB || yv->k == K::G);
-			if (!yv || !(yv->aliasOk || globalOk) || yv->boxed || yv->bound != INFINITY || yv->k != rv->k || cppK(yv->k, yv->ty) != cppK(rv->k, rv->ty) || yv->k == K::P || isConstName(yn) || isConstName(tn) || (yv->ty && yv->ty->k == TK::Union)) unsup("reference variable that is assigned a reference again", a->line, a->col);
+			if (!yv || !(yv->aliasOk || globalOk) || yv->boxed || yv->bound != HUGE_VAL || yv->k != rv->k || cppK(yv->k, yv->ty) != cppK(rv->k, rv->ty) || yv->k == K::P || isConstName(yn) || isConstName(tn) || (yv->ty && yv->ty->k == TK::Union)) unsup("reference variable that is assigned a reference again", a->line, a->col);
 			VarInfo copy = *yv;
 			copy.cpp = VN(tn) + "_r" + std::to_string(++uniq);
 			copy.home = yv->home.empty() ? yv->cpp : yv->home;
@@ -1160,7 +1160,6 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			}
 			if (base.k == K::G) {
 				TypeP et = base.ty->args[0];
-				std::string ref = tmp();
 				Em idx = ixNative(ex(ix->index));
 				if (idx.k != K::I) unsup("index of this type", a->line, a->col);
 				std::string where = std::to_string(a->line) + ", " + std::to_string(a->col); // the VM reports the position of the assignment operator
@@ -1340,7 +1339,7 @@ Em Emitter::compound(AssignStmt *a, const Em &cur2) {
 			const std::string w = std::to_string(a->line) + ", " + std::to_string(a->col);
 			rhsPlain = Em{ftUse({&rhs}, [](const std::vector<std::string> &f) { return f[0]; }, [&](const std::vector<std::string> &g) { return "ys::to_int(" + g[0] + ", ys::S_TYPED, \"\", " + w + ")"; }), K::I};
 		}
-		if (rhsPlain.c != rhs.c) rhs = rhsPlain;
+		if (rhsPlain.c != rhs.c) rhs = std::move(rhsPlain);
 		if (proofsOn && cur2.k == K::I && rhs.k == K::I && !cur2.big && !rhs.big && (a->target->type == ExprType::VAR || verCalc.count(a))) { // 3b: proven not to overflow / non-negative operands
 			bool arith = op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::STAR;
 			bool divs = op == TokenType::MOD || op == TokenType::FLOOR_DIV;
@@ -1593,7 +1592,7 @@ void Emitter::vecAssign(AssignStmt *a, std::string &out, int d) {
 void Emitter::vecLoop(ForEachStmt *f, std::string &out, int d) {
 	std::string I = ind(d);
 	Expr *col = f->collections[0];
-	const bool ref = f->isRef.size() && f->isRef[0];
+	const bool ref = !f->isRef.empty() && f->isRef[0];
 	Em c = ex(col);
 	if (c.k != K::VC) unsup("loop over a vector of this type", f->line, f->col);
 	noMixed(col);
@@ -1770,11 +1769,11 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		}
 	}
 	if (f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::SE) { // over a snapshot of the elements, in the set's order
-		if (f->isRef.size() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
+		if (!f->isRef.empty() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
 		Em c = ex(f->collections[0]);
 		TypeP want = c.ty->args[0];
 		if (f->varStys.size() != 1 || cppT(f->varStys[0]) != cppT(want)) unsup("set loop variable type", f->line, f->col);
-		if (objKey(want) && f->isConst.size() && f->isConst[0]) unsup("const loop variable over a set of objects", f->line, f->col);
+		if (objKey(want) && !f->isConst.empty() && f->isConst[0]) unsup("const loop variable over a set of objects", f->line, f->col);
 		std::string snap = tmp(), ii = tmp();
 		out += I + "{\n" + I + "    auto " + snap + " = ys::ssnap(" + c.c + ");\n";
 		out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + snap + ".size(); ++" + ii + ") {\n";
@@ -1798,7 +1797,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		bool dictRef = false;
 		struct { Stmt *st = nullptr; int line = 0, col = 0; } goneGuard;
 		std::vector<Stmt *> delStmtsOut;
-		if (f->isRef.size() && (f->isRef[0] || (f->isRef.size() > 1 && f->isRef[1]))) {
+		if (!f->isRef.empty() && (f->isRef[0] || (f->isRef.size() > 1 && f->isRef[1]))) {
 			Expr *dc = f->collections[0];
 			TypeP vt = dc->sty->args[1];
 			K vk0 = kindOf(vt);
@@ -1880,7 +1879,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 	}
 	if (f->collections.size() == 1 && f->loopVars.size() >= 2 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::G && (kindOf(f->collections[0]->sty->args[0]) == K::T || (kindOf(f->collections[0]->sty->args[0]) == K::TO && !(f->collections[0]->type == ExprType::CALL && static_cast<CallExpr *>(f->collections[0])->name == "enumerate")))) { // (enumerate over objects: the loop further down)
 		// `for a, b in list_of_tuples`: the variables are copies of the elements of the tuple
-		if (f->isRef.size() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
+		if (!f->isRef.empty() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
 		Expr *col = f->collections[0];
 		Em c = ex(col);
 		TypeP et = c.ty->args[0];
@@ -1915,7 +1914,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 	}
 	if (f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::T) { // `for x in tuple`: the elements all have the loop variable's type
 		// S24: the VM makes the variable of `for @v in <tuple>` a const copy: a read is a read, a write raises ConstError
-		bool tupRef = f->isRef.size() && f->isRef[0];
+		bool tupRef = !f->isRef.empty() && f->isRef[0];
 		if (tupRef) {
 			K ek = f->varStys.empty() ? K::X : kindOf(f->varStys[0]);
 			if (!(ek == K::I || ek == K::F || ek == K::B) || bigT(f->varStys[0]) || (f->varStys[0] && f->varStys[0]->k == TK::Union) || isConstName(f->loopVars[0]) || !constRefUsesOk(f->loopVars[0], ek)) unsup("for with a reference variable", f->line, f->col);
@@ -2133,13 +2132,13 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		Sink sk{"ys::S_RANGE", "", col->line, col->col};
 		std::string A = a ? convE(a, K::I, sk) : "0LL", B = convE(b, K::I, sk), S = st ? convE(st, K::I, sk) : "1LL";
 		bool shadowed = false; // `skip` moves the variable by hand; an inner binding of the same name is another variable
-		visitStmts(f->body, [&](Stmt *b) {
-			if (b->type == StmtType::SKIP) shadowed = true;
-			if (b->type == StmtType::LET && static_cast<LetStmt *>(b)->name == name) shadowed = true;
-			if (b->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(b)->names) if (n == name) shadowed = true;
-			if (b->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(b)->loopVars) if (n == name) shadowed = true;
-			if (b->type == StmtType::TRY) for (auto &c : static_cast<TryStmt *>(b)->catches) if (c.binding == name) shadowed = true;
-			if (b->type == StmtType::FUNC) shadowed = true;
+		visitStmts(f->body, [&](Stmt *inner) {
+			if (inner->type == StmtType::SKIP) shadowed = true;
+			if (inner->type == StmtType::LET && static_cast<LetStmt *>(inner)->name == name) shadowed = true;
+			if (inner->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(inner)->names) if (n == name) shadowed = true;
+			if (inner->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(inner)->loopVars) if (n == name) shadowed = true;
+			if (inner->type == StmtType::TRY) for (auto &c : static_cast<TryStmt *>(inner)->catches) if (c.binding == name) shadowed = true;
+			if (inner->type == StmtType::FUNC) shadowed = true;
 		}, [&](Expr *x) { if (x->type == ExprType::LAMBDA || x->type == ExprType::COMPREHENSION) shadowed = true; });
 		// Readable form: `for (int64_t i = 0; i < n; ++i)` when nothing can change the bounds, the step is a literal and the body leaves the variable alone
 		if (!shadowed && !reassigns(f->body, name) && !mutatedNames(f->body).count(name) && !boxedNames.count(name)) {
@@ -2221,7 +2220,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		VarInfo &vi = declare(name, K::I, true, f->line, f->col);
 		if (!reassigns(f->body, name)) {
 			vi.bound = 9007199254740992.0;
-			auto lit = [&](Expr *x, double dflt) { return !x ? dflt : (x->type == ExprType::NUMBER && !static_cast<NumberExpr *>(x)->isFloat) ? std::fabs(static_cast<NumberExpr *>(x)->val) : INFINITY; };
+			auto lit = [&](Expr *x, double dflt) { return !x ? dflt : (x->type == ExprType::NUMBER && !static_cast<NumberExpr *>(x)->isFloat) ? std::fabs(static_cast<NumberExpr *>(x)->val) : HUGE_VAL; };
 			double lb = lit(a, 0), hb = lit(b, 0);
 			if (std::isfinite(lb) && std::isfinite(hb)) vi.bound = std::max(lb, hb); // a literal range: the variable stays between its bounds
 		}
@@ -2335,7 +2334,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		VarInfo *lv = find(n);
 		if (!lv || lv->global || lv->boxed || lv->isAlias || lv->dyn || lv->eref || lv->capBoxed || lv->viaRef || lv->refElem || refNames.count(n) || !reassigns(f->body, n) || !strPlainWrites(f->body, n)) return false;
 		bool plain = true;
-		visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::ASSIGN) { auto *a = static_cast<AssignStmt *>(st); if (a->op != TokenType::ASSIGN && a->target->type == ExprType::VAR && static_cast<VarExpr *>(a->target)->name == n) plain = false; } }, [](Expr *) {});
+		visitStmts(f->body, [&](Stmt *sub) { if (sub->type == StmtType::ASSIGN) { auto *asg = static_cast<AssignStmt *>(sub); if (asg->op != TokenType::ASSIGN && asg->target->type == ExprType::VAR && static_cast<VarExpr *>(asg->target)->name == n) plain = false; } }, [](Expr *) {});
 		return plain;
 	}();
 	if (c.k == K::LO) {
@@ -2415,7 +2414,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		if (refLoop && c.k != K::G) vi.refElem = true;
 		if (col->type == ExprType::LIST && vk == K::I && !reassigns(f->body, name)) { // a loop over a literal list of numbers: the variable stays within them
 			double mx = 0;
-			for (Expr *x : static_cast<ListExpr *>(col)->elements) mx = std::max(mx, x->type == ExprType::NUMBER ? std::fabs(static_cast<NumberExpr *>(x)->val) : (double)INFINITY);
+			for (Expr *x : static_cast<ListExpr *>(col)->elements) mx = std::max(mx, x->type == ExprType::NUMBER ? std::fabs(static_cast<NumberExpr *>(x)->val) : (double)HUGE_VAL);
 			vi.bound = mx;
 		}
 		if (c.k == K::G && bigT(elTy)) { // a bigint element: the variable holds a copy
@@ -2514,7 +2513,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    }\n" + I + "}\n";
 		return;
 	}
-	if (c.k == K::RG && (vk == K::I || vk == K::F) && !bigT(f->varStys[0]) && !(f->isRef.size() && f->isRef[0]) && rangeKnown(col)) {
+	if (c.k == K::RG && (vk == K::I || vk == K::F) && !bigT(f->varStys[0]) && !(!f->isRef.empty() && f->isRef[0]) && rangeKnown(col)) {
 		// LT2: a range held in a variable, or a range with a float in it (`range(0, 1, 0.25)`): the VM's own range value; round k has start + step * k (the VM's formula,
 		// not a running sum) and the loop ends at the first value outside the bounds
 		out += I + "{\n" + I + "    ys::RngInfo " + cc + " = ys::range_info(" + c.c + ");\n";

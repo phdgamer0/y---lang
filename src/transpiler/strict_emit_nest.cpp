@@ -125,7 +125,7 @@ bool pureStmt(Stmt *s, Pure &p) {
 		if (c->type == ExprType::RANGE) {
 			auto *r = static_cast<RangeExpr *>(c);
 			if (!r->startInclusive || (r->start && !pureExpr(r->start, p)) || !r->end || !pureExpr(r->end, p) || (r->step && !pureExpr(r->step, p))) return false;
-		} else if (builtinFn(c) && static_cast<CallExpr *>(c)->name == "range" && static_cast<CallExpr *>(c)->args.size() >= 1 && static_cast<CallExpr *>(c)->args.size() <= 3) {
+		} else if (builtinFn(c) && static_cast<CallExpr *>(c)->name == "range" && !static_cast<CallExpr *>(c)->args.empty() && static_cast<CallExpr *>(c)->args.size() <= 3) {
 			for (Expr *a : static_cast<CallExpr *>(c)->args) if (!pureExpr(a, p)) return false;
 		} else return false;
 		p.assigned.insert(f->loopVars[0]);
@@ -484,6 +484,7 @@ struct Planner {
 		if (!v.grow.empty() && !self) c.moves = true;
 		if (v.grow.empty() || v.grow == "ys::rg_at(0)") return;
 		std::vector<std::string> n;
+		n.reserve(loops.size());
 		for (const Loop &l : loops) n.push_back(l.counted ? l.turns : "");
 		c.grow.push_back({v.grow, n, self && self->type == ExprType::INDEX ? hits(static_cast<IndexExpr *>(self)->index, n) : n});
 	}
@@ -614,7 +615,7 @@ struct Planner {
 			need(c.q, c.flags, b);
 			keep.push_back(c);
 		}
-		calcs = keep;
+		calcs = std::move(keep);
 	}
 
 	// ---- conditions
@@ -862,7 +863,7 @@ struct Planner {
 			deep = true;
 			RgV r = rg(v);
 			deep = false;
-			if (*retFirst) *ret = r; else *ret = two("rg_or", *ret, r);
+			if (*retFirst) *ret = std::move(r); else *ret = two("rg_or", *ret, r);
 			*retFirst = false;
 			return;
 		}

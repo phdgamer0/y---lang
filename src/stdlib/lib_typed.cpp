@@ -42,8 +42,8 @@ double Cbrt(double x) {
 	double n = std::nearbyint(r); // glibc's cbrt(27) is 3.0000000000000004: snap exact cubes
 	return n * n * n == x ? n : r;
 }
-double RadToDeg(double x) { return x * (long double)180 / 3.141592653589793; }
-double DegToRad(double x) { return x * 3.141592653589793 / (long double)180; }
+double RadToDeg(double x) { return (double)(x * (long double)180 / 3.141592653589793); }
+double DegToRad(double x) { return (double)(x * 3.141592653589793 / (long double)180); }
 double Lerp(double a, double b, double t) { return a + (b - a) * t; }
 double MapRange(double num, double in_min, double in_max, double out_min, double out_max) {
 	double in_range = in_max - in_min;
@@ -71,8 +71,8 @@ std::string ConvertToBase(const std::string &num, long long n, long long m, int 
 		return -1;
 	};
 	auto ValToChar = [](long long v) -> char {
-		if (v >= 0 && v <= 9) return v + '0';
-		return v - 10 + 'A';
+		if (v >= 0 && v <= 9) return (char)(v + '0');
+		return (char)(v - 10 + 'A');
 	};
 	if (n < 2 || n > 36 || m < 2 || m > 36) fail("ValueError", "ConvertToBase(): bases must be between 2 and 36", l, c);
 	y_u128 decimalVal = 0;
@@ -237,7 +237,7 @@ double TimeParse(const std::string &text, const std::string &fmt, int l, int c) 
 }
 bool OsExists(const std::string &loc, const std::string &name) {
 	std::string fullPath = loc;
-	if (!fullPath.empty() && fullPath.back() != '/' && fullPath.back() != '\\') fullPath += "/";
+	if (!fullPath.empty() && fullPath.back() != '/' && fullPath.back() != '\\') fullPath += '/';
 	fullPath += name;
 	return OsExistsPath(fullPath); // (opening it instead waits forever on a fifo, and misses a file that may not be read)
 }
@@ -273,9 +273,9 @@ long long SysProcessId() {
 std::string SysPlatform() {
 #ifdef _WIN32
 	return "windows";
-#elif __APPLE__
+#elif defined(__APPLE__)
 	return "macos";
-#elif __linux__
+#elif defined(__linux__)
 	return "linux";
 #else
 	return "unknown";

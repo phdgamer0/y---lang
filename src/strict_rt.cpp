@@ -89,7 +89,7 @@ static void sweep_if_uncaught(const Error &e);
 	if (o->col <= 0) o->col = col;
 	std::vector<std::string> lin = o->ys_lineage();
 	LangError e(lin.empty() ? "Error" : lin[0], o->message, o->code, (int)o->line, (int)o->col);
-	e.lineage = lin;
+	e.lineage = std::move(lin);
 	if (gCurFile) e.file = gCurFile;
 	Error r;
 	r.p = mksp<LangError>(e);
@@ -830,6 +830,7 @@ V call_method(V &recv, const char *name, std::initializer_list<V> args, int line
 		holders.reserve(args.size());
 		std::vector<Expr *> exprs;
 		for (const V &a : args) holders.emplace_back(*vp(a));
+		exprs.reserve(holders.size());
 		for (auto &h : holders) exprs.push_back(&h);
 		ValueExpr obj(*vp(recv));
 		MethodCallExpr call(&obj, name, exprs);
@@ -1511,7 +1512,6 @@ int run_main(const char *script, void (*body)()) {
 } // namespace ys
 std::string applyFormatSpec(const Value &v, const std::string &spec, int l, int c);
 Value roundHalfAway(double v, long long digits, bool given, int l, int c);
-Value floorToInt(double q);
 namespace ys {
 I bi_int_str(const std::string &s, int line, int col) {
 	long long v; // the VM's int64 is `long long`: the border

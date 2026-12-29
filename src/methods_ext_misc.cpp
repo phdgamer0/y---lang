@@ -34,6 +34,7 @@ static Value pairsOf(XCtx &x, bool byValue, bool values) { // sorted_keys / sort
 	else
 		stableSort(kv, less);
 	vector<Value> out;
+	out.reserve(kv.size());
 	for (auto &p : kv)
 		out.push_back(values ? Value::Tuple({p.first, p.second}) : dictKeyOut(p.first));
 	return Value::List(out);
@@ -194,7 +195,7 @@ static string toBase(XCtx &x, long long base) {
 	bool neg = v < 0;
 	unsigned long long u = neg ? 0ULL - (unsigned long long)v : (unsigned long long)v;
 	string s;
-	for (; u; u /= base) { int d = u % base; s += (char)(d < 10 ? '0' + d : 'A' + d - 10); }
+	for (; u; u /= base) { int d = (int)(u % base); s += (char)(d < 10 ? '0' + d : 'A' + d - 10); }
 	if (neg) s += '-';
 	std::reverse(s.begin(), s.end());
 	return s;

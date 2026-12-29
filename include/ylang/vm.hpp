@@ -129,8 +129,8 @@ struct VM {
 		return ownString(tempVM.stack.back());
 	}
 	// flatten: the hot pushes inline std::vector::push_back instead of calling it
-	[[gnu::always_inline]] inline void push(const Value &v) { stack.push_back(v); }
-	[[gnu::always_inline]] inline Value pop() {
+	[[gnu::always_inline]] void push(const Value &v) { stack.push_back(v); }
+	[[gnu::always_inline]] Value pop() {
 		// if (stack.empty()) throw UnderflowError("Stack underflow", 0, 0);
 		Value v = std::move(stack.back());
 		stack.pop_back();
@@ -149,7 +149,6 @@ inline void switchGlobals(VM &vm, FunctionObject *f, CallFrame &nf) {
 }
 // Runs fn(args) to its end on a VM of its own, as a direct call would (a dunder, a callback of a native function, a field initialiser).
 Value callNested(const std::shared_ptr<Env> &globals, const std::function<Value(MethodCallExpr *)> &methodResolver, const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &importResolver, const Value &fn, const Value *args, size_t n, int line, int col);
-std::pair<bool, Value> tryCastDunder(Value v, const std::string &dunderName, int l, int c, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver);
 // only classes and objects have the reflection properties (__parents__, __mro__, ...)
 bool isReflectionName(const std::string &name);
 void initErrorFields(InstanceObject *inst);
@@ -158,8 +157,6 @@ std::pair<bool, Value> traverseToList(Value obj, std::shared_ptr<Env> globals, s
 bool setOrder(const Value &a, const Value &b, int mode, bool &res);
 bool numExactEqual(const Value &a, const Value &b); // int / bigint / float equal by value, no rounding
 bool orderLess(const Value &a, const Value &b, const std::shared_ptr<Env> &globals, const std::function<Value(MethodCallExpr *)> &methodResolver, const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &importResolver);
-bool lessValue(const Value &a, const Value &b, const std::shared_ptr<Env> &globals, const std::function<Value(MethodCallExpr *)> &methodResolver, const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &importResolver);
-Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b);
 
 Value indexValue(Value base, const Value &index, int line, int col);
 Value buildSlice(Value start, Value end, Value step, int line, int col); // `a:b:c`; TypeError unless each part is an integer or left out
@@ -212,7 +209,7 @@ bool enumFitsValue(ClassObject *cls, const Value &v); // `x: Color`: v is one of
 Value errorInstance(const LangError &e);								// the error as a program sees it in `catch ... as e`
 bool errorValueMatches(const Value &err, const string &catchType); // `catch catchType` takes err
 // passThrough: the error only travels on (no catch matched / a finally ended), it was not caught and thrown again
-std::optional<LangError> buildThrownError(const Value &v, int line, int col, bool passThrough); // v must be an error value
+LangError buildThrownError(const Value &v, int line, int col, bool passThrough); // v must be an error value
 bool isThrowableValue(const Value &v);
 [[noreturn]] void throwErrorValue(const Value &v, int line, int col, bool passThrough = false);
 // __function_names__, __variable_names__, __variable_pairs__, __parents__ of a class or instance (src/reflection.cpp)

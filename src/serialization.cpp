@@ -102,7 +102,7 @@ Chunk *loadCompiled(std::istream &is, CompiledSource &src) {
 }
 
 void saveString(const std::string &str, std::ostream &os) {
-	uint32_t len = str.length();
+	uint32_t len = (uint32_t)str.length();
 	os.write(reinterpret_cast<const char *>(&len), sizeof(len));
 	if (len > 0) {
 		os.write(str.c_str(), len);
@@ -131,7 +131,7 @@ void saveChunk(Chunk *chunk, std::ostream &os) {
 		os.write(reinterpret_cast<const char *>(&zero), sizeof(zero));
 		return;
 	}
-	uint32_t codeSize = chunk->code.size();
+	uint32_t codeSize = (uint32_t)chunk->code.size();
 	os.write(reinterpret_cast<const char *>(&codeSize), sizeof(codeSize));
 	if (codeSize > 0) {
 		std::vector<uint8_t> plain = chunk->code; // a chunk that already ran carries quickened opcodes: write the originals
@@ -141,28 +141,28 @@ void saveChunk(Chunk *chunk, std::ostream &os) {
 		os.write(reinterpret_cast<const char *>(plain.data()), codeSize);
 	}
 
-	uint32_t constSize = chunk->constants.size();
+	uint32_t constSize = (uint32_t)chunk->constants.size();
 	os.write(reinterpret_cast<const char *>(&constSize), sizeof(constSize));
 	for (const Value &v : chunk->constants) {
 		saveValue(v, os);
 	}
 
-	uint32_t linesSize = chunk->lines.size();
+	uint32_t linesSize = (uint32_t)chunk->lines.size();
 	os.write(reinterpret_cast<const char *>(&linesSize), sizeof(linesSize));
 	if (linesSize > 0)
 		os.write(reinterpret_cast<const char *>(chunk->lines.data()), linesSize * sizeof(int));
 
-	uint32_t colsSize = chunk->columns.size();
+	uint32_t colsSize = (uint32_t)chunk->columns.size();
 	os.write(reinterpret_cast<const char *>(&colsSize), sizeof(colsSize));
 	if (colsSize > 0)
 		os.write(reinterpret_cast<const char *>(chunk->columns.data()), colsSize * sizeof(int));
 
-	uint32_t specCount = chunk->typeSpecs.size();
+	uint32_t specCount = (uint32_t)chunk->typeSpecs.size();
 	os.write(reinterpret_cast<const char *>(&specCount), sizeof(specCount));
 	for (const auto &spec : chunk->typeSpecs)
 		saveSpec(spec, os);
 	if (ymcVersionHasCaps(g_ymcVersion)) {
-		uint32_t n = chunk->captureNames.size();
+		uint32_t n = (uint32_t)chunk->captureNames.size();
 		os.write(reinterpret_cast<const char *>(&n), sizeof(n));
 		for (const auto &nm : chunk->captureNames)
 			saveString(nm, os);
@@ -205,7 +205,7 @@ Chunk *loadChunk(std::istream &is) {
 }
 
 void saveFunction(FunctionObject *func, std::ostream &os) {
-	uint32_t numParams = func->params.size();
+	uint32_t numParams = (uint32_t)func->params.size();
 	os.write(reinterpret_cast<const char *>(&numParams), sizeof(numParams));
 	for (auto &p : func->params) {
 		saveString(p.name, os);
@@ -224,7 +224,7 @@ void saveFunction(FunctionObject *func, std::ostream &os) {
 	os.write(reinterpret_cast<const char *>(&func->returnType), sizeof(func->returnType));
 	saveSpec(func->returnSpec, os);
 
-	uint32_t numRetChunks = func->defaultRetChunks.size();
+	uint32_t numRetChunks = (uint32_t)func->defaultRetChunks.size();
 	os.write(reinterpret_cast<const char *>(&numRetChunks), sizeof(numRetChunks));
 	for (auto *rc : func->defaultRetChunks) {
 		saveChunk(rc, os);
@@ -276,6 +276,7 @@ FunctionObject *loadFunction(std::istream &is) {
 
 	uint32_t numRetChunks = rdCount(is, 4, "return chunk count");
 	std::vector<Chunk *> defaultRetChunks;
+	defaultRetChunks.reserve(numRetChunks);
 	for (uint32_t i = 0; i < numRetChunks; ++i)
 		defaultRetChunks.push_back(loadChunk(is));
 
@@ -291,8 +292,8 @@ FunctionObject *loadFunction(std::istream &is) {
 	Chunk *chunk = hasChunk ? loadChunk(is) : nullptr;
 
 	FunctionObject *func = new FunctionObject(params, returnType, std::vector<Expr *>(), returnsConst, std::vector<Stmt *>(), nullptr, isCached, chunk, returnsRef);
-	func->defaultRetChunks = defaultRetChunks;
-	func->returnSpec = returnSpec;
+	func->defaultRetChunks = std::move(defaultRetChunks);
+	func->returnSpec = std::move(returnSpec);
 	func->name = name;
 	func->captureSlots = captureSlots;
 	func->usesSelf = (rcByte & 2) != 0;
@@ -336,7 +337,7 @@ void saveValue(const Value &v, std::ostream &os) {
 	case ValueType::BIGINT: {
 		auto *big = static_cast<BigIntObject *>(v.ref.get());
 		os.write(reinterpret_cast<const char *>(&big->isNegative), sizeof(big->isNegative));
-		uint32_t n = big->chunks.size();
+		uint32_t n = (uint32_t)big->chunks.size();
 		os.write(reinterpret_cast<const char *>(&n), sizeof(n));
 		os.write(reinterpret_cast<const char *>(big->chunks.data()), n * sizeof(uint32_t));
 		break;
@@ -375,7 +376,7 @@ void saveValue(const Value &v, std::ostream &os) {
 }
 
 void saveValues(const std::vector<Value> &vals, std::ostream &os) {
-	uint32_t n = vals.size();
+	uint32_t n = (uint32_t)vals.size();
 	os.write(reinterpret_cast<const char *>(&n), sizeof(n));
 	for (const auto &e : vals)
 		saveValue(e, os);
@@ -384,6 +385,7 @@ void saveValues(const std::vector<Value> &vals, std::ostream &os) {
 std::vector<Value> loadValues(std::istream &is) {
 	uint32_t n = rdCount(is, 2, "element count");
 	std::vector<Value> vals;
+	vals.reserve(n);
 	for (uint32_t i = 0; i < n; i++)
 		vals.push_back(loadValue(is));
 	return vals;

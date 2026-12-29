@@ -256,7 +256,6 @@ bool Emitter::listMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, b
 	K rk = ek;
 	TypeP rty = nullptr;
 	bool rbig = false;
-	std::string R = "$R";
 	if ((mn == "first" || mn == "last") && n == 0) {
 		c.tmpl = std::string("ys::sm::l_") + mn + "($R, " + wh + ")";
 		if (ek == K::S) c.tmpl = "std::string(" + c.tmpl + ")";

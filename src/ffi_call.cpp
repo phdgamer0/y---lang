@@ -446,6 +446,7 @@ std::vector<Value> structValues(StructReg &r, const unsigned char *src, int l, i
 	for (auto &f : r.info.fields) {
 		if (f.count) {
 			std::vector<Value> el;
+			el.reserve(f.count);
 			for (size_t k = 0; k < f.count; k++) el.push_back(loadElem(f.t, src + f.off + k * f.size, l, c));
 			vals.push_back(Value::List(el));
 		} else
@@ -801,10 +802,10 @@ Value callForeign(const std::vector<Value> &args, int l, int c) {
 		try {
 			out = strResult(cs, std::strlen(cs), f, l, c);
 		} catch (...) {
-			if (rt.k == ffi::K::OwnedStr && f.freeFn) ((void (*)(void *))f.freeFn)((void *)cs);
+			if (rt.k == ffi::K::OwnedStr && f.freeFn) ((void (*)(void *))f.freeFn)(const_cast<char *>(cs));
 			throw;
 		}
-		if (rt.k == ffi::K::OwnedStr && f.freeFn) ((void (*)(void *))f.freeFn)((void *)cs);
+		if (rt.k == ffi::K::OwnedStr && f.freeFn) ((void (*)(void *))f.freeFn)(const_cast<char *>(cs));
 		return out;
 	}
 	default: fail("extern " + f.sig.symbol + "(): the result type " + rt.text + " is not supported", l, c);

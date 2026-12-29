@@ -197,7 +197,7 @@ static int overloadScore(StrictTc &ck, TypeP p, TypeP v) {
 	if (p && p->k == TK::Union && v) { // 27 Dec 2026: a union that holds the argument's own type ranks as exact, just below a single exact type (the VM: fit 9)
 		const TypeP uv = strictEnumUnder(v);
 		for (const TypeP &m : p->args)
-			if (m == v || m == uv || (m->k == TK::Class && uv->k == TK::Class && strictAssignable(uv, m) && ck.mro(uv->name).size() && std::find(ck.mro(uv->name).begin(), ck.mro(uv->name).end(), m->name) != ck.mro(uv->name).end()))
+			if (m == v || m == uv || (m->k == TK::Class && uv->k == TK::Class && strictAssignable(uv, m) && !ck.mro(uv->name).empty() && std::find(ck.mro(uv->name).begin(), ck.mro(uv->name).end(), m->name) != ck.mro(uv->name).end()))
 				return 900;
 	}
 	if (!p || p->k == TK::Any || p->k == TK::Union || p->k == TK::Json)
@@ -323,7 +323,7 @@ TypeP strictUserCall(StrictTc &ck, Expr *node, std::vector<Expr *> &args, std::v
 			bool agree = true;
 			for (auto &c : cands) {
 				size_t k = i;
-				TypeP pt = k < c->params.size() && !c->params[k].variadic && !c->params[k].kwargs ? c->params[k].type : (c->params.size() && c->params.back().variadic ? c->params.back().type : nullptr);
+				TypeP pt = k < c->params.size() && !c->params[k].variadic && !c->params[k].kwargs ? c->params[k].type : (!c->params.empty() && c->params.back().variadic ? c->params.back().type : nullptr);
 				if (!pt)
 					agree = false;
 				else if (!hint)
@@ -882,6 +882,7 @@ TypeP StrictTc::call(CallExpr *c, TypeP expected) {
 // the VM bytecode and the native code are those of the positional call.
 bool StrictTc::bindNamedArgs(const std::vector<const SigRow *> &rows, const std::string &shown, std::vector<Expr *> &args, std::vector<const SigRow *> &chosen, Expr *node) {
 	std::vector<std::string> given;
+	given.reserve(args.size());
 	for (auto *a : args) given.push_back(isPctArg(a) ? argNameOf(a) : "");
 	NamedBind first;
 	std::vector<NamedBind> binds;
@@ -942,7 +943,7 @@ bool StrictTc::bindNamedArgs(const std::vector<const SigRow *> &rows, const std:
 		lit->col = node->col;
 		pos.push_back(lit);
 	}
-	args = pos;
+	args = std::move(pos);
 	return true;
 }
 
@@ -1128,7 +1129,7 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 		}
 	}
 	if (chosen->mutating && constRecv) {
-		bool copyFlag = !args.empty() && chosen->params.size() >= 1 && chosen->params[0]->k == TK::Bool && args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(args[0])->value;
+		bool copyFlag = !args.empty() && !chosen->params.empty() && chosen->params[0]->k == TK::Bool && args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(args[0])->value;
 		if (!copyFlag)
 			err("const-write", shown + " changes its receiver, which is const (ConstError at run time)", node->line, node->col, "", "const")
 				.helps.push_back("work on a copy: `$x`, or drop `const`");
@@ -1407,7 +1408,7 @@ bool StrictTc::firstSelfMutation(const std::string &cls, const std::string &name
 				std::set<std::string> v2 = visiting;
 				MutInfo in;
 				if (methodMutatesSelf(cls, c->method, v2)) {
-					if (firstSelfMutation(cls, c->method, visiting, in)) { out = in; found = true; }
+					if (firstSelfMutation(cls, c->method, visiting, in)) { out = std::move(in); found = true; }
 				}
 			} else if (c->object && c->object->type == ExprType::GET && rootedAtSelf(c->object, &direct) && direct == c->object && static_cast<GetExpr *>(c->object)->object->type == ExprType::VAR) {
 				const FieldInfo *f = findField(cls, static_cast<GetExpr *>(c->object)->name);

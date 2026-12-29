@@ -80,7 +80,7 @@ const std::set<std::string> &Emitter::taskShared() {
 }
 
 bool Emitter::loopElemStable(ForEachStmt *f, Expr *col) {
-	if (getenv("YS_NO_BORROW") || !f->varStys.size() || !f->varStys[0] || f->loopVars.size() != 1 || f->collections.size() != 1) return false;
+	if (getenv("YS_NO_BORROW") || f->varStys.empty() || !f->varStys[0] || f->loopVars.size() != 1 || f->collections.size() != 1) return false;
 	if (f->isConst.empty() || !f->isConst[0] || handleRebound(f->body, f->loopVars[0])) return false;
 	if (gSpawnTicks) { // another task runs at each loop turn: the list must be one only this task can reach
 		if (col->type == ExprType::VAR) { if (!localArg(col, K::LO)) return false; }

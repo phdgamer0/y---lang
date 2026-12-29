@@ -794,6 +794,7 @@ void Emitter::checkDestructors(const std::vector<Stmt *> &program, const std::ve
 			// derived first and `ddead` is one flag of the object, so the most derived __destruct__ runs once (its super().__destruct__() is an ordinary call)
 			auto simpleFamily = [&](CInfo *c) {
 				std::vector<CInfo *> fam;
+				fam.reserve(c->mro.size());
 				for (CInfo *x : c->mro) fam.push_back(x);
 				for (CInfo *x : classOrder) if (x != c && isAncestor(c, x)) for (CInfo *y : x->mro) fam.push_back(y);
 				for (CInfo *x : fam) {
@@ -1183,7 +1184,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			});
 			if (cloneNone) d += "ys::op<ys::Obj> " + C + "::ys_clone(ys::Memo &) const {\n    const_cast<" + C + " *>(this)->" + CN(ci.name) + "::" + fns[cloneHook].cpp + "();\n    ys::raise(\"TypeError\", \"__clone__ must return the new object (it returned nothing)\", ys::g_clone_line, ys::g_clone_col);\n}\n";
 			else
-			d += "ys::op<ys::Obj> " + C + "::ys_clone(ys::Memo &m) const {\n    ys::op<" + C + "> r = const_cast<" + C + " *>(this)->" + CN(ci.name) + "::" + fns[cloneHook].cpp + "();\n    m.m[this] = r;\n    return r;\n}\n";
+				d += "ys::op<ys::Obj> " + C + "::ys_clone(ys::Memo &m) const {\n    ys::op<" + C + "> r = const_cast<" + C + " *>(this)->" + CN(ci.name) + "::" + fns[cloneHook].cpp + "();\n    m.m[this] = r;\n    return r;\n}\n";
 			d += "void " + C + "::ys_deepen_" + ci.name + "(ys::Memo &) {}\n";
 			// `c++` as a value: the VM copies the old value field by field, without running the hook (probed: ch10/inc4)
 			d += "static ys::op<" + C + "> ys_plain_" + ci.name + "(const ys::op<" + C + "> &p) {\n    if (!p) return nullptr;\n    ys::Memo m;\n    auto o = ys::omk<" + C + ">(*p);\n    m.m[p.get()] = o;\n";
@@ -1359,7 +1360,7 @@ void Emitter::hoistNested(const std::vector<Stmt *> &program, std::vector<FuncSt
 				roots.push_back(n);
 			}
 		}
-		rootFuncs = roots;
+		rootFuncs = std::move(roots);
 		progRef = &program;
 	}
 
@@ -1786,7 +1787,7 @@ void Emitter::computeFacts(FuncStmt *f, const std::set<const void *> *assume, rn
 		bool nested = false;
 		visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::FUNC || st->type == StmtType::CLASS || st->type == StmtType::TRY) nested = true; }, [](Expr *) {});
 		rng::Facts nf = rng::analyze(f, f->params, f->body, h, userCode, assume);
-		if (assume) { if (only) *only = nf; return; } // D226: the facts under an assumption belong to one versioned copy: not merged
+		if (assume) { if (only) *only = std::move(nf); return; } // D226: the facts under an assumption belong to one versioned copy: not merged
 		if (std::getenv("YS_DEBUG_PROOFS")) fprintf(stderr, "proofs %s: rec=%d user=%d other=%d nested=%d\n", f->name.c_str(), (int)nf.recOk, (int)userCode, (int)otherCalls, (int)nested);
 		if (nf.recOk && !userNoSelf && !otherCalls && !nested) recInfo[f] = {nf.recParam, nf.recLo};
 		for (auto *p : nf.safe) rf.safe.insert(p);

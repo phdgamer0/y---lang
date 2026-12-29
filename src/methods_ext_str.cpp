@@ -137,14 +137,14 @@ static vector<string> wordsOf(const string &s, bool humps) { // split at non-alp
 	if (!cur.empty()) out.push_back(cur);
 	return out;
 }
-static string lowerS(string s) { for (auto &c : s) c = std::tolower((unsigned char)c); return s; }
+static string lowerS(string s) { for (auto &c : s) c = (char)std::tolower((unsigned char)c); return s; }
 static string joinCase(const string &s, const char *sep, bool camel) {
 	string out;
 	bool first = true;
 	for (auto &w : wordsOf(s, true)) {
 		string l = lowerS(w);
 		if (camel && !first)
-			l[0] = std::toupper((unsigned char)l[0]);
+			l[0] = (char)std::toupper((unsigned char)l[0]);
 		if (!camel && !first)
 			out += sep;
 		out += l;
@@ -309,8 +309,8 @@ const XTable &extStringTable() {
 		{"is_lower", XF(return caseTest(x, false);)},
 		{"isnumeric", XF(return isNumeric(x);)},
 		{"is_numeric", XF(return isNumeric(x);)},
-		{"title", XF(x.argc(0, 0); string s = x.str(); bool start = true; for (auto &c : s) { c = start ? std::toupper((unsigned char)c) : std::tolower((unsigned char)c); start = !std::isalnum((unsigned char)c); } return self(x, s);)},
-		{"swapcase", XF(x.argc(0, 0); string s = x.str(); for (auto &c : s) c = std::isupper((unsigned char)c) ? std::tolower((unsigned char)c) : std::toupper((unsigned char)c); return self(x, s);)},
+		{"title", XF(x.argc(0, 0); string s = x.str(); bool start = true; for (auto &c : s) { c = (char)(start ? std::toupper((unsigned char)c) : std::tolower((unsigned char)c)); start = !std::isalnum((unsigned char)c); } return self(x, s);)},
+		{"swapcase", XF(x.argc(0, 0); string s = x.str(); for (auto &c : s) c = (char)(std::isupper((unsigned char)c) ? std::tolower((unsigned char)c) : std::toupper((unsigned char)c)); return self(x, s);)},
 		{"trim", XF(return self(x, trimWith(x, true, true));)},
 		{"trim_left", XF(return self(x, trimWith(x, true, false));)},
 		{"trim_right", XF(return self(x, trimWith(x, false, true));)},
@@ -325,8 +325,8 @@ const XTable &extStringTable() {
 		{"words", XF(x.argc(0, 0); vector<Value> out; std::istringstream in(x.str()); for (string w; in >> w;) out.push_back(S(w)); return Value::List(out);)},
 		{"char_codes", XF(x.argc(0, 0); vector<Value> out; for (unsigned char c : x.str()) out.push_back(Value::Int(c)); return Value::List(out);)},
 		{"bytes", XF(x.argc(0, 0); vector<Value> out; for (unsigned char c : x.str()) out.push_back(Value::Int(c)); return Value::List(out);)},
-		{"insert", XF(x.argc(2, 2); long long i = x.intArg(0, "index"); const string &t = x.strArg(1, "text"); string s = x.str(); long long n = s.size();
-			if (i < 0) i += n; if (i < 0 || i > n) x.fail<IndexError>(x.recv() + " index " + std::to_string(x.a[0].iVal) + " is out of range for a string of " + std::to_string(n)); s.insert(i, t); return self(x, s);)},
+		{"insert", XF(x.argc(2, 2); long long i = x.intArg(0, "index"); const string &piece = x.strArg(1, "text"); string s = x.str(); long long n = s.size();
+			if (i < 0) i += n; if (i < 0 || i > n) x.fail<IndexError>(x.recv() + " index " + std::to_string(x.a[0].iVal) + " is out of range for a string of " + std::to_string(n)); s.insert(i, piece); return self(x, s);)},
 		{"remove", XF(x.argc(1, 1); const string &sub = x.strArg(0, "sub"); string s = x.str(); size_t p = s.find(sub);
 			if (p == string::npos) x.fail<ValueError>("string.remove(sub): " + reprOf(x.a[0]) + " not in string"); s.erase(p, sub.size()); return self(x, s);)},
 		{"truncate", XF(x.argc(1, 2); long long n = x.intArg(0, "n"); if (n < 0) x.fail<ValueError>(x.recv() + " needs n >= 0, got " + std::to_string(n));
@@ -338,10 +338,10 @@ const XTable &extStringTable() {
 			string pre(n, padChar(x, 1)), out; for (auto &l : splitLines(x.str())) out += (l.empty() ? "" : pre) + l + "\n"; if (!x.str().empty() && x.str().back() != '\n') out.pop_back(); return self(x, out);)},
 		{"dedent", XF(x.argc(0, 0); auto ls = splitLines(x.str()); size_t common = string::npos;
 			for (auto &l : ls) { size_t k = l.find_first_not_of(" \t"); if (k != string::npos) common = std::min(common, k); }
-			string out; for (size_t i = 0; i < ls.size(); i++) { out += ls[i].size() >= common && common != string::npos ? ls[i].substr(common) : (common == string::npos ? "" : ls[i]); if (i + 1 < ls.size()) out += "\n"; }
-			if (!x.str().empty() && x.str().back() == '\n') out += "\n"; return self(x, out);)},
+			string out; for (size_t i = 0; i < ls.size(); i++) { out += ls[i].size() >= common && common != string::npos ? ls[i].substr(common) : (common == string::npos ? "" : ls[i]); if (i + 1 < ls.size()) out += '\n'; }
+			if (!x.str().empty() && x.str().back() == '\n') out += '\n'; return self(x, out);)},
 		{"squeeze", XF(x.argc(0, 0); string out; bool sp = false; for (char c : x.str()) { if (isSp(c)) { if (!sp) out += ' '; sp = true; } else { out += c; sp = false; } } return self(x, out);)},
-		{"is_palindrome", XF(x.argc(0, 0); string t; for (unsigned char c : x.str()) if (std::isalnum(c)) t += (char)std::tolower(c); return Value::Bool(std::equal(t.begin(), t.begin() + t.size() / 2, t.rbegin()));)},
+		{"is_palindrome", XF(x.argc(0, 0); string piece; for (unsigned char c : x.str()) if (std::isalnum(c)) piece += (char)std::tolower(c); return Value::Bool(std::equal(piece.begin(), piece.begin() + piece.size() / 2, piece.rbegin()));)},
 		{"common_prefix", XF(x.argc(1, 1); const string &o = x.strArg(0, "other"); const string &s = x.str(); size_t i = 0; while (i < s.size() && i < o.size() && s[i] == o[i]) i++; return S(s.substr(0, i));)},
 		{"levenshtein", XF(return levenshtein(x);)},
 		{"to_int", XF(return toInt(x);)},

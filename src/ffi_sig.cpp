@@ -206,7 +206,7 @@ Type parseBase(Scan &sc, std::vector<Problem> &pr, bool isResult) {
 
 std::string render(const Type &t) {
 	std::string s;
-	if (t.ref) s += "@";
+	if (t.ref) s += '@';
 	switch (t.k) {
 	case K::Void: s += "None"; break;
 	case K::Fixed: s += fwName(t.fw); break;
@@ -291,6 +291,7 @@ bool parseKey(const std::string &key, Sig &out) {
 		any = true;
 		std::string v = line.substr(2);
 		switch (line[0]) {
+		default: break;
 		case 'L': {
 			size_t a = 0;
 			while (a <= v.size() && !v.empty()) {

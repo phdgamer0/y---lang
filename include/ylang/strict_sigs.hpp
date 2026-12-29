@@ -138,7 +138,7 @@ struct StrictLib {
 };
 // the library `module` (found next to its liby-<name>.so by the VM's own search path), or null; `problem` says why not
 const StrictLib *strictLibrary(const std::string &module, std::string *problem = nullptr);
-std::string libraryFile(const std::string &module); // interpreter.cpp
+std::string libraryFile(const std::string &module); // the liby-<module> file `import` would load, "" when there is none (interpreter.cpp)
 void strictDropModule(const std::string &module); // forgets the signatures of a built-in module
 const StrictLib *strictLibraryOfType(const std::string &qualifiedName); // the library that owns "KitTest.Buffer" / "KitTest.Shade", or null
 TypeP strictLibType(const std::string &qualifiedName);						 // the static type of "KitTest.Buffer" (a class handle) / "KitTest.Shade" (int), or null

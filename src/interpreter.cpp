@@ -2,6 +2,7 @@
 #include <mutex>
 #include <cstring>
 #include "ylang/diagnostics.hpp"
+#include "ylang/strict_sigs.hpp"
 #include "ylang/objects.hpp"
 #include "ylang/diagnostics.hpp"
 #include "installed_ymm.hpp"
@@ -104,6 +105,7 @@ static const YlangAbiStamp *ownStamp(void *handle) {
 				if (!at(eh.e_shoff + i * sizeof sh, &sh, sizeof sh) || sh.sh_type != SHT_DYNSYM || !at(eh.e_shoff + sh.sh_link * sizeof str, &str, sizeof str)) continue;
 				ElfW(Sym) sy;
 				for (size_t k = 0; k < sh.sh_size / sizeof sy && at(sh.sh_offset + k * sizeof sy, &sy, sizeof sy); k++)
+					// NOLINTNEXTLINE(bugprone-string-constructor): with the 0 that ends the name
 					if (sy.st_shndx != SHN_UNDEF && f.compare(std::min<size_t>(str.sh_offset + sy.st_name, f.size()), 16, std::string("ylang_abi_stamp", 16)) == 0)
 						return reinterpret_cast<const YlangAbiStamp *>(lm->l_addr + sy.st_value);
 				return nullptr;
@@ -176,6 +178,7 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 
 	if (!handle) {
 		std::vector<string> names;
+		names.reserve(this->modules.size());
 		for (const auto &kv : this->modules)
 			names.push_back(kv.first);
 		auto err = ModuleNotFoundError("Unknown module '" + lib + "'", 0, 0);

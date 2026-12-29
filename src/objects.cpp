@@ -510,7 +510,7 @@ bool BigIntObject::operator<(const BigIntObject &other) const {
 		if (chunks.size() != other.chunks.size())
 			return isNegative ? chunks.size() > other.chunks.size()
 									: chunks.size() < other.chunks.size();
-		for (int i = chunks.size() - 1; i >= 0; i--) {
+		for (int i = (int)chunks.size() - 1; i >= 0; i--) {
 			if (chunks[i] != other.chunks[i])
 				return isNegative ? chunks[i] > other.chunks[i]
 										: chunks[i] < other.chunks[i];
@@ -726,8 +726,8 @@ void BigIntObject::lshift(int shift) {
 		uint32_t carry = 0;
 		for (size_t i = 0; i < chunks.size(); i++) {
 			uint64_t val = chunks[i];
-			newChunks[i + chunkShift] = (val << bitShift) | carry;
-			carry = (bitShift == 0) ? 0 : (val >> (32 - bitShift));
+			newChunks[i + chunkShift] = (uint32_t)((val << bitShift) | carry);
+			carry = (bitShift == 0) ? 0 : (uint32_t)(val >> (32 - bitShift));
 		}
 		if (carry)
 			newChunks.push_back(carry);
@@ -854,7 +854,7 @@ Value BigIntObject::pow(Value a, Value b) {
 			if (exp.chunks[0] & 1)
 				res = res * base;
 			uint32_t carry = 0;
-			for (int i = exp.chunks.size() - 1; i >= 0; i--) {
+			for (int i = (int)exp.chunks.size() - 1; i >= 0; i--) {
 				uint32_t nextCarry = (exp.chunks[i] & 1) << 31;
 				exp.chunks[i] = (exp.chunks[i] >> 1) | carry;
 				carry = nextCarry;
@@ -929,10 +929,10 @@ Value Value::BigInt(const std::string &str) {
 	std::vector<uint32_t> chunks;
 	bool isNegative = false;
 	size_t start = 0;
-	if (str.length() > 0 && str[0] == '-') {
+	if (!str.empty() && str[0] == '-') {
 		isNegative = true;
 		start = 1;
-	} else if (str.length() > 0 && str[0] == '+') {
+	} else if (!str.empty() && str[0] == '+') {
 		start = 1;
 	}
 
@@ -1394,7 +1394,7 @@ void Env::set(const string &n, Value v, bool locked, bool isConstVar) {
 			if (v.type == ValueType::REFERENCE && v.get_ptr_safe()) {
 				// a reference object (`@xs[i]`, a field, a dict entry) is kept: it knows when its target dies or moves, a raw pointer would dangle
 				existing.alias = v.ref && v.ref->type == ValueType::REFERENCE ? nullptr : v.get_ptr_safe();
-				existing.value = v;
+				existing.value = std::move(v);
 				existing.isLocked = locked;
 				existing.isConst = isConstVar;
 				return;
@@ -1408,7 +1408,7 @@ void Env::set(const string &n, Value v, bool locked, bool isConstVar) {
 				}
 				bool wasConst = existing.alias->isConst;
 				bool wasLocked = existing.alias->isLocked;
-				*existing.alias = v;
+				*existing.alias = std::move(v);
 				existing.alias->isConst = wasConst;
 				existing.alias->isLocked = wasLocked;
 				return;
@@ -1470,7 +1470,7 @@ void Env::assign(const string &n, Value v) {
 			}
 			bool wasConst = target->isConst;
 			bool wasLocked = target->isLocked;
-			*target = v;
+			*target = std::move(v);
 			target->isConst = wasConst;
 			target->isLocked = wasLocked;
 			return;
@@ -1482,7 +1482,7 @@ void Env::assign(const string &n, Value v) {
 
 		bool wasConst = var.value.isConst;
 		bool wasLocked = var.value.isLocked;
-		var.value = v;
+		var.value = std::move(v);
 		var.value.isConst = wasConst;
 		var.value.isLocked = wasLocked;
 	}
@@ -1574,7 +1574,7 @@ std::string valueToString(const Value &shown, int line, int col) {
 			if (i + 1 < snap.size())
 				str += ", ";
 		}
-		str += "}";
+		str += '}';
 		return str;
 	}
 	case ValueType::BYTES:
@@ -1587,12 +1587,12 @@ std::string valueToString(const Value &shown, int line, int col) {
 			if (i + 1 < s->elements.size())
 				str += ", ";
 		}
-		str += "]";
+		str += ']';
 		return str;
 	}
 	case ValueType::RANGE: {
 		auto *r = static_cast<RangeObject *>(v.ref.get());
-		string s = "";
+		string s;
 		auto fmt = [&](double d) {
 			return r->isFloat ? formatNumber(d) : std::to_string((long long)d);
 		};
@@ -1612,9 +1612,9 @@ std::string valueToString(const Value &shown, int line, int col) {
 			if (i + 1 < list->elements.size())
 				str += ", ";
 			else if (list->elements.size() == 1)
-				str += ",";
+				str += ',';
 		}
-		str += ")";
+		str += ')';
 		return str;
 	}
 	case ValueType::DICT: {
@@ -1630,7 +1630,7 @@ std::string valueToString(const Value &shown, int line, int col) {
 			if (count + 1 < snap.size())
 				s += ", ";
 		}
-		s += "}";
+		s += '}';
 		return s;
 	}
 	case ValueType::VECTOR: {
@@ -1641,7 +1641,7 @@ std::string valueToString(const Value &shown, int line, int col) {
 			if (i < vec->elements.size() - 1)
 				s += ", ";
 		}
-		s += ">";
+		s += '>';
 		return s;
 	}
 	case ValueType::BIGINT: {
@@ -1759,7 +1759,7 @@ std::string PrintStackForDebug(const std::vector<Value> &stack) {
 			break;
 		}
 		if (DEBUGGER_MODE_IS_ENABLED) {
-			result += " ";
+			result += ' ';
 #ifdef VM_DEBUG_MODE
 			result += val->__DEBUGGING__NAME__;
 #endif

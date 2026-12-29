@@ -28,7 +28,7 @@ static Value clampValue(Args a, const char *fn, int l, int c) {
 		throw ValueError(string(fn) + "() needs lo <= hi, got " + valueToString(a[1]) + " and " + valueToString(a[2]), l, c);
 	return less(a[0], a[1]) ? a[1] : less(a[2], a[0]) ? a[2] : a[0];
 }
-Value floorToInt(double q); // vm_ops.cpp: an int, a BigInt beyond 64 bits
+// vm_ops.cpp: an int, a BigInt beyond 64 bits
 Value roundHalfAway(double v, long long digits, bool given, int l, int c) { // not static: the strict native runtime calls it (N9) // digits given and >= 0: a float, else an int
 	if (!std::isfinite(v))
 		throw ValueError("round() needs a finite number", l, c);
@@ -340,7 +340,7 @@ void registerMathExt(const std::function<void(string, NativeFunc, const char *)>
 	};
 	define("Comb", [=](Args a, int l, int c) { return comb(a, false, "Math.Comb", l, c); }, "n:a, k:a");
 	define("Perm", [=](Args a, int l, int c) { return comb(a, true, "Math.Perm", l, c); }, "n:a, k:a");
-	define("Mean", [](Args a, int l, int c) { auto v = numList(a, "Math.Mean", l, c); return Value::Float(std::accumulate(v.begin(), v.end(), 0.0) / v.size()); }, "values:a");
+	define("Mean", [](Args a, int l, int c) { auto v = numList(a, "Math.Mean", l, c); return Value::Float(std::accumulate(v.begin(), v.end(), 0.0) / (double)v.size()); }, "values:a");
 	define("Median", [](Args a, int l, int c) {
 		auto v = numList(a, "Math.Median", l, c);
 		std::sort(v.begin(), v.end());
@@ -349,10 +349,10 @@ void registerMathExt(const std::function<void(string, NativeFunc, const char *)>
 	}, "values:a");
 	auto variance = [](Args a, const char *fn, int l, int c) {
 		auto v = numList(a, fn, l, c);
-		double mean = std::accumulate(v.begin(), v.end(), 0.0) / v.size(), s = 0;
+		double mean = std::accumulate(v.begin(), v.end(), 0.0) / (double)v.size(), s = 0;
 		for (double d : v)
 			s += (d - mean) * (d - mean);
-		return s / v.size();
+		return s / (double)v.size();
 	};
 	define("Variance", [=](Args a, int l, int c) { return Value::Float(variance(a, "Math.Variance", l, c)); }, "values:a");
 	define("StdDev", [=](Args a, int l, int c) { return Value::Float(std::sqrt(variance(a, "Math.StdDev", l, c))); }, "values:a");

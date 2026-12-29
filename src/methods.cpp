@@ -154,8 +154,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		throw e;
 	};
 	bool isConstView = false;
-	auto mRes = [this](MethodCallExpr *m) {
-		return this->Resolve_methods(m);
+	auto mRes = [this](MethodCallExpr *mc) {
+		return this->Resolve_methods(mc);
 	};
 
 	auto iRes = [this](std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> targetEnv) {
@@ -268,7 +268,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (base < 2 || base > 36)
 			error("base() target must be between 2 and 36", "ValueError");
 		if (target.type == ValueType::INT || target.type == ValueType::FLOAT) {
-			string res = "";
+			string res;
 			const bool isInt = target.type == ValueType::INT, isNeg = isInt ? target.iVal < 0 : target.fVal < 0;
 			const double val = std::fabs(target.asFloat());
 			if (!isInt && !(val < 18446744073709551616.0))
@@ -308,7 +308,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->args.size() > 2)
 			error("reverse() accepts 2 optional arguments (modify_original:bool(true), custom_lambda = None)", "ArgumentError");
 		bool modifyOriginal = true;
-		if (m->args.size() >= 1) {
+		if (!m->args.empty()) {
 			Value b = eval(m->args[0]);
 			if (b.type != ValueType::BOOL)
 				error("reverse() needs a bool for 'modify_original', got " + string(typeName(b.type)) + "()", "TypeError");
@@ -330,7 +330,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			string s = strObj->value;
 			std::reverse(s.begin(), s.end());
 			if (isCallable(customLambda)) {
-				string mappedStr = "";
+				string mappedStr;
 				for (char c : s) {
 					Value charVal = Value::String(string(1, c));
 					applyLambda(charVal);
@@ -410,7 +410,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		}
 		case ValueType::SET: {
 			auto *val = static_cast<SetObject *>(target.ref.get());
-			if (v.asInt() <= static_cast<long>(val->elements.bucket_count() * val->elements.max_load_factor()))
+			if (v.asInt() <= static_cast<long>((double)val->elements.bucket_count() * (double)val->elements.max_load_factor()))
 				return warnAndReturn(RuntimeWarning("calling reserve() on a map that already has sufficient bucket capacity is redundant", m->line, m->col));
 			val->elements.reserve(v.asInt());
 			break;
@@ -424,7 +424,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		}
 		case ValueType::DICT: {
 			auto *val = static_cast<DictObject *>(target.ref.get());
-			if (v.asInt() <= static_cast<long>(val->items.bucket_count() * val->items.max_load_factor()))
+			if (v.asInt() <= static_cast<long>((double)val->items.bucket_count() * (double)val->items.max_load_factor()))
 				return warnAndReturn(RuntimeWarning("calling reserve() on a map that already has sufficient bucket capacity is redundant", m->line, m->col));
 			val->items.reserve(v.asInt());
 			break;
@@ -506,7 +506,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->args.size() > 3)
 			error("sort() accepts up to 3 arguments (reverse_sort:bool(false), modify_original:bool(true), custom_lambda = None)", "ArgumentError");
 		bool reverseSort = false;
-		if (m->args.size() >= 1) {
+		if (!m->args.empty()) {
 			Value rv = eval(m->args[0]);
 			if (rv.type != ValueType::BOOL)
 				error("sort() needs a bool for 'reverse_sort', got " + nativeTypeName(rv), "TypeError");
@@ -584,7 +584,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		} else if (target.type == ValueType::TUPLE)
 			elements = static_cast<TupleObject *>(target.ref.get())->elements;
 		else if (target.type == ValueType::VECTOR) {
-			for (auto d : static_cast<VectorObject *>(target.ref.get())->elements)
+			for (const auto &d : static_cast<VectorObject *>(target.ref.get())->elements)
 				elements.push_back(d);
 		} else if (target.type == ValueType::DICT) {
 			auto *d = static_cast<DictObject *>(target.ref.get());
@@ -680,7 +680,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				return Value::List(src);
 			}
 			if (target.type == ValueType::STRING) {
-				string s = "";
+				string s;
 				bool allStr = true;
 				if (src.empty() && m->method == "map" && lambda.type == ValueType::FUNCTION) { // no element to look at: the declared result decides (`-> int` gives a list)
 					auto *fo = static_cast<FunctionObject *>(lambda.ref.get());
@@ -744,7 +744,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			auto *str = static_cast<StringObject *>(target.ref.get());
 			long long start = 0;
 			long long end = LLONG_MAX;
-			if (m->args.size() >= 1)
+			if (!m->args.empty())
 				start = intArg(0);
 			if (m->args.size() >= 2)
 				end = intArg(1);
@@ -776,7 +776,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "center") {
 			if (m->args.empty() || m->args.size() > 3)
 				error("center() needs 1 to 3 arguments (width, fillchar:string(' '), modify_original:bool(true))", "ArgumentError");
-			long long width = intArg(0);
+			const long long asked = intArg(0);
+			int width = (int)std::clamp(asked, 0LL, 500000001LL); // a negative width pads nothing
 			if (width > 500000000)
 				throw MemoryError(m->method + "() width too large", m->line, m->col);
 			bool useFillChar = false;
@@ -833,6 +834,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				return Value::Int(
 					::count(str->value, eval(m->args[0]).asString(),
 						intArg(1), intArg(2)));
+			default: break;
 			}
 		}
 		if (m->method == "endswith") {
@@ -883,7 +885,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "ljust") {
 			if (m->args.empty() || m->args.size() > 3)
 				error("ljust() needs 1 to 3 arguments (width, fillchar, modify_original)", "ArgumentError");
-			long long width = intArg(0);
+			const long long asked = intArg(0);
+			int width = (int)std::clamp(asked, 0LL, 500000001LL); // a negative width pads nothing
 			if (width > 500000000)
 				throw MemoryError(m->method + "() width too large", m->line, m->col);
 			bool useFillChar = false;
@@ -943,7 +946,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				error("lstrip() takes at most 2 arguments (chars, modify_original)", "ArgumentError");
 			string chars = " \t\n\r\v\f";
 			bool modifyOriginal = true;
-			if (m->args.size() >= 1) {
+			if (!m->args.empty()) {
 				Value arg0 = eval(m->args[0]);
 				if (arg0.type == ValueType::BOOL) {
 					modifyOriginal = arg0.asBool();
@@ -970,7 +973,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				error("rstrip() takes at most 2 arguments (chars, modify_original)", "ArgumentError");
 			string chars = " \t\n\r\v\f";
 			bool modifyOriginal = true;
-			if (m->args.size() >= 1) {
+			if (!m->args.empty()) {
 				Value arg0 = eval(m->args[0]);
 				if (arg0.type == ValueType::BOOL) {
 					modifyOriginal = arg0.asBool();
@@ -995,7 +998,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "rjust") {
 			if (m->args.empty() || m->args.size() > 3)
 				error("rjust() needs 1 to 3 arguments (width, fillchar, modify_original)", "ArgumentError");
-			long long width = intArg(0);
+			const long long asked = intArg(0);
+			int width = (int)std::clamp(asked, 0LL, 500000001LL); // a negative width pads nothing
 			if (width > 500000000)
 				throw MemoryError(m->method + "() width too large", m->line, m->col);
 			bool useFillChar = false;
@@ -1037,7 +1041,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				error("strip() takes at most 2 arguments (chars, modify_original)", "ArgumentError");
 			string chars = " \t\n\r\v\f";
 			bool modifyOriginal = true;
-			if (m->args.size() >= 1) {
+			if (!m->args.empty()) {
 				Value arg0 = eval(m->args[0]);
 				if (arg0.type == ValueType::BOOL) {
 					modifyOriginal = arg0.asBool();
@@ -1112,7 +1116,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (!rang->isValid || rangeLength(rang) == 0)
 				error("min() arg is an empty range", "ValueError");
 			double first = rang->startInclusive ? rang->start : rang->start + rang->step;
-			double last = first + (rangeLength(rang) - 1) * rang->step;
+			double last = first + (double)(rangeLength(rang) - 1) * rang->step;
 			double lo = std::min(first, last);
 			return rang->isFloat ? Value::Float(lo) : Value::Int((long long)lo);
 		}
@@ -1123,7 +1127,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (!rang->isValid || rangeLength(rang) == 0)
 				error("max() arg is an empty range", "ValueError");
 			double first = rang->startInclusive ? rang->start : rang->start + rang->step;
-			double last = first + (rangeLength(rang) - 1) * rang->step;
+			double last = first + (double)(rangeLength(rang) - 1) * rang->step;
 			double hi = std::max(first, last);
 			return rang->isFloat ? Value::Float(hi) : Value::Int((long long)hi);
 		}
@@ -1319,8 +1323,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				total = EvaluateConstBinary(TokenType::PLUS, total, el.type == ValueType::FIXED ? fixedToPlain(el) : el);
 			}
 			if (!elems.empty() && elems[0].type == ValueType::FIXED)
-				return Value::FixedFloat(FW_F64, total.asFloat() / elems.size());
-			return Value::Float(total.asFloat() / elems.size());
+				return Value::FixedFloat(FW_F64, total.asFloat() / (double)elems.size());
+			return Value::Float(total.asFloat() / (double)elems.size());
 		}
 		if (m->method == "shuffle") {
 			checkConst();
@@ -1418,10 +1422,10 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			return target;
 		}
 		if (m->method == "join") {
-			string sep = "";
+			string sep;
 			if (!m->args.empty())
 				sep = eval(m->args[0]).asString();
-			string res = "";
+			string res;
 			for (size_t i = 0; i < elems.size(); i++) {
 				if (elems[i].type == ValueType::STRING)
 					res += elems[i].asString();
@@ -1687,10 +1691,10 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			return Value::Bool(true);
 		}
 		if (m->method == "join") {
-			string sep = "";
+			string sep;
 			if (!m->args.empty())
 				sep = eval(m->args[0]).asString();
-			string res = "";
+			string res;
 			size_t i = 0;
 			size_t total = setObj->elements.size();
 			for (const auto &elem : setObj->elements) {
@@ -1730,10 +1734,10 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			return Value::Int(-1);
 		}
 		if (m->method == "join") {
-			string sep = "";
+			string sep;
 			if (!m->args.empty())
 				sep = eval(m->args[0]).asString();
-			string res = "";
+			string res;
 			auto &elems = tObj->elements;
 			for (size_t i = 0; i < elems.size(); i++) {
 				if (elems[i].type == ValueType::STRING)
@@ -1776,8 +1780,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				total = EvaluateConstBinary(TokenType::PLUS, total, el.type == ValueType::FIXED ? fixedToPlain(el) : el);
 			}
 			if (!elems.empty() && elems[0].type == ValueType::FIXED)
-				return Value::FixedFloat(FW_F64, total.asFloat() / elems.size());
-			return Value::Float(total.asFloat() / elems.size());
+				return Value::FixedFloat(FW_F64, total.asFloat() / (double)elems.size());
+			return Value::Float(total.asFloat() / (double)elems.size());
 		}
 		if (m->method == "sample") {
 			needArgs(1, 1);
@@ -1802,7 +1806,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 	if (target.type == ValueType::DICT) {
 		auto *d = static_cast<DictObject *>(target.ref.get());
 		if (m->method == "get") {
-			if (m->args.size() < 1 || m->args.size() > 2)
+			if (m->args.empty() || m->args.size() > 2)
 				error("get() takes 1 or 2 arguments", "ArgumentError");
 			Value key = eval(m->args[0]);
 			Value defVal =
@@ -1814,7 +1818,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		}
 		if (m->method == "get_default") {
 			checkConst();
-			if (m->args.size() < 1 || m->args.size() > 2)
+			if (m->args.empty() || m->args.size() > 2)
 				error("get_default() takes 1 or 2 arguments", "ArgumentError");
 			Value key = eval(m->args[0]);
 			if (d->items.count(key))
@@ -1908,6 +1912,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (d->items.count(Value::String(m->method))) {
 			Value callee = d->items[Value::String(m->method)];
 			vector<Value> callArgs;
+			callArgs.reserve(m->args.size());
 			for (Expr *a : m->args)
 				callArgs.push_back(eval(a));
 			return callFunction(callee, callArgs.data(), callArgs.size(), m->line, m->col);
@@ -1990,7 +1995,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 					if (!f->binary && !line.empty() && line.back() == '\r')
 						line.pop_back();
 					if (includeN && !f->stream.eof()) // the last line has no newline to show when the file has none
-						line += "\n";
+						line += '\n';
 					raw.push_back(line);
 				}
 				f->stream.clear(); // the position stays at the end, so tell() and write() work
@@ -2121,7 +2126,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				error("Cannot get unit vector of zero vector", "MathError");
 			std::vector<Value> res;
 			res.reserve(v->elements.size());
-			for (auto d : v->elements)
+			for (const auto &d : v->elements)
 				res.push_back(Value::Float(d.asFloat() / mag));
 			return Value::Vector(res);
 		}
@@ -2199,7 +2204,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			double scalar = dot.asFloat() / mag2.asFloat();
 			std::vector<Value> res;
 			res.reserve(v2->elements.size());
-			for (auto d : v2->elements)
+			for (const auto &d : v2->elements)
 				res.push_back(Value::Float(d.asFloat() * scalar));
 			return Value::Vector(res);
 		}

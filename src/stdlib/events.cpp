@@ -98,7 +98,7 @@ void Interpreter::registerEventsModule() {
 
 #ifndef _WIN32
 		// Setup global display for XTest
-		static Display *x_display = XOpenDisplay(NULL);
+		static Display *x_display = XOpenDisplay(nullptr);
 #endif
 
 		define("key_down", [=](const vector<Value> &args, int /*l*/, int /*c*/) {
@@ -285,6 +285,7 @@ void Interpreter::registerEventsModule() {
 
 		{
 			vector<std::pair<string, long long>> members;
+			members.reserve(keyRows().size());
 			for (size_t i = 0; i < keyRows().size(); i++)
 				members.push_back({keyRows()[i].name, KEY_BASE + (long long)i});
 			moduleNamespace->staticFields["Key"] = makeLibEnum("Key", members);

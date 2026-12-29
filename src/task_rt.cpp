@@ -1033,7 +1033,7 @@ Task *pick() {
 		if (++W->decisions % 61 == 0)
 			for (int i = 0; i < 3 && lvl < 0; i++) if (!qs[i]->empty()) lvl = i;
 		for (int i = 2; i >= 0 && lvl < 0; i--) if (!qs[i]->empty()) lvl = i;
-		q = qs[lvl];
+		q = qs[lvl]; // NOLINT(clang-analyzer-core.uninitialized.Assign): the caller has seen a ready task, so one level is not empty
 	}
 	size_t n = q->size();
 	if (G.det && n > 1) std::swap((*q)[next_rand() % n], (*q)[0]);

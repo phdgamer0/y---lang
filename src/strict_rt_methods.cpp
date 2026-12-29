@@ -149,8 +149,8 @@ std::string &s_upper(std::string &s) { ::upper_inplace(s); return s; }
 std::string &s_lower(std::string &s) { ::lower_inplace(s); return s; }
 std::string &s_capitalize(std::string &s) { if (!s.empty() && s[0] >= 'a' && s[0] <= 'z') s[0] = (char)::toupper((unsigned char)s[0]); return s; }
 std::string &s_casefold(std::string &s) { for (char &c : s) if (c >= 'A' && c <= 'Z') c = char(c + 32); return s; }
-std::string &s_title(std::string &s) { bool start = true; for (auto &c : s) { c = start ? std::toupper((unsigned char)c) : std::tolower((unsigned char)c); start = !std::isalnum((unsigned char)c); } return s; }
-std::string &s_swapcase(std::string &s) { for (auto &c : s) c = std::isupper((unsigned char)c) ? std::tolower((unsigned char)c) : std::toupper((unsigned char)c); return s; }
+std::string &s_title(std::string &s) { bool start = true; for (auto &c : s) { c = (char)(start ? std::toupper((unsigned char)c) : std::tolower((unsigned char)c)); start = !std::isalnum((unsigned char)c); } return s; }
+std::string &s_swapcase(std::string &s) { for (auto &c : s) c = (char)(std::isupper((unsigned char)c) ? std::tolower((unsigned char)c) : std::toupper((unsigned char)c)); return s; }
 std::string s_upper_c(const std::string &s) { return ::upper(s); }
 std::string s_lower_c(const std::string &s) { return ::lower(s); }
 std::string s_capitalize_c(const std::string &s) { return ::capitalize(s); }
@@ -191,7 +191,7 @@ std::string s_just_c(const std::string &s, int kind, i64 width, const std::strin
 		return t;
 	}
 	char c = hasFill ? fill[0] : ' ';
-	int w = (int)width;
+	const int w = (int)std::max<i64>(width, 0); // a negative width pads nothing
 	switch (kind) {
 	case 0: case 4: return ::ljust(s, w, c);
 	case 1: case 3: return ::rjust(s, w, c);

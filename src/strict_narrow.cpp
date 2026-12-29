@@ -97,7 +97,6 @@ bool strictTestParse(Expr *c, StrictTest &t) {
 
 // generics 6: how the type of a collection relates to the type an element test checks. `inside(a, b)`: every value of type a (read as a value, not written to) is also a b
 // (`list[int]` is inside `list[int | str]`; unlike assignment, a list of ints is not a list of floats: the test is exact). `overlap(a, b)`: some value could be both.
-bool strictTestInside(TypeP a, TypeP b);
 static bool inside(TypeP a, TypeP b) { return strictTestInside(a, b); }
 bool strictTestInside(TypeP a, TypeP b) {
 	if (a == b) return true;
@@ -118,7 +117,6 @@ bool strictTestInside(TypeP a, TypeP b) {
 		if (!inside(a->args[i], b->args[i])) return false;
 	return true;
 }
-bool strictTestOverlap(TypeP a, TypeP b);
 static bool overlap(TypeP a, TypeP b) { return strictTestOverlap(a, b); }
 bool strictTestOverlap(TypeP a, TypeP b) {
 	if (a == b) return true;

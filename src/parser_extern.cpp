@@ -158,7 +158,7 @@ void Parser::expandExtern() {
 			(void)isRefType;
 			sigParams += (sigParams.empty() ? "" : ", ") + mods + pname + ": " + declared;
 			// `@x` parameters are passed on as references so the callee can write them back
-			bool refParam = key.rfind("@", 0) == 0 || mods.find('@') != string::npos;
+			bool refParam = key.rfind('@', 0) == 0 || mods.find('@') != string::npos;
 			callArgs += ", " + string(refParam ? "@" : "") + pname;
 			kparams.push_back({pname, key});
 			if (!match(TokenType::COMMA))
@@ -272,7 +272,7 @@ void Parser::expandExternStruct(size_t start, const Token &ext) {
 			consume(TokenType::IDENTIFIER, "Expected a field name");
 			string fname = tokens[pos - 1].value;
 			consume(TokenType::COLON, "A struct field needs a type: `name: type`");
-			string ty, decl;
+			string decl;
 			size_t count = 0;
 			size_t from = pos;
 			int depth = 0;

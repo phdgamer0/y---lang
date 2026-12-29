@@ -179,7 +179,7 @@ bool Emitter::ownVmList(Expr *obj) {
 		auto mentions = [&](Stmt *st) { bool m = false; visitStmts({st}, [](Stmt *) {}, [&](Expr *x) { if (is(x)) m = true; }); return m; };
 		size_t last = 0;
 		for (size_t i = 0; i < body.size(); i++) if (mentions(body[i])) last = i;
-		if (body.size() && body[last]->type == StmtType::LET && static_cast<LetStmt *>(body[last])->value) {
+		if (!body.empty() && body[last]->type == StmtType::LET && static_cast<LetStmt *>(body[last])->value) {
 			Expr *v = static_cast<LetStmt *>(body[last])->value;
 			if (v->type == ExprType::DICT) { for (auto &kv : static_cast<DictExpr *>(v)->items) if (is(kv.second)) lastUse.insert(kv.second); }
 			else if (v->type == ExprType::LIST) { for (Expr *e : static_cast<ListExpr *>(v)->elements) if (is(e)) lastUse.insert(e); }
@@ -350,10 +350,10 @@ Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int
 			std::string loc = std::to_string(line) + ", " + std::to_string(col);
 			kwD = tmp();
 			kwPre = "auto " + kwD + " = " + de.c + "; ";
-			std::string named;
-			for (auto &pn : namedFixed) named += (named.empty() ? "" : ", ") + quote(pn);
-			for (auto &kn : kwNamed) named += (named.empty() ? "" : ", ") + quote(kn.name);
-			kwPre += "ys::kw_check(" + kwD + ", " + quote(dn(fd->name)) + ", {" + kwFixed + "}, {" + named + "}, " + (kIdx < np ? "true" : "false") + ", " + loc + "); ";
+			std::string byArgName;
+			for (auto &pn : namedFixed) byArgName += (byArgName.empty() ? "" : ", ") + quote(pn);
+			for (auto &kn : kwNamed) byArgName += (byArgName.empty() ? "" : ", ") + quote(kn.name);
+			kwPre += "ys::kw_check(" + kwD + ", " + quote(dn(fd->name)) + ", {" + kwFixed + "}, {" + byArgName + "}, " + (kIdx < np ? "true" : "false") + ", " + loc + "); ";
 			for (size_t q = 0; q < np; q++) {
 				const ParamSpec &pq = fd->params[q];
 				if (q == kIdx) continue;
@@ -379,6 +379,7 @@ Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int
 		if (kIdx < np) {
 			// the keywords that name no other parameter, in the order written (the VM inserts them in that order into a fresh dict)
 			std::vector<Expr *> kvals;
+			kvals.reserve(kwNamed.size());
 			for (auto &kn : kwNamed) kvals.push_back(kn.e);
 			auto *le = new ListExpr(kvals);
 			le->line = line; le->col = col;
@@ -761,7 +762,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				call += (i ? ", " : "") + (args[i].ref ? args[i].refName : args[i].cp ? cppK(args[i].want, args[i].wantTy) + "(" + conv(args[i].e, args[i].want, args[i].sk, line, col, args[i].wantTy) + ")" : conv(args[i].e, args[i].want, args[i].sk, line, col, args[i].wantTy));
 		}
 		if (cs) call += std::string(np ? ", " : "") + (viaThis ? std::string("ys_cs") : csx ? constOf(csx, temps && !borrow ? recvT : recv) : "ys::cvh(" + (temps && !borrow ? recvT : recv) + ")");
-		call += ")";
+		call += ')';
 		Em r;
 		r.k = retK;
 		if (bigT(fi.retTy)) { r.big = true; r.ty = fi.retTy; }
@@ -920,7 +921,7 @@ Em Emitter::callValue(CallExpr *c) {
 			cv[i] = cppT(want) + "(" + cv[i] + ")"; // D227: the function is not known here, it may change the variable, field or element
 	}
 	for (size_t i = 0; i < cv.size(); i++) call += (i ? ", " : "") + cv[i];
-	call += ")";
+	call += ')';
 	return Em{temps ? "\001 " + pre + call + "; })" : call, kindOf(fv.ty->ret), false, fv.ty->ret};
 }
 
@@ -1261,17 +1262,17 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	cur = savedCur;
 	hideLo = savedLo;
 	hideHi = savedHi;
-	loops = savedLoops;
-	smStack = savedSm;
-	fins = savedFins;
-	refNames = savedRef;
-	errVars = savedErr;
+	loops = std::move(savedLoops);
+	smStack = std::move(savedSm);
+	fins = std::move(savedFins);
+	refNames = std::move(savedRef);
+	errVars = std::move(savedErr);
 	zeroSign = savedZero;
 	tryDepth = savedTry;
-	tryCatches = savedTryCatches;
-	capBox = savedCapBox;
+	tryCatches = std::move(savedTryCatches);
+	capBox = std::move(savedCapBox);
 	discardExpr = savedDiscard;
-	guard = savedGuard;
+	guard = std::move(savedGuard);
 	return Em{code, K::FN, false, ft};
 }
 
@@ -1398,6 +1399,7 @@ Em Emitter::libCall0(const std::string &owner, const std::string &name, const st
 		case 'S': r.k = K::S; r.c = call; break;
 		case 'N': r.k = K::N; r.c = "((void)" + call + ")"; break;
 		case 'V': if (kindOf(sty) != K::G || cppT(sty) != "std::vector<ys::Cp<std::string>>") continue; r.k = K::G; r.c = "ys::strvec(" + call + ")"; break;
+		default: break;
 		}
 		if (kindOf(sty) != r.k) continue;
 		if (order && !anyBig) r.c = "\001 " + decls + r.c + "; })";
@@ -1816,7 +1818,7 @@ Em Emitter::callExpr(CallExpr *c) {
 		}
 		if (n == "list" && c->args.size() == 1 && c->args[0]->type == ExprType::CALL && kindOf(c->sty) == K::LI) { // list(range(a, b, s)) (S16)
 			auto *rc = static_cast<CallExpr *>(c->args[0]);
-			if (rc->name == "range" && !rc->callee && rc->res && rc->res->kind == Resolved::Builtin && rc->args.size() >= 1 && rc->args.size() <= 3) {
+			if (rc->name == "range" && !rc->callee && rc->res && rc->res->kind == Resolved::Builtin && !rc->args.empty() && rc->args.size() <= 3) {
 				for (auto *x : rc->args) if (x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->op == TokenType::COLON) unsup("named range argument", c->line, c->col);
 				std::vector<Em> as;
 				for (auto *x : rc->args) { as.push_back(ex(x)); if (as.back().k != K::I) unsup("range bound", c->line, c->col); }
@@ -1903,7 +1905,7 @@ Em Emitter::callExpr(CallExpr *c) {
 				if (t->type == ExprType::VAR) {
 					VarInfo *vi = find(static_cast<VarExpr *>(t)->name);
 					K k = vi ? vi->k : K::X;
-					if (!vi || vi->boxed || vi->dyn || vi->typedBig || vi->bound != INFINITY || isConstName(static_cast<VarExpr *>(t)->name) || !(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB)) unsup("swap of this variable", c->line, c->col);
+					if (!vi || vi->boxed || vi->dyn || vi->typedBig || vi->bound != HUGE_VAL || isConstName(static_cast<VarExpr *>(t)->name) || !(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB)) unsup("swap of this variable", c->line, c->col);
 					if (vi->ty && vi->ty->k == TK::Union) unsup("swap of this variable", c->line, c->col);
 					sides[i] = vi->cpp;
 				} else if (t->type == ExprType::INDEX) {
@@ -2069,6 +2071,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		const WCtx wsv = wctx;
 		if (constTags && !m->res->sig.empty() && m->res->sig[0] == '!') wctx = WCtx{true, m->method, m->line, m->col, false};
 		std::vector<Expr **> first;
+		first.reserve(m->args.size());
 		for (Expr *&x : m->args) first.push_back(&x);
 		const bool done = withHeld(m->object, m->args, first, bind, [&] { wctx = wsv; held = methodCall(m); });
 		wctx = wsv;
@@ -2360,7 +2363,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		}
 		recv = ex(m->object);
 		joinSepOn = false;
-		if (joinUsed) { joinUsed = false; wctx = wsv; gUsesMeth = true; return Em{recv.c, K::S}; }
+		if (joinUsed) { joinUsed = false; wctx = std::move(wsv); gUsesMeth = true; return Em{recv.c, K::S}; }
 		wctx = wsv;
 	}
 	if (recv.k == K::FX) return fxMethod(m, recv);
@@ -2655,7 +2658,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		}, [](Expr *) {});
 		return !shared;
 	};
-	if ((m->object->type == ExprType::CALL || m->object->type == ExprType::METHOD_CALL) && m->object->res && m->object->res->decl && m->object->res->decl->returnsConst && m->res && m->res->sig.size() && m->res->sig[0] == '!' && ((m->sty && m->sty->k == TK::None) || m == discardExpr) && m->object->res->kind == Resolved::UserFunction && [&] { // only a function whose every `return` is a global variable (probed: a literal or a local that is returned stays a plain list on the VM)
+	if ((m->object->type == ExprType::CALL || m->object->type == ExprType::METHOD_CALL) && m->object->res && m->object->res->decl && m->object->res->decl->returnsConst && m->res && !m->res->sig.empty() && m->res->sig[0] == '!' && ((m->sty && m->sty->k == TK::None) || m == discardExpr) && m->object->res->kind == Resolved::UserFunction && [&] { // only a function whose every `return` is a global variable (probed: a literal or a local that is returned stays a plain list on the VM)
 			const FuncStmt *cf = m->object->res->decl;
 			bool all = true, any = false;
 			std::set<std::string> own;
@@ -2665,7 +2668,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			return any && all;
 		}())
 		return Em{"((void)(" + recv.c + "), ys::raise(\"ConstError\", \"Cannot call mutating method '" + m->method + "' on const object\", " + std::to_string(m->line) + ", " + std::to_string(m->col) + "), 0)", K::N}; // the function returns `const list[...]`: the VM hands out a const view, a change raises
-	if ((m->object->type == ExprType::CALL || m->object->type == ExprType::METHOD_CALL) && m->object->res && (m->object->res->kind == Resolved::Method || m->object->res->kind == Resolved::UserFunction || m->object->res->kind == Resolved::ImportedFunction || m->object->res->kind == Resolved::SuperCall) && (recv.k == K::S || (m->res->sig.size() && m->res->sig[0] == '!')) && !copiedStr(m->object))
+	if ((m->object->type == ExprType::CALL || m->object->type == ExprType::METHOD_CALL) && m->object->res && (m->object->res->kind == Resolved::Method || m->object->res->kind == Resolved::UserFunction || m->object->res->kind == Resolved::ImportedFunction || m->object->res->kind == Resolved::SuperCall) && (recv.k == K::S || (!m->res->sig.empty() && m->res->sig[0] == '!')) && !copiedStr(m->object))
 		unsup("in-place method on the result of a user call (the VM returns the very object)", m->line, m->col);
 	auto strField = [&](Expr *x) { // `r.name.upper()`: a declared string field of an object is changed in place, as on the VM; `kindOf` leaves unions and optionals out
 		StaticRef sr;
@@ -2793,7 +2796,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	}
 	if (recv.k == K::S || recv.k == K::LI || recv.k == K::LF) { Em nr; if ((recv.k == K::S ? strMethodNative(m, recv, lvalue, disc, nr) : listMethodNative(m, recv, lvalue, disc, nr))) return nr; } // N8
 	std::string list;
-	if ((recv.k == K::LI || recv.k == K::LB) && m->res && m->res->sig.size() && m->res->sig[0] == '!') for (auto *a : m->args) if (a->sty && (a->sty->k == TK::Float || (a->sty->k == TK::List && a->sty->args.size() == 1 && a->sty->args[0]->k == TK::Float))) unsup("a float put into a list of ints through the VM (the VM raises a TypeError, the native list does not check)", m->line, m->col);
+	if ((recv.k == K::LI || recv.k == K::LB) && m->res && !m->res->sig.empty() && m->res->sig[0] == '!') for (auto *a : m->args) if (a->sty && (a->sty->k == TK::Float || (a->sty->k == TK::List && a->sty->args.size() == 1 && a->sty->args[0]->k == TK::Float))) unsup("a float put into a list of ints through the VM (the VM raises a TypeError, the native list does not check)", m->line, m->col);
 	for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
 	if (recv.k == K::S && lvalue && (strChange(m->object, m->args) & 1)) { // an argument can give the variable a new string: the method works on the one it had
 		std::string bind, place, as;
@@ -2820,7 +2823,6 @@ namespace ysemit {
 bool Emitter::builtinListFn(CallExpr *c, Em &out) {
 	const std::string &n = c->name;
 	auto natList = [&](Expr *x) { TypeP t = x->sty; if (!t || t->k != TK::List || t->args.size() != 1 || bigT(t->args[0])) return false; K k = kindOf(t); return (k == K::LI && t->args[0]->k == TK::Int) || (k == K::LF && t->args[0]->k == TK::Float) || (k == K::G && t->args[0]->k == TK::Str); };
-	const std::string where = std::to_string(c->line) + ", " + std::to_string(c->col);
 	if (n == "sorted" || n == "reversed") {
 		if (c->args.size() != 1 || !natList(c->args[0]) || kindOf(c->sty) != kindOf(c->args[0]->sty) || cppT(c->sty) != cppT(c->args[0]->sty)) return false;
 		Em a = ex(c->args[0]);

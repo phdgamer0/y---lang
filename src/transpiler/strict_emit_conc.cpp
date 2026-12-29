@@ -186,7 +186,7 @@ bool Emitter::concCallEmit(CallExpr *c, Em &out) {
 		unsup("current_task() as a value (only `current_task().id` and `.name` are native)", c->line, c->col);
 	}
 	if (sel) {
-		bool hasElse = c->args.size() > 0 && c->args[0]->type == ExprType::BOOL && static_cast<BoolExpr *>(c->args[0])->value;
+		bool hasElse = !c->args.empty() && c->args[0]->type == ExprType::BOOL && static_cast<BoolExpr *>(c->args[0])->value;
 		Expr *af = c->args.size() > 1 ? c->args[1] : nullptr;
 		std::string after = "0", has = "false";
 		if (af && af->sty && af->sty->k != TK::None) {
@@ -440,7 +440,6 @@ bool Emitter::concStaticEmit(MethodCallExpr *m, Em &out) {
 	if (!flatIt && !cellIt) unsup("Task." + mn + " over a collection that is not a list of int, float, bool, str, objects, tuples or lists (native tasks hold those)", m->line, m->col);
 	Em items = ex(a[0]);
 	if (items.big) unsup("Task." + mn + " over big ints", m->line, m->col);
-	std::string V = flatIt ? elemCpp(ik) : std::string();
 	std::vector<std::string> fs;
 	// every function given is a lambda whose captures (if any) are scalars (int, float, bool, str, fixed-width numbers) that it reads only: it keeps no state of its own, so the chunks of a
 	// parallel run may each hold a copy (or, for `@const x`, read the caller's variable: the caller waits in the call). A list, dict, object, cell or `@x` capture keeps the plain loop.

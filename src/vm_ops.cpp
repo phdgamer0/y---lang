@@ -358,7 +358,7 @@ bool bindCopyHook(Value &v, int line, int col, long extraHolders) {
 		return false;
 	Value made = r.second;
 	made.isLocked = false;
-	v = made;
+	v = std::move(made);
 	return true;
 }
 
@@ -1153,7 +1153,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 	CallFrame newFrame;
 	newFrame.function = function;
 	newFrame.ip = function->chunk->code.data();
-	newFrame.basePointer = stack.size();
+	newFrame.basePointer = (int)stack.size();
 	if (function->isCached) {
 		if (finalArgs.size() == 1) {
 			newFrame.singleCacheKey = finalArgs[0];
@@ -1539,7 +1539,6 @@ bool setOrder(const Value &a0, const Value &b0, int mode, bool &res) {
 }
 
 // -1 / 0 / 1, or 2 when unordered (nan); exact for BigInt
-Value floorToInt(double q);
 static int numCompare(const Value &a, const Value &b) {
 	if (a.type == ValueType::INT && b.type == ValueType::INT)
 		return a.iVal < b.iVal ? -1 : (a.iVal > b.iVal ? 1 : 0);
@@ -1803,7 +1802,7 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 			return Value::Bytes(std::move(res));
 		}
 		if (a.type == ValueType::STRING && b.type == ValueType::INT) {
-			std::string res = "";
+			std::string res;
 			std::string base = a.asString();
 			long long count = b.asInt();
 			if (count < 0)
@@ -2316,7 +2315,7 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 			long long len = rangeLength(rng);
 			double first = rng->start + (rng->startInclusive ? 0 : rng->step);
 			auto elem = [&](long long i) {
-				double val = first + i * rng->step;
+				double val = first + (double)i * rng->step;
 				return rng->isFloat ? Value::Float(val) : Value::Int((long long)val);
 			};
 			if (index.type == ValueType::SLICE) {
@@ -2619,7 +2618,7 @@ static string describeValue(const Value &v, int depth = 0) {
 			if (std::find(vs.begin(), vs.end(), val) == vs.end())
 				vs.push_back(val);
 		}
-		auto joined = [](const vector<string> &v) { string s; for (size_t i = 0; i < v.size(); i++) s += (i ? "|" : "") + v[i]; return s; };
+		auto joined = [](const vector<string> &names) { string s; for (size_t i = 0; i < names.size(); i++) s += (i ? "|" : "") + names[i]; return s; };
 		return out + "[" + joined(ks) + ", " + joined(vs) + "]";
 	}
 	if (!seq || seq->empty() || depth > 2)
@@ -2630,7 +2629,7 @@ static string describeValue(const Value &v, int depth = 0) {
 		if (x.type == ValueType::TUPLE || std::find(kinds.begin(), kinds.end(), d) == kinds.end())
 			kinds.push_back(d);
 	}
-	out += "[";
+	out += '[';
 	for (size_t i = 0; i < kinds.size(); i++)
 		out += (i ? ", " : "") + kinds[i];
 	return out + "]";

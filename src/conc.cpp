@@ -503,6 +503,7 @@ void pollIo(double timeout) {
 	if (s.io.empty())
 		return;
 	std::vector<pollfd> fds;
+	fds.reserve(s.io.size());
 	for (auto &w : s.io)
 		fds.push_back({w.fd, (short)(w.write ? POLLOUT : POLLIN), 0});
 	int ms = timeout < 0 ? -1 : (int)std::min(timeout * 1000.0 + 0.999, 2e9);
@@ -1306,6 +1307,7 @@ LangError makeAggregate(const std::vector<LangError> &errs) {
 	auto cls = builtinClass("AggregateError");
 	auto inst = std::make_shared<InstanceObject>(cls);
 	std::vector<Value> list;
+	list.reserve(errs.size());
 	for (auto &e : errs)
 		list.push_back(errorInstance(e));
 	std::string msg = std::to_string(errs.size()) + " tasks failed:";
@@ -1379,6 +1381,7 @@ Value spawnImpl(const std::vector<Value> &a, int l, int c, bool direct, int prio
 				throw UnknownArgumentError("a named argument can only be passed to a function written in y--", l, c);
 			auto *po = static_cast<PairedObject *>(a[i].ref.get());
 			std::vector<std::pair<Value, Value>> kv;
+			kv.reserve(po->pairs.size());
 			for (auto &e : po->pairs) kv.push_back({e.first, transferOut(e.second)});
 			Value np = Value::Paired(kv);
 			static_cast<PairedObject *>(np.ref.get())->pct = po->pct;
@@ -1509,7 +1512,7 @@ Value chanSend(ChanRec &c, const Value &v, bool hasTimeout, double timeout, int 
 	auto w = std::make_shared<Waiter>();
 	w->task = S().cur;
 	w->isSend = true;
-	w->val = copy;
+	w->val = std::move(copy);
 	c.sq.push_back(w);
 	S().cur->waiting = {w};
 	Wake wk = park("Channel.send", l, hasTimeout ? timeout : -1);
@@ -1581,7 +1584,7 @@ int selectWait(SelRec &sr, int l, int cc) {
 			Value out;
 			if (tryRecv(*sc.ch, out) == Try::Closed)
 				raise("ClosedError", "channel is closed and empty", l, cc);
-			sr.value = out;
+			sr.value = std::move(out);
 		}
 		return pick;
 	}
@@ -2348,7 +2351,7 @@ void concFinishMain() {
 		}
 	}
 	if (!errs.empty()) {
-		s.cur->scopeErrs = errs;
+		s.cur->scopeErrs = std::move(errs);
 		raisePendingImpl();
 	}
 }

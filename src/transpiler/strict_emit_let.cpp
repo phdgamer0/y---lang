@@ -1043,7 +1043,7 @@ void Emitter::listBumps(VarInfo &vi, const std::string &ln, std::string &out) {
 			if (st->type == StmtType::FUNC) bad = true;
 			if (st->type == StmtType::FOR_EACH) { // S24: `for @v in l` whose body can kill the elements of l: the loop's references are ERefs of l's counter
 				auto *fe = static_cast<ForEachStmt *>(st);
-				if (fe->collections.size() == 1 && fe->loopVars.size() == 1 && fe->isRef.size() && fe->isRef[0] && isL(fe->collections[0]) && !isDict && !growSafeBody(fe->body, ln, fe->loopVars[0], cur->f->body) && !(aliasN.size() == 1 && [&] { std::set<Stmt *> rs; return rebindOnlyBody(fe->body, ln, rs); }())) { hasRef = true; okU.insert(fe->collections[0]); }
+				if (fe->collections.size() == 1 && fe->loopVars.size() == 1 && !fe->isRef.empty() && fe->isRef[0] && isL(fe->collections[0]) && !isDict && !growSafeBody(fe->body, ln, fe->loopVars[0], cur->f->body) && !(aliasN.size() == 1 && [&] { std::set<Stmt *> rs; return rebindOnlyBody(fe->body, ln, rs); }())) { hasRef = true; okU.insert(fe->collections[0]); }
 			}
 			if (st->type == StmtType::EXPR || st->type == StmtType::LET || st->type == StmtType::ASSIGN || st->type == StmtType::DELETE) simple.push_back(st);
 			if (st->type == StmtType::ASSIGN) {
@@ -1538,7 +1538,7 @@ void Emitter::aliasLet(LetStmt *l, std::string &out, bool global) {
 			const std::string &gn = static_cast<VarExpr *>(o->expr)->name;
 			VarInfo *gv = gn == "self" ? nullptr : find(gn);
 			K gk = kindOf(l->sty);
-			if (!gv || !gv->global || gv->dyn || gv->boxed || gv->eref || gv->isAlias || gv->bound != INFINITY || gk != gv->k || cppK(gk, l->sty) != cppK(gv->k, gv->ty) || !(gk == K::I || gk == K::F || gk == K::B || gk == K::S || gk == K::LI || gk == K::LF || gk == K::LB) || isConstName(gn) || isConstName(l->name) || gn == l->name) unsup("reference expression at the top level", l->line, l->col);
+			if (!gv || !gv->global || gv->dyn || gv->boxed || gv->eref || gv->isAlias || gv->bound != HUGE_VAL || gk != gv->k || cppK(gk, l->sty) != cppK(gv->k, gv->ty) || !(gk == K::I || gk == K::F || gk == K::B || gk == K::S || gk == K::LI || gk == K::LF || gk == K::LB) || isConstName(gn) || isConstName(l->name) || gn == l->name) unsup("reference expression at the top level", l->line, l->col);
 			redeclNames.insert(gn); redeclNames.insert(l->name);
 			VarInfo &vi = declare(l->name, gk, l->spec == nullptr, l->line, l->col, gv->ty);
 			vi.isAlias = true; vi.aliasOk = false; vi.viaRef = l->spec == nullptr; vi.locked = vi.viaRef;
@@ -1571,7 +1571,7 @@ void Emitter::aliasLet(LetStmt *l, std::string &out, bool global) {
 		const std::string &xn = static_cast<VarExpr *>(o->expr)->name;
 		VarInfo *xv = xn == "self" ? nullptr : find(xn);
 		bool globalOk = xv && xv->global && !xv->dyn && (xv->k == K::I || xv->k == K::F || xv->k == K::B || xv->k == K::S || xv->k == K::LI || xv->k == K::LF || xv->k == K::LB || xv->k == K::G);
-		if (!xv || !(xv->aliasOk || globalOk) || xv->bound != INFINITY || (xv->boxed && xv->global)) unsup("reference to this variable", l->line, l->col);
+		if (!xv || !(xv->aliasOk || globalOk) || xv->bound != HUGE_VAL || (xv->boxed && xv->global)) unsup("reference to this variable", l->line, l->col);
 		K k = kindOf(l->sty);
 		const bool bigOnInt = l->sty && l->sty->k == TK::BigInt && xv->k == K::I && !xv->dyn && !xv->typedBig && !bigT(xv->ty) && !xv->boxed; // 8D: `let r: bigint = @x` of an int: r is x; a store of a bigint raises the locked-type TypeError
 		if (bigOnInt) k = xv->k;
@@ -1677,12 +1677,13 @@ void Emitter::multiLet(MultiLetStmt *l, std::string &out, bool global) {
 		if (l->unpack) { // `let a, b = t`: one tuple value, one name per element
 			if (l->values.empty() || !l->values[0]) unsup("tuple unpacking shape", l->line, l->col);
 			if (!global && unpackCells(l->values[0]) && l->specs.size() <= l->names.size()) { // 8J: the elements are shared, not copied (probed: `let a, b = o; a.append(9)` changes o)
-				bool plain = l->names.size() >= 1;
+				bool plain = !l->names.empty();
 				for (size_t i = 0; i < l->names.size(); i++) plain = plain && i < l->stys.size() && cppT(l->stys[i]) == cppT(l->values[0]->sty->args[0]) && !(l->specs.size() > i && l->specs[i]);
 				if (plain) {
 					Em t = ex(l->values[0]);
 					out += ind(1) + "ys::unpack_n(" + t.c + ".size(), " + std::to_string(l->names.size()) + ", " + std::to_string(l->line) + ", " + std::to_string(l->col) + ");\n";
 					std::vector<std::string> cells;
+					cells.reserve(l->names.size());
 					for (size_t i = 0; i < l->names.size(); i++) cells.push_back(t.c + "[" + std::to_string(i) + "]");
 					for (size_t i = 0; i < l->names.size(); i++) {
 						if (!boxedNames.count(l->names[i])) unsup("unpacked list elements that are not shared cells", l->line, l->col);
@@ -1750,7 +1751,6 @@ void Emitter::multiLet(MultiLetStmt *l, std::string &out, bool global) {
 				vals.push_back((k == K::O || k == K::U) ? ctagIf(l->values[i], convE(l->values[i], k, sk, l->stys[i])) : convE(l->values[i], k, sk, l->stys[i]));
 			}
 		}
-		std::string t0 = std::to_string(uniq);
 		for (size_t i = 0; i < l->names.size(); i++) {
 			K k = kindOf(l->stys[i]);
 			std::string t = tmp();

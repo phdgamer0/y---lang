@@ -373,7 +373,7 @@ struct RoWalk {
 		std::set<std::string> saved = locals;
 		for (Stmt *st : body)
 			stmt(st);
-		locals = saved;
+		locals = std::move(saved);
 	}
 	void stmt(Stmt *st) {
 		if (!st || !ok)
@@ -434,7 +434,7 @@ struct RoWalk {
 				for (auto &v : f->loopVars)
 					locals.insert(v);
 				stmts(f->body);
-				locals = saved;
+				locals = std::move(saved);
 			}
 			return;
 		}
@@ -818,7 +818,7 @@ void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 			hasUserMain = true;
 		}
 
-		std::string paramsStr = "";
+		std::string paramsStr;
 		for (size_t i = 0; i < func->params.size(); i++) {
 			const auto &p = func->params[i];
 			std::string pType;

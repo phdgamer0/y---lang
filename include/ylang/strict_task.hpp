@@ -85,7 +85,7 @@ struct ScopeMark;
 struct TaskBase : RcBase {
 	ScopeMark *scope = nullptr; // the innermost ScopeMark of the spawning task when it spawned (null: none)
 	size_t scope_idx = 0;       // its place in scope->tasks (removal is a swap with the last entry: a scope that holds 100k tasks must not pay a linear erase per task)
-	~TaskBase();
+	~TaskBase() override;
 	ys::Handle h;
 	long id = 0;
 	std::string name;

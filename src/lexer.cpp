@@ -836,7 +836,7 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 			if (i < code.size() && code[i] == '"') {
 				i++;
 				col++;
-				string target = "";
+				string target;
 				while (i < code.size() && code[i] != '"') {
 					target += code[i++];
 					col++;
@@ -851,7 +851,7 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 					if (i < code.size() && code[i] == '"') {
 						i++;
 						col++;
-						string replacement = "";
+						string replacement;
 						while (i < code.size() && code[i] != '"') {
 							replacement += code[i++];
 							col++;
@@ -1110,7 +1110,6 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 			}
 			if (i < code.size() && (code[i] == 'f' || code[i] == 'F') &&
 				 !(i + 1 < code.size() && (isalnum((unsigned char)code[i + 1]) || code[i + 1] == '_'))) {
-				isFloat = true;
 				i++;
 				col++;
 				if (num.find_first_of(".eE") == string::npos) {
@@ -1132,7 +1131,7 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 	if (code.substr(i, string(str).length()) == str) { \
 		pushToken(typeEnum, str);                       \
 		i += string(str).length();                      \
-		col += string(str).length();                    \
+		col += (int)string(str).length();               \
 		continue;                                       \
 	}
 		CHECK_OP("...", TokenType::DOT_DOT_DOT);

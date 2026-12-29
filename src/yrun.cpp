@@ -63,6 +63,7 @@ static void addOldConstraintHints(std::vector<Diagnostic> &diags, const Parser &
 
 static int runArgv(const std::vector<std::string> &args, bool quiet) {
 	std::vector<char *> av;
+	av.reserve(args.size());
 	for (const std::string &a : args)
 		av.push_back(const_cast<char *>(a.c_str()));
 	av.push_back(nullptr);
@@ -116,6 +117,7 @@ static std::string runArgvCapture(const std::vector<std::string> &args, int &sta
 	status = _pclose(f);
 #else
 	std::vector<char *> av;
+	av.reserve(args.size());
 	for (const std::string &a : args)
 		av.push_back(const_cast<char *>(a.c_str()));
 	av.push_back(nullptr);
@@ -1143,15 +1145,15 @@ int main(int argc, char *argv[]) {
 			if (!nativeStrict) { // the concurrency 1.1 API (RwLock, Task.each/map/fold, Thread.start) is native for strict files the strict backend takes; anything else is VM-only: a native build would miscompile it, so it is refused with a reason
 				std::vector<Token> ctoks = tokenize(code);
 				for (size_t i = 0; i + 1 < ctoks.size(); i++) {
-					const Token &t = ctoks[i], &n = ctoks[i + 1];
+					const Token &t = ctoks[i], &next = ctoks[i + 1];
 					if (t.type != TokenType::IDENTIFIER)
 						continue;
-					bool gen = t.value == "RwLock" && n.type == TokenType::LBRACKET;
+					bool gen = t.value == "RwLock" && next.type == TokenType::LBRACKET;
 					bool userCls = false; // a program's own class named Task or Thread is not the built-in
-					if ((t.value == "Task" || t.value == "Thread") && n.type == TokenType::DOT)
+					if ((t.value == "Task" || t.value == "Thread") && next.type == TokenType::DOT)
 						for (size_t k = 0; k + 2 < ctoks.size() && !userCls; k++)
 							userCls = ctoks[k].type == TokenType::CLASS && ctoks[k + 1].type == TokenType::IDENTIFIER && ctoks[k + 1].value == t.value;
-					if ((t.value == "Task" || t.value == "Thread") && n.type == TokenType::DOT && !userCls)
+					if ((t.value == "Task" || t.value == "Thread") && next.type == TokenType::DOT && !userCls)
 						gen = true; // Task.each / Task.map / Task.fold, Thread.start
 					if (gen) {
 						if (pragma.strict) { strictRefusal(t.line, t.col); break; }
@@ -1162,12 +1164,12 @@ int main(int argc, char *argv[]) {
 			if (!nativeStrict) { // concurrency (spawn, select, Channel, Mutex, Atomic): the strict native backend compiles it on Linux x86-64 (docs/concurrency.md, "Native tasks"); everything else is VM-only: a native build would miscompile it, so it is refused with a reason
 				std::vector<Token> ctoks = tokenize(code);
 				for (size_t i = 0; i + 1 < ctoks.size(); i++) {
-					const Token &t = ctoks[i], &n = ctoks[i + 1];
+					const Token &t = ctoks[i], &next = ctoks[i + 1];
 					if (t.type != TokenType::IDENTIFIER)
 						continue;
-					bool sp = t.value == "spawn" && n.line == t.line && (n.type == TokenType::BITWISE_SHL || n.type == TokenType::IDENTIFIER);
-					bool sel = t.value == "select" && n.type == TokenType::COLON && i + 2 < ctoks.size() && ctoks[i + 2].type == TokenType::LBRACE;
-					bool gen = (t.value == "Channel" || t.value == "Atomic" || t.value == "Mutex") && n.type == TokenType::LBRACKET;
+					bool sp = t.value == "spawn" && next.line == t.line && (next.type == TokenType::BITWISE_SHL || next.type == TokenType::IDENTIFIER);
+					bool sel = t.value == "select" && next.type == TokenType::COLON && i + 2 < ctoks.size() && ctoks[i + 2].type == TokenType::LBRACE;
+					bool gen = (t.value == "Channel" || t.value == "Atomic" || t.value == "Mutex") && next.type == TokenType::LBRACKET;
 					if (sp || sel || gen) {
 						if (pragma.strict) { strictRefusal(t.line, t.col); break; }
 						transpiler.unsupportedAt("concurrency (`" + t.value + "`: spawn, select, Task, Channel, Mutex, Atomic) is VM-only for a file that is not `#mode=strict` (a strict file compiles it natively); line " + std::to_string(t.line) + " is the first construct that blocks a native build; run `ymm strictify "  + path + "` to get a strict copy that builds natively, or run the program with `ymm "  + path + "`", t.line, t.col);
@@ -1432,7 +1434,7 @@ void runREPL() {
 	replxx::Replxx rx;
 	rx.install_window_change_handler();
 	rx.set_highlighter_callback(ymm_highlighter);
-	std::string codeBuffer = "";
+	std::string codeBuffer;
 	int openBraces = 0;
 	int openParens = 0;
 	int openBrackets = 0;
@@ -1523,7 +1525,6 @@ void runREPL() {
 				for (const auto &e : syntax)
 					renderDiagnostic(std::cerr, toDiagnostic(e, false), codeBuffer, "<input>");
 				codeBuffer = "";
-				openBraces = openParens = openBrackets = 0;
 				continue;
 			}
 			Chunk chunk;
@@ -1547,9 +1548,6 @@ void runREPL() {
 			vm.frames.clear();
 		}
 		codeBuffer = "";
-		openBraces = 0;
-		openParens = 0;
-		openBrackets = 0;
 	}
 }
 void ymm_highlighter(std::string const &input, replxx::Replxx::colors_t &colors) {

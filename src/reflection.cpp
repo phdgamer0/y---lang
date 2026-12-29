@@ -60,6 +60,7 @@ bool reflectProperty(const Value &target, const string &name, Value &out) {
 	}
 	if (name == "__parents__") {
 		std::vector<Value> parents;
+		parents.reserve(cls->parents.size());
 		for (auto &p : cls->parents)
 			parents.push_back(Value::String(static_cast<ClassObject *>(p.ref.get())->name, false, true));
 		out = constant(Value::Tuple(parents));

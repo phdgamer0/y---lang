@@ -1,0 +1,40 @@
+# clang-tidy for our own C++ (src/, include/ylang/). Run: scripts/tidy.sh [files]. Every finding is an error; a rule that is off has its reason here.
+#
+# Off because they report no bugs here, and following them would only rewrite code:
+#   bugprone-easily-swappable-parameters, misc-const-correctness (7,600 locals), misc-include-cleaner, misc-no-recursion, misc-non-private-member-variables-in-classes,
+#   misc-use-anonymous-namespace, misc-use-internal-linkage, misc-explicit-constructor, misc-confusable-identifiers, bugprone-branch-clone, bugprone-macro-parentheses,
+#   bugprone-assignment-in-if-condition, bugprone-inc-dec-in-conditions, bugprone-implicit-widening-of-multiplication-result, performance-enum-size,
+#   performance-inefficient-string-concatenation (the emitters build C++ text), performance-avoid-endl, performance-inefficient-vector-operation
+# Off because the code does it on purpose:
+#   bugprone-reserved-identifier (`__display__` ... are names of the language), bugprone-signed-bitwise (the language shifts signed ints), bugprone-empty-catch,
+#   bugprone-exception-copy-constructor-throws, bugprone-std-exception-baseclass, misc-throw-by-value-catch-by-reference (`throw TypeError(...).help(...)`, errors hold strings),
+#   bugprone-unsafe-to-allow-exceptions (scope guards that raise), bugprone-throwing-static-initialization, bugprone-return-const-ref-from-parameter,
+#   bugprone-unhandled-self-assignment (the counted pointers take the new reference before they drop the old one), bugprone-derived-method-shadowing-base-method,
+#   bugprone-multi-level-implicit-pointer-conversion, bugprone-casting-through-void, bugprone-command-processor (Os.Run is a feature),
+#   bugprone-signed-char-misuse (int8 values are numbers), misc-multiple-inheritance (enable_shared_from_this),
+#   bugprone-misplaced-widening-cast, performance-no-automatic-move, bugprone-random-generator-seed (seeded later, or fixed for --det), performance-no-int-to-ptr (FFI pointers are ints),
+#   performance-unnecessary-value-param and performance-unnecessary-copy-initialization (a copy keeps an object alive while user code runs)
+# Off because the compiler's own warnings cover it (YLANG_WARNINGS): bugprone-narrowing-conversions
+# Off because every report was read and was false: clang-analyzer-core.NullDereference, .NonNullParamChecker, .CallAndMessage, .StackAddressEscape,
+#   clang-analyzer-security.ArrayBound, clang-analyzer-cplusplus.NewDeleteLeaks (the AST is never freed), clang-analyzer-optin.performance.Padding
+# Off because the reported calls are safe here: concurrency-mt-unsafe (getenv, isatty at start), cert-err33-c (snprintf into sized buffers), bugprone-unchecked-string-to-number-conversion
+Checks: >
+  -*,
+  bugprone-*,clang-analyzer-*,concurrency-*,performance-*,misc-*,
+  modernize-use-nullptr,modernize-use-override,
+  readability-container-size-empty,readability-delete-null-pointer,readability-redundant-declaration,readability-misleading-indentation,
+  readability-redundant-string-init,readability-redundant-string-cstr,
+  -bugprone-easily-swappable-parameters,-misc-const-correctness,-misc-include-cleaner,-misc-no-recursion,-misc-non-private-member-variables-in-classes,
+  -misc-use-anonymous-namespace,-misc-use-internal-linkage,-misc-explicit-constructor,-misc-confusable-identifiers,-bugprone-branch-clone,-bugprone-macro-parentheses,
+  -bugprone-assignment-in-if-condition,-bugprone-inc-dec-in-conditions,-bugprone-implicit-widening-of-multiplication-result,-performance-enum-size,
+  -performance-inefficient-string-concatenation,-performance-avoid-endl,-performance-inefficient-vector-operation,
+  -bugprone-reserved-identifier,-bugprone-signed-bitwise,-bugprone-empty-catch,-bugprone-exception-copy-constructor-throws,-bugprone-std-exception-baseclass,
+  -misc-throw-by-value-catch-by-reference,-bugprone-unsafe-to-allow-exceptions,-bugprone-throwing-static-initialization,-bugprone-return-const-ref-from-parameter,
+  -bugprone-unhandled-self-assignment,-bugprone-derived-method-shadowing-base-method,-bugprone-multi-level-implicit-pointer-conversion,-bugprone-casting-through-void,
+  -bugprone-command-processor,-bugprone-signed-char-misuse,-misc-multiple-inheritance,-bugprone-misplaced-widening-cast,-performance-no-automatic-move,-bugprone-random-generator-seed,-performance-no-int-to-ptr,-performance-unnecessary-value-param,-performance-unnecessary-copy-initialization,
+  -bugprone-narrowing-conversions,-clang-analyzer-core.NullDereference,-clang-analyzer-core.NonNullParamChecker,-clang-analyzer-core.CallAndMessage,
+  -clang-analyzer-core.StackAddressEscape,-clang-analyzer-security.ArrayBound,-clang-analyzer-cplusplus.NewDeleteLeaks,-clang-analyzer-optin.performance.Padding,
+  -concurrency-mt-unsafe,-bugprone-unchecked-string-to-number-conversion
+WarningsAsErrors: '*'
+HeaderFilterRegex: '/(src|include/ylang)/[^/]*(/[^/]*)?$'
+ExcludeHeaderFilterRegex: 'third_party'

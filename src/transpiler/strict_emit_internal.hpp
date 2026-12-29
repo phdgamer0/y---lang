@@ -98,7 +98,6 @@ bool usesFfi(const std::string &cpp); // the generated code calls C (extern): it
 extern bool gUsesMeth; // N8: the program calls ys::sm:: functions (it includes ylang/strict_rt_methods.hpp)
 extern bool gUsesConc; // the program uses native tasks: it includes ylang/strict_task.hpp and runs in the task scheduler
 bool concHandleOk(TypeP t);
-K kindOf(TypeP t);
 bool isList(K k);
 bool isCellKind(K k);
 bool heldKind(K k); // a list, dict or set
@@ -112,9 +111,7 @@ std::string concCppT(TypeP t);
 bool objKey(TypeP t);
 std::string cppKey(TypeP t);
 bool objKeyed(TypeP t);
-std::string cppT(TypeP t);
 // ---- native tasks: the C++ types of the handles (docs/concurrency.md, "Native tasks")
-bool tkName(const std::string &n);
 #ifdef YS_NATIVE_TASKS
 static const bool kNativeTasks = true;
 #else
@@ -132,9 +129,7 @@ extern bool gXferVm; // N10: a VM object (bytes, vector, Path, ...) crosses a ta
 std::string concElem(TypeP t, bool allowNone);
 bool concHeldKind(K k);
 bool concCopiedKind(K k);
-bool concHandleOk(TypeP t);
 extern bool (*gXferOk)(TypeP); // N7: set by the emitter: a value of this type may cross a task boundary (objects, nested lists, dicts, ...)
-std::string concCppT(TypeP t);
 const char *cppOf(K k);
 K elemOf(K k);
 const char *elemCpp(K k);
@@ -215,7 +210,7 @@ struct VarInfo {
 	bool constRef = false; // S23: a reference to a const variable (or to an element of a const list): a write through it raises ConstError
 	bool vmixed = false; // LT3: a vector whose element kinds may differ from the checker's type (mixed ints and floats, empty): only printed, measured and searched
 	std::string vrefVec, vrefIdx; // LT3: the variable of `for @e in v`: a local copy of the element, written back to the vector at every assignment
-	double bound = INFINITY; // |value| never exceeds this (a range-loop variable the body does not assign)
+	double bound = HUGE_VAL; // |value| never exceeds this (a range-loop variable the body does not assign)
 	bool borrowed = false; // a local handle of a handle-pure function held as a raw pointer (computePure)
 	bool capBoxed = false; // docs/closures.md: the variable lives in a std::shared_ptr (`box`) so a closure that captures it with `@` may outlive the function; `cpp` is a reference into it
 	std::string box;
@@ -1294,7 +1289,6 @@ public:
 };
 
 // helpers defined after the class in the original file, used from more than one translation unit
-bool plainConstLit(Expr *e);
 std::string hoistStatic(const std::string &c);
 bool reassigns(const std::vector<Stmt *> &body, const std::string &name, const std::set<Stmt *> *skip = nullptr);
 bool readOnlyBody(const std::vector<Stmt *> &body);

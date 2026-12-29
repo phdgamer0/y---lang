@@ -146,7 +146,7 @@ std::string unescapeString(const std::string &s) {
 
 int AssemblyState::getId(FunctionObject *f) {
 		if (funcToId.find(f) == funcToId.end()) {
-			int id = funcs.size();
+			int id = (int)funcs.size();
 			funcs.push_back(f);
 			funcToId[f] = id;
 
@@ -432,6 +432,7 @@ static Value readConst(const std::vector<std::string> &t, size_t &k, std::map<in
 	auto seq = [&]() {
 		size_t n = std::stoul(next());
 		std::vector<Value> el;
+		el.reserve(n);
 		for (size_t i = 0; i < n; i++)
 			el.push_back(readConst(t, k, funcs));
 		return el;

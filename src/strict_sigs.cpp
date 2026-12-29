@@ -238,7 +238,7 @@ TypeP tUnion(const std::vector<TypeP> &alts, bool flex) {
 		return flat[0];
 	SType t;
 	t.k = TK::Union;
-	t.args = flat;
+	t.args = std::move(flat);
 	t.flex = flex;
 	return intern(t);
 }
@@ -479,7 +479,7 @@ bool strictUnify(TypeP p, TypeP a, Bindings &b) {
 			return a->isNum() || a->k == TK::Fixed;
 		if (n == "sized")
 			return a->k == TK::List || a->k == TK::Set || a->k == TK::Dict || a->k == TK::Tuple || a->k == TK::Str || a->k == TK::Range || a->k == TK::Vector || a->k == TK::Bytes || a->k == TK::Pair || (a->k == TK::Class && a->name == "file");
- 		if (n == "iter" || n == "seq" || n == "cont") {
+		if (n == "iter" || n == "seq" || n == "cont") {
 			if (isStackArray(a) || isBitset(a) || isSpan(a) || isOrdered(a)) // the library functions want a list: `a.to_list()` (docs/native-types.md)
 				return false;
 			if (n == "seq" && a->k != TK::List && a->k != TK::Tuple)
@@ -517,7 +517,7 @@ bool strictUnify(TypeP p, TypeP a, Bindings &b) {
 		for (TypeP alt : p->args) {
 			Bindings copy = b;
 			if (strictUnify(alt, a, copy)) {
-				b = copy;
+				b = std::move(copy);
 				return true;
 			}
 		}
@@ -525,7 +525,7 @@ bool strictUnify(TypeP p, TypeP a, Bindings &b) {
 			Bindings copy = b;
 			if (!std::all_of(a->args.begin(), a->args.end(), [&](TypeP m) { return strictUnify(p, m, copy); }))
 				return false;
-			b = copy;
+			b = std::move(copy);
 			return true;
 		}
 		return false;
@@ -585,18 +585,21 @@ TypeP strictSubst(TypeP p, const Bindings &b, TypeP self) {
 	case TK::Pair: return tPair(strictSubst(p->args[0], b, self), strictSubst(p->args[1], b, self));
 	case TK::Tuple: {
 		std::vector<TypeP> e;
+		e.reserve(p->args.size());
 		for (TypeP x : p->args)
 			e.push_back(strictSubst(x, b, self));
 		return p->flex ? tVarTuple(e[0]) : tTuple(e);
 	}
 	case TK::Union: {
 		std::vector<TypeP> e;
+		e.reserve(p->args.size());
 		for (TypeP x : p->args)
 			e.push_back(strictSubst(x, b, self));
 		return tUnion(e);
 	}
 	case TK::Func: {
 		std::vector<TypeP> e;
+		e.reserve(p->args.size());
 		for (TypeP x : p->args)
 			e.push_back(strictSubst(x, b, self));
 		return tFunc(e, strictSubst(p->ret, b, self));
@@ -1765,12 +1768,12 @@ struct RowParser {
 		if (n == "set") return tSet(a[0]);
 		if (n == "vector") return tVector(a[0]);
 		if ((n == "task" || n == "thread" || n == "channel" || n == "mutex" || n == "rwlock" || n == "atomic") && a.size() == 1) return tClassArgs(n, a);
-		if (n == "task" || n == "thread" || n == "channel" || n == "mutex" || n == "rwlock" || n == "atomic" || n == "selecth") return tClass(n.c_str()); // concurrency handles (VM only; element types are erased)
+		if (n == "task" || n == "thread" || n == "channel" || n == "mutex" || n == "rwlock" || n == "atomic" || n == "selecth") return tClass(n); // concurrency handles (VM only; element types are erased)
 		if (n == "file") return tClass("file");
 		if (n == "path") return tClass("path");
 		if (n == "permission") return tClass("permission");
 		if (n == "serial") return tClass("serial");
-		if (n == "outstream" || n == "instream") return tClass(n.c_str());
+		if (n == "outstream" || n == "instream") return tClass(n);
 		if (n == "dict") return tDict(a[0], a[1]);
 		if (n == "pair") return tPair(a[0], a[1]);
 		if (n == "tuple") return varTuple ? tVarTuple(a[0]) : tTuple(a);
@@ -2122,7 +2125,7 @@ NamedPlan strictPlanNames(const std::vector<const SigRow *> &rows, const std::ve
 		auto names = strictParamNames(rows);
 		for (auto &n : names) { int d = editDist(firstName, n); if (d < bd) { bd = d; best = n; } }
 		if (!best.empty()) pl.error += " (did you mean '%" + best + "'?)";
-		else if (!names.empty()) { pl.error += " (its parameters:"; for (auto &n : names) pl.error += " " + n; pl.error += ")"; }
+		else if (!names.empty()) { pl.error += " (its parameters:"; for (auto &n : names) pl.error += " " + n; pl.error += ')'; }
 	}
 	return pl;
 }

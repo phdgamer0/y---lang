@@ -311,7 +311,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 									}
 							} catch (...) {
 							}
-							lexErrors = savedErrors;
+							lexErrors = std::move(savedErrors);
 						}
 					}
 				}
@@ -452,14 +452,14 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				if (tryExtractConstant(let->value, constVal) && constAfterCheck(let->spec, constVal)) {
 					locals.back().isConst = true;
 					locals.back().hasKnownValue = true;
-					locals.back().knownValue = constVal;
+					locals.back().knownValue = std::move(constVal);
 				}
 			}
 			if (let->isConst && let->value && !let->spec) { // D154: a const local bound to a literal of constants (nobody can change it)
 				Value coll;
 				if (constMembershipLiteral(let->value, coll)) {
 					locals.back().hasConstColl = true;
-					locals.back().constColl = coll;
+					locals.back().constColl = std::move(coll);
 				}
 			}
 			if (DEBUGGER_MODE_IS_ENABLED)
@@ -562,7 +562,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			}
 			popTemps(1);
 			emitIdentifier(OpCode::OP_SET_PROPERTY, get->name, as->line, as->col);
-			chunk->write((uint8_t)AccessLevel::PUBLIC | (as->lockType ? 8 : 0), as->line, as->col); // `:=` locks the type
+			chunk->write((uint8_t)((int)AccessLevel::PUBLIC | (as->lockType ? 8 : 0)), as->line, as->col); // `:=` locks the type
 			emitByte(OpCode::OP_POP, as->line, as->col);
 			break;
 		}
@@ -880,8 +880,8 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				int jump = target - at - 2;
 				if (jump < 0 || jump > 65535)
 					throw RangeError("Too much code to jump over!", sw->line, sw->col);
-				chunk->code[at] = (jump >> 8) & 0xff;
-				chunk->code[at + 1] = jump & 0xff;
+				chunk->code[at] = (uint8_t)((jump >> 8) & 0xff);
+				chunk->code[at + 1] = (uint8_t)(jump & 0xff);
 			};
 			std::map<long long, int> caseAddresses;
 			for (size_t i = 0; i < sw->cases.size(); i++) {
@@ -898,8 +898,8 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				int offset = target - currentPos - 2;
 				if (offset > 65535)
 					throw RangeError("Too much code to jump over!", sw->line, sw->col);
-				chunk->code[currentPos] = (offset >> 8) & 0xff;
-				chunk->code[currentPos + 1] = offset & 0xff;
+				chunk->code[currentPos] = (uint8_t)((offset >> 8) & 0xff);
+				chunk->code[currentPos + 1] = (uint8_t)(offset & 0xff);
 				currentPos += 2;
 			}
 		}
@@ -1273,7 +1273,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				.help("the parts of a tuple cannot be changed in place; loop over the rows (`for row in rows`)");
 		int streamCount = isDictUnpack ? 2 : (int)varCount;
 		bool dictRefValues = isDictUnpack && fe->isRef.size() > 1 && fe->isRef[1]; // `for k, @v in d`: v refers to the entry
-		if (isDictUnpack && fe->isRef.size() > 0 && fe->isRef[0])
+		if (isDictUnpack && !fe->isRef.empty() && fe->isRef[0])
 			throw OwnershipError("Cannot loop over the keys of a dictionary by reference", fe->line, fe->col)
 				.help("keys cannot be changed in place; write `for k, @v in d` to change the values");
 		if (isDictUnpack) {
@@ -1350,14 +1350,14 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		for (int b : loopStack.back().breakJumps)
 			patchJump(b);
 		scopeDepth--;
-		while (locals.size() > 0 && locals.back().depth > scopeDepth)
+		while (!locals.empty() && locals.back().depth > scopeDepth)
 			locals.pop_back();
 		emitByte(OpCode::OP_POP, fe->line, fe->col);
-		if (locals.size() > 0)
+		if (!locals.empty())
 			locals.pop_back();
 		for (int i = 0; i < streamCount; i++) {
 			emitByte(OpCode::OP_POP, fe->line, fe->col);
-			if (locals.size() > 0)
+			if (!locals.empty())
 				locals.pop_back();
 		}
 		loopStack.pop_back();
@@ -1494,7 +1494,7 @@ int ByteCodeCompiler::emitTryUnwind(int minLoopDepth, int line, int col, bool va
 		loopStack.insert(loopStack.end(), deeper.begin(), deeper.end());
 		locals = allLocals;
 	}
-	tryStack = saved;
+	tryStack = std::move(saved);
 	return valueOnTop ? 0 : (int)(fullSize - live);
 }
 
@@ -1526,8 +1526,8 @@ void ByteCodeCompiler::compileTry(TryStmt *t) {
 		int off = (int)chunk->code.size() - at;
 		if (off > 65535)
 			throw RangeError("try block too large", ln, 0);
-		chunk->code[at] = (off >> 8) & 0xff;
-		chunk->code[at + 1] = off & 0xff;
+		chunk->code[at] = (uint8_t)((off >> 8) & 0xff);
+		chunk->code[at + 1] = (uint8_t)(off & 0xff);
 		chunk->code[at + 2] = 0;
 		chunk->code[at + 3] = 0;
 	};
@@ -1563,6 +1563,7 @@ void ByteCodeCompiler::compileTry(TryStmt *t) {
 		handlerHere(innerAt);
 		for (auto &catchBlock : t->catches) {
 			vector<int> typeIdx;
+			typeIdx.reserve(catchBlock.types.size());
 			for (const auto &typeName : catchBlock.types)
 				typeIdx.push_back(chunk->addConstant(Value::String(typeName)));
 			auto oneHighByte = [&] { return std::all_of(typeIdx.begin(), typeIdx.end(), [&](int x) { return x >> 8 == typeIdx[0] >> 8; }); };
@@ -2038,6 +2039,7 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 			if (expr->type == ExprType::VECTOR) {
 				auto ve = static_cast<VectorExpr *>(expr);
 				std::vector<Value> elems;
+				elems.reserve(ve->elements.size());
 				for (auto *el : ve->elements)
 					elems.push_back(extract(el));
 				return Value::Vector(elems);
@@ -2045,6 +2047,7 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 			if (expr->type == ExprType::TUPLE) {
 				auto te = static_cast<TupleExpr *>(expr);
 				std::vector<Value> elems;
+				elems.reserve(te->elements.size());
 				for (auto *el : te->elements)
 					elems.push_back(extract(el));
 				return Value::Tuple(elems);
@@ -2052,6 +2055,7 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 			if (expr->type == ExprType::LIST) {
 				auto le = static_cast<ListExpr *>(expr);
 				std::vector<Value> elems;
+				elems.reserve(le->elements.size());
 				for (auto *el : le->elements)
 					elems.push_back(extract(el));
 				return Value::List(elems);
@@ -2127,6 +2131,7 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 				const Value *callee = knownGlobal(c->name);
 				if (callee && callee->type == ValueType::FUNCTION && resolveLocal(c->name) == -1 && !c->callee && !nestedAlias.count(c->name)) {
 					std::vector<Value> argVals;
+					argVals.reserve(c->args.size());
 					for (auto arg : c->args) {
 						argVals.push_back(extract(arg));
 					}
@@ -2136,7 +2141,7 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 					tempChunk.write(OpCode::OP_CONSTANT, c->line, c->col);
 					tempChunk.write((uint8_t)funcIdx, c->line, c->col);
 
-					for (auto v : argVals) {
+					for (const auto &v : argVals) {
 						int argIdx = tempChunk.addConstant(v);
 						tempChunk.write(OpCode::OP_CONSTANT, c->line, c->col);
 						tempChunk.write((uint8_t)argIdx, c->line, c->col);
@@ -2826,8 +2831,8 @@ void ByteCodeCompiler::compile(Expr *e) {
 					if (index > 65535)
 						throw MemoryError("Too many constants in one chunk (limit 65535)", l->line, l->col);
 					emitByte(OpCode::OP_BUILD_LIST_CONST, l->line, l->col);
-					chunk->write((index >> 8) & 0xff, l->line, l->col);
-					chunk->write(index & 0xff, l->line, l->col);
+					chunk->write((uint8_t)((index >> 8) & 0xff), l->line, l->col);
+					chunk->write((uint8_t)(index & 0xff), l->line, l->col);
 					break;
 				}
 			}
@@ -3043,6 +3048,7 @@ bool ByteCodeCompiler::rewriteNamedBuiltin(vector<Expr *> &args, vector<CopyMode
 	auto &rows = strictRows(scope, name);
 	if (rows.empty()) return false;
 	vector<string> given;
+	given.reserve(args.size());
 	for (auto *a : args) given.push_back(isPctE(a) ? static_cast<StringExpr *>(static_cast<BinExpr *>(a)->left)->val : "");
 	string shown = scope.empty() ? "'" + name + "'" : scope.substr(1) + "." + name;
 	NamedPlan pl = strictPlanNames(rows, given, shown);
@@ -3170,8 +3176,8 @@ void ByteCodeCompiler::compileBinary(BinExpr *b) {
 				throw MemoryError("Too many constants in one chunk (limit 65535)", b->line, b->col);
 			popTemps(1);
 			emitByte(OpCode::OP_IS_IN_CONST, b->line, b->col);
-			chunk->write((index >> 8) & 0xff, b->line, b->col);
-			chunk->write(index & 0xff, b->line, b->col);
+			chunk->write((uint8_t)((index >> 8) & 0xff), b->line, b->col);
+			chunk->write((uint8_t)(index & 0xff), b->line, b->col);
 			chunk->write(b->op == TokenType::IS_NOT_IN ? 1 : 0, b->line, b->col);
 			return;
 		}
@@ -3357,8 +3363,8 @@ void ByteCodeCompiler::emitConstant(Value v, int line, int col) {
 				throw MemoryError("Too many constants in one chunk (limit 65535)",
 					line, col);
 			emitByte(OpCode::OP_CONSTANT_LONG, line, col);
-			chunk->write((index >> 8) & 0xff, line, col);
-			chunk->write(index & 0xff, line, col);
+			chunk->write((uint8_t)((index >> 8) & 0xff), line, col);
+			chunk->write((uint8_t)(index & 0xff), line, col);
 		} else {
 			emitByte(OpCode::OP_CONSTANT, line, col);
 			chunk->write(static_cast<uint8_t>(index), line, col);
@@ -3376,8 +3382,8 @@ void ByteCodeCompiler::patchJump(int offset) {
 		int jump = (int)chunk->code.size() - offset - 2;
 		if (jump > 65535)
 			throw RangeError("Too much code to jump over!", 0, 0);
-		chunk->code[offset] = (jump >> 8) & 0xff;
-		chunk->code[offset + 1] = jump & 0xff;
+		chunk->code[offset] = (uint8_t)((jump >> 8) & 0xff);
+		chunk->code[offset + 1] = (uint8_t)(jump & 0xff);
 	}
 
 void ByteCodeCompiler::compileWithMode(Expr *expr, int line, int col) {
@@ -3511,8 +3517,8 @@ void ByteCodeCompiler::emitLoop(int loopStart, int line, int col) {
 		int offset = (int)chunk->code.size() - loopStart + 2;
 		if (offset > 65535)
 			throw RangeError("Loop body too large", line, col);
-		chunk->write((offset >> 8) & 0xff, line, col);
-		chunk->write(offset & 0xff, line, col);
+		chunk->write((uint8_t)((offset >> 8) & 0xff), line, col);
+		chunk->write((uint8_t)(offset & 0xff), line, col);
 	}
 
 void ByteCodeCompiler::emitTypeCheck(const std::shared_ptr<TypeSpec> &spec, const string &name, int line, int col) {
@@ -3616,7 +3622,7 @@ ByteCodeCompiler::KnownGlobals &ByteCodeCompiler::ownGlobals() {
 	if (knownGlobals.use_count() > 1) {
 		auto copy = std::make_shared<KnownGlobals>();
 		copy->vars = knownGlobals->vars;
-		knownGlobals = copy;
+		knownGlobals = std::move(copy);
 	}
 	return *knownGlobals;
 }
@@ -3721,12 +3727,12 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 		funcObj->usesSelf = isMethod && subCompiler.usedSelf;
 		for (auto *retArg : f->defaultRetArgs) {
 			Chunk *retChunk = new Chunk();
-			ByteCodeCompiler subCompiler(retChunk);
-			subCompiler.isCompileOnly = this->isCompileOnly;
-			subCompiler.interp = this->interp;
-			subCompiler.nestedAlias = nestedAlias;
-			subCompiler.compile(retArg);
-			subCompiler.emitByte(OpCode::OP_RETURN, f->line, f->col);
+			ByteCodeCompiler retCompiler(retChunk);
+			retCompiler.isCompileOnly = this->isCompileOnly;
+			retCompiler.interp = this->interp;
+			retCompiler.nestedAlias = nestedAlias;
+			retCompiler.compile(retArg);
+			retCompiler.emitByte(OpCode::OP_RETURN, f->line, f->col);
 			funcObj->defaultRetChunks.push_back(retChunk);
 		}
 		funcObj->name = f->name;

@@ -200,7 +200,7 @@ waiting); `select` and each task's `Random` generator are seeded. The same seed 
 
 * Native builds: a file that is not `#mode=strict`, and any file on a platform without native tasks (Windows today), is refused by `ymm -t` (`spawn`, `select`, `Channel[...]`, `Mutex[...]`, `Atomic[...]`, `RwLock[...]`: "VM-only"). Strict files: see "Native tasks" for what is native and what is still refused.
 * I/O that is not in the list above blocks every task (writes that block on a full pipe, `FileStream` reads of a pipe other than `read_line`). Regular-file operations park the task since 1.5.
-* More than one worker in the VM (`--workers N` is accepted and the VM still runs one worker, see "Concurrency 1.3"); Windows native tasks (fibers: written in 1.3, untested until CI is green). Native programs have several workers, see "Native workers".
+* More than one worker in the VM (`--workers N` is accepted and the VM still runs one worker, see "Concurrency 1.3"); Windows native tasks run on fibers; the CI job `windows-tasks.yml` checks them. Native programs have several workers, see "Native workers".
 
 ## Native tasks
 
@@ -224,7 +224,7 @@ The captures of a task body are never destroyed by the VM (their `__destruct__` 
 Semantics that match the VM (tested by `tests/concurrency/native.sh`, 31 of the 38 programs of `strict_examples/book/ch17`; the other seven are refused at build time, none gives different output):
 scope-exit join (the handle's last reference dies: the task is joined, an unjoined failure is raised there), a scope that ends by an error cancels its tasks first, `return` / `break` / `continue` that leave a block with handles cancel them
 then join (`ys::tk::ScopeMark`), cancellation is sticky and raises `CancelledError` (not an `Error`), `finally` and `catch CancelledError` bodies are shielded for at most `--cleanup-grace` seconds, `DeadlockError` for a quiescent
-program (the main task gets the VM's text listing the blocked tasks) and for join and lock cycles, `Channel[T]` timeouts, `TimeoutError`, `ClosedError`, `OverflowError` of `Atomic` add / sub, a task stack of 64 KB
+program (the main task gets the VM's text listing the blocked tasks) and for join and lock cycles, `Channel[T]` timeouts, `TimeoutError`, `ClosedError`, `OverflowError` of `Atomic` add / sub, a task stack of 64 KB (128 KB on macOS arm64, where frames are larger)
 (`--task-stack=`, with a guard page for the first 20000 tasks and a stack-address check in every call inside a task, so a runaway recursion is a catchable `RecursionError`).
 
 Differences from the VM, all documented here on purpose:
@@ -334,8 +334,8 @@ handshake); `Socket.resolve` and every other lookup run `getaddrinfo` on a helpe
 * **Windows native tasks (fibers) are written, not tested.** `src/task_rt.cpp` has a `YS_CTX_FIBER` backend (`include/ylang/task_platform.hpp`): Win32 fibers (`CreateFiberEx` per task with a reserve of the task stack plus the unwinder's headroom, `SwitchToFiber`;
   each worker converts its thread with `ConvertThreadToFiber`), `WSAPoll` for descriptor waits and timers (a socket pair on the loopback is the nudge of a sleeping worker), a vectored exception handler for `EXCEPTION_STACK_OVERFLOW` (the same
   `RecursionError` text and exit status 1), `SetThreadStackGuarantee`. It is compiled in only with `cmake -DYLANG_WIN_FIBERS=ON` (MinGW g++; the define reaches ymm and the programs it builds); without it `ymm -t` still refuses concurrency on Windows
-  as VM-only. The job `.github/workflows/windows-tasks.yml` builds it and runs `tests/native_rt/run.sh plain`, the stack guard check, a native program with spawn / Channel and `tests/concurrency/native.sh`. **Untested until that job is green**:
-  it was written on a Linux machine with a syntax check against stub headers only. Known limits: `wait_fd` takes sockets only (WSAPoll), the guard test of `run.sh` and the `throughput` / `memory` stress tests do not run there, MSVC is not supported (the backend needs `cxxabi.h` and GNU `thread_local`), no `--workers` change to the main thread's 1 GB stack (the root fiber reserves it).
+  as VM-only. The job `.github/workflows/windows-tasks.yml` builds it and runs `tests/native_rt/run.sh plain`, the stack guard check, a native program with spawn / Channel and `tests/concurrency/native.sh`. That job is
+  the only place where this backend runs: it is developed on Linux. Known limits: `wait_fd` takes sockets only (WSAPoll), the guard test of `run.sh` and the `throughput` / `memory` stress tests do not run there, MSVC is not supported (the backend needs `cxxabi.h` and GNU `thread_local`), no `--workers` change to the main thread's 1 GB stack (the root fiber reserves it).
 * **Fixed (found by the sanitizer runs of this session).** Several tasks joining one task at once: every joiner re-recorded the outcome (a data race with the reader of `err`, TSan), and a joiner's `wait_on` pointer could outlive the joined task's `Info` (a use after free in the deadlock search, ASan). `tests/native_rt/run.sh tsan` and `asan` failed on `strict error_shared` before; they pass.
 
 ### What 1.3 did not do (see `docs/longtail.md`, "Concurrency 1.3")

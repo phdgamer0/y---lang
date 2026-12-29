@@ -101,6 +101,25 @@ jobs:
           ./$BIN nomain.ymm 2>&1 | tee out2.txt
           grep -q '^7' out2.txt
 
+  warnings:
+    # our own C++ with the warnings of YLANG_WARN_FLAGS as errors (CMakeLists.txt). Arch: the newest gcc and clang, the ones the code is written against
+    name: warnings (${{ matrix.cxx }})
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx: [ g++, clang++ ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    container: archlinux:latest
+    steps:
+      - name: Deps
+        run: pacman -Syu --noconfirm gcc clang cmake ninja git libx11 libxtst zstd zlib libffi pkgconf
+      - uses: actions/checkout@v4
+      - name: Build with warnings as errors
+        run: |
+          cmake -S . -B wbuild -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DYLANG_WARNINGS=ON -DYLANG_LTO=OFF
+          ninja -C wbuild -k 0 ymm
+
   yenv:
     name: yenv on ${{ matrix.os }}
     # installs y---lang from main, so it only reflects this repo's changes once they are merged

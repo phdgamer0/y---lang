@@ -34,7 +34,6 @@
 #include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
-extern char **environ;
 #endif
 
 namespace fs = std::filesystem;
@@ -415,6 +414,7 @@ ProcessResult ProcessRun(const vector<string> &argv, const string &input, const 
 	int pin[2], pout[2], perr[2], pexec[2];
 	if (pipeCloexec(pin) || pipeCloexec(pout) || pipeCloexec(perr) || pipeCloexec(pexec)) fail("IOError", string("Process.run: pipe failed: ") + std::strerror(errno), l, c); // exec closes pexec: an empty read means the program started
 	vector<char *> av;
+	av.reserve(argv.size());
 	for (size_t i = 0; i < argv.size(); i++) av.push_back(const_cast<char *>(i == 0 ? exe.c_str() : argv[i].c_str()));
 	av.push_back(nullptr);
 	vector<string> envStore;
@@ -548,7 +548,7 @@ void pumpChild(Child &ch, int ms) {
 	char buf[65536];
 	auto drain = [&](int idx, int &fd, string &into) {
 		if (idx < 0 || !(fds[idx].revents & (POLLIN | POLLHUP | POLLERR))) return;
-		ssize_t k = read(fd, buf, sizeof buf);
+		ssize_t k = read(fd, buf, sizeof buf); // NOLINT(clang-analyzer-unix.BlockInCriticalSection): poll() has said that it does not block
 		if (k > 0) into.append(buf, (size_t)k);
 		else if (k == 0 || errno != EINTR) { close(fd); fd = -1; }
 	};
@@ -761,6 +761,7 @@ void Interpreter::registerStdlib2Modules() {
 			int pin[2], pout[2], perr[2], pexec[2];
 			if (ylt::pipeCloexec(pin) || ylt::pipeCloexec(pout) || ylt::pipeCloexec(perr) || ylt::pipeCloexec(pexec)) fail("IOError", string("Process.spawn: pipe failed: ") + std::strerror(errno), l, c);
 			vector<char *> av;
+			av.reserve(argv.size());
 			for (size_t i = 0; i < argv.size(); i++) av.push_back(const_cast<char *>(i == 0 ? exe.c_str() : argv[i].c_str()));
 			av.push_back(nullptr);
 			vector<string> envStore;
@@ -1039,6 +1040,7 @@ void Interpreter::registerStdlib2Modules() {
 			for (size_t i = 0; i < idx.size(); i++) idx[i] = i;
 			while (true) {
 				vector<Value> one;
+				one.reserve(idx.size());
 				for (size_t i : idx) one.push_back(v[i]);
 				r.push_back(Value::List(one));
 				if (r.size() > 5000000) throw RuntimeError("Itertools.combinations: more than 5 million results", l, c);
@@ -1060,6 +1062,7 @@ void Interpreter::registerStdlib2Modules() {
 			std::function<void()> rec = [&] {
 				if (cur.size() == k) {
 					vector<Value> one;
+					one.reserve(cur.size());
 					for (size_t i : cur) one.push_back(v[i]);
 					r.push_back(Value::List(one));
 					if (r.size() > 5000000) throw RuntimeError("Itertools.permutations: more than 5 million results", l, c);
@@ -1117,6 +1120,7 @@ void Interpreter::registerStdlib2Modules() {
 			std::stable_sort(v.begin(), v.end(), [](const auto &x, const auto &y) { return x.second > y.second; });
 			if (a.size() > 1 && a[1].asInt() >= 0 && (size_t)a[1].asInt() < v.size()) v.resize((size_t)a[1].asInt());
 			vector<Value> r;
+			r.reserve(v.size());
 			for (auto &p : v) r.push_back(Value::Tuple({p.first, Value::Int(p.second)}));
 			return Value::List(r);
 		}, "counts:a, ?n:i");

@@ -56,7 +56,7 @@ Em Emitter::ex(Expr *e, bool discard) {
 		WCtx wsave = wctx; // D190: only the chain of variables, fields and elements of a write target is checked for the const bit, not what it calls or indexes with
 		if (wctx.on && e->type != ExprType::VAR && e->type != ExprType::GET && e->type != ExprType::INDEX) wctx.on = false;
 		Em r = ex0(e, discard);
-		wctx = wsave;
+		wctx = std::move(wsave);
 		if (r.k == K::TR && !discard && !trWant.count(e)) {
 			if (kindOf(e->sty) != K::TL) unsup("the result of a function that returns " + e->sty->str() + " used other than by unpacking it or a literal index", e->line, e->col);
 			r = Em{"ys::tl_of(" + r.c + ")", K::TL, false, e->sty};
@@ -296,6 +296,7 @@ std::string Emitter::ftUse(const std::vector<const Em *> &es, const std::functio
 		std::vector<std::shared_ptr<FT>> fts;
 		bool calls = false;
 		for (const Em *e : es) { fts.push_back(ftOf(*e)); calls |= ftCalls(*fts.back()); }
+		bound.reserve(fts.size());
 		for (auto &t : fts) bound.push_back(ftBind(*t, pre, &divs, !calls));
 		bool flag = false; // some operation can set _ovf (`%` and `//` by a positive literal cannot)
 		for (size_t i = 0; i < es.size(); i++) {
@@ -356,8 +357,8 @@ Em Emitter::withFT(Em r, const Em &L, const Em &R, char op, const std::string &w
 		auto a = ftOf(L), b = ftOf(R);
 		if (!a || !b) return r;
 		auto f = std::make_shared<FT>();
-		f->op = op; f->a = a; f->b = b; f->where = where;
-		r.ft = f; r.ftc = r.c;
+		f->op = op; f->a = std::move(a); f->b = std::move(b); f->where = where;
+		r.ft = std::move(f); r.ftc = r.c;
 		return r;
 	}
 
@@ -504,7 +505,7 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 		if (!vi && e->sty && e->sty->k == TK::ClassObj && gUserClasses.count(v->name) && classes.count(v->name)) return Em{"(&ys_cid_" + v->name + ")", K::CL, false, e->sty}; // LT8A
 		if (!vi) unsup("name '" + v->name + "'", e->line, e->col);
 		if (vi->k == K::N && e->sty && e->sty->k == TK::None) return Em{"nullptr", K::NL}; // LT2
-		if (vi->eref && isList(vi->k) && !vi->gcnt.size() && vi->ty) return Em{vi->cpp + ".ref()", vi->k, false, vi->ty}; // 8F: a reference to a dict entry that is a list: the list itself (a place), ReferenceError when dead
+		if (vi->eref && isList(vi->k) && vi->gcnt.empty() && vi->ty) return Em{vi->cpp + ".ref()", vi->k, false, vi->ty}; // 8F: a reference to a dict entry that is a list: the list itself (a place), ReferenceError when dead
 		if (vi->eref) return Em{vi->k == K::B ? "((bool)" + vi->cpp + ".val())" : vi->cpp + ".val()", vi->k}; // ReferenceError when dead; no statement that bumps the counter mentions q (erefCheck)
 		if (vi->k == K::X && errVars.count(v->name)) return Em{vi->cpp, K::ER};
 		if (vi->k == K::X) unsup("use of an error value", e->line, e->col);
@@ -817,7 +818,7 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 		std::string s = T + "{";
 		for (size_t i = 0; i < tl->elements.size(); i++) {
 			Em v = ex(tl->elements[i]);
-			if (v.big && !safeInt(tl->elements[i])) { anyBig = true; bigAt.push_back(i); }
+			if (v.big && !safeInt(tl->elements[i])) bigAt.push_back(i);
 			TypeP et = e->sty->args[i];
 			std::string cv = conv(v, kindOf(et), sk, tl->elements[i]->line, tl->elements[i]->col, et); // braced list: left to right
 			if (kindOf(et) == K::O || kindOf(et) == K::U) cv = ctagIf(tl->elements[i], cv);
@@ -865,7 +866,7 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 				s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col, e->sty->args[0]) + "; ys::Cp<" + cppT(e->sty->args[1]) + "> " + tv + " = ys::mkc<" + cppT(e->sty->args[1]) + ">(" + conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1]) + ");";
 				}
 			} else
-			s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col, e->sty->args[0]) + "; " + cppT(e->sty->args[1]) + " " + tv + " = " + ((vk == K::O || vk == K::U) ? ctagIf(kv.second, conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1])) : conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1])) + ";";
+				s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col, e->sty->args[0]) + "; " + cppT(e->sty->args[1]) + " " + tv + " = " + ((vk == K::O || vk == K::U) ? ctagIf(kv.second, conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1])) : conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1])) + ";";
 			rev += " " + r + ".insert_or_assign(std::move(" + tk + "), std::move(" + tv + "));";
 			n++;
 		}
@@ -1538,7 +1539,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		return Em{"ys::tget<" + std::to_string(at) + ">(" + base.c + ")", kindOf(et), false, et};
 	}
 	Em idx;
-	{ WCtx wsv = wctx; wctx.on = false; idx = ex(ix->index); wctx = wsv; }
+	{ WCtx wsv = wctx; wctx.on = false; idx = ex(ix->index); wctx = std::move(wsv); }
 	auto wcell = [&](const std::string &cell) { // D190: a cell that is part of a write target
 		if (!constTags || !wctx.on) return cell;
 		return wctx.index ? "ys::wci(" + cell + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")" : "ys::wcm(" + cell + ", " + quote(wctx.method) + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")";

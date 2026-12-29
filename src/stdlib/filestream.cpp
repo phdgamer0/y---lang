@@ -22,7 +22,7 @@
 #include <unistd.h>
 #endif
 
-ClassObject *builtinClass(const string &name); // error_runtime.cpp
+// error_runtime.cpp
 
 namespace {
 namespace fs = std::filesystem;
@@ -548,6 +548,7 @@ Value pathMethod(const string &name, const string &path, const Args &g) {
 				names.push_back(e.path().generic_string());
 			std::sort(names.begin(), names.end());
 			vector<Value> out2;
+			out2.reserve(names.size());
 			for (auto &n : names)
 				out2.push_back(makePath(n));
 			return Value::List(out2);
@@ -736,7 +737,7 @@ Value handleMethod(XCtx &x) {
 		if (!f->binary && !line.empty() && line.back() == '\r')
 			line.pop_back();
 		if (keep && hadNewline)
-			line += "\n";
+			line += '\n';
 		return Value::String(line);
 	}
 	if (name == "read_bytes" || name == "read_raw") { // n bytes (fewer at the end of the file) as a bytes (one byte per element), or (ReadRaw) as a string of raw bytes; no argument: the rest of the file
@@ -902,11 +903,11 @@ void Interpreter::registerFileStreamModule() {
 		});
 		define("safe_open", [](const vector<Value> &args, int l, int c) {
 			Args g{args, "FileStream.safe_open()", l, c};
-			const string usage = "usage: FileStream.safe_open(path, fail, *flags)";
+			const string openUsage = "usage: FileStream.safe_open(path, fail, *flags)";
 			if (args.empty())
-				throw MissingArgumentError("FileStream.safe_open() is missing the argument 'path'", l, c).help(usage);
+				throw MissingArgumentError("FileStream.safe_open() is missing the argument 'path'", l, c).help(openUsage);
 			if (args[0].type != ValueType::STRING && !isPath(args[0]))
-				throw TypeError("FileStream.safe_open() needs a string or a Path for 'path', got " + nativeTypeName(args[0]), l, c).help(usage);
+				throw TypeError("FileStream.safe_open() needs a string or a Path for 'path', got " + nativeTypeName(args[0]), l, c).help(openUsage);
 			Value fail = args.size() > 1 ? args[1] : Value::None();
 			string path = pathArg(g, 0, "path");
 			try {

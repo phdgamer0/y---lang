@@ -147,7 +147,7 @@ struct CompExpr : Expr {
 };
 struct ListExpr : Expr {
 	vector<Expr *> elements;
-	ListExpr(vector<Expr *> e) : Expr(ExprType::LIST), elements(e) {};
+	ListExpr(vector<Expr *> e) : Expr(ExprType::LIST), elements(e) {}
 };
 struct IndexExpr : Expr {
 	Expr *base;
@@ -161,7 +161,7 @@ struct MethodCallExpr : Expr {
 	vector<std::shared_ptr<TypeSpec>> typeArgs; // `s.map[str](f)`: explicit type arguments of a generic method (the VM ignores them)
 	CallExpr *spawnInner = nullptr; // `Thread.start(f, x)`: the plain call the strict checker resolved (the native backend emits it inside the thread)
 	MethodCallExpr(Expr *o, const string &m, const vector<Expr *> &a)
-		 : Expr(ExprType::METHOD_CALL), object(o), method(m), args(a) {};
+		 : Expr(ExprType::METHOD_CALL), object(o), method(m), args(a) {}
 };
 struct VectorExpr : Expr {
 	vector<Expr *> elements;
@@ -285,7 +285,7 @@ struct SetExpr : Expr {
 };
 struct TupleExpr : Expr {
 	vector<Expr *> elements;
-	TupleExpr(vector<Expr *> e) : Expr(ExprType::TUPLE), elements(e) {};
+	TupleExpr(vector<Expr *> e) : Expr(ExprType::TUPLE), elements(e) {}
 };
 struct DictExpr : Expr {
 	vector<std::pair<Expr *, Expr *>> items;
@@ -430,7 +430,7 @@ struct FuncStmt : Stmt {
 			returnType(rt),
 			returnsConst(rc),
 			returnsRef(rr),
-			isCached(cached) {};
+			isCached(cached) {}
 };
 struct IfStmt : Stmt {
 	Expr *condition;
@@ -470,7 +470,7 @@ struct AssertStmt : Stmt {
 struct CatchBlock {
 	vector<string> types;
 	vector<Stmt *> body;
-	string binding = ""; // `catch ValueError as e`: the local that holds the caught error
+	string binding; // `catch ValueError as e`: the local that holds the caught error
 	int line = 0, col = 0;
 	const SType *sty = nullptr; // strict files: static type of the binding
 };
@@ -550,7 +550,7 @@ struct ClassStmt : Stmt {
 };
 struct DeleteStmt : Stmt {
 	Expr *target;
-	DeleteStmt(Expr *t) : Stmt(StmtType::DELETE), target(t) {};
+	DeleteStmt(Expr *t) : Stmt(StmtType::DELETE), target(t) {}
 };
 // -------------------- PARSER --------------------
 

@@ -80,7 +80,7 @@ void Interpreter::registerSerialModule() {
 				return Value::Int(bytesWritten);
 #else
 				int fd = (int)(intptr_t)self->fields["ptr"].aspInt();
-				int bytesWritten = ::write(fd, data.c_str(), data.length());
+				const ssize_t bytesWritten = ::write(fd, data.c_str(), data.length());
 				return Value::Int(bytesWritten);
 #endif
 			})),

@@ -408,7 +408,7 @@ struct ListObject : HeapObject {
 	ListObject() : HeapObject(ValueType::LIST) {}
 	ListObject(const std::vector<Value> &elems, bool locked = false)
 		 : HeapObject(ValueType::LIST, locked), elements(elems) {}
-	~ListObject() { freeDeep(elements); }
+	~ListObject() override { freeDeep(elements); }
 	void breakCycles() override { auto t_ = std::move(elements); }
 };
 struct BytesObject : HeapObject { // `bytes`: a mutable array of uint8, one byte per element (a list[uint8] costs 32)
@@ -439,7 +439,7 @@ struct SetObject : HeapObject {
 	SetObject(const ValueSet &e,
 		bool locked = false)
 		 : HeapObject(ValueType::SET, locked), elements(e) {}
-	~SetObject() { freeDeep(elements); }
+	~SetObject() override { freeDeep(elements); }
 	void breakCycles() override { auto t_ = std::move(elements); }
 };
 struct TupleObject : HeapObject {
@@ -447,7 +447,7 @@ struct TupleObject : HeapObject {
 	TupleObject() : HeapObject(ValueType::TUPLE) {}
 	TupleObject(const std::vector<Value> &elems, bool locked = false)
 		 : HeapObject(ValueType::TUPLE, locked), elements(elems) {}
-	~TupleObject() { freeDeep(elements); }
+	~TupleObject() override { freeDeep(elements); }
 	void breakCycles() override { auto t_ = std::move(elements); }
 };
 struct DictObject : HeapObject {
@@ -462,7 +462,7 @@ struct DictObject : HeapObject {
 	DictObject(const ValueMap &m,
 		bool locked = false)
 		 : HeapObject(ValueType::DICT, locked), items(m) {}
-	~DictObject() { freeDeep(items); }
+	~DictObject() override { freeDeep(items); }
 	void breakCycles() override { auto t_ = std::move(items); }
 };
 struct PairedObject : HeapObject {
@@ -518,7 +518,7 @@ struct FileObject : HeapObject {
 		isOpen = stream.is_open();
 	}
 	// RAII: the handle closes when its last reference dies, Close() is optional
-	~FileObject() {
+	~FileObject() override {
 		if (isOpen)
 			stream.close();
 	}
@@ -570,7 +570,7 @@ struct BigIntObject : HeapObject {
 	bool absLess(const BigIntObject &other) const {
 		if (chunks.size() != other.chunks.size())
 			return chunks.size() < other.chunks.size();
-		for (int i = chunks.size() - 1; i >= 0; i--)
+		for (int i = (int)chunks.size() - 1; i >= 0; i--)
 			if (chunks[i] != other.chunks[i])
 				return chunks[i] < other.chunks[i];
 		return false;
@@ -988,7 +988,7 @@ inline Value Value::Reference(Value *p, std::shared_ptr<HeapObject> owner) {
 	Value v;
 	v.type = ValueType::REFERENCE;
 	v.ptr = p;
-	v.ref = owner;
+	v.ref = std::move(owner);
 	return v;
 }
 inline Value Value::Int(long long v, bool /*locked*/, bool isConst) {
@@ -1221,7 +1221,7 @@ inline bool Value::asBool() const {
 	return isTruthy();
 }
 inline const string &Value::asString() const {
-	static string empty = "";
+	static string empty;
 	if (type == ValueType::STRING)
 		return static_cast<StringObject *>(ref.get())->value;
 	return empty;
@@ -1395,7 +1395,7 @@ struct Env {
 		v.isConst = isConstVar;
 		v.isLocked = locked;
 		v.seq = seqOf(n);
-		vars[n] = v;
+		vars[n] = std::move(v);
 	}
 	void assign(const string &n, Value v);
 	bool exists(const string &n) {
@@ -1440,7 +1440,7 @@ inline Value *Value::get_ptr_safe() const {
 }
 static inline uint32_t divMod1e9(std::vector<uint32_t> &chunks) {
 	uint64_t remainder = 0;
-	for (int i = chunks.size() - 1; i >= 0; i--) {
+	for (int i = (int)chunks.size() - 1; i >= 0; i--) {
 		uint64_t combined = (remainder << 32) | chunks[i];
 		chunks[i] = (uint32_t)(combined / 1000000000ULL);
 		remainder = combined % 1000000000ULL;
@@ -1657,7 +1657,7 @@ struct FunctionObject : HeapObject {
 			closure(c),
 			isCached(cached),
 			chunk(ch) {}
-	~FunctionObject();
+	~FunctionObject() override;
 	void breakCycles() override {
 		auto a_ = std::move(closure);
 		auto b_ = std::move(cache);
@@ -2157,14 +2157,12 @@ inline FunctionObject::~FunctionObject() {
 	if (origin)
 		return; // the chunks belong to the original
 	for (auto &p : params) {
-		if (p.defaultChunk)
-			delete p.defaultChunk;
+		delete p.defaultChunk;
 	}
 	for (auto *c : defaultRetChunks) {
 		delete c;
 	}
-	if (chunk)
-		delete chunk;
+	delete chunk;
 }
 struct LoopContext {
 	int startAddress;
@@ -2255,7 +2253,6 @@ struct Interpreter {
 	Value callFunction(const Value &fn, const Value *args, size_t n, int line, int col); // a callback of a native method: callNested with this program's globals
 	Value eval(Expr *e);
 };
-std::string libraryFile(const std::string &module); // the liby-<module> file `import` would load, "" when there is none (interpreter.cpp)
 // ---------------- JIT ----------------
 
 // ------------ BYTECODE VM ------------

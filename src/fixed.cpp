@@ -327,12 +327,13 @@ FixedArith fixedArith(char op, const Value &a, const Value &b) {
 	case '*': if (y128_mul_overflow(x, y, &r)) { r = (y_i128)1 << 126; o.over = true; wrapR = (y_i128)((y_u128)x * (y_u128)y); haveWrap = true; } break; // the low bits of the true product
 	case 'n': r = -x; break;
 	case '<': { // shl by b (a count; the caller validated it): the bits shifted out are lost, `over` means the count reached the width
-		unsigned long long n = (unsigned long long)fixedInt(b) % fwBits(k);
+		unsigned long long n = (unsigned long long)fixedInt(b) % fwBits(k); // NOLINT(clang-analyzer-core.DivideZero): an int kind has 8 to 64 bits
 		o.wrap = Value::Fixed(k, fixedWrapBits(k, (y_i128)((y_u128)x << n)));
 		o.sat = o.wrap;
 		o.over = (unsigned long long)fixedInt(b) >= (unsigned long long)fwBits(k);
 		return o;
 	}
+	default: break;
 	}
 	o.over = o.over || !fwFits(k, r);
 	o.wrap = Value::Fixed(k, fixedWrapBits(k, haveWrap ? wrapR : r));

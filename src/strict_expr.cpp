@@ -170,7 +170,6 @@ bool StrictTc::orderable(TypeP a, TypeP b, std::string *why) {
 		return true;
 	if (a->k == TK::Class || b->k == TK::Class) {
 		if (a->k == TK::Class) {
-			std::string where;
 			auto *m1 = findMethods(a->name, "__less__"), *m2 = findMethods(a->name, "__greater__");
 			if (m1 || m2)
 				return true;
@@ -769,7 +768,7 @@ TypeP StrictTc::index(IndexExpr *e) {
 			auto *ms = findMethods(base->name, "__at__");
 			if (ms)
 				for (auto &m : *ms)
-					if (m->params.size() >= 1 && strictAssignable(tSlice(), m->params[0].type)) {
+					if (!m->params.empty() && strictAssignable(tSlice(), m->params[0].type)) {
 						e->res = newRes(Resolved::Magic, "__at__", m->owner, m->decl, m->index);
 						return m->ret;
 					}
@@ -930,6 +929,7 @@ TypeP StrictTc::rowAsValue(const std::string &scope, const std::string &name, Ty
 		if (!ok)
 			continue;
 		std::vector<TypeP> ps;
+		ps.reserve(r->params.size());
 		for (TypeP p : r->params)
 			ps.push_back(valueType(p));
 		TypeP ft = tFunc(ps, valueType(r->ret));

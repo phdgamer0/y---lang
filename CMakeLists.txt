@@ -40,8 +40,8 @@ option(YLANG_NATIVE "Optimize for the build machine's CPU (-march=native)" OFF)
 # LTO makes the link step slow; turn off for quicker dev builds
 option(YLANG_LTO "Enable link-time optimization" ON)
 # Warnings are off by default, so a newer compiler with a new warning never breaks a user's build. ON: our own code builds with
-# -Wall -Wextra -Werror (YLANG_WARN_FLAGS below), external code (replxx, PCRE2, yyjson) and generated programs keep -w.
-option(YLANG_WARNINGS "Build our own C++ with -Wall -Wextra -Werror (GCC, Clang)" OFF)
+# the warnings of YLANG_WARN_FLAGS as errors (below), external code (replxx, PCRE2, yyjson) and generated programs keep -w.
+option(YLANG_WARNINGS "Build our own C++ with many warnings, as errors (GCC, Clang)" OFF)
 set(YLANG_NOWARN -w)
 if(YLANG_WARNINGS)
     set(YLANG_NOWARN "")
@@ -434,7 +434,12 @@ if(MSVC)
 endif()
 
 if(YLANG_WARNINGS AND NOT MSVC)
-    set(YLANG_WARN_FLAGS -Wall -Wextra -Werror)
+    # not used, with the reason: -Wsign-conversion (sizes against ints everywhere, no bug found), -Wold-style-cast, -Wuseless-cast (the cast is needed on another platform),
+    # -Wswitch-enum (`default:` is meant), -Wfloat-equal (the language compares floats), -Wpedantic (computed goto, __int128), -Wnull-dereference (false reports only)
+    set(YLANG_WARN_FLAGS -Wall -Wextra -Wextra-semi -Wconversion -Wno-sign-conversion -Wredundant-decls -Wcast-qual -Wundef -Wnon-virtual-dtor -Woverloaded-virtual -Wsuggest-override -Werror)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        list(APPEND YLANG_WARN_FLAGS -Wshadow=local -Wduplicated-cond -Wduplicated-branches -Wlogical-op -Wdouble-promotion)
+    endif()
     set_property(SOURCE src/third_party/yyjson/yyjson.c APPEND PROPERTY COMPILE_OPTIONS -w)
     foreach(t ylang_core ymm ylang_task_rt)
         if(TARGET ${t})

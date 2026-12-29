@@ -66,13 +66,13 @@ std::shared_ptr<TypeSpec> specOf(TypeP t) {
 				m.ret = specOf(hm.second->ret);
 				b->hasMethods.push_back(m);
 			}
-			s->tbound = b;
+			s->tbound = std::move(b);
 		} else if (!t->args.empty()) { // a constrained parameter keeps its constraint
 			auto b = std::make_shared<TypeSpec>();
 			if (t->args.size() == 1) b = specOf(t->args[0]);
 			else
 				for (TypeP a : t->args) b->alts.push_back(specOf(a));
-			s->tbound = b;
+			s->tbound = std::move(b);
 		}
 		return s;
 	}
@@ -219,8 +219,8 @@ const GenInst *request(const std::string &generic, const std::vector<TypeP> &arg
 			if (!own) ikey += "#" + std::to_string(reinterpret_cast<uintptr_t>(args[i]));
 		}
 	}
-	key += "]";
-	ikey += "]";
+	key += ']';
+	ikey += ']';
 	auto it = st.byKey.find(ikey);
 	if (it != st.byKey.end()) return &st.byName[it->second];
 	for (auto &p : st.pend)
@@ -246,8 +246,8 @@ const MethodInst *requestMethod(const std::string &owner, const FuncStmt *generi
 		key += (i ? ", " : "") + args[i]->str();
 		ikey += (i ? ", " : "") + args[i]->str();
 	}
-	key += "]";
-	ikey += "]";
+	key += ']';
+	ikey += ']';
 	auto it = st.methods.find(ikey);
 	if (it != st.methods.end()) return &it->second;
 	for (auto &p : st.pendM)
@@ -405,6 +405,7 @@ void addImported(const std::vector<Stmt *> &moduleProg, const Stmt *importStmt, 
 		st.importedAt[importStmt].push_back(g.name);
 		gStrictClassDisplay = display;
 		std::vector<TypeP> args;
+		args.reserve(g.tparams.size());
 		for (auto &tp : g.tparams) args.push_back(tVar(tp));
 		request(g.name, args); // the checking instance: its signature is what a call infers from
 	}
@@ -566,16 +567,19 @@ TypeP subst(TypeP t, const std::map<std::string, TypeP> &b) {
 	case TK::Pair: return tPair(subst(t->args[0], b), subst(t->args[1], b));
 	case TK::Tuple: {
 		std::vector<TypeP> e;
+		e.reserve(t->args.size());
 		for (TypeP x : t->args) e.push_back(subst(x, b));
 		return t->flex ? tVarTuple(e[0]) : tTuple(e);
 	}
 	case TK::Union: {
 		std::vector<TypeP> e;
+		e.reserve(t->args.size());
 		for (TypeP x : t->args) e.push_back(subst(x, b));
 		return tUnion(e);
 	}
 	case TK::Func: {
 		std::vector<TypeP> e;
+		e.reserve(t->args.size());
 		for (TypeP x : t->args) e.push_back(subst(x, b));
 		return tFunc(e, subst(t->ret, b));
 	}
@@ -583,6 +587,7 @@ TypeP subst(TypeP t, const std::map<std::string, TypeP> &b) {
 		const GenInst *gi = instOf(t->name);
 		if (!gi) return t;
 		std::vector<TypeP> e;
+		e.reserve(gi->args.size());
 		for (TypeP x : gi->args) e.push_back(subst(x, b));
 		const GenInst *ni = request(gi->generic, e);
 		return ni ? tClass(ni->name) : tInvalid();
@@ -611,7 +616,7 @@ bool unify(TypeP p, TypeP a, std::map<std::string, TypeP> &b) {
 		for (TypeP alt : p->args) {
 			auto copy = b;
 			if (unify(alt, a, copy)) {
-				b = copy;
+				b = std::move(copy);
 				return true;
 			}
 		}
@@ -814,7 +819,7 @@ bool StrictTc::methodFits(TypeP targ, const std::string &name, TypeP sig, std::s
 	quiet++;
 	TypeP r = expr(call);
 	quiet--;
-	fn = saved;
+	fn = std::move(saved);
 	pop();
 	if (quietErrs != before || r->k == TK::Invalid) {
 		if (targ->k == TK::Class)
@@ -864,6 +869,7 @@ bool StrictTc::checkBoundsOf(const std::string &gname, const std::vector<std::st
 			std::vector<MReq> reqs;
 			for (auto &m : bounds[i]->hasMethods) { // generics 6: `has size() -> int`
 				std::vector<TypeP> ps;
+				ps.reserve(m.params.size());
 				for (auto &p : m.params) ps.push_back(resolveSpec(p.get(), ValueType::NOTYPE, false, line, col, "a parameter of `" + m.name + "`"));
 				TypeP rt = resolveSpec(m.ret.get(), ValueType::NOTYPE, false, line, col, "the result of `" + m.name + "`");
 				std::string shown = m.name + "(";
@@ -930,7 +936,7 @@ TypeP StrictTc::genericValue(VarExpr *v, const GenericDecl &g) {
 	if (v->typeArgs.empty()) {
 		std::string want = g.name + "[";
 		for (size_t i = 0; i < g.tparams.size(); i++) want += (i ? ", " : "") + (g.isClass ? g.tparams[i] : std::string("int"));
-		want += "]";
+		want += ']';
 		if (g.isClass)
 			err("generic-arity", "'" + g.name + "' takes " + std::to_string(g.tparams.size()) + " type argument(s): write " + g.name + "[" + g.tparams[0] + "]", v->line, v->col, g.name, "type arguments missing");
 		else
@@ -942,6 +948,7 @@ TypeP StrictTc::genericValue(VarExpr *v, const GenericDecl &g) {
 		return tInvalid();
 	}
 	std::vector<TypeP> targs;
+	targs.reserve(v->typeArgs.size());
 	for (auto &ta : v->typeArgs) targs.push_back(resolveSpec(ta.get(), ValueType::NOTYPE, false, v->line, v->col, "a type argument of '" + g.name + "'"));
 	if (!completeTypeArgs(g, targs, v->line, v->col)) return tInvalid();
 	if (!checkBounds(g, targs, v->line, v->col)) return tInvalid();
@@ -1050,6 +1057,7 @@ TypeP StrictTc::genericCall(CallExpr *c, const GenericDecl &g, TypeP expected) {
 				if (gi->generic == g.name) targs = gi->args;
 		if (targs.empty()) { // `Box(1)`: the type arguments come from the constructor's parameter types when one constructor fits
 			std::vector<TypeP> varArgs;
+			varArgs.reserve(g.tparams.size());
 			for (auto &tp : g.tparams) varArgs.push_back(tVar(tp));
 			const GenInst *pat = gen::request(g.name, varArgs);
 			if (!pat) {
@@ -1074,6 +1082,7 @@ TypeP StrictTc::genericCall(CallExpr *c, const GenericDecl &g, TypeP expected) {
 		}
 	} else {
 		std::vector<TypeP> varArgs;
+		varArgs.reserve(g.tparams.size());
 		for (auto &tp : g.tparams) varArgs.push_back(tVar(tp));
 		const GenInst *pat = gen::request(g.name, varArgs);
 		auto fit = pat ? funcs.find(pat->name) : funcs.end();
@@ -1139,6 +1148,7 @@ TypeP StrictTc::genericOverloadCall(CallExpr *c, const std::vector<const Generic
 	bool pending = false;
 	for (const GenericDecl *g : gds) {
 		std::vector<TypeP> varArgs;
+		varArgs.reserve(g->tparams.size());
 		for (auto &tp : g->tparams) varArgs.push_back(tVar(tp));
 		const GenInst *pat = gen::request(g->name, varArgs);
 		auto fit = pat ? funcs.find(pat->name) : funcs.end();
@@ -1378,7 +1388,7 @@ int StrictTc::decideTest(Expr *c) {
 			if (t->name == ti.cls || descends(t->name, ti.cls)) r = 1;
 			else if (descends(ti.cls, t->name)) // a downcast (`T = Shape`, `x is Circle`): a run-time test, the value is narrowed like any class value
 				return -1;
-						else r = 0;
+			else r = 0;
 			break;
 		}
 		r = 0;

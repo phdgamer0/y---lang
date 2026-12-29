@@ -136,6 +136,7 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 			std::vector<std::pair<std::string, TypeP>> hm;
 			for (auto &m : s->tbound->hasMethods) { // generics 6: `has size() -> int`
 				std::vector<TypeP> ps;
+				ps.reserve(m.params.size());
 				for (auto &p : m.params) ps.push_back(resolveSpec(p.get(), ValueType::NOTYPE, false, hl, hc, "a parameter of `" + m.name + "` in the constraint of " + s->tvar));
 				hm.push_back({m.name, tFunc(ps, resolveSpec(m.ret.get(), ValueType::NOTYPE, false, hl, hc, "the result of `" + m.name + "` in the constraint of " + s->tvar))});
 			}
@@ -166,6 +167,7 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		return tJson();
 	if (!s->alts.empty()) {
 		std::vector<TypeP> alts;
+		alts.reserve(s->alts.size());
 		for (auto &a : s->alts)
 			alts.push_back(resolveSpec(a.get(), ValueType::NOTYPE, false, line, col, what));
 		for (TypeP a : alts)
@@ -203,6 +205,7 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		if (s->args.empty())
 			return tInvalid();
 		std::vector<TypeP> el;
+		el.reserve(s->args.size());
 		for (auto &a : s->args)
 			el.push_back(resolveSpec(a.get(), ValueType::NOTYPE, false, line, col, what));
 		for (TypeP x : el)
@@ -226,6 +229,7 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		if (s->args.empty())
 			return tInvalid();
 		std::vector<TypeP> el;
+		el.reserve(s->args.size());
 		for (auto &a : s->args)
 			el.push_back(resolveSpec(a.get(), ValueType::NOTYPE, false, line, col, what));
 		return s->variadic ? tVarTuple(el[0]) : tTuple(el);
@@ -248,6 +252,7 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 			return tInvalid();
 		}
 		std::vector<TypeP> ps;
+		ps.reserve(s->fnParams.size());
 		for (auto &p : s->fnParams)
 			ps.push_back(resolveSpec(p.get(), ValueType::NOTYPE, false, line, col, what));
 		return tFunc(ps, resolveSpec(s->fnRet.get(), ValueType::NOTYPE, false, line, col, what));
@@ -262,6 +267,7 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 				return tInvalid();
 			}
 			std::vector<TypeP> args;
+			args.reserve(s->typeArgs.size());
 			for (auto &ta : s->typeArgs) args.push_back(resolveSpec(ta.get(), ValueType::NOTYPE, false, line, col, what));
 			if (!completeTypeArgs(*g, args, line, col)) return tInvalid();
 			if (!checkBounds(*g, args, line, col)) return tInvalid();
@@ -363,6 +369,7 @@ std::vector<std::string> StrictTc::mroC3(const std::string &c, int depth, bool *
 	if (!cd || depth > 50 || cd->parents.empty())
 		return r;
 	std::vector<std::vector<std::string>> lists;
+	lists.reserve(cd->parents.size());
 	for (auto &p : cd->parents)
 		lists.push_back(mroC3(p, depth + 1, ok));
 	lists.push_back(cd->parents);
@@ -669,7 +676,7 @@ void StrictTc::scanCtorFields(ClassData *cd) {
 			}
 			pop();
 		}
-	fn = saved;
+	fn = std::move(saved);
 	quiet--;
 }
 
@@ -779,7 +786,7 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 		return it->second;
 	size_t dirEnd = file.find_last_of("/\\"); // Windows paths use a backslash
 	std::string dir = dirEnd == std::string::npos ? "" : file.substr(0, dirEnd + 1);
-	std::string full = path.size() && path[0] == '/' ? path : dir + path;
+	std::string full = !path.empty() && path[0] == '/' ? path : dir + path;
 	if (full.find("./") != std::string::npos) full = std::filesystem::path(full).lexically_normal().generic_string(); // `sub/../m.ymm` is the file `m.ymm`
 	if (auto g = gModulesByFile.find(full); g != gModulesByFile.end()) { // one module object per file: every importer sees the same declarations (the native backend emits it once)
 		modules[path] = g->second;
@@ -820,7 +827,7 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 				while (!dp.isAtEnd()) dp.parseStmtRecovering();
 				if (!dp.privateNames.empty()) gDynPrivate[path] = dp.privateNames;
 			} catch (...) {}
-			lexErrors = saveLex2;
+			lexErrors = std::move(saveLex2);
 		}
 		dynImport = true; // S19 rule: a file that is not strict is imported untyped; the VM checks every use at run time, the native backend refuses the program
 		return modules[path] = nullptr;
@@ -946,10 +953,10 @@ void vmParseModuleOrThrow(const std::string &file, const std::string &source) {
 		if (!lexErrors.empty()) { LangError first = lexErrors.front(); throw first; }
 		if (!parser.errors.empty()) throw parser.errors.front();
 	} catch (...) {
-		lexErrors = saveLex;
+		lexErrors = std::move(saveLex);
 		throw;
 	}
-	lexErrors = saveLex;
+	lexErrors = std::move(saveLex);
 }
 const StrictBadModule *strictBadModule(const std::string &path) {
 	auto it = gBadModules.find(path);
@@ -1563,7 +1570,7 @@ void StrictTc::checkLet(LetStmt *l) {
 
 void StrictTc::checkMultiLet(MultiLetStmt *m) {
 	m->stys.assign(m->names.size(), tInvalid());
-	if (m->unpack && m->values.size() >= 1 && m->values[0]) {
+	if (m->unpack && !m->values.empty() && m->values[0]) {
 		TypeP src = expr(m->values[0]);
 		std::vector<TypeP> el;
 		if (src->k == TK::Tuple && src->flex) {
@@ -1921,11 +1928,11 @@ void StrictTc::checkAssign(AssignStmt *a) {
 	if (target->k == TK::Invalid || vt->k == TK::Invalid)
 		return;
 	if (a->op == TokenType::PLUS_EQ && a->target && a->target->type == ExprType::VAR && target->k == TK::Class) { // D184: `acc += b` of an object runs __plus_eq__ on the object itself
-		std::string cw;
+		std::string constWord;
 		std::set<std::string> visiting;
-		if (isConstTarget(a->target, &cw, true) && methodMutatesSelf(target->name, "__plus_eq__", visiting))
+		if (isConstTarget(a->target, &constWord, true) && methodMutatesSelf(target->name, "__plus_eq__", visiting))
 			err("const-write", "'+=' changes its receiver, which is const (ConstError at run time)" + std::string(lastConstHeld ? " (the variable holds a const object)" : ""), a->line, a->col, "", "const")
-				.helps.push_back("'" + cw + "' is const: use `" + cw + " = " + cw + " + ...` (a new object) or work on a copy `$x`");
+				.helps.push_back("'" + constWord + "' is const: use `" + constWord + " = " + constWord + " + ...` (a new object) or work on a copy `$x`");
 	}
 	assignLine = a->line, assignCol = a->col; // no operator node to take the place of a message from
 	TypeP res = binaryTypes(binop, target, vt, nullptr, true);
@@ -2251,7 +2258,7 @@ void StrictTc::stmt(Stmt *s) {
 		auto savedNarrows = std::move(narrows);
 		scopes.assign(1, savedScopes[0]);
 		narrows.assign(1, Narrow());
-		pendingCaptures = caps;
+		pendingCaptures = std::move(caps);
 		auto globalBefore = savedScopes[0].find(f->name); // a nested name is visible only in its own function (the VM raises NameError elsewhere)
 		std::optional<VarInfo> prevGlobal;
 		if (globalBefore != savedScopes[0].end()) prevGlobal = globalBefore->second;
@@ -2263,7 +2270,7 @@ void StrictTc::stmt(Stmt *s) {
 		else savedScopes[0].erase(f->name);
 		scopes = std::move(savedScopes);
 		narrows = std::move(savedNarrows);
-		fn = saved;
+		fn = std::move(saved);
 		VarInfo vi;
 		vi.kind = VarInfo::Function;
 		vi.type = fi->type;

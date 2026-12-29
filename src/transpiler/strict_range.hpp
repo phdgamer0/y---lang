@@ -781,7 +781,7 @@ private:
 			for (Stmt *i : f->inits) { if (in.dead) break; stmt(i, in); }
 			loopGeneric(in, f->condition, f->body, &f->steps, nullptr);
 			for (auto &kv : saved) { if (kv.second.first) in.v[kv.first] = kv.second.second; else in.v.erase(kv.first); in.below.erase(kv.first); }
-			e = in;
+			e = std::move(in);
 			break;
 		}
 		case StmtType::DO_WHILE: {
@@ -814,7 +814,7 @@ private:
 			block(t->elseBlock, el);
 			Env fin = base;
 			block(t->finallyBlock, fin);
-			e = base;
+			e = std::move(base);
 			break;
 		}
 		case StmtType::SWITCH: {
@@ -831,7 +831,7 @@ private:
 			Env de = base;
 			block(w->defaultBody, de);
 			ctxs.pop_back();
-			e = base;
+			e = std::move(base);
 			break;
 		}
 		default: break;
@@ -886,7 +886,7 @@ private:
 		Env out = pre;
 		if (cond) refine(out, cond, false);
 		for (auto &be : lastBreaks) out = joinE(out, be);
-		e = out;
+		e = std::move(out);
 	}
 	std::vector<Env> lastBreaks;
 	// a range loop checks start, end and step to lie within +-2**53 before its first turn (ys::range_check, the VM's "range bound is too large"): what runs after it knows that

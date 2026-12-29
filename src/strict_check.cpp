@@ -797,6 +797,7 @@ std::vector<Diagnostic> strictCheckAll(const std::vector<Stmt *> &program, const
 
 std::vector<Diagnostic> pragmaDiagnostics(const std::vector<LangError> &errors) {
 	std::vector<Diagnostic> r;
+	r.reserve(errors.size());
 	for (const auto &e : errors)
 		r.push_back(toDiagnostic(e, false));
 	return r;

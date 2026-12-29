@@ -77,7 +77,7 @@ void Interpreter::registerIoModules() {
 			string name = valueToString(args[1]);
 			string fullPath = loc;
 			if (!fullPath.empty() && fullPath.back() != '/' && fullPath.back() != '\\')
-				fullPath += "/";
+				fullPath += '/';
 			fullPath += name;
 			std::ofstream outfile(fullPath, std::ios::app); // append: creates a missing file, leaves an existing one as it is, no check-then-create race
 			if (!outfile)
@@ -86,7 +86,7 @@ void Interpreter::registerIoModules() {
 			return Value::None();
 		}, "path:s, name:s");
 		define("Remove", [](const vector<Value> &args, int l, int c) {
-			if (args.size() < 1 || args.size() > 2)
+			if (args.empty() || args.size() > 2)
 				throw ArgumentError("Remove() expects (path, missing_ok = false)", l, c);
 			string path = valueToString(args[0]);
 			std::error_code isdirEc;
@@ -100,7 +100,7 @@ void Interpreter::registerIoModules() {
 			return Value::None();
 		}, "path:s, ?missing_ok:b");
 		define("Exists", [](const vector<Value> &args, int l, int c) {
-			if (args.size() < 1 || args.size() > 2)
+			if (args.empty() || args.size() > 2)
 				throw ArgumentError("Exists() expects (path) or (directory, name)", l, c);
 			if (args.size() == 1)
 				return Value::Bool(ylt::OsExistsPath(valueToString(args[0]))); // a file or a directory
@@ -220,7 +220,7 @@ void Interpreter::registerIoModules() {
 			return Value::None();
 		}, "path:s");
 		define("RmDir", [](const vector<Value> &args, int l, int c) {
-			if (args.size() < 1 || args.size() > 2)
+			if (args.empty() || args.size() > 2)
 				throw ArgumentError(
 					"RmDir() expects 2 arguments (path, recursive?)", l, c);
 			string path = valueToString(args[0]);
@@ -323,7 +323,7 @@ void Interpreter::registerIoModules() {
 			if (args.size() != 1)
 				throw ArgumentError("Exec() expects 1 argument (command)", l, c);
 			string cmd = valueToString(args[0]);
-			string result = "";
+			string result;
 			char buffer[4096];
 #ifdef _WIN32
 			FILE *pipe = _popen(cmd.c_str(), "r");
@@ -403,7 +403,7 @@ void Interpreter::registerIoModules() {
 		define("Exit", [](const vector<Value> &args, int l, int c) {
 			if (!args.empty() && (args[0].iVal < 0 || args[0].iVal > 255))
 				throw ValueError("System.Exit() status must be between 0 and 255, got " + std::to_string(args[0].iVal), l, c);
-			int code = (args.size() > 0) ? (int)args[0].asInt() : 0;
+			int code = (!args.empty()) ? (int)args[0].asInt() : 0;
 			runExitDestructors(); // live objects are destroyed on exit too
 			exit(code);
 			return Value::None(); // Never reached
@@ -491,7 +491,7 @@ void Interpreter::registerIoModules() {
          newt = oldt;
          newt.c_lflag &= ~(ICANON | ECHO);
          tcsetattr(STDIN_FILENO, TCSANOW, &newt);
-         ch = getchar();
+         ch = (char)getchar();
          tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
 #endif
 			return Value::String(string(1, ch));

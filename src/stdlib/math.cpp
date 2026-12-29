@@ -445,6 +445,7 @@ void Interpreter::registerMathModules() {
 				getGen());
 			std::shuffle(result.begin(), result.end(), getGen());
 			vector<Value> deepResult;
+			deepResult.reserve(result.size());
 			for (auto &val : result)
 				deepResult.push_back(deepCopy(val));
 			if (v.type == ValueType::LIST || v.type == ValueType::RANGE)
@@ -456,7 +457,7 @@ void Interpreter::registerMathModules() {
 				return Value::Set(res);
 			}
 			if (isString) {
-				string s = "";
+				string s;
 				for (const auto &val : deepResult)
 					s += val.asString();
 				return Value::String(s);

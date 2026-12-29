@@ -26,7 +26,7 @@ string applyFormatSpec(const Value &v, const string &spec, int l, int c) { // no
 		uint8_t k = fwKind(v);
 		if (fwIsFloat(k)) {
 			string txt = k == FW_F32 ? fixedToString(v) : string();
-			if (k == FW_F32 && txt.size() && txt[0] == '-')
+			if (k == FW_F32 && !txt.empty() && txt[0] == '-')
 				txt.erase(0, 1);
 			return applyFormatSpecImpl(Value::Float(v.fVal), spec, l, c, k == FW_F32 ? &txt : nullptr, nullptr);
 		}
@@ -414,7 +414,7 @@ void Interpreter::registerBuiltins() {
 		if (v.type == ValueType::FLOAT)
 			return Value::Float(v.asFloat());
 		if (v.type == ValueType::INT)
-			return Value::Float(v.asInt());
+			return Value::Float((double)v.asInt());
 		if (v.type == ValueType::BOOL)
 			return Value::Float(v.asBool() ? 1.0 : 0.0);
 		if (v.type == ValueType::BIGINT) {
@@ -643,6 +643,7 @@ void Interpreter::registerBuiltins() {
 			return Value::List({src});
 		}
 		vector<Value> vals;
+		vals.reserve(args.size());
 		for (auto &v : args)
 			vals.push_back(v);
 		return Value::List(vals);
@@ -700,11 +701,11 @@ void Interpreter::registerBuiltins() {
 					current = rangeNth(r, ++rk);
 				}
 			} else if (src.type == ValueType::VECTOR) {
-				for (auto d : static_cast<VectorObject *>(src.ref.get())->elements)
+				for (const auto &d : static_cast<VectorObject *>(src.ref.get())->elements)
 					setAdd(elems, d);
 			} else if (src.type == ValueType::STRING) {
-				for (char c : src.asString())
-					setAdd(elems, Value::String(string(1, c)));
+				for (char ch : src.asString())
+					setAdd(elems, Value::String(string(1, ch)));
 			} else if (src.type == ValueType::SET) {
 				for (auto &e : static_cast<SetObject *>(src.ref.get())->elements)
 					setAdd(elems, e);
@@ -794,6 +795,7 @@ void Interpreter::registerBuiltins() {
 			return Value::Tuple({src});
 		}
 		vector<Value> elems;
+		elems.reserve(args.size());
 		for (auto &arg : args)
 			elems.push_back(arg);
 		return Value::Tuple(elems);
@@ -887,6 +889,7 @@ void Interpreter::registerBuiltins() {
 	env->set("__sa_rep", Value::Native([](const vector<Value> &args, int l, int c) { // `[row] * N` of a matrix (D191): N separate copies of the row
 		internalShape(args.size() == 2 && args[1].type == ValueType::INT, "__sa_rep", l, c);
 		std::vector<Value> rows;
+		rows.reserve(args[1].asInt());
 		for (long long i = 0; i < args[1].asInt(); i++)
 			rows.push_back(deepCopy(args[0]));
 		return Value::List(rows);
@@ -1163,6 +1166,7 @@ void Interpreter::registerBuiltins() {
 		}
 		size_t count = std::min(uniqueKeys.size(), vals.size());
 		std::vector<std::pair<Value, Value>> finalPairs;
+		finalPairs.reserve(count);
 		for (size_t i = 0; i < count; i++) {
 			finalPairs.push_back({uniqueKeys[i], vals[i]});
 		}
@@ -1195,8 +1199,8 @@ void Interpreter::registerBuiltins() {
 		if ((val1->isLocked && lockForbids(args[0], *val1, second)) || (val2->isLocked && lockForbids(args[1], *val2, first)))
 			throw ConstError("cannot change the type of the locked variables", l, c);
 		std::swap(first.isLocked, second.isLocked); // a lock belongs to the variable, not to the value
-		*val1 = second;
-		*val2 = first;
+		*val1 = std::move(second);
+		*val2 = std::move(first);
 		return Value::None();
 	}),
 		false);
@@ -1285,7 +1289,7 @@ void Interpreter::registerBuiltins() {
 		false);
 	env->set("input", Value::Native([](const vector<Value> &args, int l, int c) {
 		checkArgs("input", args, 0, 2, l, c);
-		string prompt = "";
+		string prompt;
 		if (!args.empty())
 			prompt = valueToString(args[0]);
 		std::cout << prompt;

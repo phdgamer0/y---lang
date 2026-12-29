@@ -482,6 +482,7 @@ int Select::wait(int line, int col) {
 	// Every channel of the select is locked (in address order) while the cases are looked at and the chosen one fires; a wait gives all of them back. The select's own wait list is a
 	// scheduler-lock list: a channel's notify() wakes it from under that channel's lock only.
 	std::vector<ys::ObjLock *> lk;
+	lk.reserve(cases_.size());
 	for (auto &c : cases_) lk.push_back(&c.ch->mu);
 	std::sort(lk.begin(), lk.end());
 	lk.erase(std::unique(lk.begin(), lk.end()), lk.end());

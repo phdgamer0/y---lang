@@ -152,6 +152,7 @@ void Interpreter::registerRegexModule() {
 			const string subject = getSubject(args[1], file, l, c); // a copy: the function may change the text
 			string out = ylt::RegexReplaceWith(args[0].asString(), subject, [&](const std::vector<std::string> &gs) {
 				std::vector<Value> g;
+				g.reserve(gs.size());
 				for (auto &x : gs) g.push_back(Value::String(x));
 				Value r = callFunctionFromNative(fn, {Value::List(g)}, l, c);
 				if (r.type != ValueType::STRING)

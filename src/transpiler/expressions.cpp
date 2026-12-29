@@ -103,7 +103,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				if (mode == CopyMode::SHALLOW && i < info.params.size() && info.params[i].mode == CopyMode::REF && !info.params[i].isVariadic && arg &&
 					 (arg->type == ExprType::VAR || arg->type == ExprType::INDEX || arg->type == ExprType::GET))
 					mode = CopyMode::REF;
-				std::string kwName = "";
+				std::string kwName;
 				Expr *kwVal = nullptr;
 				if (arg && arg->type == ExprType::BINARY) {
 					auto bin = static_cast<BinExpr *>(arg);
@@ -304,7 +304,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 					return code;
 				return flagArg(argExpr, code);
 			};
-			std::string argsStr = "";
+			std::string argsStr;
 			std::vector<bool> kwConsumed(kwArgs.size(), false);
 			std::vector<std::pair<std::string, int>> pieces; // one C++ argument per parameter, with the source index of the first argument evaluated in it (INT_MAX: only defaults)
 
@@ -319,7 +319,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				if (p.isVariadic) {
 					if (posArgs.size() > normalParamCount) pieceSrc = posSrc[normalParamCount];
 					if (posArgs.size() > normalParamCount) {
-						std::string tupleElems = "";
+						std::string tupleElems;
 						for (size_t j = normalParamCount; j < posArgs.size(); j++) {
 							tupleElems += "__y_val(" + transpileExpr(posArgs[j]) + ")";
 							if (j < posArgs.size() - 1)
@@ -330,7 +330,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 						argsStr += "Value::Tuple({})";
 					}
 				} else if (p.isKwargs) {
-					std::string dictElems = "";
+					std::string dictElems;
 					bool first = true;
 					for (size_t j = 0; j < kwArgs.size(); j++) {
 						if (!kwConsumed[j]) {
@@ -460,7 +460,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 							std::string wl, wr, c = code;
 							while (c.rfind("__y_val(", 0) == 0 && c.back() == ')') {
 								wl += "__y_val(";
-								wr += ")";
+								wr += ')';
 								c = c.substr(8, c.size() - 9);
 							}
 							bool known = false;
@@ -542,10 +542,10 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				}
 			}
 			if (info.returnTypeStr == "void") { // the value of a call to a function without a result is None
-				std::string call = targetFunc + "(" + argsStr + ")";
+				std::string directCall = targetFunc + "(" + argsStr + ")";
 				if (programHasDelete)
-					return "__y_pend([&]() -> Value { " + call + "; return Value::None(); })";
-				return "(" + call + ", Value::None())";
+					return "__y_pend([&]() -> Value { " + directCall + "; return Value::None(); })";
+				return "(" + directCall + ", Value::None())";
 			}
 			if (programHasDelete) // a local's destructor that failed as the function returned is raised at the call (as OP_RETURN does)
 				return "__y_pend([&]() -> decltype(auto) { return " + targetFunc + "(" + argsStr + "); })";
@@ -560,7 +560,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 
 		if ((call->name == "isConst" || call->name == "isLocked") && call->args.size() == 1 && call->args[0]->type == ExprType::VAR) {
 			auto *nv = lookupNativeVar(static_cast<VarExpr *>(call->args[0])->name);
-			if (nv && baseCppType(nv->cppType) != "Value" && nv->cppType != "" && !nv->isRef) // a native int / float / bool: both flags are known here
+			if (nv && baseCppType(nv->cppType) != "Value" && !nv->cppType.empty() && !nv->isRef) // a native int / float / bool: both flags are known here
 				return std::string("Value::Bool(") + ((call->name == "isConst" ? nv->isConst : nv->isLocked) ? "true" : "false") + ")";
 		}
 		if ((call->name == "isConst" || call->name == "isLocked") && call->args.size() == 1 && call->args[0]->type == ExprType::VAR &&
@@ -763,8 +763,8 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		currentFuncReturnsRef = oldReturnsRef;
 		currentFuncNativeReturnType = oldNativeReturnType;
 		currentFuncDefaultRet = oldDefaultRet;
-		nativeScopes = oldNativeScopes;
-		envScopeStack = oldEnvScopes;
+		nativeScopes = std::move(oldNativeScopes);
+		envScopeStack = std::move(oldEnvScopes);
 		tryStack = std::move(oldTries);
 		funcDepth--;
 		inSharedLam = oldSharedLam;

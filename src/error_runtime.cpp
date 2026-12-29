@@ -313,7 +313,7 @@ bool isThrowableValue(const Value &v) {
 	InstanceObject *inst = asInstance(v);
 	return inst && classIsA(inst->klass, "Error");
 }
-std::optional<LangError> buildThrownError(const Value &v, int line, int col, bool passThrough) {
+LangError buildThrownError(const Value &v, int line, int col, bool passThrough) {
 	if (v.type == ValueType::ERROR) {
 		auto *e = static_cast<ErrorObject *>(v.ref.get());
 		return LangError(e->errType, e->message, e->code, e->line, e->col);
@@ -349,5 +349,5 @@ void throwErrorValue(const Value &v, int line, int col, bool passThrough) {
 				.help("throw an instance of a class that inherits Error, e.g. `throw ValueError(\"bad input\")` or `throw ValueError, \"bad input\"`");
 		}
 	}
-	throw *buildThrownError(v, line, col, passThrough);
+	throw buildThrownError(v, line, col, passThrough);
 }

@@ -59,7 +59,7 @@ struct NativeVar {
 	std::string cppType; // "" marks a name kept in current_env that shadows outer locals
 	bool isRef;
 	bool isConst;
-	std::string cppName = ""; // C++ identifier; each `let` gets its own (x_3), so a redeclaration can change type
+	std::string cppName{}; // C++ identifier; each `let` gets its own (x_3), so a redeclaration can change type
 	bool isLocked = false;	  // `let x := v` (a native int/float/bool stays that type)
 	SpecInfo si{};			  // declared type of this binding (scoped like the binding itself)
 	bool isParam = false;	  // a parameter: its value arrived with the const / lock flags of the argument (see __y_assign_param)
@@ -105,12 +105,12 @@ struct CppTranspiler {
 	void emitFinallyBlock(const std::vector<Stmt *> &body);
 	std::string unwindTries(size_t keep, bool (*stop)(const TryCtx &, size_t, size_t), size_t a, size_t b);
 	void wrapReturn(size_t start);
-	std::string output = "";
+	std::string output;
 
 	std::vector<std::unordered_map<std::string, ConstSymbol>> constScopes;
 	bool currentFuncReturnsConst = false;
 	bool currentFuncReturnsRef = false;
-	std::string currentFuncNativeReturnType = "";
+	std::string currentFuncNativeReturnType;
 	Expr *currentFuncDefaultRet = nullptr; // `-> int(5)`: returned by a bare return or falling off the end
 
 	std::unordered_map<std::string, UserFunctionInfo> userFunctions;
@@ -125,9 +125,9 @@ struct CppTranspiler {
 		if (it != userFunctions.end() && topCode > 0 && !topDefined.count(n)) return userFunctions.end(); // called before its definition: the VM's NameError
 		return (it != userFunctions.end() && reassignedFuncs.count(n)) ? userFunctions.end() : it;
 	}
-	std::string userFunctionDecls = "";
-	std::string userFunctionDefs = "";
-	std::string userFunctionRegistrations = "";
+	std::string userFunctionDecls;
+	std::string userFunctionDefs;
+	std::string userFunctionRegistrations;
 	bool hasUserMain = false;
 
 	std::vector<std::unordered_map<std::string, NativeVar>> nativeScopes;
@@ -223,7 +223,7 @@ std::string emitNativeRaw(Expr *e, bool checked);
 	std::vector<char> envNeeded;
 	std::string beginScope(const std::string &restorerVar);
 	int funcDepth = 0; // > 0 inside a function or lambda body
-	std::string globalDecls = "";
+	std::string globalDecls;
 	void declConst(const std::string &type, const std::string &cppVar, const std::string &init);
 	void endScope(bool hadRestorer);
 	void markEnvDecl() {

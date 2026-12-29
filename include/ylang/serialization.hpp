@@ -17,17 +17,13 @@ void saveString(const std::string &str, std::ostream &os);
 
 std::string loadString(std::istream &is);
 
-void saveChunk(Chunk *chunk, std::ostream &os);
 
-Chunk *loadChunk(std::istream &is);
 
 void saveFunction(FunctionObject *func, std::ostream &os);
 
 FunctionObject *loadFunction(std::istream &is);
 
-void saveValue(const Value &v, std::ostream &os);
 
-Value loadValue(std::istream &is);
 
 void saveValues(const std::vector<Value> &vals, std::ostream &os);
 

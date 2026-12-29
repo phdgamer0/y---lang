@@ -400,7 +400,7 @@ struct Linter {
 		}
 		if (b->op == TokenType::STRICT_EQ || b->op == TokenType::STRICT_NEQ)
 			for (Expr *side : {b->left, b->right})
-				if (side && side->type == ExprType::NUMBER && static_cast<NumberExpr *>(side)->isFloat && static_cast<NumberExpr *>(side)->val != (long long)static_cast<NumberExpr *>(side)->val) {
+				if (side && side->type == ExprType::NUMBER && static_cast<NumberExpr *>(side)->isFloat && static_cast<NumberExpr *>(side)->val != (double)(long long)static_cast<NumberExpr *>(side)->val) {
 					warn("float-comparison", "exact comparison with the float " + targetText(side), line, col,
 						"floats carry rounding error (`0.1 + 0.2 === 0.3` is false); compare with a tolerance: `abs(a - b) < 1e-9`");
 					break;

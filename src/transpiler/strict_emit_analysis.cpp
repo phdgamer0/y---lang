@@ -158,8 +158,9 @@ std::string Emitter::floatLit(double d) {
 			snprintf(buf, sizeof buf, "%.*g", prec, d);
 			if (strtod(buf, nullptr) == d) break;
 		}
-		if (!strpbrk(buf, ".eE")) strcat(buf, ".0"); // a double literal always has `.` or an exponent
-		return (d < 0 || std::signbit(d)) ? std::string("(") + buf + ")" : std::string(buf);
+		std::string t = buf;
+		if (!strpbrk(buf, ".eE")) t += ".0"; // a double literal always has `.` or an exponent
+		return d < 0 || std::signbit(d) ? "(" + t + ")" : t;
 	}
 
 VarInfo *Emitter::find(const std::string &n) {
@@ -251,31 +252,31 @@ void Emitter::visitStmt(Stmt *s, const std::function<void(Stmt *)> &sf, const st
 		}
 	}
 
-	// an upper bound of |value| of an int-typed expression (INFINITY: unknown); an operation whose bound stays below 2**62 cannot overflow
+	// an upper bound of |value| of an int-typed expression (HUGE_VAL: unknown); an operation whose bound stays below 2**62 cannot overflow
 double Emitter::mag(Expr *e) {
 		switch (e->type) {
 		case ExprType::NUMBER: { auto *n = static_cast<NumberExpr *>(e); return std::fabs(n->val); }
 		case ExprType::BOOL: return 1;
-		case ExprType::VAR: { VarInfo *v = find(static_cast<VarExpr *>(e)->name); return v ? v->bound : INFINITY; }
+		case ExprType::VAR: { VarInfo *v = find(static_cast<VarExpr *>(e)->name); return v ? v->bound : HUGE_VAL; }
 		case ExprType::CALL: {
 			auto *c = static_cast<CallExpr *>(e);
 			if (c->res && c->res->kind == Resolved::Builtin && c->res->name == "length") return 1099511627776.0;
-			return INFINITY;
+			return HUGE_VAL;
 		}
 		case ExprType::BINARY: {
 			auto *b = static_cast<BinExpr *>(e);
-			if (!b->left || kindOf(b->sty) != K::I || kindOf(b->left->sty) == K::F || kindOf(b->right->sty) == K::F) return INFINITY; // `//` of floats is an int of any size
+			if (!b->left || kindOf(b->sty) != K::I || kindOf(b->left->sty) == K::F || kindOf(b->right->sty) == K::F) return HUGE_VAL; // `//` of floats is an int of any size
 			double l = mag(b->left), r = mag(b->right);
 			switch (b->op) {
 			case TokenType::PLUS: case TokenType::MINUS: return l + r;
 			case TokenType::STAR: return l * r;
 			case TokenType::FLOOR_DIV: return l;
 			case TokenType::MOD: return r;
-			default: return INFINITY;
+			default: return HUGE_VAL;
 			}
 		}
 		case ExprType::TERNARY: { auto *t = static_cast<TernaryExpr *>(e); return std::max(mag(t->trueBranch), mag(t->falseBranch)); }
-		default: return INFINITY;
+		default: return HUGE_VAL;
 		}
 	}
 
@@ -863,7 +864,7 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 		for (TypeP a : t->args) if (holdsObj(a)) return true;
 		return false;
 	};
-	auto objList = [&](const ForEachStmt *f) { return f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::LO && !(f->isRef.size() && f->isRef[0]); };
+	auto objList = [&](const ForEachStmt *f) { return f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::LO && !(!f->isRef.empty() && f->isRef[0]); };
 	auto eachBody = [](const std::vector<Stmt *> &prog, const std::function<void(Stmt *)> &sf, const std::function<void(Expr *)> &ef) {
 		for (Stmt *st : prog) {
 			if (st->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(st)->body, sf, ef);
@@ -1080,7 +1081,7 @@ std::string Emitter::fallOff(FuncStmt *f, const FnInfo &fi, const char *ind) {
 			if (f->defaultRetArgs.size() == 1 && (fi.ret == K::I || fi.ret == K::F) && !bigT(fi.retTy) && a->type == ExprType::NUMBER) {
 				auto *n = static_cast<NumberExpr *>(a);
 				if (n->isFloat) { if (fi.ret == K::F) lit = floatLit(negLit ? -n->val : n->val); }
-				else if (n->raw.size() > 0 && n->raw.size() < 18 && n->raw.find_first_not_of("-0123456789") == std::string::npos) { long long v = std::stoll(n->raw); if (negLit) v = -v; lit = fi.ret == K::F ? floatLit((double)v) : intLit(v); }
+				else if (!n->raw.empty() && n->raw.size() < 18 && n->raw.find_first_not_of("-0123456789") == std::string::npos) { long long v = std::stoll(n->raw); if (negLit) v = -v; lit = fi.ret == K::F ? floatLit((double)v) : intLit(v); }
 			} else if (negLit) { // a negated literal of another kind: refused below
 			} else if (f->defaultRetArgs.size() == 1 && fi.ret == K::S && a->type == ExprType::STRING) lit = strLit(static_cast<StringExpr *>(a)->val);
 			else if (f->defaultRetArgs.size() == 1 && fi.ret == K::B && a->type == ExprType::BOOL) lit = static_cast<BoolExpr *>(a)->value ? "true" : "false";
@@ -1358,10 +1359,12 @@ void Emitter::collectClasses(const std::vector<Stmt *> &program) {
 		}
 		{
 			std::vector<CInfo *> byPos;
+			byPos.reserve(classes.size());
 			for (auto &kv : classes) byPos.push_back(&kv.second);
 			std::sort(byPos.begin(), byPos.end(), [&](CInfo *a, CInfo *b) { return classPos[a->name] < classPos[b->name]; });
 			for (CInfo *ci : byPos) { // C3, as ClassObject::computeMRO
 				std::vector<std::vector<CInfo *>> seqs;
+				seqs.reserve(ci->parents.size());
 				for (CInfo *p : ci->parents) seqs.push_back(p->mro);
 				seqs.push_back(ci->parents);
 				ci->mro = {ci};
@@ -1412,7 +1415,7 @@ void Emitter::collectClasses(const std::vector<Stmt *> &program) {
 							const bool lstS = l->sty && (isList(sk0) || (sk0 == K::G && l->sty->k == TK::List && l->sty->args.size() == 1 && l->sty->args[0]->k == TK::Str)); // 8G: a flat list, shared by the class and its subclasses (never assigned)
 							// a dict of function values written as a literal of string keys and lambdas: nothing in it can raise or run at class definition (a lambda's body runs when it is called)
 							bool lamDict = l->value && l->sty && sk0 == K::D && l->sty->k == TK::Dict && l->sty->args.size() == 2 && l->sty->args[1]->k == TK::Func && l->value->type == ExprType::DICT && !static_cast<DictExpr *>(l->value)->items.empty();
-							if (lamDict) for (auto &kv : static_cast<DictExpr *>(l->value)->items) if (kv.first->type != ExprType::STRING || kv.second->type != ExprType::LAMBDA || !static_cast<LambdaExpr *>(kv.second)->captures.empty() || static_cast<LambdaExpr *>(kv.second)->hasCaptures) lamDict = false;
+							if (lamDict) for (auto &item : static_cast<DictExpr *>(l->value)->items) if (item.first->type != ExprType::STRING || item.second->type != ExprType::LAMBDA || !static_cast<LambdaExpr *>(item.second)->captures.empty() || static_cast<LambdaExpr *>(item.second)->hasCaptures) lamDict = false;
 							if (!l->value || !l->sty || bigT(l->sty) || !(sk0 == K::I || sk0 == K::F || sk0 == K::B || sk0 == K::S || lstS || lamDict)) unsup("static field of this type or without a type", l->line, l->col);
 							bool lit = true; // a literal, or `-3` / `2 * 5` (constant + - * only: nothing that can raise)
 							if (!lamDict) visit(l->value, [&](Expr *x) {
@@ -1930,7 +1933,7 @@ bool Emitter::cellType(TypeP t) {
 		if (!t) return false;
 		if (isStackArray(t)) return false; // a matrix is held inline (D191): its rows are values, not shared cells
 		auto cell = [](TypeP a) { return a && !libValT(a) && !fileUnionT(a) && (a->k == TK::List || a->k == TK::Dict || a->k == TK::Set || a->k == TK::Str || (a->k == TK::Class && kindOf(a) != K::HD) || a->k == TK::Vector || a->k == TK::Union); };
-		if (t->k == TK::List) return t->args.size() && cell(t->args[0]);
+		if (t->k == TK::List) return !t->args.empty() && cell(t->args[0]);
 		if (t->k == TK::Dict) return t->args.size() > 1 && cell(t->args[1]);
 		return false;
 	}
@@ -2731,19 +2734,19 @@ bool Emitter::rebinds(const Eff &e, Expr *base, bool dry, bool str) {
 	if (e.all && !everReady) { // a function value, a closure, another task: any store of the program may run
 		everReady = true;
 		std::function<void(const std::vector<Stmt *> &, bool)> walk;
-		auto place = [&](Expr *t, bool ctor) {
-			if (!t) return;
-			if (t->type == ExprType::VAR) everEff.names.insert(static_cast<VarExpr *>(t)->name);
-			if (t->type == ExprType::GET && !(ctor && static_cast<GetExpr *>(t)->object->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<GetExpr *>(t)->object)->name == "self")) everEff.fields.insert(static_cast<GetExpr *>(t)->name);
+		auto place = [&](Expr *x, bool ctor) {
+			if (!x) return;
+			if (x->type == ExprType::VAR) everEff.names.insert(static_cast<VarExpr *>(x)->name);
+			if (x->type == ExprType::GET && !(ctor && static_cast<GetExpr *>(x)->object->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<GetExpr *>(x)->object)->name == "self")) everEff.fields.insert(static_cast<GetExpr *>(x)->name);
 		};
-		auto strIn = [&](Expr *t) { // a string changed in place, by the name of the place
-			while (t->type == ExprType::METHOD_CALL) t = static_cast<MethodCallExpr *>(t)->object;
-			if (t->sty && t->sty->k == TK::Str) everStr.insert(t->type == ExprType::VAR ? static_cast<VarExpr *>(t)->name : t->type == ExprType::GET ? "." + static_cast<GetExpr *>(t)->name : "[]");
+		auto strIn = [&](Expr *x) { // a string changed in place, by the name of the place
+			while (x->type == ExprType::METHOD_CALL) x = static_cast<MethodCallExpr *>(x)->object;
+			if (x->sty && x->sty->k == TK::Str) everStr.insert(x->type == ExprType::VAR ? static_cast<VarExpr *>(x)->name : x->type == ExprType::GET ? "." + static_cast<GetExpr *>(x)->name : "[]");
 		};
 		walk = [&](const std::vector<Stmt *> &b, bool ctor) {
 			visitStmts(b, [&](Stmt *s) {
-				if (s->type == StmtType::ASSIGN) { Expr *t = static_cast<AssignStmt *>(s)->target; place(t, ctor); if (t->type == ExprType::INDEX) strIn(static_cast<IndexExpr *>(t)->base); }
-				else if (s->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(s)->targets) place(t, ctor);
+				if (s->type == StmtType::ASSIGN) { Expr *to = static_cast<AssignStmt *>(s)->target; place(to, ctor); if (to->type == ExprType::INDEX) strIn(static_cast<IndexExpr *>(to)->base); }
+				else if (s->type == StmtType::MULTI_ASSIGN) for (Expr *to : static_cast<MultiAssignStmt *>(s)->targets) place(to, ctor);
 				else if (s->type == StmtType::FUNC) { for (auto &c : static_cast<FuncStmt *>(s)->captures) if (c.mode == CopyMode::REF) everCaptured.insert(c.wildcard ? "*" : c.name); walk(static_cast<FuncStmt *>(s)->body, static_cast<FuncStmt *>(s)->name == "__construct__"); }
 				else if (s->type == StmtType::CLASS) { auto *c = static_cast<ClassStmt *>(s); for (auto *cb : {&c->publicBody, &c->privateBody, &c->protectedBody}) walk(*cb, false); }
 			}, [&](Expr *x) {
@@ -3003,7 +3006,7 @@ void Emitter::computeKeepOpt(const std::vector<Stmt *> &program) {
 						if (x->res->decl->params[i].mode == CopyMode::REF) name((*args)[i]);
 			});
 		for (auto *b : bodies)
-			each(*b, [&](Stmt *st) { if (st->type == StmtType::FOR_EACH) for (bool b : static_cast<ForEachStmt *>(st)->isRef) if (b) keepOpt = false; }, [&](Expr *x) {
+			each(*b, [&](Stmt *st) { if (st->type == StmtType::FOR_EACH) for (bool flag : static_cast<ForEachStmt *>(st)->isRef) if (flag) keepOpt = false; }, [&](Expr *x) {
 				if (x->type == ExprType::METHOD_CALL) {
 					auto *m = static_cast<MethodCallExpr *>(x);
 					bool safe = false;
@@ -3040,8 +3043,8 @@ void Emitter::computePure() {
 		for (const FuncStmt *f : cand) pureFns.insert(f);
 		pExprOk = [this](Expr *e, const FuncStmt *self) -> bool {
 			auto &exprOk = pExprOk;
-			auto &globalNames = pGlobals;
-			auto &byName = pByName;
+			auto &gNames = pGlobals;
+			auto &mByName = pByName;
 			if (!e) return true;
 			if (e->res && (e->res->kind == Resolved::Magic || e->res->kind == Resolved::MagicReverse)) return false;
 			switch (e->type) {
@@ -3064,7 +3067,7 @@ void Emitter::computePure() {
 			}
 			case ExprType::INC_DEC: {
 				auto *x = static_cast<IncDecExpr *>(e);
-				return x->expr->type == ExprType::VAR && x->expr->sty && scalarKind(kindOf(x->expr->sty)) && !globalNames.count(static_cast<VarExpr *>(x->expr)->name);
+				return x->expr->type == ExprType::VAR && x->expr->sty && scalarKind(kindOf(x->expr->sty)) && !gNames.count(static_cast<VarExpr *>(x->expr)->name);
 			}
 			case ExprType::CALL: {
 				auto *c = static_cast<CallExpr *>(e);
@@ -3083,8 +3086,8 @@ void Emitter::computePure() {
 				for (auto *a : m->args) if (!exprOk(a, self)) return false;
 				if (m->res->kind == Resolved::SuperCall) return pureFns.count(m->res->decl) > 0;
 				if (m->res->kind != Resolved::Method) return false;
-				auto it = byName.find(m->method);
-				if (it == byName.end()) return false;
+				auto it = mByName.find(m->method);
+				if (it == mByName.end()) return false;
 				for (const FuncStmt *g : it->second) if (!pureFns.count(g)) return false;
 				return true;
 			}
@@ -3092,7 +3095,7 @@ void Emitter::computePure() {
 			}
 		};
 		pBlockOk = [this](const std::vector<Stmt *> &body, const FuncStmt *self, const std::set<std::string> &refParams) -> bool {
-			auto &globalNames = pGlobals;
+			auto &gNames = pGlobals;
 			auto &exprOk = pExprOk;
 			auto &blockOk = pBlockOk;
 			for (Stmt *st : body) {
@@ -3107,7 +3110,7 @@ void Emitter::computePure() {
 					if (a->lockType || !exprOk(a->value, self) || !a->target->sty) return false;
 					if (a->target->type == ExprType::VAR) {
 						const std::string &n = static_cast<VarExpr *>(a->target)->name;
-						if (n == "self" || globalNames.count(n) || refParams.count(n)) return false;
+						if (n == "self" || gNames.count(n) || refParams.count(n)) return false;
 					} else if (a->target->type == ExprType::GET) {
 						auto *g = static_cast<GetExpr *>(a->target);
 						if (!scalarKind(kindOf(a->target->sty)) || !isPlainCls(g->object->sty) || !exprOk(g->object, self)) return false;

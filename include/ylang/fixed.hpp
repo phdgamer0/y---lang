@@ -49,5 +49,4 @@ Value fixedAwareCall(const std::string &fn, const std::vector<Value> &args, cons
 Value fixedResult(const std::string &fn, uint8_t k, const Value &r); // the result policy above, for a method or function `fn` called on / with kind k
 void fixedRangeBounds(Value &start, Value &end, Value &step); // a..b with fixed-width bounds: TypeError when the kinds differ, OverflowError when a plain int does not fit
 Value floorToInt(double q); // vm_ops.cpp
-void printWarning(const LangError &w);
 #endif

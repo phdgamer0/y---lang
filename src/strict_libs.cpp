@@ -154,7 +154,7 @@ std::map<std::string, TypeP> &typeTable() {
 // the folder of the liby-<name>.so the VM would load
 std::string libraryFolder(const std::string &lib, std::string &soFile) {
 	soFile = libraryFile(lib);
-	size_t slash = soFile.find_last_of("/");
+	size_t slash = soFile.find_last_of('/');
 	return slash == std::string::npos ? "" : soFile.substr(0, slash);
 }
 
@@ -214,7 +214,7 @@ bool load(const std::string &module, const std::string &path, const J &rootIn, E
 			for (const J &p : ps->a) { const J *r = p.get("ref"); anyRef |= r && r->k == J::Bool && r->b; }
 		if (anyRef && !sig.empty()) { // a reference out-parameter is written `@T` in the row: the call passes `@x`
 			size_t open = sig.find('('), close = sig.rfind(") -> ");
-			if (open != std::string::npos && close != std::string::npos && ps->a.size() > 0) {
+			if (open != std::string::npos && close != std::string::npos && !ps->a.empty()) {
 				std::string rebuilt = sig.substr(0, open + 1);
 				for (size_t i = 0; i < ps->a.size(); i++) {
 					const J &p = ps->a[i];

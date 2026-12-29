@@ -20,8 +20,8 @@ void Interpreter::registerFfi() {
 		if (args[0].type != ValueType::STRING || args[2].type != ValueType::DICT || (args.size() == 4 && args[3].type != ValueType::STRING))
 			throw TypeError("cppCompile() expects a string of C++ code, a return type value, a dict of arguments and optionally the header path", l, c).help(string("usage: ") + usage);
 		std::string raw_user_code = args[0].asString();
-		std::string includes = "";
-		std::string logic = "";
+		std::string includes;
+		std::string logic;
 		std::istringstream stream(raw_user_code);
 		std::string line;
 		while (std::getline(stream, line)) {
@@ -40,7 +40,7 @@ void Interpreter::registerFfi() {
 			sorted_keys.push_back(key.asString());
 		}
 		std::sort(sorted_keys.begin(), sorted_keys.end());
-		std::function<std::string(const Value &, int, int)> getDeepCppType = [&](const Value &v, int l, int c) -> std::string {
+		std::function<std::string(const Value &, int, int)> getDeepCppType = [&](const Value &v, int atLine, int atCol) -> std::string {
 			NestGuard nestGuard;
 			if (v.type == ValueType::INT)
 				return "long long";
@@ -54,24 +54,24 @@ void Interpreter::registerFfi() {
 				const auto &elems = (v.type == ValueType::LIST) ? static_cast<ListObject *>(v.ref.get())->elements : (v.type == ValueType::VECTOR) ? static_cast<VectorObject *>(v.ref.get())->elements
 																																															  : static_cast<TupleObject *>(v.ref.get())->elements;
 				if (elems.empty())
-					throw TypeError("Cannot deduce deep C++ type from empty container", l, c);
-				return "std::vector<" + getDeepCppType(elems[0], l, c) + ">";
+					throw TypeError("Cannot deduce deep C++ type from empty container", atLine, atCol);
+				return "std::vector<" + getDeepCppType(elems[0], atLine, atCol) + ">";
 			}
 			if (v.type == ValueType::DICT) {
 				auto *dictObj = static_cast<DictObject *>(v.ref.get());
 				if (dictObj->items.empty())
-					throw TypeError("Cannot deduce deep C++ type from empty Dict", l, c);
+					throw TypeError("Cannot deduce deep C++ type from empty Dict", atLine, atCol);
 				auto first_pair = dictObj->items.begin();
-				return "std::unordered_map<" + getDeepCppType(first_pair->first, l, c) + ", " + getDeepCppType(first_pair->second, l, c) + ">";
+				return "std::unordered_map<" + getDeepCppType(first_pair->first, atLine, atCol) + ", " + getDeepCppType(first_pair->second, atLine, atCol) + ">";
 			}
 			if (v.type == ValueType::SET) {
 				auto *setObj = static_cast<SetObject *>(v.ref.get());
 				if (setObj->elements.empty())
-					throw TypeError("Cannot deduce deep C++ type from empty Set", l, c);
+					throw TypeError("Cannot deduce deep C++ type from empty Set", atLine, atCol);
 				auto first_it = setObj->elements.begin();
-				return "std::unordered_set<" + getDeepCppType(*first_it, l, c) + ">";
+				return "std::unordered_set<" + getDeepCppType(*first_it, atLine, atCol) + ">";
 			}
-			throw TypeError("Unsupported nested type for C++ FFI translation", l, c);
+			throw TypeError("Unsupported nested type for C++ FFI translation", atLine, atCol);
 		};
 
 		for (const auto &k : sorted_keys) {
@@ -230,7 +230,7 @@ void Interpreter::registerFfi() {
 			cpp << "}\n}\n";
 			std::string current_dir = std::filesystem::current_path().string();
 			std::string hash_str = std::to_string(std::hash<std::string>{}(cache_key));
-			std::string debug_flag = "";
+			std::string debug_flag;
 #ifdef VM_DEBUG_MODE // NEVER USE
 			debug_flag = " -DVM_DEBUG_MODE ";
 #endif
@@ -280,6 +280,7 @@ void Interpreter::registerFfi() {
 			ffi_cache[cache_key] = (void *)exec_func;
 		}
 		std::vector<Value> packed_args;
+		packed_args.reserve(sorted_keys.size());
 		for (const auto &k : sorted_keys) {
 			packed_args.push_back(dict->items.at(Value::String(k)));
 		}
