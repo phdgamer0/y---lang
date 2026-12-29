@@ -1,0 +1,11 @@
+#mode=strict
+define class Point: {
+   #public:
+      define function __construct__(const x: int, const y: int) -> object: {
+         let self.x: int = x
+         let self.y: int = y
+      }
+      define function sum() -> int: { return self.x + self.y }
+   #protected:
+   #private:
+}

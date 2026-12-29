@@ -1,0 +1,4 @@
+#mode=strict
+import Point from "modules_twice/point.ymm"
+define function corner() -> Point: { return Point(1, 2) }
+define function weight(const p: Point) -> int: { return p.sum() * 10 }

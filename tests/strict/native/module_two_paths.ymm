@@ -1,0 +1,9 @@
+#mode=strict
+~ shapes.ymm finds "modules_twice/point.ymm" in the working directory, not next to itself: still one module, one class Point
+import Point from "modules_twice/point.ymm"
+import corner, weight from "modules_twice/shapes.ymm"
+define function main() -> None: {
+   let const a: Point = corner()
+   let const b: Point = Point(3, 4)
+   println(a.sum(), weight(b), weight(a))
+}

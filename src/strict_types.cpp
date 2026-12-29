@@ -786,21 +786,24 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 		return it->second;
 	size_t dirEnd = file.find_last_of("/\\"); // Windows paths use a backslash
 	std::string dir = dirEnd == std::string::npos ? "" : file.substr(0, dirEnd + 1);
-	std::string full = !path.empty() && path[0] == '/' ? path : dir + path;
+	std::string full = std::filesystem::path(path).is_absolute() ? path : dir + path;
 	if (full.find("./") != std::string::npos) full = std::filesystem::path(full).lexically_normal().generic_string(); // `sub/../m.ymm` is the file `m.ymm`
-	if (auto g = gModulesByFile.find(full); g != gModulesByFile.end()) { // one module object per file: every importer sees the same declarations (the native backend emits it once)
+	auto known = [&] { // one module object per file: every importer sees the same declarations (the native backend emits it once)
+		auto g = gModulesByFile.find(full);
+		if (g == gModulesByFile.end()) return false;
 		modules[path] = g->second;
 		if (auto src = gModuleSources.find(path); src != gModuleSources.end() && src->second.full != full) src->second.ambiguous = true; // "b.ymm" means another file for another importer
 		else if (src == gModuleSources.end()) // the backend looks the file up under the name written in the import
 			for (auto &kv : gModuleSources)
 				if (kv.second.full == full) {
-					StrictModuleSource known = kv.second;
-					known.ambiguous = false;
-					gModuleSources[path] = known;
+					StrictModuleSource again = kv.second;
+					again.ambiguous = false;
+					gModuleSources[path] = again;
 					break;
 				}
-		return g->second;
-	}
+		return true;
+	};
+	if (known()) return modules[path];
 	std::ifstream in(full, std::ios::binary);
 	if (!in) {
 		in.open(path, std::ios::binary);
@@ -810,6 +813,7 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 			err("unknown-name", "cannot find the module \"" + path + "\"", at->line, at->col, "", "no such file");
 			return modules[path] = nullptr;
 		}
+		if (known()) return modules[path]; // the same file for another importer: found in the working directory or an installed library
 	}
 	std::stringstream ss;
 	ss << in.rdbuf();

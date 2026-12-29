@@ -1,12 +1,13 @@
 # Applications that must take the strict native backend (checked by tests/strict/native/run.sh). A rule that makes the backend refuse one of them fails the tests:
-# the program would still run, but on the old backend, about as slow as the VM. One name per line; `needs Library` skips the application where that library is not installed.
+# the program would still run, but on the old backend, about as slow as the VM. One name per line; `needs Library` skips the application where that library is not installed;
+# `needs tasks` skips it on Windows (native tasks are only in the -DYLANG_WIN_FIBERS=ON build there).
 bourse
 calc
 cavern
 chess
 glimmer needs Raylib
 ledger
-logmill
+logmill needs tasks
 snake
 sudoku
 sweeper

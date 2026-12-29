@@ -12,6 +12,7 @@
 #include <optional>
 #include "ylang/objects.hpp"
 #include "ylang/vm.hpp"
+#include "ylang/conc.hpp"
 #include "ylang/diagnostics.hpp"
 #include "ylang/ast.hpp"
 #include "ylang/type_test.hpp"
@@ -274,9 +275,12 @@ inline void __y_stack_init(char *base) {
     __y_stack_room = size - (256L << 10);
 }
 inline void __y_stack_check() {
-    // a frame far outside the program's own stack (a task of the VM's scheduler, which runs on a stack of its own) is not this stack's overflow
-    unsigned long used = (unsigned long)(__y_stack_base - (char *)__builtin_frame_address(0));
-    if (used > (unsigned long)__y_stack_room && used < (unsigned long)__y_stack_room + (8UL << 20))
+    // a frame outside the program's own stack is in a task of the VM's scheduler (its stack has a limit of its own and can lie right below this one) or in another thread
+    char *at = (char *)__builtin_frame_address(0);
+    const unsigned long long used = (unsigned long long)(__y_stack_base - at), room = (unsigned long long)__y_stack_room;
+    if (__builtin_expect(used <= room, 1)) return;
+    const int task = concTaskStack(at);
+    if (task > 0 || (task < 0 && used < room + (256ULL << 10)))
         throw RecursionError("Stack Overflow Maximum call stack size exceeded.", 0, 0);
 }
 

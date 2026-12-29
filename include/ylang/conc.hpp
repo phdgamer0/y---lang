@@ -30,6 +30,7 @@ void concWaitFd(int fd, bool forWrite, int line, int col);
 // the caller is not in a task, no other task is alive, or the platform has no waiting list (Windows, --deterministic): wait by yourself
 int concWaitFdFor(int fd, bool forWrite, double timeout, int line, int col);
 bool concCanYield(); // true when concWaitFdFor would park the task
+int concTaskStack(const char *at); // a native function called in a task (a handler of Http): 1 the C stack of the task is nearly used up at address `at`, 0 there is room, -1 `at` is not on it
 // run `fn` (it must touch no VM value: plain C++ data only, and may throw) on a helper thread while the calling task parks, so other tasks keep running (regular files: epoll cannot
 // wait on them). Outside a task, with nothing else alive, under --deterministic and on Windows `fn` just runs here. An exception of `fn` is rethrown in the caller. A cancel that arrives
 // while it runs is raised when the operation has ended (the helper may still hold the caller's buffers).

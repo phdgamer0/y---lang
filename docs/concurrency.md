@@ -38,6 +38,8 @@ println(a.join() + b.join())            ~ join waits and returns the result, or 
   copy of the result again.
 * A task has a 64 KB value stack (`--task-stack=BYTES`): runaway recursion inside a task is `RecursionError` and the program goes on.
   Each task also has a 1 MB C stack (virtual memory, committed on use); natives that call back into the VM may nest 24 deep inside a task.
+  In a native build of a program that is not strict, the functions that a library calls in a task (a handler of `Http`) run on this C stack: recursion there ends in a
+  `RecursionError` when it is nearly used up, after some thousand calls (the VM: 20,000).
 
 ## Channels, select
 

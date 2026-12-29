@@ -28,6 +28,7 @@ for f in *.ymm; do
 done
 while read -r app needs lib; do # the applications that must stay on the native backend (apps/native.txt)
 	case "$app" in ''|'#'*) continue ;; esac
+	if [ "$lib" = tasks ] && [ -n "$winskip" ]; then echo "SKIP apps/$app: native tasks"; continue; fi
 	rep="$(cd "$here/../../../apps/$app" && "$ymm" --emit-cpp --strict-report src/main.ymm -o /dev/null 2>&1 </dev/null)"
 	if [ "$needs" = needs ] && ! grep -q '^strict-native' <<< "$rep" && grep -qi "$lib" <<< "$rep"; then echo "SKIP apps/$app: $lib is not installed"; continue; fi
 	if ! grep -q '^strict-native: yes' <<< "$rep"; then echo "FAIL apps/$app: not on the native backend ($(grep -m1 -E '^strict-native|error' <<< "$rep"))"; fail=$((fail + 1)); fi

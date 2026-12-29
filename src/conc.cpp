@@ -81,6 +81,7 @@ struct Coro {
 #endif
 #endif
 	bool made = false;
+	uintptr_t top = 0; // where the task's frames begin on its C stack (0: the main task, or not started)
 };
 
 struct SelRec;
@@ -329,9 +330,9 @@ std::string num(double d) {
 // ---------------------------------------------------------------- coroutines
 void taskMain();
 #ifdef _WIN32
-VOID CALLBACK fiberEntry(PVOID) { taskMain(); }
+VOID CALLBACK fiberEntry(PVOID) { char here = 0; S().cur->co.top = (uintptr_t)&here; taskMain(); }
 #else
-void trampoline() { taskMain(); }
+void trampoline() { char here = 0; S().cur->co.top = (uintptr_t)&here; taskMain(); }
 #ifdef YL_ASAN_FIBERS
 TaskRec *g_asanPrev = nullptr; // the coroutine that switched to the one now running: where its stack bounds are stored
 void asanLanded(void *fake); // after a switch: tell ASan (defined below, needs TaskRec)
@@ -2317,6 +2318,12 @@ void concSetDeterministic(unsigned long long seed) {
 	s.seed = seed;
 	s.rng.seed(seed);
 	taskCtx().seedRng((uint32_t)seed);
+}
+int concTaskStack(const char *at) {
+	const TaskRec *t = S().cur;
+	const uintptr_t a = (uintptr_t)at;
+	if (!t || !t->co.top || a > t->co.top || t->co.top - a >= kCStack) return -1;
+	return t->co.top - a > kCStack - (160u << 10); // the rest is for the error itself and for C++ code called at the deepest point
 }
 void concSetTaskStack(size_t bytes) { S().taskSlots = std::max<size_t>(256, bytes / sizeof(Value)); }
 void concSetCleanupGrace(double secs) { S().grace = secs; }
