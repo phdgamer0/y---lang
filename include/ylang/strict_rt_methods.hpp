@@ -9,6 +9,9 @@
 #include <vector>
 #include <algorithm>
 #include <optional>
+#include <cerrno>
+#include <cctype>
+#include <cstdlib>
 
 namespace ys {
 // list.compact(): the None elements leave the list, in place
@@ -25,6 +28,25 @@ inline std::string &lv(std::string &&s) { return s; } // a temporary string as t
 
 // the VM's own method raises the error (and would do the work); never returns
 [[noreturn]] void vm_raise(const std::string &s, const char *name, std::initializer_list<V> args, int line, int col);
+
+// str.to_int() / to_float(): the plain case parsed here, with the VM's own tests (src/methods_ext_str.cpp); a failure, a bigint result or any doubt runs the VM's method (its error, its bigint)
+inline I s_to_int(const std::string &s, int line, int col) {
+	if (!s.empty() && !std::isspace((unsigned char)s[0]) && !std::isspace((unsigned char)s.back())) {
+		errno = 0;
+		char *end = nullptr;
+		long long v = std::strtoll(s.c_str(), &end, 10);
+		if (end == s.c_str() + s.size() && errno != ERANGE) return mk(v);
+	}
+	return as_I(mcall(s, "to_int", {}, line, col));
+}
+inline double s_to_float(const std::string &s, int line, int col) {
+	if (!s.empty() && !std::isspace((unsigned char)s[0]) && !std::isspace((unsigned char)s.back())) {
+		char *end = nullptr;
+		double v = std::strtod(s.c_str(), &end);
+		if (end == s.c_str() + s.size()) return v;
+	}
+	return as_f(mcall(s, "to_float", {}, line, col));
+}
 
 // ---- tests (no arguments)
 bool s_isalpha(const std::string &s);
@@ -310,6 +332,25 @@ template <class L, class F> inline i64 l_find_index(const L &v, F &&f) { L snap(
 template <class L, class F> inline void l_each(const L &v, F &&f) { L snap(v); for (auto &e : snap) f(elv(e)); }
 template <class L, class F> inline typename L::value_type l_find_o(const L &v, F &&f) { L snap(v); for (auto &e : snap) if ((bool)f(e)) return e; return nullptr; }
 template <class L, class A, class F> inline A l_fold_o(L v, A acc, F &&f) { for (auto &e : v) acc = f(acc, e); return acc; } // v is the snapshot the callback may not change
+// list.contains / swap / copy / take / drop / any / all / sorted_by on lists of numbers (src/methods_ext.cpp): the VM's own method raises every error
+template <class L, class X> inline bool l_contains(const L &v, const X &x) { for (auto &e : v) if (elv(e) == x) return true; return false; }
+template <class L> inline void l_swap(L &v, i64 i, i64 j, int line, int col) {
+	const i64 n = (i64)v.size(), a = i < 0 ? i + n : i, b = j < 0 ? j + n : j;
+	if (__builtin_expect(a < 0 || a >= n || b < 0 || b >= n, 0)) lraise(v, "swap", {V::of(i), V::of(j)}, line, col);
+	std::swap(v[(size_t)a], v[(size_t)b]);
+}
+template <class L> inline L l_copy(const L &v) { return v; }
+template <class L> inline L l_take(const L &v, i64 n, int line, int col) {
+	if (__builtin_expect(n < 0, 0)) lraise(v, "take", {V::of(n)}, line, col);
+	return L(v.begin(), v.begin() + (std::ptrdiff_t)std::min<size_t>((size_t)n, v.size()));
+}
+template <class L> inline L l_drop(const L &v, i64 n, int line, int col) {
+	if (__builtin_expect(n < 0, 0)) lraise(v, "drop", {V::of(n)}, line, col);
+	return L(v.begin() + (std::ptrdiff_t)std::min<size_t>((size_t)n, v.size()), v.end());
+}
+template <class L, class F> inline bool l_any(const L &v, F &&f) { L snap(v); for (auto &e : snap) if ((bool)f(elv(e))) return true; return false; }
+template <class L, class F> inline bool l_all(const L &v, F &&f) { L snap(v); for (auto &e : snap) if (!(bool)f(elv(e))) return false; return true; }
+template <class L, class F> inline L l_sorted_by_k(const L &v, F &&f, bool rev) { L r(v); if (!r.empty()) l_sort_by(r, f, rev); return r; }
 template <class L, class F> inline void l_sort_by_o(L &v, F &&f) { if (!v.empty()) l_sort_by(v, f, false); }
 template <class L, class F> inline L l_sorted_by(const L &v, F &&f) { L r(v); l_sort_by_o(r, f); return r; }
 template <class T> inline T l_end_o(const std::vector<T> &v, bool last, int line, int col) {

@@ -3344,6 +3344,77 @@ std::set<std::string> Emitter::chDictLocals(FuncStmt *f) {
 		return res;
 	}
 
+	// A local list made by `[x] * N` (N a constant in 1..64, a list of int / float / bool) whose every mention is `v[i]` (read, store, compound store; not a slice),
+	// `length(v)` or `for [const] e in v` is the same program as a stack_array[T, N]: the list can never be resized, shared, passed or returned, so its identity and
+	// length are never seen, and the elements live in the frame instead of a malloc block. The let, its value and every mention are retyped in place.
+void Emitter::stackListLocals(FuncStmt *f) {
+		if (!proofsOn || getenv("YS_NO_STACKLIST") || f->hasCaptures || !f->captures.empty()) return;
+		std::map<std::string, int> declared;
+		std::map<std::string, LetStmt *> cands;
+		bool bail = false;
+		for (auto &p : f->params) declared[p.name]++;
+		std::set<const Expr *> allowed;
+		visitStmts(f->body, [&](Stmt *st) {
+			switch (st->type) {
+			case StmtType::LET: {
+				auto *l = static_cast<LetStmt *>(st);
+				declared[l->name]++;
+				if (l->isConst || l->asNarrow || !l->value || !l->sty || l->value->type != ExprType::BINARY) break;
+				auto *b = static_cast<BinExpr *>(l->value);
+				if (b->repN < 1 || l->name.find('.') != std::string::npos || l->sty->k != TK::List || isStackArray(l->sty) || l->sty->args.size() != 1) break;
+				TypeP el = l->sty->args[0] ? strictEnumUnder(l->sty->args[0]) : nullptr; // a list of enum members is a list of ints
+				if (!el || bigT(el) || !(el->k == TK::Int || el->k == TK::Float || el->k == TK::Bool)) break;
+				cands[l->name] = l;
+				break;
+			}
+			case StmtType::MULTI_LET: for (auto &n : static_cast<MultiLetStmt *>(st)->names) declared[n]++; break;
+			case StmtType::FOR_EACH: {
+				auto *fe = static_cast<ForEachStmt *>(st);
+				for (auto &n : fe->loopVars) declared[n]++;
+				bool ref = false;
+				for (bool r : fe->isRef) ref = ref || r;
+				if (fe->collections.size() == 1 && fe->collections[0]->type == ExprType::VAR && !ref) allowed.insert(fe->collections[0]);
+				break;
+			}
+			case StmtType::DELETE: { // `delete v[i]` takes the element out of the list
+				Expr *t = static_cast<DeleteStmt *>(st)->target;
+				if (t && t->type == ExprType::INDEX && static_cast<IndexExpr *>(t)->base->type == ExprType::VAR) declared[static_cast<VarExpr *>(static_cast<IndexExpr *>(t)->base)->name] += 2;
+				break;
+			}
+			case StmtType::TRY: for (auto &c : static_cast<TryStmt *>(st)->catches) if (!c.binding.empty()) declared[c.binding]++; break;
+			case StmtType::FUNC: case StmtType::CLASS: bail = true; break;
+			default: break;
+			}
+		}, [&](Expr *x) {
+			if (x->type == ExprType::LAMBDA) bail = true;
+			if (x->type == ExprType::INDEX) {
+				auto *ix = static_cast<IndexExpr *>(x);
+				if (ix->base->type == ExprType::VAR && ix->index && ix->index->type != ExprType::SLICE && ix->index->type != ExprType::RANGE) allowed.insert(ix->base);
+			}
+			if (x->type == ExprType::CALL) {
+				auto *c = static_cast<CallExpr *>(x);
+				if (!c->callee && c->res && c->res->kind == Resolved::Builtin && c->name == "length" && c->args.size() == 1 && c->args[0]->type == ExprType::VAR) allowed.insert(c->args[0]);
+			}
+		});
+		if (bail) return;
+		std::set<std::string> res;
+		for (auto &kv : cands) if (declared[kv.first] == 1) res.insert(kv.first);
+		if (res.empty()) return;
+		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+			if (x->type == ExprType::VAR && res.count(static_cast<VarExpr *>(x)->name) && !allowed.count(x)) res.erase(static_cast<VarExpr *>(x)->name);
+		});
+		if (res.empty()) return;
+		std::map<std::string, TypeP> ty;
+		for (auto &n : res) {
+			LetStmt *l = cands[n];
+			ty[n] = tStack(strictEnumUnder(l->sty->args[0]), static_cast<BinExpr *>(l->value)->repN);
+			l->sty = l->value->sty = ty[n];
+		}
+		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+			if (x->type == ExprType::VAR && ty.count(static_cast<VarExpr *>(x)->name)) x->sty = ty[static_cast<VarExpr *>(x)->name];
+		});
+	}
+
 	// the name n is used in body only as the object of a field read or a method call, or against None (never stored, passed on or assigned)
 bool Emitter::onlyWalkUses(const std::vector<Stmt *> &body, const std::string &n) {
 		std::set<const Expr *> allowed;

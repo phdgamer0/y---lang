@@ -1648,7 +1648,7 @@ Em Emitter::callExpr(CallExpr *c) {
 				printArg = c->args[i];
 				printSiblings = &c->args;
 				const K argK = c->args[i]->sty ? kindOf(c->args[i]->sty) : K::X;
-				TempObj owner(*this, argK == K::I || argK == K::F || argK == K::B || argK == K::FX || (argK == K::S && i + 1 == c->args.size()) ? nullptr : c->args[i]);
+				TempObj owner(*this, argK == K::I || argK == K::F || argK == K::B || argK == K::FX || (argK == K::S && i + 1 == c->args.size()) || rawEm.count(c->args[i]) ? nullptr : c->args[i]); // (an argument the operand sequencing already hoisted has its owner: a second one would run the call again)
 				if (owner.obj) { oneLine = false; s += owner.pre; }
 				Em v = ex(c->args[i]);
 				if (i + 1 < c->args.size() && c->args[i]->sty && rebinds(effOf(std::vector<Expr *>(c->args.begin() + i + 1, c->args.end())), c->args[i], false)) {
@@ -1723,6 +1723,10 @@ Em Emitter::callExpr(CallExpr *c) {
 				return Em{"\001 auto " + o + " = (" + v.c + "); long long _n = " + call + "; if (_n < 0) ys::raise(\"ValueError\", \"__count__ must return a non-negative int that fits in 64 bits\", " + where + "); _n; })", K::I};
 			}
 			unsup("length of this type", c->line, c->col);
+		}
+		if (n == "bigint" && !c->callee && c->args.size() == 1 && c->args[0]->sty && c->args[0]->sty->k == TK::Int && !bigT(c->args[0]->sty) && !getenv("YMM_NO_BI")) { // bigint(<int>) is the int itself, as in the VM, without the bridge
+			Em v = ex(c->args[0]);
+			if (v.k == K::I && !v.big) return Em{"ys::mk((ys::i64)(" + v.c + "))", K::I, true, c->sty}; // the VM's bigint(n) of an int that fits is that int
 		}
 		if ((n == "int" || n == "float" || n == "bool" || n == "string") && c->args.size() == 1) {
 			Em v = ex(c->args[0]);

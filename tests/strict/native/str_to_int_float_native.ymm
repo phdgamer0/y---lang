@@ -1,0 +1,16 @@
+#mode=strict
+define function ti(const s: str) -> None: {
+   try: { let v := s.to_int() println("int", repr(s), v, typeof(v)) } catch ValueError as e do: { println("ERR", e.message) }
+}
+define function tf(const s: str) -> None: {
+   try: { let v := s.to_float() println("float", repr(s), v) } catch ValueError as e do: { println("ERR", e.message) }
+}
+define function main() -> None: {
+   for const s in ["12", "-7", "+5", "0", "007", "", " 1", "1 ", "0x10", "1_000", "9223372036854775807", "9223372036854775808", "-9223372036854775809", "123456789012345678901234567890", "1.5", "12a", "\n5"] do: { ti(s) }
+   for const s in ["1.5", "-2", "1e3", "inf", "-inf", "nan", " 1", "1 ", "", ".5", "5.", "0x1p3", "1,5", "1e999"] do: { tf(s) }
+   let n := "41".to_int() + 1
+   println(n, "2.5".to_float() * 2.0)
+   println("9223372036854775807".to_int() + 1)
+   let t: list[str] = "3,4".split(",")
+   println(t[0].to_int() * t[1].to_int())
+}

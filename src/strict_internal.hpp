@@ -326,6 +326,10 @@ struct StrictTc {
 		bool anyExit = false, hasFall = false;
 	};
 	std::map<VarInfo *, bool> constMarks();
+	std::vector<VarInfo *> &markable0(); // the variables of the outermost scope that can hold a const mark (not its functions and classes: a big file has hundreds), cached
+	std::vector<VarInfo *> m0Cache;
+	const VarInfo *m0First = nullptr;
+	size_t m0Size = (size_t)-1;
 	void setConstMarks(const std::map<VarInfo *, bool> &m);
 	void cfBegin(ConstFlow &f);
 	void cfBranch(ConstFlow &f);					   // the next branch starts from the marks before the statement

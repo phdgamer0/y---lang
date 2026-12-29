@@ -1,0 +1,73 @@
+warning[W0044 never-changed]: 'v' is never changed
+ --> str_to_int_float_native.Y:3:15
+  |
+3 |    try: { let v := s.to_int() println("int", repr(s), v, typeof(v)) } catch ValueError as e do: { println("ERR", e.messa...
+  |               ^ only read
+  = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const v`
+3 ~    try: { let const v := s.to_int() println("int", repr(s), v, typeof(v)) } catch ValueError as e do: { println("ERR", e...
+
+warning[W0044 never-changed]: 'v' is never changed
+ --> str_to_int_float_native.Y:6:15
+  |
+6 |    try: { let v := s.to_float() println("float", repr(s), v) } catch ValueError as e do: { println("ERR", e.message) }
+  |               ^ only read
+  = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const v`
+6 ~    try: { let const v := s.to_float() println("float", repr(s), v) } catch ValueError as e do: { println("ERR", e.messag...
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> str_to_int_float_native.Y:11:8
+   |
+11 |    let n := "41".to_int() + 1
+   |        ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+11 ~    let const n := "41".to_int() + 1
+
+warning[W0044 never-changed]: 't' is never changed
+  --> str_to_int_float_native.Y:14:8
+   |
+14 |    let t: list[str] = "3,4".split(",")
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+14 ~    let const t: list[str] = "3,4".split(",")
+
+warning: str_to_int_float_native.Y (4 warnings)
+int "12" 12 integer
+int "-7" -7 integer
+int "+5" 5 integer
+int "0" 0 integer
+int "007" 7 integer
+ERR cannot convert "" to an int
+ERR cannot convert " 1" to an int
+ERR cannot convert "1 " to an int
+ERR cannot convert "0x10" to an int
+ERR cannot convert "1_000" to an int
+int "9223372036854775807" 9223372036854775807 integer
+int "9223372036854775808" 9223372036854775808 integer
+int "-9223372036854775809" -9223372036854775809 integer
+int "123456789012345678901234567890" 123456789012345678901234567890 integer
+ERR cannot convert "1.5" to an int
+ERR cannot convert "12a" to an int
+ERR cannot convert "\n5" to an int
+float "1.5" 1.5
+float "-2" -2.0
+float "1e3" 1000.0
+float "inf" inf
+float "-inf" -inf
+float "nan" nan
+ERR cannot convert " 1" to a float
+ERR cannot convert "1 " to a float
+ERR cannot convert "" to a float
+float ".5" 0.5
+float "5." 5.0
+float "0x1p3" 8.0
+ERR cannot convert "1,5" to a float
+float "1e999" inf
+42 5.0
+9223372036854775808
+12
+Program finished successfully in X seconds with code 0
+rc=0

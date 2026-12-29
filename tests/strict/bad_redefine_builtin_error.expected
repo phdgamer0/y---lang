@@ -1,0 +1,16 @@
+warning[W0003 shadowed-builtin]: 'ParseError' hides the built-in of the same name
+ --> bad_redefine_builtin_error.Y:2:14
+  |
+2 | define class ParseError: inherits Error: {
+  |              ^^^^^^^^^^
+  = help: rename it; while it exists, calls to the built-in 'ParseError' reach this variable instead
+
+error[S0034 duplicate-overload]: 'ParseError' is a built-in error class and cannot be defined again
+ --> bad_redefine_builtin_error.Y:2:14
+  |
+2 | define class ParseError: inherits Error: {
+  |              ^^^^^^^^^^ built-in name
+  = help: choose another name, for example `MyParseError`
+
+error: could not compile bad_redefine_builtin_error.Y (1 error, 1 warning)
+rc=1

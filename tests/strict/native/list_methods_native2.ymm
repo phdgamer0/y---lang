@@ -1,0 +1,37 @@
+#mode=strict
+define function t(name: str, f: function[() -> None]) -> None: {
+   try: { f() } catch Error as e do: { println(name, typeof(e), e.message) }
+}
+define function main() -> None: {
+   let xs: list[int] = [5, 3, 9, 3]
+   let fs: list[float] = [1.5, 0.0 / 0.0 if false else 2.5, -0.0]
+   let ss: list[str] = ["b", "a", "b"]
+   println(xs.contains(9), xs.contains(4), fs.contains(2.5), fs.contains(0.0), ss.contains("a"), ss.contains(""))
+   let e: list[int] = []
+   println(e.contains(1), e.copy(), e.take(3), e.drop(3), e.sorted_by(define lambda function(a: int) -> int: { return a }))
+   let c := xs.copy()
+   c.append(1)
+   c[0] = 100
+   println(xs, c)
+   println(xs.take(2), xs.take(0), xs.take(99), xs.drop(2), xs.drop(0), xs.drop(99), fs.take(1), fs.drop(2))
+   t("take", define lambda function<<@xs>>() -> None: { println(xs.take(-1)) })
+   t("drop", define lambda function<<@xs>>() -> None: { println(xs.drop(-2)) })
+   xs.swap(0, 3)
+   xs.swap(-1, -2)
+   println(xs)
+   fs.swap(0, 2)
+   println(fs)
+   t("swap1", define lambda function<<@xs>>() -> None: { xs.swap(0, 4) })
+   t("swap2", define lambda function<<@xs>>() -> None: { xs.swap(-5, 0) })
+   println(xs)
+   println(xs.any(define lambda function(a: int) -> bool: { return a > 8 }), xs.all(define lambda function(a: int) -> bool: { return a > 2 }), e.any(define lambda function(a: int) -> bool: { return true }), e.all(define lambda function(a: int) -> bool: { return false }))
+   println(ss.any(define lambda function(a: str) -> bool: { return a === "a" }), ss.all(define lambda function(a: str) -> bool: { return length(a) === 1 }), fs.any(define lambda function(a: float) -> bool: { return a < 0.0 }))
+   let seen := 0
+   println(xs.any(define lambda function<<@seen>>(a: int) -> bool: { seen += 1 return a === 9 }), seen)
+   let pairs: list[int] = [10, 21, 12, 23, 14]
+   println(pairs.sorted_by(define lambda function(a: int) -> int: { return a % 2 }), pairs)
+   println(pairs.sorted_by(define lambda function(a: int) -> str: { return string(a) }), fs.sorted_by(define lambda function(a: float) -> float: { return -a }))
+   println(ss.sorted_by(define lambda function(a: str) -> int: { return length(a) }))
+   let big: list[int] = [x * 37 % 101 for x in 0..50]
+   println(big.sorted_by(define lambda function(a: int) -> int: { return a % 10 })[0:8], big.take(3).drop(1), big.copy() === big)
+}

@@ -1,0 +1,20 @@
+#mode=strict
+define function f(const n: int) -> bigint: {
+   let p: bigint = bigint(1)
+   for const i in 0..n do: { p *= bigint(10) }
+   return p
+}
+define function g(const n: int) -> bigint: { return bigint(n) * bigint(n) }
+define function main() -> None: {
+   let z := bigint(0)
+   let a := bigint(5)
+   println(z, a, typeof(z), typeof(a), a === 5, a + 1, f(30), g(4000000000), g(-3))
+   let x := 9223372036854775807
+   let b := bigint(x)
+   let c := bigint(x) + bigint(1)
+   println(b, c, x, b + 1, typeof(b), typeof(c), bigint(7) // bigint(2), bigint(2) ** 100)
+   let t: bigint = bigint(3)
+   t += bigint(4)
+   println(t, [bigint(1), bigint(2)], bigint(0))
+   try: { println(bigint(5) // bigint(0)) } catch DivisionByZeroError as err do: { println(err.message) }
+}

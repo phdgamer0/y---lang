@@ -1,0 +1,15 @@
+#mode=strict
+define class K: {
+   #public:
+      define function addi(@v: int) -> None: { v += 1 }
+   #private:
+   #protected:
+}
+define function bump(@n: int) -> None: { n += 1 }
+define function main() -> None: {
+   let k: K = K()
+   let const a: int = 2
+   try: {k.addi(@a)} catch Error as e do: { println("m", e.message) }
+   try: {bump(@a)} catch Error as e do: { println("f", e.message) }
+   println(a)
+}

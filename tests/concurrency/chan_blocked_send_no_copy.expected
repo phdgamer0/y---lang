@@ -1,0 +1,14 @@
+send 0
+sent 0
+send 1
+sent 1
+send 2
+got 0
+got 1
+got 2
+sent 2
+send 3
+sent 3
+got 3
+Program finished successfully in X seconds with code 0
+rc=0
