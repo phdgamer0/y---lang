@@ -253,7 +253,24 @@ void Emitter::emitFunc0(FnInfo &fi) {
 			const Writes &w = writesOf(f, true);
 			if (w.all || w.obj) inner = "    return [&, *this]() mutable -> " + sig.substr(std::strlen(hotAttr), sig.find(" " + CN(fi.cls->name) + "::") - std::strlen(hotAttr)) + " {\n" + inner + "    }();\n";
 		}
-		if (f->isCached && !cachedIsPure(f)) defs += sig + " {\n" + memoWrap(f->params, fi.ret, fi.retTy, inner, "    ", false) + "}\n";
+		if (f->isCached && !cachedIsPure(f)) {
+			bool fast = (fi.ret == K::I || fi.ret == K::F || fi.ret == K::B) && !bigT(fi.retTy) && !f->params.empty(); // see ys::FastMemo: the body goes into a function of its own
+			std::string types = cppK(fi.ret, fi.retTy), args;
+			for (auto &p : f->params) {
+				const K k = kindOf(p.sty);
+				if ((k != K::I && k != K::B) || bigT(p.sty)) fast = false;
+				types += ", " + cppK(k, p.sty);
+				args += (args.empty() ? "" : ", ") + VN(p.name);
+			}
+			if (fast) {
+				const std::string memo = fi.cpp + "_memo", first = fi.cpp + "_new";
+				std::string fsig = sig;
+				fsig.replace(fsig.find(" " + fi.cpp + "(") + 1, fi.cpp.size(), first);
+				protos += fsig + ";\n";
+				defs += "static ys::FastMemo<" + types + "> " + memo + ";\n" + fsig + " {\n" + inner + "}\n";
+				defs += sig + " {\n    if (const " + cppK(fi.ret, fi.retTy) + " *hit = " + memo + ".find(" + args + ")) return *hit;\n    return " + memo + ".put(" + first + "(" + args + "), " + args + ");\n}\n";
+			} else defs += sig + " {\n" + memoWrap(f->params, fi.ret, fi.retTy, inner, "    ", false) + "}\n";
+		}
 		else defs += sig + " {\n" + inner + "}\n";
 		cur = nullptr;
 		fnConsts = nullptr;

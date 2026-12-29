@@ -1924,6 +1924,37 @@ template <class V, class... A> struct CallMemo {
 	}
 	template <class X> void put(const std::tuple<A...> &k, X &&v) { m.insert_or_assign(k, V(std::forward<X>(v))); }
 };
+// The results of a `cached` function of ints and bools that gives an int, a float or a bool. The last ones are in a table where a hit is one index and one compare, so the
+// function that asks is small enough to be inlined; every result stays in the map. Constant-initialised: no guard at each call.
+template <class V, class... A> struct FastMemo {
+	struct Slot { std::tuple<A...> k; V v; };
+	Slot slot[256] = {};
+	std::unordered_map<std::tuple<A...>, V, typename CallMemo<V, A...>::H> *all = nullptr;
+	static constexpr size_t at(A... a) { uint64_t h = 0; ((h = (h ^ (uint64_t)a) * 0x9e3779b97f4a7c15ull), ...); return h >> 56; }
+	template <size_t... I> static constexpr size_t firstOne(std::index_sequence<I...>) { return at(A(I == 0)...); }
+	constexpr FastMemo() { // an empty slot holds zeros, and zeros belong to slot 0: give that one a key of another slot
+		static_assert(firstOne(std::index_sequence_for<A...>{}) != 0, "this key must not belong to slot 0");
+		std::get<0>(slot[0].k) = 1;
+	}
+	const V *find(A... a) {
+		Slot &s = slot[at(a...)];
+		return __builtin_expect(s.k == std::tuple<A...>(a...), 1) ? &s.v : look(s, a...);
+	}
+	__attribute__((noinline)) const V *look(Slot &s, A... a) {
+		if (!all) return nullptr;
+		auto it = all->find(std::tuple<A...>(a...));
+		if (it == all->end()) return nullptr;
+		s = Slot{it->first, it->second};
+		return &s.v;
+	}
+	__attribute__((noinline)) V put(V v, A... a) {
+		if (!all) all = new std::decay_t<decltype(*all)>;
+		const std::tuple<A...> k(a...);
+		all->insert_or_assign(k, v);
+		slot[at(a...)] = Slot{k, v};
+		return v;
+	}
+};
 
 // ---------------------------------------------------------------------------------------------------- function values (docs/strict-mode-log-s8.md)
 // A strict lambda sees only its parameters and the globals (the checker refuses a captured local), so a function value is a plain callable plus the

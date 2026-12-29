@@ -1302,6 +1302,7 @@ public:
 
 // helpers defined after the class in the original file, used from more than one translation unit
 std::string hoistStatic(const std::string &c);
+bool constCellList(Expr *e);
 bool reassigns(const std::vector<Stmt *> &body, const std::string &name, const std::set<Stmt *> *skip = nullptr);
 bool readOnlyBody(const std::vector<Stmt *> &body);
 inline bool isHookName(const std::string &n) { return n.size() > 4 && n.compare(0, 2, "__") == 0 && n.compare(n.size() - 2, 2, "__") == 0 && n != "__construct__"; } // `__destruct__`, `__display__`, ...; `__flood` is a private method

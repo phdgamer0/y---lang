@@ -1,0 +1,45 @@
+warning[W0044 never-changed]: 'i' is never changed
+  --> cached_table.Y:16:6
+   |
+16 |  for i in 0..a do: { s += i * 0.5 if b else 0.25 }
+   |      ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+16 ~  for const i in 0..a do: { s += i * 0.5 if b else 0.25 }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> cached_table.Y:38:6
+   |
+38 |  for i in 1...n do: { r *= i }
+   |      ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+38 ~  for const i in 1...n do: { r *= i }
+
+warning: cached_table.Y (2 warnings)
+0 1 0 1 0 2 0 2
+0 40 2 3 4
+86718 3002
+0.0 0.0 0.0 18.0 2.25 18.0 3006
+23416728348467685 23416728348467685 3087
+[false, true, false, false, true, false, true, false] 3092
+6
+no -1
+no -1
+6
+3095
+2432902008176640000
+Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+2432902008176640000
+3098
+a true false true false
+bb false true true false
+a true false true false
+2 one! one
+-4 two! two
+pz
+qz
+["m0", "n", "m", "n"]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1900,9 +1900,10 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		std::string ii = tmp(), cc = tmp(), tt = tmp();
 		out += I + "{\n";
 		std::string ref = plainVar ? c.c : cc;
-		if (!plainVar) out += I + "    " + cppK(c.k, c.ty) + " " + cc + " = " + c.c + ";\n";
+		const bool once = !plainVar && kindOf(et) == K::T && !compBodies.count(f) && constCellList(col); // the variables are copies: nothing can change the list, so it is built once
+		if (!plainVar) out += I + "    " + (once ? "static const " : "") + cppK(c.k, c.ty) + " " + cc + " = " + c.c + ";\n";
 		out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + ref + ".size(); ++" + ii + ") {\n";
-		out += I + "        " + cppT(et) + " " + tt + " = ys::dr(" + ref + "[" + ii + "]);\n";
+		out += I + "        " + (once ? "const auto &" : cppT(et) + " ") + tt + " = ys::dr(" + ref + "[" + ii + "]);\n";
 		push();
 		for (size_t i = 0; i < f->loopVars.size(); i++) {
 			TypeP want = et->args[i];
@@ -2413,8 +2414,10 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			ref = "(*" + curN + ")";
 		}
 		std::string lit = !plainVar && !refLoop && !rebindLoop && (c.k == K::LI || c.k == K::LF) && col->type == ExprType::LIST ? litArray(c.c) : c.c; // sp12: a literal list of numbers walked once lives on the stack
+		// a literal list of constants whose elements the body only reads: built once, and the variable names its element
+		const bool once = !plainVar && !refLoop && !rebindLoop && !compBodies.count(f) && c.k == K::G && constCellList(col) && !boxedNames.count(name) && !reassigns(f->body, name) && !mutatedNames(f->body).count(name) && !refCaptured(name);
 		if (!plainVar && lit != c.c) out += I + "    const auto " + cc + " = " + lit + ";\n";
-		else if (!plainVar) out += I + "    " + cppK(c.k, c.ty) + " " + cc + " = " + c.c + ";\n";
+		else if (!plainVar) out += I + "    " + (once ? "static const " : "") + cppK(c.k, c.ty) + " " + cc + " = " + c.c + ";\n";
 		out += I + "    for (size_t " + ii + " = 0; " + (lazyIt ? lazyFill + "(" + ii + ")" : ii + " < " + ref + ".size()") + "; ++" + ii + ") {\n";
 		push();
 		VarInfo &vi = declare(name, vk, false, f->line, f->col, c.k == K::G ? elTy : nullptr);
@@ -2448,7 +2451,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 				} else
 				out += I + "        " + (vi.boxed ? "auto " + vi.cpp + " = " + ref + "[" + ii + "]" : "auto &" + vi.cpp + " = " + val) + ";\n";
 			}
-			else if (!vi.boxed && !reassigns(f->body, name) && (readsOnly(f) || (proofsOn && !refLoop && cellsStay(f, name, elTy, col->sty)))) // nothing changes the list or the element while the body runs: the variable names the element
+			else if (!vi.boxed && (once || (!reassigns(f->body, name) && (readsOnly(f) || (proofsOn && !refLoop && cellsStay(f, name, elTy, col->sty)))))) // nothing changes the list or the element while the body runs: the variable names the element
 				out += I + "        auto &" + vi.cpp + " = " + val + ";\n";
 			else
 			out += I + "        " + (vi.boxed ? "auto " + vi.cpp + " = ys::mkc<" + T + ">(" + val + ")" : T + " " + vi.cpp + " = " + val) + ";\n";

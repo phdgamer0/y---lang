@@ -2102,13 +2102,26 @@ Em Emitter::fxMethod(MethodCallExpr *m, Em recv) {
 	return finish(T + " " + a + " = " + recv.c + "; " + T + " " + b + " = " + arg.c + "; ", "ys::fx::arith<" + T + ">('" + std::string(1, op) + "', " + a + ", " + b + ")");
 }
 
+static bool constScalar(Expr *x) { // a number, a negative number, a string or a bool written in the program
+	if (x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->unary && static_cast<BinExpr *>(x)->op == TokenType::MINUS && static_cast<BinExpr *>(x)->right) x = static_cast<BinExpr *>(x)->right;
+	return (x->type == ExprType::NUMBER && !static_cast<NumberExpr *>(x)->fw) || x->type == ExprType::STRING || x->type == ExprType::BOOL;
+}
+
 // D149: a list / set literal of plain constants (numbers, strings, bools, negative numbers): a temporary nobody can observe or change
 bool plainConstLit(Expr *e) {
 	if (e->type != ExprType::LIST && e->type != ExprType::SET) return false;
 	const std::vector<Expr *> &els = e->type == ExprType::LIST ? static_cast<ListExpr *>(e)->elements : static_cast<SetExpr *>(e)->elements;
-	for (Expr *x : els) {
-		if (x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->unary && static_cast<BinExpr *>(x)->op == TokenType::MINUS && static_cast<BinExpr *>(x)->right) x = static_cast<BinExpr *>(x)->right;
-		if (!((x->type == ExprType::NUMBER && !static_cast<NumberExpr *>(x)->fw) || x->type == ExprType::STRING || x->type == ExprType::BOOL)) return false;
+	for (Expr *x : els) if (!constScalar(x)) return false;
+	return true;
+}
+
+// `["a", "b"]`, `[(1, 2.0), (3, 4.0)]`: a literal list of constant strings or of tuples of constants
+bool constCellList(Expr *e) {
+	if (e->type != ExprType::LIST || static_cast<ListExpr *>(e)->elements.empty()) return false;
+	for (Expr *x : static_cast<ListExpr *>(e)->elements) {
+		if (x->type == ExprType::STRING) continue;
+		if (x->type != ExprType::TUPLE) return false;
+		for (Expr *y : static_cast<TupleExpr *>(x)->elements) if (!constScalar(y)) return false;
 	}
 	return true;
 }
@@ -2601,6 +2614,11 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 				auto ch = [](const std::string &c) { return "ys::str_ch(" + c.substr(sizeof "ys::str_at1(" - 1); };
 				return Em{seq(ch(L.c), "char", ch(R.c), "char", [&](std::string a, std::string c) { return "(" + a + (neq ? " != " : " == ") + c + ")"; }), K::B};
 			}
+		}
+		if (L.k == K::S && R.k == K::S) { // `s === "abc"`: compared with the literal itself, no temporary string
+			std::string q; size_t n;
+			const bool right = asStrLit(R.c, q, n);
+			if ((right || asStrLit(L.c, q, n)) && q.find("\\000") == std::string::npos) return Em{"(" + (right ? L.c : R.c) + (neq ? " != " : " == ") + q + ")", K::B};
 		}
 		if (L.k == K::I && R.k == K::I && (L.big || R.big) && (ftOk(L) || ftOk(R)) && ftOf(L) && ftOf(R)) // see `<`: ftUse evaluates each operand once
 			return Em{ftUse({&L, &R}, [&](const std::vector<std::string> &v) { return "(" + v[0] + (neq ? " != " : " == ") + v[1] + ")"; }, [&](const std::vector<std::string> &g) { return std::string(neq ? "ys::ine(" : "ys::ieq(") + g[0] + ", " + g[1] + ")"; }), K::B};
