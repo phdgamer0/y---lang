@@ -763,6 +763,7 @@ public:
 	std::set<std::string> stackSet; // the locals of the function being emitted that are stack objects
 	std::set<std::string> chSet; // the locals of the function being emitted that can be a ys::ChDict
 	std::set<std::string> chDictLocals(FuncStmt *f);
+	void sinkInits(const std::vector<Stmt *> &program); // `let x := y` of a list, then an `if` that assigns x on some path: y is copied on the other paths only
 	bool chDictVar(Expr *base) { if (!base || base->type != ExprType::VAR) return false; VarInfo *v = find(static_cast<VarExpr *>(base)->name); return v && v->chDict; }
 	bool escMentions(Expr *e, const std::string &n); // total: an unknown or unwalked node counts as a mention
 	static Expr *escRoot(Expr *e) {

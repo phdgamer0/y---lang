@@ -810,8 +810,8 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 			const std::vector<Stmt *> *blk = nullptr;
 			size_t at = 0;
 			bool as = false;
-			if (!global && cur && cur->f && !l->isConst && (k == K::I || k == K::F || k == K::B || k == K::S) && !bigT(l->sty) && l->sty && l->sty->k != TK::Union && findBlockOf(cur->f->body, l, blk, at) && assignFlow(*blk, at + 1, l->name, as)) {
-				finishLet(l->name, k, l->spec == nullptr, k == K::I ? "0LL" : cppT(l->sty) + "{}", l->line, l->col, out, false, false, l->sty); // assigned on every path before it is read (N5)
+			if (!global && cur && cur->f && !l->isConst && (k == K::I || k == K::F || k == K::B || k == K::S || isList(k) || k == K::G || k == K::LO) && !bigT(l->sty) && l->sty && l->sty->k != TK::Union && findBlockOf(cur->f->body, l, blk, at) && assignFlow(*blk, at + 1, l->name, as)) {
+				finishLet(l->name, k, l->spec == nullptr, k == K::I ? "0LL" : cppK(k, l->sty) + "{}", l->line, l->col, out, false, false, l->sty); // assigned on every path before it is read (N5)
 				return;
 			}
 			unsup("declaration without a value", l->line, l->col);
@@ -1825,5 +1825,111 @@ std::string Emitter::truthy(const Em &v) {
 		default: unsup("truth value of this type", 0, 0);
 		}
 	}
+
+// `let x := y` of a list, then an `if` that gives x a new list on some path before anything reads x (`let partners := live  if probe >= 0: { partners = buckets[k] }`):
+// the VM shares the list, native copies it, and the copy is wasted on the paths that assign. The let loses its value; every other path of the `if` starts with `x = y`.
+// Proved: y is a const name declared once (it cannot change between the let and the `if`), x is declared once, the conditions of the `if` mention neither and run no call
+// (nothing can change y or look at x before the fill), a branch counts as assigning only when assignFlow says every path through it assigns x before mentioning it.
+// The rewrite is done on the tree before the analyses, which then see an ordinary valueless let and ordinary assignments.
+void Emitter::sinkInits(const std::vector<Stmt *> &program) {
+	if (!proofsOn || getenv("YS_NO_SINK")) return;
+	std::function<void(FuncStmt *)> fn = [&](FuncStmt *f) {
+		if (f->hasCaptures || !f->captures.empty()) return;
+		std::map<std::string, int> declared;
+		std::set<std::string> constNames;
+		for (auto &p : f->params) { declared[p.name]++; if (p.isConst && p.mode == CopyMode::SHALLOW && !p.isVariadic && !p.isKwargs) constNames.insert(p.name); }
+		bool bail = false;
+		visitStmts(f->body, [&](Stmt *st) {
+			switch (st->type) {
+			case StmtType::LET: { auto *l = static_cast<LetStmt *>(st); declared[l->name]++; if (l->isConst) constNames.insert(l->name); break; }
+			case StmtType::MULTI_LET: for (auto &n : static_cast<MultiLetStmt *>(st)->names) declared[n]++; break;
+			case StmtType::FOR_EACH: for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) declared[n]++; break;
+			case StmtType::TRY: for (auto &c : static_cast<TryStmt *>(st)->catches) if (!c.binding.empty()) declared[c.binding]++; break;
+			case StmtType::FUNC: case StmtType::CLASS: bail = true; break;
+			default: break;
+			}
+		}, [&](Expr *x) { if (x->type == ExprType::LAMBDA) bail = true; });
+		if (bail) return;
+		auto noCall = [&](Expr *e) {
+			bool ok = true;
+			sw::visit(e, [&](Expr *x) {
+				switch (x->type) {
+				case ExprType::NUMBER: case ExprType::BOOL: case ExprType::STRING: case ExprType::VAR: case ExprType::BINARY: case ExprType::TERNARY: break;
+				default: ok = false;
+				}
+				if (x->type == ExprType::BINARY && x->res) ok = false; // an operator that runs user code
+			});
+			return ok;
+		};
+		std::function<void(std::vector<Stmt *> &)> block = [&](std::vector<Stmt *> &b) {
+			for (size_t i = 0; i < b.size(); i++) {
+				Stmt *s = b[i];
+				if (s && s->type == StmtType::LET && i + 1 < b.size() && b[i + 1] && b[i + 1]->type == StmtType::IF) {
+					auto *l = static_cast<LetStmt *>(s);
+					auto *c = static_cast<IfStmt *>(b[i + 1]);
+					K k = l->sty ? kindOf(l->sty) : K::X;
+					const bool listy = isList(k) || k == K::G || k == K::LO;
+					bool ok = listy && !l->isConst && !l->asNarrow && l->value && l->value->type == ExprType::VAR && l->name.find('.') == std::string::npos && declared[l->name] == 1 && !bigT(l->sty) && l->sty->k != TK::Union;
+					std::string y;
+					if (ok) {
+						y = static_cast<VarExpr *>(l->value)->name;
+						ok = constNames.count(y) && declared[y] == 1 && y != l->name && l->value->sty && kindOf(l->value->sty) == k && cppT(l->value->sty) == cppT(l->sty);
+					}
+					if (ok) ok = noCall(c->condition) && !mentionsExpr(c->condition, l->name) && !mentionsExpr(c->condition, y);
+					for (auto &el : c->elifs) if (ok) ok = noCall(el.first) && !mentionsExpr(el.first, l->name) && !mentionsExpr(el.first, y);
+					std::vector<std::vector<Stmt *> *> branches{&c->body};
+					for (auto &el : c->elifs) branches.push_back(&el.second);
+					branches.push_back(&c->elseBody); // (empty: no else, the fill makes one)
+					std::vector<bool> assigns;
+					bool any = false;
+					if (ok) for (auto *br : branches) {
+						bool as = false, flowOk = assignFlow(*br, 0, l->name, as);
+						assigns.push_back(flowOk && as && !br->empty());
+						any = any || assigns.back();
+					}
+					if (ok && any) {
+						auto fill = [&]() {
+							auto *tv = new VarExpr(l->name);
+							tv->sty = l->sty; tv->line = l->line; tv->col = l->col;
+							auto *sv = new VarExpr(y);
+							sv->sty = l->value->sty; sv->line = l->value->line; sv->col = l->value->col;
+							auto *a = new AssignStmt(tv, TokenType::ASSIGN, sv);
+							a->line = l->line; a->col = l->col;
+							return a;
+						};
+						for (size_t j = 0; j < branches.size(); j++) {
+							if (assigns[j]) continue;
+							auto &br = *branches[j];
+							size_t at = 0;
+							while (at < br.size() && br[at] && br[at]->type == StmtType::LET && static_cast<LetStmt *>(br[at])->asNarrow) at++; // `if v is T as n:` binds first
+							br.insert(br.begin() + at, fill());
+						}
+						l->value = nullptr; // the declaration alone: every path assigns before it reads
+					}
+				}
+				if (!s) continue;
+				switch (s->type) {
+				case StmtType::IF: { auto *c = static_cast<IfStmt *>(s); block(c->body); for (auto &el : c->elifs) block(el.second); block(c->elseBody); break; }
+				case StmtType::WHILE: block(static_cast<WhileStmt *>(s)->body); break;
+				case StmtType::DO_WHILE: block(static_cast<DoWhileStmt *>(s)->body); break;
+				case StmtType::FOR: block(static_cast<ForStmt *>(s)->body); break;
+				case StmtType::FOR_EACH: block(static_cast<ForEachStmt *>(s)->body); break;
+				case StmtType::TRY: { auto *t = static_cast<TryStmt *>(s); block(t->tryBlock); for (auto &c : t->catches) block(c.body); block(t->elseBlock); block(t->finallyBlock); break; }
+				case StmtType::SWITCH: { auto *w = static_cast<SwitchStmt *>(s); for (auto &c : w->cases) block(c.body); block(w->defaultBody); break; }
+				default: break;
+				}
+			}
+		};
+		block(f->body);
+	};
+	for (Stmt *st : program) {
+		if (st->type == StmtType::FUNC) fn(static_cast<FuncStmt *>(st));
+		else if (st->type == StmtType::CLASS) {
+			auto *c = static_cast<ClassStmt *>(st);
+			for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+				for (Stmt *ms : *body) if (ms->type == StmtType::FUNC) fn(static_cast<FuncStmt *>(ms));
+		}
+	}
+}
 
 } // namespace ysemit
