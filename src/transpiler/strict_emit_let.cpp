@@ -122,6 +122,7 @@ static bool findBlockOf(const std::vector<Stmt *> &b, Stmt *target, const std::v
 void Emitter::emitFunc0(FnInfo &fi) {
 		FuncStmt *f = fi.f;
 		BoxScope boxScope(*this, f); // D221
+		stackListLocals(f);
 		computePure();
 		borrowSet = borrowNames(f, fi);
 		stackSet = stackObjects(f);

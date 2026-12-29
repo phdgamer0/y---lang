@@ -1,0 +1,47 @@
+warning[W0044 never-changed]: 'n' is never changed
+  --> stack_list_locals.Y:10:19
+   |
+10 | define function a(n: int) -> int: {
+   |                   ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+10 ~ define function a(const n: int) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> stack_list_locals.Y:13:8
+   |
+13 |    for i in 0..W do: { if i % 2 === 0: { m[i] = Mark.GREEN } }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+13 ~    for const i in 0..W do: { if i % 2 === 0: { m[i] = Mark.GREEN } }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> stack_list_locals.Y:33:19
+   |
+33 | define function c(k: int) -> int: {
+   |                   ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+33 ~ define function c(const k: int) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> stack_list_locals.Y:36:8
+   |
+36 |    for i in 0..4 do: { v[i] = v[i] + i  s += v[i] }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+36 ~    for const i in 0..4 do: { v[i] = v[i] + i  s += v[i] }
+
+warning: stack_list_locals.Y (4 warnings)
+9113 9113
+List index out of range
+ovf Cannot put bigint() into list()[int()]
+List index out of range
+List assignment index out of range
+[1.5, 3.0, 1.5] [true, true, false, true] [3, 0, 9223372036854775807]
+3.0 false 3
+43
+Program finished successfully in X seconds with code 0
+rc=0

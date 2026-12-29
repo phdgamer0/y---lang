@@ -400,7 +400,14 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 		getExpected = expected;
 		return get(static_cast<GetExpr *>(e));
 	}
-	case ExprType::BINARY: return binary(static_cast<BinExpr *>(e), expected);
+	case ExprType::BINARY: {
+		auto *b = static_cast<BinExpr *>(e);
+		TypeP t = binary(b, expected);
+		long long n = 0;
+		if (b->op == TokenType::STAR && !b->unary && !b->res && b->left && b->left->type == ExprType::LIST && static_cast<ListExpr *>(b->left)->elements.size() == 1 && t && t->k == TK::List && foldInt(b->right, n) && n >= 1 && n <= 64)
+			b->repN = n;
+		return t;
+	}
 	case ExprType::INC_DEC: {
 		auto *i = static_cast<IncDecExpr *>(e);
 		TypeP t = expr(i->expr);
