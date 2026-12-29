@@ -1,0 +1,35 @@
+#mode=strict
+~ closures that capture an object held in place by value
+define class P: {
+#public:
+	define function __construct__(x: int, y: int) -> object: {
+		let self.x: int = x
+		let self.y: int = y
+	}
+	define function __to_string__() -> str: { return "(" + string(self.x) + "," + string(self.y) + ")" }
+	define function sum() -> int: { return self.x + self.y }
+#protected:
+#private:
+}
+define function apply(f: function[(P) -> int], p: P) -> int: { return f(p) }
+define function maker(p: P) -> function[(int) -> int]: {
+	return define lambda function<<p>>(k: int) -> int: { return p.x * k + p.y }
+}
+define function main() -> None: {
+	let a := P(3, 4)
+	let f := define lambda function<<a>>(q: P) -> int: { return a.x * 10 + q.x }
+	println(apply(f, P(7, 7)), f(a))
+	a = P(9, 9)
+	println(f(a))
+	let fs: list[function[(int) -> int]] = [maker(P(1, 2)), maker(P(3, 4))]
+	println(fs[0](10), fs[1](10))
+	let h := maker(a)
+	a = P(0, 0)
+	println(h(2), a)
+	let n := 0
+	for p in [P(1, 1), P(2, 2), P(3, 3)] do: {
+		let k := define lambda function<<@n, p>>() -> int: { n += p.x  return n }
+		println(k())
+	}
+	println(n)
+}

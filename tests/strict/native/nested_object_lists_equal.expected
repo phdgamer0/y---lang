@@ -1,0 +1,11 @@
+warning[W0003 shadowed-builtin]: 'set' hides the built-in of the same name
+ --> nested_object_lists_equal.Y:6:18
+  |
+6 |  define function set(v: int) -> None: { self.v = v }
+  |                  ^^^
+  = help: rename it; while it exists, calls to the built-in 'set' reach this variable instead
+
+warning: nested_object_lists_equal.Y (1 warning)
+true true true false
+Program finished successfully in X seconds with code 0
+rc=0

@@ -172,7 +172,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 			v.lockedDecl = p.mode != CopyMode::REF && v.k == K::I && !bigT(p.sty); // a by-value parameter is locked to its type in the VM: a store of a bigint says "locked variable"
 			v.locked = p.mode == CopyMode::REF; // a reference parameter is the caller's variable: the VM words a failed store as for a locked variable
 			v.boxed = isCellKind(v.k) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
-			if (bigT(p.sty)) { v.dyn = true; v.typedBig = true; prologue += "    ys::IOwn " + VN(p.name) + "(ys::to_bg(" + PN(p.name) + "));\n"; }
+			if (bigT(p.sty)) { v.dyn = true; v.typedBig = true; prologue += "    ys::IOwn " + VN(p.name) + (p.sty->k == TK::BigInt ? "(ys::to_bg(" + PN(p.name) + "))" : "(" + PN(p.name) + ")") + ";\n"; } // (`int | bigint` keeps a small int as it is)
 			if (p.mode == CopyMode::DEEP && v.k == K::G && deepScalarList(p.sty) && !v.boxed && !capBoxParam(p) && mutatedNames(f->body).count(p.name)) prologue += "    " + VN(p.name) + " = ys::deep(" + VN(p.name) + ");\n"; // `$p`: the callee's own cells
 			if (v.boxed) prologue += "    auto " + VN(p.name) + " = ys::mkc<" + cppK(v.k, p.sty) + ">(std::move(" + PN(p.name) + "));\n";
 			else if (capBoxParam(p)) {
@@ -203,7 +203,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 		std::string inner;
 		inner += std::string(pendOn ? "    ys::PendGuard _pg;\n" : "") + (exactMode ? std::string() : fi.leaf ? "    ys::leaf_check();\n" : "    ys::Frame _frame;\n" + std::string());
 		if (fi.isCtor) inner += "    ys_init_" + fi.cls->name + "();\n";
-		else if (fi.cls && needsKeep(f)) inner += "    ys::op<ys::Obj> _keep(this);\n";
+		else if (fi.cls && !gValCls.count(fi.cls->name) && needsKeep(f)) inner += "    ys::op<ys::Obj> _keep(this);\n";
 		if (funcFile.count(f)) inner += "    ys::FileScope _fsc(" + quote(funcFile[f]) + ");\n";
 		inner += prologue + body;
 		if (fi.ret == K::P) inner += "    return std::nullopt;\n";
@@ -248,6 +248,10 @@ void Emitter::emitFunc0(FnInfo &fi) {
 				inner = "    static std::atomic<int> ys_deopts{0};\n    if (__builtin_expect(ys_deopts.load(std::memory_order_relaxed) < 4, 1)) {\n        try {\n            return [&]() -> " + R + " {\n" + deoptInner + "            }();\n        } catch (const ys::Deopt &) { ys_deopts.fetch_add(1, std::memory_order_relaxed); }\n    }\n" + inner; // (an exception costs about a microsecond, and a recursive function would run twice at every level: a function that needs BigInts stops trying)
 			}
 			deoptInner.clear();
+		}
+		if (fi.cls && !fi.isCtor && gValCls.count(fi.cls->name)) { // an object held in place: code this method runs can give its place another object or move it (a list that grows), so the body works on a copy
+			const Writes &w = writesOf(f, true);
+			if (w.all || w.obj) inner = "    return [&, *this]() mutable -> " + sig.substr(std::strlen(hotAttr), sig.find(" " + CN(fi.cls->name) + "::") - std::strlen(hotAttr)) + " {\n" + inner + "    }();\n";
 		}
 		if (f->isCached && !cachedIsPure(f)) defs += sig + " {\n" + memoWrap(f->params, fi.ret, fi.retTy, inner, "    ", false) + "}\n";
 		else defs += sig + " {\n" + inner + "}\n";

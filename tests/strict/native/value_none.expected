@@ -1,0 +1,60 @@
+warning[W0003 shadowed-builtin]: 'sum' hides the built-in of the same name
+  --> value_none.Y:10:18
+   |
+10 |  define function sum() -> int: { return self.x + self.y }
+   |                  ^^^
+   = help: rename it; while it exists, calls to the built-in 'sum' reach this variable instead
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> value_none.Y:38:35
+   |
+38 | define function find(ps: list[P], x: int) -> P | None: {
+   |                                   ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+38 ~ define function find(ps: list[P], const x: int) -> P | None: {
+
+warning[W0044 never-changed]: 'o' is never changed
+  --> value_none.Y:53:6
+   |
+53 |  for o in os do: { if o is not None: { println(o) } else: { println("nothing") } }
+   |      ^ only read
+   = help: write `for const o in ...`
+   = suggestion: make it const: `for const`
+53 ~  for const o in os do: { if o is not None: { println(o) } else: { println("nothing") } }
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> value_none.Y:58:6
+   |
+58 |  let g: P | None = d.get("a")
+   |      ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+58 ~  let const g: P | None = d.get("a")
+
+warning[W0044 never-changed]: 'h' is never changed
+  --> value_none.Y:59:6
+   |
+59 |  let h: P | None = d.get("z")
+   |      ^ only read
+   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const h`
+59 ~  let const h: P | None = d.get("z")
+
+warning: value_none.Y (5 warnings)
+(3,4) false false true   None   true
+7 (3,4) (9,9) (3,4)
+None true
+a P  5
+[(1,1), None, (2,2)] 3
+(1,1)
+nothing
+(2,2)
+[None, (3,3), (2,2)]
+(1,2) None true
+1 1 (1,2) None   0 -1 (4,4)
+None
+(3,4)
+done
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,52 @@
+#mode=strict
+~ loops over lists of objects held in place that change the list
+define class P: {
+#public:
+	define function __construct__(x: int, y: int) -> object: {
+		let self.x: int = x
+		let self.y: int = y
+	}
+	define function __to_string__() -> str: { return "(" + string(self.x) + "," + string(self.y) + ")" }
+	define function sum() -> int: { return self.x + self.y }
+	define function add_to_all() -> int: {
+		all_.append(P(self.x + 1, self.y))
+		return length(all_)
+	}
+#protected:
+#private:
+}
+let all_: list[P] = [P(1, 0), P(2, 0), P(3, 0)]
+define function main() -> None: {
+	let ps: list[P] = [P(1, 1), P(2, 2), P(3, 3)]
+	for p in ps do: {
+		if p.x < 3: { ps[p.x] = P(p.x * 10, 0) }
+		println(p, " ", ps)
+		if p.x > 50: { break }
+	}
+	let n := 0
+	for p in all_ do: {
+		n++
+		if n > 6: { break }
+		println(p, p.add_to_all(), p)
+	}
+	println(length(all_))
+	let i := 0
+	let last: P = P(0, 0)
+	for q in ps do: { last = q  i++ }
+	ps.clear()
+	println(last, i, ps)
+	let d: dict[str, P] = {"a": P(1, 2), "b": P(3, 4)}
+	for k, v in d do: { d[k] = P(v.x * 2, v.y)  println(k, v, d[k]) }
+	for v in d.values() do: { println(v.sum()) }
+	for j, p in enumerate([P(5, 5), P(6, 6)]) do: { println(j, p) }
+	let xs: list[P] = [P(9, 9), P(8, 8)]
+	while length(xs) > 0 do: { let p := xs.pop()  println(p, xs) }
+	let grid: list[list[P]] = [[P(1, 1)], [P(2, 2), P(3, 3)]]
+	for row in grid do: { for p in row do: { print(p) } println() }
+	grid[0][0] = P(4, 4)
+	grid.append([P(7, 7)])
+	println(grid)
+	let moved: list[P] = []
+	for p in grid[1] do: { moved.append(p)  grid[1][0] = P(0, 0) }
+	println(moved, grid)
+}

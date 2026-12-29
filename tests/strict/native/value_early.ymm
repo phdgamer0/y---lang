@@ -1,0 +1,42 @@
+#mode=strict
+~ errors between two uses of an object held in place
+define class P: {
+#public:
+	define function __construct__(x: int, y: int) -> object: {
+		let self.x: int = x
+		let self.y: int = y
+	}
+	define function __to_string__() -> str: { return "(" + string(self.x) + "," + string(self.y) + ")" }
+	define function sum() -> int: { return self.x + self.y }
+	define function __plus__(o: P) -> P: { return P(self.x + o.x, self.y + o.y) }
+	define function __minus__(o: P) -> P: { return P(self.x - o.x, self.y - o.y) }
+#protected:
+#private:
+}
+define function f(k: int) -> P: {
+	if k < 0: { throw ValueError("neg " + string(k)) }
+	return P(k, k)
+}
+define function safe(k: int) -> P | None: {
+	try: { return f(k) } catch ValueError as e do: { println(e.message)  return None } finally do: { println("fin") }
+}
+define function main() -> None: {
+	println(safe(1), safe(-1))
+	let last: P = P(0, 0)
+	try: {
+		for i in [3, 2, -5, 9] do: { last = f(i) }
+	} catch ValueError as e do: { println(e.message, last) }
+	let ps: list[P] = [P(1, 1)]
+	try: { ps[5] = f(3) } catch IndexError as e do: { println("index", ps) }
+	try: { println(ps[7]) } catch IndexError as e do: { println("index 2") }
+	try: { let const e: list[P] = []  println(e.last()) } catch Error as e do: { println(e.message) }
+	let ws: list[P] = []
+	try: { println(ws.pop()) } catch Error as e do: { println(e.message) }
+	let i := 0
+	while true do: {
+		i++
+		let p := P(i, i)
+		if p.sum() > 6: { println(p)  break }
+	}
+	switch ps[0].x: { case 1 do: { println("one", ps[0])  break } default do: { break } }
+}

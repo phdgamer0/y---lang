@@ -318,6 +318,8 @@ std::string tupResCpp(TypeP t) {
 	return r + ">";
 }
 
+std::string objCpp(const std::string &cls) { return (gValCls.count(cls) ? "ys::held<" : "ys::op<") + CN(cls) + ">"; } // an object: in place, or a counted handle
+
 std::string cppT(TypeP t) {
 	if (isStackArray(t) || isSpan(t) || isBitset(t) || isOrdered(t)) return nativeCpp(t); // D187
 	switch (kindOf(t)) {
@@ -347,7 +349,7 @@ std::string cppT(TypeP t) {
 		std::string r = "std::variant<";
 		for (size_t i = 0; i < t->args.size(); i++) {
 			TK a = t->args[i]->k;
-			r += (i ? ", " : "") + (tupleAlt(t->args[i]) ? cppT(t->args[i]) : flatListT(t->args[i]) ? "ys::Cp<" + cppT(t->args[i]) + ">" : a == TK::Class ? "ys::op<" + CN(t->args[i]->name) + ">" : a == TK::BigInt ? std::string("ys::Num") : std::string(a == TK::Int ? "long long" : a == TK::Float ? "double" : a == TK::Bool ? "bool" : a == TK::Str ? "std::string" : "std::monostate"));
+			r += (i ? ", " : "") + (tupleAlt(t->args[i]) ? cppT(t->args[i]) : flatListT(t->args[i]) ? "ys::Cp<" + cppT(t->args[i]) + ">" : a == TK::Class ? objCpp(t->args[i]->name) : a == TK::BigInt ? std::string("ys::Num") : std::string(a == TK::Int ? "long long" : a == TK::Float ? "double" : a == TK::Bool ? "bool" : a == TK::Str ? "std::string" : "std::monostate"));
 		}
 		return r + ">";
 	}
@@ -359,8 +361,8 @@ std::string cppT(TypeP t) {
 		}
 		return r + ")>";
 	}
-	case K::O: return t && t->k == TK::Class && t->name == "object" ? "ys::op<ys::Obj>" : "ys::op<" + CN(classOfType(t)->name) + ">"; // `object()`: any instance, held as the common base handle
-	case K::LO: return "ys::Lst<ys::op<" + CN(classOfType(t->args[0])->name) + ">>";
+	case K::O: return t && t->k == TK::Class && t->name == "object" ? "ys::op<ys::Obj>" : objCpp(classOfType(t)->name); // `object()`: any instance, held as the common base handle
+	case K::LO: return "ys::Lst<" + objCpp(classOfType(t->args[0])->name) + ">";
 	case K::I: return bigT(t) ? "ys::Num" : "long long"; // a bigint element of a list is held as ys::Num (an I with a copy, never a float)
 	case K::F: return "double";
 	case K::B: return "bool";

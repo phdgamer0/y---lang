@@ -1,0 +1,39 @@
+warning[W0044 never-changed]: 'o' is never changed
+  --> value_equal.Y:18:32
+   |
+18 |  define function __identical__(o: H) -> bool: { return Math.Abs(self.v - o.v) < 0.5 }
+   |                                ^ only read
+   = help: write `const o` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const o`
+18 ~  define function __identical__(const o: H) -> bool: { return Math.Abs(self.v - o.v) < 0.5 }
+
+warning[W0044 never-changed]: 'o' is never changed
+  --> value_equal.Y:19:31
+   |
+19 |  define function __distinct__(o: H) -> bool: { return Math.Abs(self.v - o.v) >= 0.5 }
+   |                               ^ only read
+   = help: write `const o` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const o`
+19 ~  define function __distinct__(const o: H) -> bool: { return Math.Abs(self.v - o.v) >= 0.5 }
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> value_equal.Y:45:6
+   |
+45 |  let g := f
+   |      ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+45 ~  let const g := f
+
+warning: value_equal.Y (3 warnings)
+true true false false false true
+true false
+true false false false
+true false true
+true 0 2 false
+2 2 1
+true false false
+true true true
+true false
+Program finished successfully in X seconds with code 0
+rc=0

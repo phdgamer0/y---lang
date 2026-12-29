@@ -1,0 +1,79 @@
+#mode=strict
+~ swaps, slices, `$` copies, tuples, comprehensions and the list methods on objects held in place
+define class P: {
+#public:
+	define function __construct__(x: int, y: int) -> object: {
+		let self.x: int = x
+		let self.y: int = y
+	}
+	define function __to_string__() -> str: { return "(" + string(self.x) + "," + string(self.y) + ")" }
+	define function sum() -> int: { return self.x + self.y }
+	define function twice() -> P: { return P(self.x * 2, self.y * 2) }
+	define function me() -> P: { return self }
+#protected:
+#private:
+}
+define class Seg: {
+#public:
+	define function __construct__(a: P, b: P) -> object: { let self.a: P = a  let self.b: P = b }
+	define function flip() -> Seg: { return Seg(self.b, self.a) }
+	define function __to_string__() -> str: { return "[" + string(self.a) + "-" + string(self.b) + "]" }
+#protected:
+#private:
+}
+define class Holder: {
+#public:
+	define function __construct__(s: Seg) -> object: {
+		let self.s: Seg = s
+		let self.log: list[Seg] = []
+	}
+	define function swap_() -> None: { self.log.append(self.s)  self.s = self.s.flip() }
+#protected:
+#private:
+}
+define function pass(p: P) -> P: { return p }
+define function both(a: P, b: P) -> tuple[P, P]: { return (b, a) }
+define function main() -> None: {
+	let a := P(1, 2)
+	let b := P(3, 4)
+	a, b = b, a
+	println(a, b)
+	let ps: list[P] = [a, b, a]
+	let tmp := ps[0]
+	ps[0] = ps[1]
+	ps[1] = tmp
+	println(ps, ps[1:], ps[:2], ps[::-1], ps[-1])
+	let deep := $ps
+	ps[2] = P(0, 0)
+	println(deep, ps)
+	let qs := ps
+	qs.append(P(6, 6))
+	println(length(ps), length(qs), ps + qs, [P(1, 1)] * 3)
+	let c, d = both(a, b)
+	println(c, d, both(P(1, 1), P(2, 2)))
+	let t := (a, 5, "x")
+	println(t, t[0].x, pass(t[0]))
+	let s := Seg(a, b)
+	let h := Holder(s)
+	h.swap_()
+	h.swap_()
+	h.swap_()
+	println(s, h.s, h.log, h.s.a.twice().me().twice())
+	let hs := $h
+	hs.swap_()
+	println(h.log, hs.log, h.s, hs.s)
+	println([p.twice() for p in ps], [p.x for p in ps if p.y > 0], {string(p.x): p for p in ps})
+	println(ps)
+	ps.reverse()
+	println(ps, ps.first(), ps.last(), ps.copy())
+	ps.insert(1, P(42, 42))
+	println(ps.pop(0), ps.pop(), ps)
+	ps.extend([P(7, 7), P(8, 8)])
+	println(ps, ps.find(define lambda function(p: P) -> bool: { return p.x === 7 }), ps.any(define lambda function(p: P) -> bool: { return p.x === 8 }))
+	let total := 0
+	ps.each(define lambda function<<@total>>(p: P) -> None: { total += p.sum() })
+	println(total)
+	println(f"{a} {s.a.x:04d} {ps[0]}", string(a) + "!", repr(b), repr([a]))
+	let far := Seg(P(1, 1), P(2, 2)).flip().a
+	println(far)
+}

@@ -546,7 +546,7 @@ int Emitter::argMarks(Expr *x, Expr *call, size_t i) {
 	}
 	if (!x || !x->sty || !gConstSrc.count(x) || !(x->type == ExprType::VAR || x->type == ExprType::INDEX || x->type == ExprType::GET)) return 0;
 	const bool obj = x->sty->k == TK::Class && classOfType(x->sty) && kindOf(x->sty) == K::O, cont = srcCont(x); // a user class (a FileStream is not marked by the VM)
-	if (!obj && !cont) return 0;
+	if ((!obj && !cont) || (obj && gValCls.count(classOfType(x->sty)->name))) return 0;
 	const FuncStmt *d = call->res ? call->res->decl : nullptr;
 	if (call->res && (call->res->kind == Resolved::FunctionValue || call->res->kind == Resolved::BoundMethod || call->res->kind == Resolved::UnboundMethod) && cont && !flatNoMark(x->sty)) return 2; // a call through a function value: the callee is unknown (an object given to one is marked by callValue)
 	if (!d || call->res->kind == Resolved::Builtin) return 0;
@@ -567,6 +567,7 @@ int Emitter::argMarks(Expr *x, Expr *call, size_t i) {
 // D217: a list / dict of flat strings (native `std::string` elements) has no cell to carry a mark. That only shows when the program changes a string in place through an index
 // (`xs[i].upper()`, also through a parameter): a program without such a call cannot tell
 bool Emitter::flatNoMark(TypeP t) {
+	if (t && !t->args.empty() && (t->k == TK::List || t->k == TK::Dict)) if (const SType *c = classOfType(t->args.back()); c && gValCls.count(c->name)) return true; // objects held in place: nothing writes to them
 	if (!t || taggedCont(t) || idxStrMut || idxStrMutTypes.count(t->str())) return false; // only a string changed in place through an index of this very type can show
 	return (t->k == TK::List && t->args.size() == 1 && t->args[0]->k == TK::Str) || (t->k == TK::Dict && t->args.size() == 2 && t->args[1]->k == TK::Str);
 }
@@ -769,6 +770,7 @@ void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 // can a value of type t be, or hold, an object that is const at run time?
 bool Emitter::mayBeConst(TypeP t) {
 	if (!t || !constTags) return false;
+	if (const SType *c = classOfType(t); c && gValCls.count(c->name)) return false; // nothing writes to an object held in place: no mark can show
 	if (constAnyCls) return true;
 	if (t->k == TK::Any || (t->k == TK::Class && t->name == "object")) return !constCls.empty();
 	if (t->k == TK::Class)
@@ -1917,7 +1919,7 @@ void Emitter::prepFn(FnInfo &fi) {
 			if (i) fi.params += ", ";
 			std::string decl = paramDecl(p, mut, f->line, f->col);
 			bool objBorrow = false;
-			if (decl.compare(0, 7, "ys::op<") == 0 && decl == cppK(K::O, p.sty) + " " + VN(p.name) && objParamBorrowed(f, fi, i)) { decl = "const " + cppK(K::O, p.sty) + " &" + VN(p.name); objBorrow = true; } // speed/objects 2
+			if ((decl.compare(0, 7, "ys::op<") == 0 || decl.compare(0, 9, "ys::held<") == 0) && decl == cppK(K::O, p.sty) + " " + VN(p.name) && objParamBorrowed(f, fi, i)) { decl = "const " + cppK(K::O, p.sty) + " &" + VN(p.name); objBorrow = true; } // speed/objects 2
 			fi.params += decl;
 			fi.bref.push_back(p.mode != CopyMode::REF && decl.compare(0, 6, "const ") == 0 && decl.find(" &" + VN(p.name)) != std::string::npos);
 			fi.cref.push_back(fi.bref.back() && (objBorrow || isCellKind(kindOf(p.sty))));
@@ -2354,7 +2356,7 @@ const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 			std::string c;
 			try { c = cppT(t); } catch (...) { w.all = true; return; }
 			if (c.empty()) { w.all = true; return; }
-			if (c.find("ys::op<") != std::string::npos || c.find("ys::V") != std::string::npos) w.obj = true;
+			if (c.find("ys::op<") != std::string::npos || c.find("ys::held<") != std::string::npos || c.find("ys::V") != std::string::npos) w.obj = true;
 			w.t.insert(c);
 			if (one) w.sub.insert(c);
 		};
@@ -3253,6 +3255,7 @@ std::set<std::string> Emitter::stackObjects(FuncStmt *f) {
 			auto ci = classes.find(c->res->owner);
 			if (ci == classes.end()) return;
 			const CInfo &C = ci->second;
+			if (gValCls.count(C.name)) return; // (held in place: a local of it is on the stack already)
 			if (C.fam || C.par || !C.parents.empty() || C.mro.size() != 1 || isErrC(&C) || !C.errRoot.empty() || !C.decl) return;
 			for (FuncStmt *m : C.methods) if (m->name.compare(0, 2, "__") == 0 && m->name != "__construct__") return;
 			if (!C.statics.empty()) return;

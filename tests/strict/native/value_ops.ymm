@@ -1,0 +1,40 @@
+#mode=strict
+~ operators on objects held in place, with the lists they come from changing in the same expression
+define class P: {
+#public:
+	define function __construct__(x: int, y: int) -> object: {
+		let self.x: int = x
+		let self.y: int = y
+	}
+	define function __to_string__() -> str: { return "(" + string(self.x) + "," + string(self.y) + ")" }
+	define function sum() -> int: { return self.x + self.y }
+	define function __plus__(o: P) -> P: { return P(self.x + o.x, self.y + o.y) }
+	define function __minus__(o: P) -> P: { return P(self.x - o.x, self.y - o.y) }
+#protected:
+#private:
+}
+let zero: P = P(0, 0)
+define function next_(@ps: list[P]) -> P: { ps.append(P(100, 100))  ps[0] = P(-9, -9)  return ps[1] }
+define function main() -> None: {
+	let ps: list[P] = [P(1, 2), P(3, 4)]
+	ps[0] = ps[0] + ps[1]
+	ps[1] = ps[1] - ps[0]
+	println(ps)
+	let a := ps[0]
+	a = a + a
+	a = a + a
+	println(a, ps[0] + next_(@ps), ps)
+	let s := zero
+	for p in ps do: { s = s + p }
+	println(s, zero, (s + s).sum(), (s - s).sum())
+	let c := a.x > 3
+	println((a if c else zero).sum(), (zero if c else a).sum())
+	let b: P | None = a if c else None
+	println(b)
+	b = zero if b is None else b + P(1, 1)
+	println(b)
+	let k := ps[0]
+	ps[0] = a
+	a = k
+	println(ps, a)
+}

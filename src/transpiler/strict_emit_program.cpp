@@ -208,6 +208,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		dropUnusedMethods(program);
 		collectClasses(program);
 		sinkInits(program); // (after collectClasses: the kind of a list of objects needs the class names)
+		computeValueClasses(program); // (before any C++ type name is made)
 		computeBoxed(program);
 		computeTO(program);
 		computeConstTags(program);
@@ -486,8 +487,19 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 			gfnDefs += "static " + cppT(fd->sty) + " gfn_" + n + " = " + namedFnValueRaw(n, ve).c + ";\n";
 		}
 		std::string cids;
-		for (CInfo *ci : classOrder) cids += "inline const ys::ClassId ys_cid_" + ci->name + "{" + quote(dn(ci->name)) + ", [](const ys::Obj *o) { return dynamic_cast<const " + CN(ci->name) + " *>(o) != nullptr; }};\ninline const ys::ClassId *" + CN(ci->name) + "::ys_clsid() const { return &ys_cid_" + ci->name + "; }\n"; // LT8A
+		for (CInfo *ci : classOrder) if (!gValCls.count(ci->name)) cids += "inline const ys::ClassId ys_cid_" + ci->name + "{" + quote(dn(ci->name)) + ", [](const ys::Obj *o) { return dynamic_cast<const " + CN(ci->name) + " *>(o) != nullptr; }};\ninline const ys::ClassId *" + CN(ci->name) + "::ys_clsid() const { return &ys_cid_" + ci->name + "; }\n"; // LT8A
 		for (Expr *w : markWant) if (!markDone.count(w)) unsup("a const list / dict / object that is copied where the marks of its elements cannot be set (D217)", w->line, w->col); // the VM marks the inner values of the copy
+		{ // a value struct is a member of others: complete, and after the values it holds
+			std::string vals;
+			std::set<std::string> done;
+			std::function<void(CInfo &)> put = [&](CInfo &ci) {
+				if (!gValCls.count(ci.name) || !done.insert(ci.name).second) return;
+				for (LetStmt *l : allFields(ci)) if (kindOf(l->sty) == K::O) put(classes[classOfType(l->sty)->name]);
+				vals += valStructs[ci.name];
+			};
+			for (CInfo *ci : classOrder) put(*ci);
+			fwd = clsDecls + vals + fwd;
+		}
 		o << "\002" << fwd << structs << cids << globals << "\n" << protos << gfnDefs << "\n" << classDefs << defs << "\n";
 		o << "static void y_top() {\n";
 		if (!dynGlobals.empty() || !objGlobals.empty() || !dtorClasses.empty() || usesLibs) {
@@ -921,9 +933,11 @@ void Emitter::checkDestructors(const std::vector<Stmt *> &program, const std::ve
 	// ---------------------------------------------------------------------------------------------- classes
 void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::string &d) {
 		const std::string C = CN(ci.name);
-		fwd += "struct " + C + ";\n";
-		if (constTags) fwd += "\003template <> struct ys::cvt<prog::" + C + "> : std::true_type {};\n\002";
-		if (ci.fam) fwd += "\003namespace ys { template <> struct IsFam<prog::" + C + "> : std::true_type {}; }\n\002"; // a specialization of the runtime's template stands in the runtime's namespace
+		const bool val = gValCls.count(ci.name) > 0; // held in place (strict_emit_value.cpp): a plain struct, without the counted base
+		const std::string H = objCpp(ci.name);
+		clsDecls += "struct " + C + ";\n";
+		if (constTags && !val) clsDecls += "\003template <> struct ys::cvt<prog::" + C + "> : std::true_type {};\n\002";
+		if (ci.fam) clsDecls += "\003namespace ys { template <> struct IsFam<prog::" + C + "> : std::true_type {}; }\n\002"; // a specialization of the runtime's template stands in the runtime's namespace
 		const bool isErr = isErrC(&ci);
 		bool hasDtor = false;
 		for (FuncStmt *f : ci.methods) if (f->name == "__destruct__") hasDtor = true;
@@ -940,7 +954,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 		} else baseList = ci.par ? CN(ci.par->name) : ci.errRoot.empty() ? std::string("ys::Obj") : std::string("ys::ErrObj");
 		// `final`: no other class of the program derives from it (class tests compare one address then, ys::down, and its methods are called directly)
 		const bool leaf = std::none_of(classOrder.begin(), classOrder.end(), [&](CInfo *o) { return o != &ci && std::find(o->mro.begin(), o->mro.end(), &ci) != o->mro.end(); });
-		std::string st = "struct " + C + (leaf ? " final" : "") + " : " + baseList + (hasDtor && !ancHasDtor(&ci) ? ", ys::DReg" : "") + (weakAnchors.count(ci.name) ? ", ys::WeakAnchor" : "") + " {\n";
+		std::string st = val ? "struct " + C + " final {\n    static constexpr bool ys_opt = " + (gValOpt.count(ci.name) ? "true" : "false") + ", ys_deep = " + (valDeep(ci) ? "true" : "false") + ";\n" : "struct " + C + (leaf ? " final" : "") + " : " + baseList + (hasDtor && !ancHasDtor(&ci) ? ", ys::DReg" : "") + (weakAnchors.count(ci.name) ? ", ys::WeakAnchor" : "") + " {\n";
 		if (ci.fam) st += std::string("    ") + (ci.parents.empty() ? "virtual " : "") + "int ys_cid() const" + (ci.parents.empty() ? "" : " override") + " { return " + std::to_string(ci.cid) + "; }\n";
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
@@ -1054,7 +1068,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			std::string xb;
 			for (LetStmt *l : allFields(ci)) {
 				K fk = kindOf(l->sty);
-				if (l->isWeak) continue;
+				if (l->isWeak || val) continue;
 				const std::string f = TF(l->name.substr(5)) + fsfx(l->name.substr(5), l->sty);
 				if (fk == K::FN) xb += "if (" + f + ".refcap) return " + f + ".refcap; ";
 				else if (fk == K::O || fk == K::LO || fk == K::G || fk == K::D || fk == K::TO) xb += "if (const char *b = ys::xbadof(" + f + ", w)) return b; "; // N7: every field, list and nested object (the VM's checkTransferable)
@@ -1064,7 +1078,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 		{ // ruling 2: the destructor runs once (a sweep at exit may have run it), then the fields that hold objects with a destructor go newest first
 			std::string kidsRel, dk;
 			for (LetStmt *l : allFields(ci)) {
-				if (kindOf(l->sty) != K::O || l->isWeak) continue;
+				if (kindOf(l->sty) != K::O || l->isWeak || objCpp(classOfType(l->sty)->name).compare(0, 8, "ys::held") == 0) continue; // (an object held in place never reaches one with a destructor)
 				if (dtorDirect(l->sty)) kidsRel += std::string(kidsRel.empty() ? "" : ", ") + "ys::kid_of(" + TF(l->name.substr(5)) + ")";
 				dk += "        if (" + TF(l->name.substr(5)) + ") o.push_back(" + TF(l->name.substr(5)) + ");\n";
 			}
@@ -1093,10 +1107,17 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			}
 		}
 		if (isErr) st += "    std::vector<std::string> ys_lineage() const override;\n";
+		if (val) {
+			st += "    const char *ys_cname() const { return " + quote(dn(ci.name)) + "; }\n    bool ys_ideq(const " + C + " &) const;\n    std::string ys_str() const;\n    std::string ys_lstr() const" + (hasInspect(ci) ? ";\n" : " { return ys_str(); }\n");
+			if (valDeep(ci)) st += "    void ys_deepen(ys::Memo &);\n    void ys_xdeepen(ys::DMemo &);\n";
+			valStructs[ci.name] = st + "};\n";
+			st.clear();
+		} else {
 		st += "    const char *ys_cname() const override { return " + quote(dn(ci.name)) + "; }\n";
 		st += "    const ys::ClassId *ys_clsid() const override;\n";
 		if (gHashCls.count(ci.name)) st += "    std::size_t ys_vhash() const override;\n";
 		st += "    bool ys_ideq(const ys::Obj &) const override;\n    std::string ys_str() const override;\n" + std::string(hasInspect(ci) ? "    std::string ys_lstr() const override;\n" : "") + "    ys::op<ys::Obj> ys_clone(ys::Memo &) const override;\n    void ys_deepen_" + ci.name + "(ys::Memo &);\n" + (xferClassOk(ci.name) ? "    ys::op<ys::Obj> ys_xfer(ys::DMemo &) const override;\n    void ys_xdeepen_" + ci.name + "(ys::DMemo &);\n    void ys_xkids(ys::FWalk &) const override;\n" + (dtorClasses.count(ci.name) ? "    const char *ys_xfz() const override { return \"__destruct__\"; }\n" : copyClasses.count(ci.name) ? "    const char *ys_xfz() const override { return \"__copy__\"; }\n" : std::string()) : std::string()) + "};\n";
+		}
 		structs += st;
 		// field initialisers: run at the start of every constructor of this class (docs/strict-mode-log-s5.md)
 		{
@@ -1141,7 +1162,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 				else d += "std::string " + C + "::ys_lstr() const {\n    ys::DispGuard _dg;\n    return const_cast<" + C + " *>(this)->" + CN(fns[insp].cls->name) + "::" + fns[insp].cpp + "();\n}\n";
 			}
 		}
-		if (gHashCls.count(ci.name)) { // the VM's ValueHash of an instance (objects.cpp): the class name, then the xor of one hash per (field name, field value) pair
+		if (!val && gHashCls.count(ci.name)) { // the VM's ValueHash of an instance (objects.cpp): the class name, then the xor of one hash per (field name, field value) pair
 			d += "std::size_t " + C + "::ys_vhash() const {\n    std::size_t fx = 0, ph;\n";
 			for (LetStmt *l : allFields(ci)) {
 				std::string n = l->name.substr(5);
@@ -1153,7 +1174,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 		}
 		// `===` on objects compares the class and every field, deeply (the VM's strictEquals; probed in docs/strict-mode-log-s5.md)
 		{
-			d += "bool " + C + "::ys_ideq(const ys::Obj &o) const {\n    if (typeid(*this) != typeid(o)) return false;\n    auto &x = " + (ci.fam ? "dynamic_cast" : "static_cast") + "<const " + C + " &>(o);\n    return true";
+			d += val ? "bool " + C + "::ys_ideq(const " + C + " &x) const {\n    return true" : "bool " + C + "::ys_ideq(const ys::Obj &o) const {\n    if (typeid(*this) != typeid(o)) return false;\n    auto &x = " + (ci.fam ? "dynamic_cast" : "static_cast") + "<const " + C + " &>(o);\n    return true";
 			std::vector<CInfo *> chain;
 			chain.assign(ci.mro.rbegin(), ci.mro.rend());
 			if (isErr) d += " && " + FLD("message") + " == x." + FLD("message") + " && " + FLD("code") + " == x." + FLD("code") + " && " + FLD("line") + " == x." + FLD("line") + " && " + FLD("col") + " == x." + FLD("col");
@@ -1175,7 +1196,16 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 		// `$x` of a class with a `__clone__` hook (S17): the hook's result is the copy (once per original: the memo), the fields are not touched
 		FuncStmt *cloneHook = nullptr;
 		for (FuncStmt *f : ci.methods) if (f->name == "__clone__") cloneHook = f;
-		if (cloneHook) {
+		if (val) { // `$x` and the copy that crosses a task: only a field that holds a handle has anything to do
+			if (valDeep(ci)) {
+				std::string a, b;
+				for (LetStmt *l : allFields(ci)) {
+					const std::string f = TF(l->name.substr(5));
+					if (kindOf(l->sty) == K::O && (!gValCls.count(classOfType(l->sty)->name) || valDeep(classes[classOfType(l->sty)->name]))) { a += "    " + f + " = ys::dp(" + f + ", m);\n"; b += "    " + f + " = ys::deep(" + f + ", m);\n"; }
+				}
+				d += "void " + C + "::ys_deepen(ys::Memo &m) {\n" + a + "}\nvoid " + C + "::ys_xdeepen(ys::DMemo &m) {\n" + b + "}\n";
+			}
+		} else if (cloneHook) {
 			bool kin = ci.par != nullptr || !ci.errRoot.empty();
 			for (auto &kv : classes) if (kv.second.par == &ci) kin = true;
 			if (kin) unsup("__clone__ in a class that inherits or is inherited (the result type would not be the class)", cloneHook->line, cloneHook->col);
@@ -1219,7 +1249,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			}
 			d += "}\n";
 		}
-		if (xferClassOk(ci.name)) { // N7: the copy that crosses a task boundary: the fields are copied with the transfer rules (hooks of the objects they hold run, sharing inside one transfer is kept)
+		if (!val && xferClassOk(ci.name)) { // N7: the copy that crosses a task boundary: the fields are copied with the transfer rules (hooks of the objects they hold run, sharing inside one transfer is kept)
 			d += "ys::op<ys::Obj> " + C + "::ys_xfer(ys::DMemo &m) const {\n    auto o = ys::omk<" + C + ">(*this);\n    static_cast<ys::Memo *>(m.om)->m[this] = o;\n";
 			std::vector<CInfo *> chain;
 			chain.assign(ci.mro.rbegin(), ci.mro.rend());
@@ -1247,8 +1277,8 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			std::vector<CInfo *> chain;
 			chain.assign(ci.mro.rbegin(), ci.mro.rend());
 			for (CInfo *x : chain) inits += "    ys_new->ys_init_" + x->name + "();\n";
-			d += "static ys::op<" + C + "> " + nm + "() {\n" + "    auto ys_new = ys::omk<" + C + ">();\n" + "" + inits + "    return ys_new;\n}\n";
-			protos += "static ys::op<" + C + "> " + nm + "();\n";
+			d += "static " + H + " " + nm + "() {\n" + "    auto ys_new = ys::" + (val ? "hmk<" : "omk<") + C + ">();\n" + "" + inits + "    return ys_new;\n}\n";
+			protos += "static " + H + " " + nm + "();\n";
 		}
 		for (size_t i = 0; i < cts.size(); i++) {
 			FnInfo &fi = fns[cts[i]];
@@ -1256,9 +1286,9 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			ci.factories[cts[i]] = nm;
 			std::string args;
 			for (size_t k = 0; k < fi.argNames.size(); k++) args += (k ? ", " : "") + fi.argNames[k];
-			std::string sig = "static ys::op<" + C + "> " + nm + "(" + fi.params + ")";
+			std::string sig = "static " + H + " " + nm + "(" + fi.params + ")";
 			protos += sig + ";\n";
-			d += sig + " {\n" + "    auto ys_new = ys::omk<" + C + ">();\n" + "";
+			d += sig + " {\n" + "    auto ys_new = ys::" + (val ? "hmk<" : "omk<") + C + ">();\n" + "";
 			for (CInfo *sk : ci.mro) // a class whose constructor skips super().__construct__ (this one or an ancestor): the fields above it do not exist yet
 				if (sk->skipSuper)
 					for (size_t xi = 1; xi < sk->mro.size(); xi++)
@@ -1916,7 +1946,18 @@ bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &script
 	gUsesThreads = false;
 	Emitter em;
 	try {
-		if (!em.run(program, scriptName, cpp)) return false;
+		try {
+			if (!em.run(program, scriptName, cpp)) return false;
+		} catch (const Unsup &u) { // (an object held in place where the emitter has no text for it: the handles are the known way)
+			if (gValCls.empty()) throw;
+			if (getenv("YS_VALUES_LOG")) fprintf(stderr, "value classes: refused with objects in place (%s at %d:%d), written with handles\n", u.what.c_str(), u.line, u.col);
+			struct Off { Off() { gNoValues = true; } ~Off() { gNoValues = false; } } off;
+			gUsesConc = gUsesMeth = gUsesThreads = false;
+			gOneWorkerWhy.clear();
+			cpp.clear();
+			Emitter again;
+			if (!again.run(program, scriptName, cpp)) return false;
+		}
 		if (getenv("YMM_GNU_STMT_EXPR")) { // benchmark baseline: the GCC statement expressions the emitter used to write
 			std::string g;
 			for (char c : cpp) { if (c == '\001') g += "({"; else g += c; }

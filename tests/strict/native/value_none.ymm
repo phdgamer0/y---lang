@@ -1,0 +1,69 @@
+#mode=strict
+~ `T | None` of a class whose objects are held in place
+define class P: {
+#public:
+	define function __construct__(x: int, y: int) -> object: {
+		let self.x: int = x
+		let self.y: int = y
+	}
+	define function __to_string__() -> str: { return "(" + string(self.x) + "," + string(self.y) + ")" }
+	define function sum() -> int: { return self.x + self.y }
+	define function other(q: P | None = None) -> P: {
+		if q is None: { return self }
+		return q
+	}
+#protected:
+#private:
+}
+define class Pair: {
+#public:
+	define function __construct__(a: P | None, b: P | None = None) -> object: {
+		let self.a: P | None = a
+		let self.b: P | None = b
+	}
+	define function count_() -> int: {
+		let n := 0
+		if self.a is not None: { n++ }
+		if self.b is not None: { n++ }
+		return n
+	}
+	define function a_x() -> int: {
+		let const a: P | None = self.a
+		if a is None: { return -1 }
+		return a.x
+	}
+#protected:
+#private:
+}
+define function find(ps: list[P], x: int) -> P | None: {
+	for p in ps do: { if p.x === x: { return p } }
+	return None
+}
+define function main() -> None: {
+	let ps: list[P] = [P(1, 2), P(3, 4)]
+	let f: P | None = find(ps, 3)
+	println(f, f is None, f === None, f !== None, " ", find(ps, 9), " ", find(ps, 9) === None)
+	if f is not None: { println(f.sum(), f.other(), f.other(P(9, 9)), f.other(None)) }
+	f = None
+	println(f, f is None)
+	f = P(5, 6)
+	if f is P: { println("a P ", f.x) }
+	let os: list[P | None] = [P(1, 1), None, P(2, 2)]
+	println(os, length(os))
+	for o in os do: { if o is not None: { println(o) } else: { println("nothing") } }
+	os[1] = P(3, 3)
+	os[0] = None
+	println(os)
+	let d: dict[str, P] = {"a": P(1, 2)}
+	let g: P | None = d.get("a")
+	let h: P | None = d.get("z")
+	println(g, h, h === None)
+	let pr := Pair(P(1, 2))
+	println(pr.count_(), pr.a_x(), pr.a, pr.b, " ", Pair(None).count_(), Pair(None).a_x(), Pair(None, P(4, 4)).b)
+	let q: P | None = P(1, 1)
+	q = None if ps[0].x === 1 else ps[1]
+	println(q)
+	q = ps[1] if ps[0].x === 1 else None
+	println(q)
+	println("done")
+}

@@ -1,0 +1,57 @@
+warning[W0003 shadowed-builtin]: 'sum' hides the built-in of the same name
+  --> value_early.Y:10:18
+   |
+10 |  define function sum() -> int: { return self.x + self.y }
+   |                  ^^^
+   = help: rename it; while it exists, calls to the built-in 'sum' reach this variable instead
+
+warning[W0044 never-changed]: 'o' is never changed
+  --> value_early.Y:11:27
+   |
+11 |  define function __plus__(o: P) -> P: { return P(self.x + o.x, self.y + o.y) }
+   |                           ^ only read
+   = help: write `const o` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const o`
+11 ~  define function __plus__(const o: P) -> P: { return P(self.x + o.x, self.y + o.y) }
+
+warning[W0044 never-changed]: 'o' is never changed
+  --> value_early.Y:12:28
+   |
+12 |  define function __minus__(o: P) -> P: { return P(self.x - o.x, self.y - o.y) }
+   |                            ^ only read
+   = help: write `const o` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const o`
+12 ~  define function __minus__(const o: P) -> P: { return P(self.x - o.x, self.y - o.y) }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> value_early.Y:30:44
+   |
+30 |  try: { ps[5] = f(3) } catch IndexError as e do: { println("index", ps) }
+   |                                            ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+30 ~  try: { ps[5] = f(3) } catch IndexError as _e do: { println("index", ps) }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> value_early.Y:31:46
+   |
+31 |  try: { println(ps[7]) } catch IndexError as e do: { println("index 2") }
+   |                                              ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+31 ~  try: { println(ps[7]) } catch IndexError as _e do: { println("index 2") }
+
+warning: value_early.Y (5 warnings)
+fin
+neg -1
+fin
+(1,1) None
+neg -5 (2,2)
+index [(1,1)]
+index 2
+list.last() on an empty list
+pop from empty list
+(4,4)
+one (1,1)
+Program finished successfully in X seconds with code 0
+rc=0

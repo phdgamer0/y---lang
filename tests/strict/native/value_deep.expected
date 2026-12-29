@@ -1,0 +1,32 @@
+warning[W0003 shadowed-builtin]: 'sum' hides the built-in of the same name
+  --> value_deep.Y:10:18
+   |
+10 |  define function sum() -> int: { return self.x + self.y }
+   |                  ^^^
+   = help: rename it; while it exists, calls to the built-in 'sum' reach this variable instead
+
+warning[W0003 shadowed-builtin]: 'set' hides the built-in of the same name
+  --> value_deep.Y:17:18
+   |
+17 |  define function set(v: int) -> None: { self.v = v }
+   |                  ^^^
+   = help: rename it; while it exists, calls to the built-in 'set' reach this variable instead
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> value_deep.Y:42:6
+   |
+42 |  let d: dict[str, Use] = {"a": us[0], "b": us[1]}
+   |      ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+42 ~  let const d: dict[str, Use] = {"a": us[0], "b": us[1]}
+
+warning: value_deep.Y (3 warnings)
+[5/1, 5/2, 9/3] [1/1, 1/2, 9/3]
+[5/1, 5/2, 9/3] [77/1, 77/2, 9/3]
+[8/1, 8/2, 9/3] 8/1
+{"a" : 100/1, "b" : 100/2} {"a" : 8/1, "b" : 8/2}
+{"a" : 3/1, "b" : 3/2} {"a" : 100/1, "b" : 100/2}
+false true
+Program finished successfully in X seconds with code 0
+rc=0

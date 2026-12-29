@@ -493,7 +493,7 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 	case ExprType::VAR: {
 		auto *v = static_cast<VarExpr *>(e);
 		if (v->name == "None" && e->sty && e->sty->k == TK::None) return Em{"nullptr", K::NL};
-		if (v->name == "self" && cur && cur->cls) { const std::string me = "ys::op<" + CN(cur->cls->name) + ">(this)"; return Em{selfCs() ? "ys::ctag_if(ys_cs, " + me + ")" : me, K::O, false, e->sty}; }
+		if (v->name == "self" && cur && cur->cls) { const std::string me = objCpp(cur->cls->name) + "(this)"; return Em{selfCs() ? "ys::ctag_if(ys_cs, " + me + ")" : me, K::O, false, e->sty}; }
 		VarInfo *vi = find(v->name);
 		if (!vi && e->sty && e->sty->k == TK::Func) return namedFnValue(v->name, e);
 		if (!vi && e->sty && e->sty->k == TK::Float && !classes.count(v->name) && (v->name == "PI" || v->name == "E" || v->name == "PHI" || v->name == "G" || v->name == "G_EARTH" || v->name == "EPSILON_0" || v->name == "PLANCK_H")) { // S25: a Math constant imported by name (`import * from Math`, `import PI from Math`)
@@ -1726,6 +1726,13 @@ Em Emitter::binExpr(BinExpr *b) {
 			bool neg = b->op == TokenType::IS_NOT;
 			Expr *r = b->right;
 			if (r->type == ExprType::VAR && static_cast<VarExpr *>(r)->isSpec) return elemTest(b); // generics 6: `x is list[int]`
+			if (r->type == ExprType::VAR && b->left->sty && bigT(b->left->sty) && (static_cast<VarExpr *>(r)->name == "int" || static_cast<VarExpr *>(r)->name == "bigint")) { // a value that may be a BigInt: always an `int`, and a `bigint` when it is one at run time (the VM)
+				Em v = ex(b->left);
+				if (v.k != K::I && v.k != K::NM) unsup("`is` on this type", b->line, b->col);
+				const bool any = static_cast<VarExpr *>(r)->name == "int";
+				const std::string big = v.k == K::NM ? "ys::is_big(ys::num_I(" + v.c + "))" : v.big ? "ys::is_big(" + v.c + ")" : "((void)(" + v.c + "), false)";
+				return Em{any ? std::string("((void)") + big + (neg ? ", false)" : ", true)") : std::string(neg ? "(!" : "(") + big + ")", K::B};
+			}
 			{ StrictTest st; if (strictTestParse(b, st) && st.src->sty && (tagKind(kindOf(st.src->sty)) || st.src->sty->k == TK::Json || fileUnionT(st.src->sty))) return tagTest(st, b->line, b->col); }
 			if (r->type == ExprType::VAR && gUserClasses.count(static_cast<VarExpr *>(r)->name) && b->left->sty && isClassUnion(b->left->sty)) {
 				std::string cn = static_cast<VarExpr *>(r)->name;

@@ -122,6 +122,32 @@ template <class T> inline bool operator!=(std::nullptr_t, const op<T> &a) { retu
 template <class T, class... A> inline op<T> omk(A &&...a) { return op<T>(new T(std::forward<A>(a)...)); }
 template <class T, class U> inline op<T> scast(const op<U> &p) { return op<T>(static_cast<T *>(p.get())); }
 template <class T, class U> inline op<T> dcast(const op<U> &p) { return op<T>(dynamic_cast<T *>(p.get())); }
+// Storage A (30 Dec 2026): an object held in place, with the interface of `op`. The emitter uses it for a class whose objects never change after the constructor and are never tested for
+// identity (src/transpiler/strict_emit_value.cpp): a copy cannot be told from the object, so there is no count and no allocation. `T::ys_opt`: some type of the program is `T | None`, the
+// place carries a flag; `T::ys_deep`: a field holds a handle, a deep copy has to follow it.
+template <class T> class held {
+	std::conditional_t<T::ys_opt, std::optional<T>, T> v_{};
+public:
+	typedef T element_type;
+	held() = default;
+	held(std::nullptr_t) {}
+	explicit held(const T *p) : v_(*p) {}
+	T *operator->() const { if constexpr (T::ys_opt) return const_cast<T *>(&*v_); else return const_cast<T *>(&v_); }
+	T *get() const { return *this ? operator->() : nullptr; }
+	T &operator*() const { return *operator->(); }
+	explicit operator bool() const { if constexpr (T::ys_opt) return v_.has_value(); else return true; }
+	void reset() { *this = held(); }
+	void make() { if constexpr (T::ys_opt) v_.emplace(); }
+	const held &cview() const { return *this; } // (nothing writes to such an object: a const view of it is the object)
+	const held &plain() const { return *this; }
+	bool cv() const { return false; }
+	unsigned long use_count() const { return 1; }
+};
+template <class T> inline bool operator==(const held<T> &a, std::nullptr_t) { return !a; }
+template <class T> inline bool operator!=(const held<T> &a, std::nullptr_t) { return (bool)a; }
+template <class T> inline bool operator==(std::nullptr_t, const held<T> &a) { return !a; }
+template <class T> inline bool operator!=(std::nullptr_t, const held<T> &a) { return (bool)a; }
+template <class T> inline held<T> hmk() { held<T> r; r.make(); return r; }
 struct Error {
 	sp<void> p;
 	op<Obj> obj; // an instance of a user class that inherits Error (docs/strict-mode-log-s6.md); null for a built-in error
@@ -312,6 +338,7 @@ double slow_tof(I a);
 std::string slow_str(I a);
 bool slow_truthy(I a);
 void big_free(Big *b);
+inline bool is_big(I x) { if (__builtin_expect(x.b == nullptr, 1)) return false; big_free(x.b); return true; } // `x is bigint`
 // a temporary that holds an I while the rest of an expression is evaluated: freed if that raises; converting it to an I (the argument of the operation that
 // consumes it) hands the box over
 struct IT {
@@ -1061,7 +1088,7 @@ template <class S> struct Lst : std::vector<S> {
 	Lst(B &&o) : B(std::move(o)) {}
 	Lst(const Lst &) = default;
 	Lst(Lst &&) = default;
-	void ord() noexcept { for (auto &e : *this) e = S(); }
+	void ord() noexcept { if constexpr (!std::is_trivially_destructible<S>::value) for (auto &e : *this) e = S(); }
 	void clear() noexcept { ord(); B::clear(); }
 #ifndef __GLIBCXX__
 	~Lst() { ord(); } // (the vector of libstdc++ destroys its elements first to last by itself)
@@ -1087,6 +1114,9 @@ template <class... T> struct OT : std::tuple<T...> {
 };
 } // namespace ys
 namespace std {
+#ifdef __GLIBCXX__
+template <class T> struct __is_bitwise_relocatable<ys::held<T>, enable_if_t<is_trivially_copyable<ys::held<T>>::value>> : true_type {}; // a list of objects held in place grows by one block move
+#endif
 template <class... T> struct tuple_size<ys::OT<T...>> : std::integral_constant<std::size_t, sizeof...(T)> {};
 template <std::size_t I, class... T> struct tuple_element<I, ys::OT<T...>> : std::tuple_element<I, std::tuple<T...>> {};
 }
@@ -2235,6 +2265,7 @@ template <class T, class U> inline bool oeq(const op<T> &a, const op<U> &b) {
 template <class T> inline bool feq(const T &a, const T &b) { return a == b; }
 // LT1: an error held in a field is compared by its type, message, code and position (probed: the same message at another line is different)
 inline bool feq(const Error &a, const Error &b) { return a.type() == b.type() && a.message() == b.message() && a.code() == b.code() && a.line() == b.line() && a.col() == b.col(); }
+template <class T> inline bool deq(const op<T> &a, const op<T> &b) { return oeq(a, b); } // the elements of nested lists: by their fields, as `===` on the objects
 template <class T> inline bool feq(const op<T> &a, const op<T> &b) { return oeq(a, b); }
 inline bool feq(const Bytes &a, const Bytes &b) { return vm_streq(a.v, b.v); }
 template <class T> inline i64 list_index_o(const std::vector<T> &v, const T &x) { for (size_t i = 0; i < v.size(); i++) if (oeq(v[i], x)) return (i64)i; return -1; } // 8H: xs.index(o) of a list of objects: the first equal one, -1 when none
@@ -2410,6 +2441,61 @@ template <class T, class U> inline T *down(U *p) {
 template <class T, class U> inline bool obj_is(const op<U> &p) { return down<T>(p.get()) != nullptr; } // `o is C` on a value whose static class is an ancestor of C (null: false)
 template <class T, class U> inline op<T> downcast(const op<U> &p) { op<T> r(down<T>(p.get())); return p.cv() ? r.cview() : r; } // `o is C as v` (after the `is` test): v is as const as o
 template <class T, class U> inline bool is_a(const op<U> &p) { return down<T>(p.get()) != nullptr; }
+
+// ---- objects held in place (held): what the functions above do for a handle
+template <class T> inline std::string fmt_o(const held<T> &p) { return p ? p->ys_str() : std::string("None"); }
+template <class T> inline std::string lstr_o(const held<T> &p) { return p ? p->ys_lstr() : std::string("None"); }
+template <class T> inline std::string dfmt(const held<T> &p) { return lstr_o(p); }
+template <class T> inline std::string fmt_lo(const std::vector<held<T>> &v) { std::string r = "["; for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += lstr_o(v[i]); } return r + "]"; }
+template <class S> inline std::string fmt_g(const Lst<Cp<Lst<S>>> &v);
+template <class T> inline std::string fmt_row(const Lst<op<T>> &v) { return fmt_lo(v); }
+template <class T> inline std::string fmt_row(const Lst<held<T>> &v) { return fmt_lo(v); }
+template <class S> inline std::string fmt_row(const Lst<S> &v) { return fmt_g(v); }
+template <class S> inline std::string fmt_g(const Lst<Cp<Lst<S>>> &v) { std::string r = "["; for (size_t i = 0; i < v.size(); i++) r += (i ? ", " : "") + fmt_row(*v[i]); return r + "]"; } // a list of rows of objects
+template <class... T> inline std::string dfmt(const std::tuple<T...> &t);
+template <class... T> inline std::string fmt_g(const Lst<Cp<OT<T...>>> &v) { std::string r = "["; for (size_t i = 0; i < v.size(); i++) r += (i ? ", " : "") + dfmt(static_cast<const std::tuple<T...> &>(*v[i])); return r + "]"; } // a list of tuples that hold objects
+template <class S> inline std::string dfmt(const Cp<Lst<S>> &p) { return fmt_row(*p); } // a list of objects held by a dict
+template <class T> inline bool oeq(const held<T> &a, const held<T> &b) { return a && b ? a->ys_ideq(*b) : !a && !b; }
+template <class T, class U> inline bool oeq(const held<T> &a, const held<U> &b) { return !a && !b; } // (objects of two unrelated classes)
+template <class T, class U> inline bool oeq(const held<T> &a, const op<U> &b) { return !a && !b; }
+template <class T, class U> inline bool oeq(const op<T> &a, const held<U> &b) { return !a && !b; }
+template <class T> inline bool feq(const held<T> &a, const held<T> &b) { return oeq(a, b); }
+template <class T> inline bool deq(const held<T> &a, const held<T> &b) { return oeq(a, b); }
+template <class T> inline bool feq(const std::vector<held<T>> &a, const std::vector<held<T>> &b) {
+	if (a.size() != b.size()) return false;
+	for (size_t i = 0; i < a.size(); i++) if (!oeq(a[i], b[i])) return false;
+	return true;
+}
+template <class T> inline held<T> dp(const held<T> &p, Memo &m) { NestGuard g; held<T> r(p); if constexpr (T::ys_deep) if (r) r->ys_deepen(m); return r; }
+template <class T> inline std::vector<held<T>> dp(const std::vector<held<T>> &v, Memo &m) {
+	if (v.empty()) return {};
+	NestGuard g;
+	std::vector<held<T>> r(v);
+	if constexpr (T::ys_deep) for (auto &e : r) if (e) e->ys_deepen(m);
+	return r;
+}
+template <class K, class T, class H> inline OrdMap<K, held<T>, H> dp(const OrdMap<K, held<T>, H> &d, Memo &m) { OrdMap<K, held<T>, H> r(d); if constexpr (T::ys_deep) for (auto &kv : r) if (kv.second) kv.second->ys_deepen(m); return r; }
+template <class T> inline held<T> dp_el(const held<T> &x, Memo &m) { return dp(x, m); }
+template <class T> inline held<T> deep(const held<T> &p, DMemo &m) {
+	if constexpr (T::ys_deep) {
+		if (!m.objs || !p) return p;
+		if (!m.om) { m.om = new Memo; m.omdel = [](void *q) { delete static_cast<Memo *>(q); }; }
+		held<T> r(p);
+		if (m.xf) r->ys_xdeepen(m);
+		else r->ys_deepen(*static_cast<Memo *>(m.om));
+		return r;
+	} else return p;
+}
+template <class T> struct XNeed<held<T>> : std::bool_constant<T::ys_deep> {};
+template <class T> inline T *nn_get(const held<T> &p, const char *name, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_get(name, line, col); return p.operator->(); }
+template <class T> inline T *nn_call(const held<T> &p, const char *name, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_call(name, line, col); return p.operator->(); }
+template <class T> inline std::string typeof_o(const held<T> &p) { return p ? "instance" : "None"; }
+template <class T, class U> inline bool obj_is(const held<U> &p) { return (bool)p; } // (its class has no subclass)
+template <class T, class U> inline bool is_a(const held<U> &p) { return (bool)p; }
+template <class T, class U> inline held<U> downcast(const held<U> &p) { return p; }
+template <class T> inline held<T> ctag(const held<T> &p) { return p; }
+template <class T> inline held<T> ctag_if(bool, const held<T> &p) { return p; }
+template <class H, class C> inline C ctag_as(const held<H> &, const C &c) { return c; }
 
 // ---------------------------------------------------------------------------------------------------- dicts (docs/strict-mode-log-s7.md)
 // The VM's dict is OrdMap<Value, Value, ValueHash, ValueEqual> (include/ylang/ordtable.hpp); a typed OrdMap iterates in insertion order exactly
@@ -2685,6 +2771,7 @@ inline void dpush(std::vector<double> &v, double x) { v.push_back(x); }
 inline void dpush(std::vector<B8> &v, bool x) { v.push_back(x); }
 inline void dpush(std::vector<ys::Cp<std::string>> &v, const std::string &x) { v.push_back(ys::mkcell<std::string>(x)); }
 template <class T> inline void dpush(Lst<op<T>> &v, const op<T> &x) { v.push_back(x); }
+template <class T> inline void dpush(Lst<held<T>> &v, const held<T> &x) { v.push_back(x); }
 template <class... T> inline void dpush(std::vector<ys::Cp<std::tuple<T...>>> &v, const std::tuple<T...> &x) { v.push_back(ys::mkcell<std::tuple<T...>>(x)); }
 template <class L, class K, class V> inline L dkeys(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.first); return r; }
 template <class L, class K, class V> inline L dvalues(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.second); return r; }

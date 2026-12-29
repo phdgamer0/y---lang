@@ -1,0 +1,39 @@
+warning[W0003 shadowed-builtin]: 'sum' hides the built-in of the same name
+  --> value_task.Y:10:18
+   |
+10 |  define function sum() -> int: { return self.x + self.y }
+   |                  ^^^
+   = help: rename it; while it exists, calls to the built-in 'sum' reach this variable instead
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> value_task.Y:14:22
+   |
+14 | define function norm(p: P) -> int: { return p.x * p.x + p.y * p.y }
+   |                      ^ only read
+   = help: write `const p` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const p`
+14 ~ define function norm(const p: P) -> int: { return p.x * p.x + p.y * p.y }
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> value_task.Y:15:23
+   |
+15 | define function shift(p: P, d: int) -> P: { return P(p.x + d, p.y + d) }
+   |                       ^ only read
+   = help: write `const p` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const p`
+15 ~ define function shift(const p: P, d: int) -> P: { return P(p.x + d, p.y + d) }
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> value_task.Y:15:29
+   |
+15 | define function shift(p: P, d: int) -> P: { return P(p.x + d, p.y + d) }
+   |                             ^ only read
+   = help: write `const d` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const d`
+15 ~ define function shift(p: P, const d: int) -> P: { return P(p.x + d, p.y + d) }
+
+warning: value_task.Y (4 warnings)
+25 [(0,0), (0,0), (5,6)]
+15 (0,1)
+Program finished successfully in X seconds with code 0
+rc=0

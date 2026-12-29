@@ -1,0 +1,114 @@
+warning[W0003 shadowed-builtin]: 'sum' hides the built-in of the same name
+  --> value_overwrite.Y:10:18
+   |
+10 |  define function sum() -> int: { return self.x + self.y }
+   |                  ^^^
+   = help: rename it; while it exists, calls to the built-in 'sum' reach this variable instead
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> value_overwrite.Y:50:7
+   |
+50 |   let a := self.p.in_box(self)
+   |       ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+50 ~   let const a := self.p.in_box(self)
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> value_overwrite.Y:51:7
+   |
+51 |   let b := self.ps[0].in_box(self)
+   |       ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+51 ~   let const b := self.ps[0].in_box(self)
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> value_overwrite.Y:59:22
+   |
+59 | define function take(p: P) -> int: {
+   |                      ^ only read
+   = help: write `const p` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const p`
+59 ~ define function take(const p: P) -> int: {
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> value_overwrite.Y:70:21
+   |
+70 | define function add(a: P, n: int, b: P) -> int: { return a.x * 100 + n * 10 + b.x }
+   |                     ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+70 ~ define function add(const a: P, n: int, b: P) -> int: { return a.x * 100 + n * 10 + b.x }
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> value_overwrite.Y:70:27
+   |
+70 | define function add(a: P, n: int, b: P) -> int: { return a.x * 100 + n * 10 + b.x }
+   |                           ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+70 ~ define function add(a: P, const n: int, b: P) -> int: { return a.x * 100 + n * 10 + b.x }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> value_overwrite.Y:70:35
+   |
+70 | define function add(a: P, n: int, b: P) -> int: { return a.x * 100 + n * 10 + b.x }
+   |                                   ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+70 ~ define function add(a: P, n: int, const b: P) -> int: { return a.x * 100 + n * 10 + b.x }
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> value_overwrite.Y:87:6
+   |
+87 |  let a := glob[0]
+   |      ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+87 ~  let const a := glob[0]
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> value_overwrite.Y:90:6
+   |
+90 |  let b := one
+   |      ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+90 ~  let const b := one
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> value_overwrite.Y:93:6
+   |
+93 |  let c := bx.p
+   |      ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+93 ~  let const c := bx.p
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> value_overwrite.Y:96:6
+   |
+96 |  let k: list[int] = [ps[i].sum() for i in 0..3]
+   |      ^ only read
+   = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const k`
+96 ~  let const k: list[int] = [ps[i].sum() for i in 0..3]
+
+warning: value_overwrite.Y (11 warnings)
+7008   101   (7,8) (99,99)
+(3,4)   [(8,8), (9,9)]
+16   52   (8,8)
+(2,2)2   {"q" : (5,5)}
+1112   (77,78)
+102   (41,42)   [(43,44)]
+4344   [(43,44)]
+102 4344
+3   (100,200)   700   (300,400)
+308   [(-2,-2), (-3,-3)] (-4,-4)
+(-2,-2) (50,60)
+(-4,-4) (70,80)
+(41,42) (0,0)
+[15, 0, 2]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,98 @@
+#mode=strict
+~ an object held in place in a list, dict, field or global: its place is overwritten or moved while a method runs on it, or while a parameter names it
+define class P: {
+#public:
+	define function __construct__(x: int, y: int) -> object: {
+		let self.x: int = x
+		let self.y: int = y
+	}
+	define function __to_string__() -> str: { return "(" + string(self.x) + "," + string(self.y) + ")" }
+	define function sum() -> int: { return self.x + self.y }
+	define function push_many(@ps: list[P]) -> int: {
+		for i in 0..100 do: { ps.append(P(i, i)) }
+		return self.x * 1000 + self.y
+	}
+	define function wipe_global() -> str: {
+		glob = [P(8, 8)]
+		glob.append(P(9, 9))
+		return self.__to_string__()
+	}
+	define function grow_global() -> int: {
+		for i in 0..50 do: { glob.append(self) }
+		return self.x + self.y
+	}
+	define function clear_dict(@book: dict[str, P]) -> str: {
+		book.clear()
+		book["q"] = P(5, 5)
+		return self.__to_string__() + string(self.x)
+	}
+	define function replace_one() -> int: {
+		one = P(77, 78)
+		return self.x * 100 + self.y
+	}
+	define function in_box(b: Box) -> int: {
+		b.p = P(41, 42)
+		b.ps = []
+		b.ps.append(P(43, 44))
+		return self.x * 100 + self.y
+	}
+#protected:
+#private:
+}
+define class Box: {
+#public:
+	define function __construct__() -> object: {
+		let self.p: P = P(1, 2)
+		let self.ps: list[P] = [P(3, 4), P(5, 6)]
+		let self.n: int = 0
+	}
+	define function run() -> str: {
+		let a := self.p.in_box(self)
+		let b := self.ps[0].in_box(self)
+		return string(a) + " " + string(b)
+	}
+#protected:
+#private:
+}
+let glob: list[P] = [P(1, 2), P(3, 4)]
+let one: P = P(11, 12)
+define function take(p: P) -> int: {
+	glob[0] = P(100, 200)
+	one = P(300, 400)
+	return p.x + p.y
+}
+define function change_all() -> int: {
+	glob[0] = P(-1, -1)
+	glob = [P(-2, -2), P(-3, -3)]
+	one = P(-4, -4)
+	return 1
+}
+define function add(a: P, n: int, b: P) -> int: { return a.x * 100 + n * 10 + b.x }
+define function main() -> None: {
+	let ps: list[P] = [P(7, 8)]
+	println(ps[0].push_many(@ps), " ", length(ps), " ", ps[0], ps[100])
+	println(glob[1].wipe_global(), " ", glob)
+	println(glob[0].grow_global(), " ", length(glob), " ", glob[51])
+	let book: dict[str, P] = {"a": P(1, 1), "b": P(2, 2)}
+	println(book["b"].clear_dict(@book), " ", book)
+	println(one.replace_one(), " ", one)
+	let bx := Box()
+	println(bx.p.in_box(bx), " ", bx.p, " ", bx.ps)
+	println(bx.ps[0].in_box(bx), " ", bx.ps)
+	println(Box().run())
+	glob = [P(1, 2), P(3, 4)]
+	one = P(5, 6)
+	println(take(glob[0]), " ", glob[0], " ", take(one), " ", one)
+	println(add(glob[1], change_all(), glob[0]), " ", glob, one)
+	let a := glob[0]
+	glob[0] = P(50, 60)
+	println(a, glob[0])
+	let b := one
+	one = P(70, 80)
+	println(b, one)
+	let c := bx.p
+	bx.p = P(0, 0)
+	println(c, bx.p)
+	let k: list[int] = [ps[i].sum() for i in 0..3]
+	println(k)
+}

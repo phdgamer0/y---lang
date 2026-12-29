@@ -1,0 +1,55 @@
+#mode=strict
+~ classes that hold themselves are not held in place
+define class P: {
+#public:
+	define function __construct__(x: int, y: int) -> object: {
+		let self.x: int = x
+		let self.y: int = y
+	}
+	define function __to_string__() -> str: { return "(" + string(self.x) + "," + string(self.y) + ")" }
+	define function sum() -> int: { return self.x + self.y }
+	define function __plus__(o: P) -> P: { return P(self.x + o.x, self.y + o.y) }
+	define function __minus__(o: P) -> P: { return P(self.x - o.x, self.y - o.y) }
+#protected:
+#private:
+}
+define class Link: {
+#public:
+	define function __construct__(v: int, next_: Link | None) -> object: { let self.v: int = v  let self.next_: Link | None = next_ }
+#protected:
+#private:
+}
+define class A: {
+#public:
+	define function __construct__(b: B | None) -> object: { let self.b: B | None = b }
+#protected:
+#private:
+}
+define class B: {
+#public:
+	define function __construct__(a: A | None) -> object: { let self.a: A | None = a }
+#protected:
+#private:
+}
+define class Tree: {
+#public:
+	define function __construct__(v: int, kids: list[Tree]) -> object: { let self.v: int = v  let self.kids: list[Tree] = kids }
+	define function sum() -> int: { let n := self.v  for k in self.kids do: { n += k.sum() }  return n }
+#protected:
+#private:
+}
+define function main() -> None: {
+	let l: Link | None = None
+	for i in 0..5 do: { l = Link(i, l) }
+	let n := 0
+	let at: Link | None = l
+	while at is not None do: { n = n * 10 + at.v  at = at.next_ }
+	println(n)
+	let a := A(B(A(None)))
+	println(a.b is None)
+	let ks: list[Tree] = [Tree(1, []), Tree(2, [Tree(3, [])])]
+	let t := Tree(10, ks)
+	println(t.sum())
+	ks.append(Tree(5, []))
+	println(t.sum())
+}

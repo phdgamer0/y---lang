@@ -93,7 +93,7 @@ bool Emitter::loopElemStable(ForEachStmt *f, Expr *col) {
 	}
 	std::string et;
 	try { et = cppT(f->varStys[0]); } catch (...) { return false; }
-	if (et.compare(0, 7, "ys::op<") != 0) return false;
+	if (et.compare(0, 7, "ys::op<") != 0 && et.compare(0, 9, "ys::held<") != 0) return false;
 	auto mentions = [&](TypeP t) { if (!t) return true; try { return cppT(t).find(et) != std::string::npos; } catch (...) { return true; } };
 	static const std::set<std::string> readOnly = {"length", "contains", "index", "count", "first", "last", "get", "copy", "slice", "join", "sum", "min", "max", "find", "is_empty", "to_list"};
 	bool bad = false;

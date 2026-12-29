@@ -1,0 +1,87 @@
+#mode=strict
+~ lists of lists, dicts of lists and lists of tuples of objects, printed: a class whose objects change and one whose objects are held in place
+define class M: {
+#public:
+	define function __construct__(v: int) -> object: { let self.v: int = v }
+	define function set(v: int) -> None: { self.v = v }
+	define function __to_string__() -> str: { return "m" + string(self.v) }
+#protected:
+#private:
+}
+define class Q: {
+#public:
+	define function __construct__(v: int) -> object: { let self.v: int = v }
+	define function __to_string__() -> str: { return "q" + string(self.v) }
+#protected:
+#private:
+}
+define function show_m1() -> None: {
+	let g: list[list[M]] = [[M(1)], [M(3), M(4)], []]
+	println(g)
+	println(string(g), f"{g}")
+	let h: list[list[list[M]]] = [[[M(1)], []], [[M(3), M(4)]]]
+	println(h)
+}
+define function show_m2() -> None: {
+	let d: dict[str, list[M]] = {"a": [M(1), M(2)], "b": []}
+	println(d)
+	println(string(d))
+}
+define function show_m3() -> None: {
+	let d: dict[str, dict[str, M]] = {"a": {"x": M(1)}, "b": {}}
+	println(d)
+}
+define function show_m6() -> None: {
+	let l: list[tuple[M, int]] = [(M(1), 2), (M(3), 4)]
+	println(l)
+	for a, b in l do: { println(a, b) }
+}
+define function show_m8() -> None: {
+	let g: list[list[M | None]] = [[M(1), None], [None]]
+	println(g)
+	let u: list[M | int] = [M(1), 5]
+	println(u)
+	let r: list[list[M | int]] = [[M(1), 5], [6]]
+	println(r)
+}
+define function show_q1() -> None: {
+	let g: list[list[Q]] = [[Q(1)], [Q(3), Q(4)], []]
+	println(g)
+	println(string(g), f"{g}")
+	let h: list[list[list[Q]]] = [[[Q(1)], []], [[Q(3), Q(4)]]]
+	println(h)
+}
+define function show_q2() -> None: {
+	let d: dict[str, list[Q]] = {"a": [Q(1), Q(2)], "b": []}
+	println(d)
+	println(string(d))
+}
+define function show_q3() -> None: {
+	let d: dict[str, dict[str, Q]] = {"a": {"x": Q(1)}, "b": {}}
+	println(d)
+}
+define function show_q6() -> None: {
+	let l: list[tuple[Q, int]] = [(Q(1), 2), (Q(3), 4)]
+	println(l)
+	for a, b in l do: { println(a, b) }
+}
+define function show_q8() -> None: {
+	let g: list[list[Q | None]] = [[Q(1), None], [None]]
+	println(g)
+	let u: list[Q | int] = [Q(1), 5]
+	println(u)
+	let r: list[list[Q | int]] = [[Q(1), 5], [6]]
+	println(r)
+}
+define function main() -> None: {
+	show_m1()
+	show_m2()
+	show_m3()
+	show_m6()
+	show_m8()
+	show_q1()
+	show_q2()
+	show_q3()
+	show_q6()
+	show_q8()
+}

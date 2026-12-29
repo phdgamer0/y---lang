@@ -1,0 +1,48 @@
+#mode=strict
+~ `===`, contains, index, count and remove on objects held in place (by the fields, or by the hook of the class)
+define class I: {
+#public:
+	define function __construct__(a: int, b: bool) -> object: { let self.a: int = a  let self.b: bool = b }
+#protected:
+#private:
+}
+define class Two: {
+#public:
+	define function __construct__(l: I, r: I) -> object: { let self.l: I = l  let self.r: I = r }
+#protected:
+#private:
+}
+define class H: {
+#public:
+	define function __construct__(v: float) -> object: { let self.v: float = v }
+	define function __identical__(o: H) -> bool: { return Math.Abs(self.v - o.v) < 0.5 }
+	define function __distinct__(o: H) -> bool: { return Math.Abs(self.v - o.v) >= 0.5 }
+#protected:
+#private:
+}
+define class F: {
+#public:
+	define function __construct__(v: float) -> object: { let self.v: float = v }
+#protected:
+#private:
+}
+import Math
+define function main() -> None: {
+	let a := I(1, true)
+	let b := I(1, true)
+	let c := a
+	println(a === b, a === c, a !== b, a === I(2, true), a === I(1, false), a !== I(2, true))
+	println(Two(a, b) === Two(b, c), Two(a, b) === Two(a, I(3, true)))
+	println([a, b] === [b, a], [a] === [a, b], [a, I(5, true)] === [a, b], [a] !== [b])
+	println(a is in [b], I(4, true) is in [a, b], a is not in [I(4, true)])
+	let xs: list[I] = [I(1, true), I(2, true), I(1, true)]
+	println(xs.contains(I(2, true)), xs.index(I(1, true)), xs.count(I(1, true)), xs.contains(I(7, true)))
+	xs.remove(I(1, true))
+	println(length(xs), xs[0].a, xs[1].a)
+	println(H(1.0) === H(1.2), H(1.0) !== H(1.2), H(1.0) === H(2.0))
+	let nan := Math.Sqrt(-1.0) if false else 0.0 / 1.0
+	let f := F(nan)
+	let g := f
+	println(f === g, [f] === [f], f === F(nan))
+	println([[a]] === [[b]], [[a]] === [[a, a]])
+}

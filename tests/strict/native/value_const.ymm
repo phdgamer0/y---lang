@@ -1,0 +1,34 @@
+#mode=strict
+~ const lists and const parameters of objects held in place
+define class P: {
+#public:
+	define function __construct__(x: int, y: int) -> object: {
+		let self.x: int = x
+		let self.y: int = y
+	}
+	define function __to_string__() -> str: { return "(" + string(self.x) + "," + string(self.y) + ")" }
+	define function sum() -> int: { return self.x + self.y }
+	define function __plus__(o: P) -> P: { return P(self.x + o.x, self.y + o.y) }
+	define function __minus__(o: P) -> P: { return P(self.x - o.x, self.y - o.y) }
+#protected:
+#private:
+}
+define function total(const ps: list[P]) -> int: {
+	let n := 0
+	for p in ps do: { n += p.sum() }
+	return n + ps[0].x
+}
+define function pick(const ps: list[P], i: int) -> P: { return ps[i] }
+define function main() -> None: {
+	let const ps: list[P] = [P(1, 2), P(3, 4)]
+	println(total(ps), pick(ps, 1), ps)
+	let q := pick(ps, 0)
+	let const r := ps[1]
+	println(q, r, r.x)
+	let qs := ps.copy()
+	qs.append(r)
+	println(qs, ps)
+	let const d: dict[str, P] = {"a": P(5, 5)}
+	println(d["a"], d.get("a"), d.get("b"))
+	for const p in qs do: { println(p.sum()) }
+}

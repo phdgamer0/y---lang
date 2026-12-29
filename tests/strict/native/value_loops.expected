@@ -1,0 +1,60 @@
+warning[W0003 shadowed-builtin]: 'sum' hides the built-in of the same name
+  --> value_loops.Y:10:18
+   |
+10 |  define function sum() -> int: { return self.x + self.y }
+   |                  ^^^
+   = help: rename it; while it exists, calls to the built-in 'sum' reach this variable instead
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> value_loops.Y:21:6
+   |
+21 |  for p in ps do: {
+   |      ^ only read
+   = help: write `for const p in ...`
+   = suggestion: make it const: `for const`
+21 ~  for const p in ps do: {
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> value_loops.Y:43:33
+   |
+43 |  while length(xs) > 0 do: { let p := xs.pop()  println(p, xs) }
+   |                                 ^ only read
+   = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const p`
+43 ~  while length(xs) > 0 do: { let const p := xs.pop()  println(p, xs) }
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> value_loops.Y:45:28
+   |
+45 |  for row in grid do: { for p in row do: { print(p) } println() }
+   |                            ^ only read
+   = help: write `for const p in ...`
+   = suggestion: make it const: `for const`
+45 ~  for row in grid do: { for const p in row do: { print(p) } println() }
+
+warning: value_loops.Y (4 warnings)
+(1,1)   [(1,1), (10,0), (3,3)]
+(10,0)   [(1,1), (10,0), (3,3)]
+(3,3)   [(1,1), (10,0), (3,3)]
+(1,0) 4 (1,0)
+(2,0) 5 (2,0)
+(3,0) 6 (3,0)
+(2,0) 7 (2,0)
+(3,0) 8 (3,0)
+(4,0) 9 (4,0)
+9
+(3,3) 3 []
+a (1,2) (2,2)
+b (3,4) (6,4)
+4
+10
+0 (5,5)
+1 (6,6)
+(8,8) [(9,9)]
+(9,9) []
+(1,1)
+(2,2)(3,3)
+[[(4,4)], [(2,2), (3,3)], [(7,7)]]
+[(2,2), (3,3)] [[(4,4)], [(0,0), (3,3)], [(7,7)]]
+Program finished successfully in X seconds with code 0
+rc=0

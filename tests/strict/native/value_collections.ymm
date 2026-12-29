@@ -1,0 +1,33 @@
+#mode=strict
+~ the library collections with a class held in place
+define class P: {
+#public:
+	define function __construct__(x: int, y: int) -> object: {
+		let self.x: int = x
+		let self.y: int = y
+	}
+	define function __to_string__() -> str: { return "(" + string(self.x) + "," + string(self.y) + ")" }
+	define function sum() -> int: { return self.x + self.y }
+	define function __plus__(o: P) -> P: { return P(self.x + o.x, self.y + o.y) }
+	define function __minus__(o: P) -> P: { return P(self.x - o.x, self.y - o.y) }
+#protected:
+#private:
+}
+import Deque, CappedList, FixedArray from Collections
+define function main() -> None: {
+	let q := Deque[P]()
+	q.push_back(P(1, 1))
+	q.push_back(P(2, 2))
+	q.push_front(P(0, 0))
+	println(q.pop_front(), q.pop_back(), length(q))
+	let k := CappedList[P](3)
+	k.append(P(5, 5))
+	k.append(P(6, 6))
+	println(k, k.pop(), length(k))
+	let fa := FixedArray[P](3, P(1, 1))
+	fa[1] = P(4, 4)
+	println(fa, fa[1] + fa[0])
+	let t: tuple[P, P] = (P(1, 2), P(3, 4))
+	let a, b = t
+	println(a, b, t[0] + t[1])
+}

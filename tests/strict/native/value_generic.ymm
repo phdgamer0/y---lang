@@ -1,0 +1,38 @@
+#mode=strict
+~ generic functions and classes over a class held in place
+define class P: {
+#public:
+	define function __construct__(x: int, y: int) -> object: {
+		let self.x: int = x
+		let self.y: int = y
+	}
+	define function __to_string__() -> str: { return "(" + string(self.x) + "," + string(self.y) + ")" }
+	define function sum() -> int: { return self.x + self.y }
+	define function __plus__(o: P) -> P: { return P(self.x + o.x, self.y + o.y) }
+	define function __minus__(o: P) -> P: { return P(self.x - o.x, self.y - o.y) }
+#protected:
+#private:
+}
+define class Stack[T]: {
+#public:
+	define function __construct__() -> object: { let self.xs: list[T] = [] }
+	define function push(x: T) -> None: { self.xs.append(x) }
+	define function pop() -> T: { return self.xs.pop() }
+	define function top() -> T: { return self.xs[length(self.xs) - 1] }
+	define function size() -> int: { return length(self.xs) }
+#protected:
+#private:
+}
+define function ident[T](x: T) -> T: { return x }
+define function second[T](xs: list[T]) -> T: { return xs[1] }
+define function main() -> None: {
+	let s := Stack[P]()
+	for i in 0..5 do: { s.push(P(i, -i)) }
+	let t := s.top()
+	println(s.pop(), t, s.top(), s.size())
+	s.push(ident(t))
+	println(ident(s.top()), second([P(1, 1), P(2, 2)]), s.pop())
+	let n := Stack[int]()
+	n.push(ident(4))
+	println(n.pop(), s.size())
+}

@@ -1,0 +1,48 @@
+warning[W0003 shadowed-builtin]: 'sum' hides the built-in of the same name
+  --> value_cycle.Y:10:18
+   |
+10 |  define function sum() -> int: { return self.x + self.y }
+   |                  ^^^
+   = help: rename it; while it exists, calls to the built-in 'sum' reach this variable instead
+
+warning[W0044 never-changed]: 'o' is never changed
+  --> value_cycle.Y:11:27
+   |
+11 |  define function __plus__(o: P) -> P: { return P(self.x + o.x, self.y + o.y) }
+   |                           ^ only read
+   = help: write `const o` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const o`
+11 ~  define function __plus__(const o: P) -> P: { return P(self.x + o.x, self.y + o.y) }
+
+warning[W0044 never-changed]: 'o' is never changed
+  --> value_cycle.Y:12:28
+   |
+12 |  define function __minus__(o: P) -> P: { return P(self.x - o.x, self.y - o.y) }
+   |                            ^ only read
+   = help: write `const o` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const o`
+12 ~  define function __minus__(const o: P) -> P: { return P(self.x - o.x, self.y - o.y) }
+
+warning[W0003 shadowed-builtin]: 'sum' hides the built-in of the same name
+  --> value_cycle.Y:37:18
+   |
+37 |  define function sum() -> int: { let n := self.v  for k in self.kids do: { n += k.sum() }  return n }
+   |                  ^^^
+   = help: rename it; while it exists, calls to the built-in 'sum' reach this variable instead
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> value_cycle.Y:48:6
+   |
+48 |  let a := A(B(A(None)))
+   |      ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+48 ~  let const a := A(B(A(None)))
+
+warning: value_cycle.Y (5 warnings)
+43210
+false
+16
+16
+Program finished successfully in X seconds with code 0
+rc=0

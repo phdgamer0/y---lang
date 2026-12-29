@@ -1,0 +1,15 @@
+#mode=strict
+~ `===` on nested lists of objects compares the objects by their fields, at any depth
+define class M: {
+#public:
+	define function __construct__(v: int) -> object: { let self.v: int = v }
+	define function set(v: int) -> None: { self.v = v }
+#protected:
+#private:
+}
+define function main() -> None: {
+	let a := M(1)
+	let b := M(1)
+	b.set(1)
+	println([a] === [b], [[a]] === [[b]], [[a]] === [[a]], [[a], [b]] !== [[b], [a]])
+}

@@ -1,0 +1,49 @@
+#mode=strict
+~ an object held in place that holds a shared object: `$` copies the shared object once
+define class P: {
+#public:
+	define function __construct__(x: int, y: int) -> object: {
+		let self.x: int = x
+		let self.y: int = y
+	}
+	define function __to_string__() -> str: { return "(" + string(self.x) + "," + string(self.y) + ")" }
+	define function sum() -> int: { return self.x + self.y }
+#protected:
+#private:
+}
+define class Cell: {
+#public:
+	define function __construct__(v: int) -> object: { let self.v: int = v }
+	define function set(v: int) -> None: { self.v = v }
+#protected:
+#private:
+}
+define class Use: {
+#public:
+	define function __construct__(c: Cell, n: int) -> object: {
+		let self.c: Cell = c
+		let self.n: int = n
+	}
+	define function __to_string__() -> str: { return string(self.c.v) + "/" + string(self.n) }
+#protected:
+#private:
+}
+define function main() -> None: {
+	let c := Cell(1)
+	let us: list[Use] = [Use(c, 1), Use(c, 2), Use(Cell(9), 3)]
+	let vs := $us
+	c.set(5)
+	println(us, vs)
+	vs[0].c.set(77)
+	println(us, vs)
+	let w := us[0]
+	w.c.set(8)
+	println(us, w)
+	let d: dict[str, Use] = {"a": us[0], "b": us[1]}
+	let e := $d
+	c.set(100)
+	println(d, e)
+	e["a"].c.set(3)
+	println(e, d)
+	println(us[0] === us[1], us[0] === Use(c, 1))
+}

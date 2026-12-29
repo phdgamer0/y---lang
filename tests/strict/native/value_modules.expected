@@ -1,0 +1,15 @@
+warning[W0044 never-changed]: 'dt' is never changed
+ --> value_modules.Y:7:23
+  |
+7 |  define function step(dt: float) -> None: { self.trail.append(self.at)  self.at = self.at + self.v * dt }
+  |                       ^^ only read
+  = help: write `const dt` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const dt`
+7 ~  define function step(const dt: float) -> None: { self.trail.append(self.at)  self.at = self.at + self.v * dt }
+
+warning: value_modules.Y (1 warning)
+[<1.00 2.00>, <3.00 4.00>] <2.00 3.00> <0.00 0.00> <1.50 2.00>
+<3.00 3.00> [<1.00 2.00>, <1.50 2.25>, <2.00 2.50>, <2.50 2.75>] <1.00 2.00>
+[<0.00 0.00>, <3.00 4.00>] <1.00 2.00>
+Program finished successfully in X seconds with code 0
+rc=0

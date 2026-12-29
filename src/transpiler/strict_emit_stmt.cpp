@@ -235,7 +235,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		}
 		if (r->value->type == ExprType::COMPREHENSION || r->value->type == ExprType::LIST) { compSinkExpr = r->value; compSinkPre = "Type mismatch for the return value of '" + dn(cur->f->name) + "': "; compSinkLine = s->line; compSinkCol = s->col; compSinkPrint = false; }
 		if (r->value->type == ExprType::TUPLE) { tupSinkExpr = r->value; tupSinkInto.clear(); tupSinkPre = "Type mismatch for the return value of '" + dn(cur->f->name) + "': "; tupSinkLine = s->line; tupSinkCol = s->col; }
-		if (bigT(cur->retTy)) { Em rv = ex(r->value); if (rv.k != K::I && rv.k != K::B) unsup("bigint result from this value", s->line, s->col); out += I + "return ys::to_bg(" + asIntLike(rv) + ");\n"; }
+		if (bigT(cur->retTy)) { Em rv = ex(r->value); if (rv.k != K::I && rv.k != K::B) unsup("bigint result from this value", s->line, s->col); out += I + "return " + (cur->retTy->k == TK::BigInt ? "ys::to_bg(" : "(") + asIntLike(rv) + ");\n"; }
 		else if (cellMode) { // generics v5 (5a): the twin hands back the cell the VM shares (an element of a list, a variable held in a list, another twin's result); any other value is a fresh cell
 			if (!fins.empty()) unsup("a returned element cell inside try with finally", s->line, s->col);
 			Expr *rv = r->value;

@@ -1,0 +1,62 @@
+warning[W0003 shadowed-builtin]: 'sum' hides the built-in of the same name
+  --> value_dict.Y:10:18
+   |
+10 |  define function sum() -> int: { return self.x + self.y }
+   |                  ^^^
+   = help: rename it; while it exists, calls to the built-in 'sum' reach this variable instead
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> value_dict.Y:17:6
+   |
+17 |  let a := d[3]
+   |      ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+17 ~  let const a := d[3]
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> value_dict.Y:20:6
+   |
+20 |  let b := d.pop(4)
+   |      ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+20 ~  let const b := d.pop(4)
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> value_dict.Y:22:6
+   |
+22 |  for k in 0..200 do: { d[k + 100] = d[5] }
+   |      ^ only read
+   = help: write `for const k in ...`
+   = suggestion: make it const: `for const`
+22 ~  for const k in 0..200 do: { d[k + 100] = d[5] }
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> value_dict.Y:24:6
+   |
+24 |  let g: P | None = d.get(7)
+   |      ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+24 ~  let const g: P | None = d.get(7)
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> value_dict.Y:30:6
+   |
+30 |  let r := t["x"][0]
+   |      ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+30 ~  let const r := t["x"][0]
+
+warning: value_dict.Y (6 warnings)
+(3,9) (0,0) 20
+(4,16) false 19
+(5,25) 30
+(7,49) (-7,-7) None
+[(0,0), (1,1), (2,4)]
+(1,1) {"x" : [(3,3), (2,2)]}
+{:} (3,9) (4,16)
+Program finished successfully in X seconds with code 0
+rc=0

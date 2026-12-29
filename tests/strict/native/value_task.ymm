@@ -1,0 +1,26 @@
+#mode=strict
+~ tasks that take objects of a small class
+define class P: {
+#public:
+	define function __construct__(x: int, y: int) -> object: {
+		let self.x: int = x
+		let self.y: int = y
+	}
+	define function __to_string__() -> str: { return "(" + string(self.x) + "," + string(self.y) + ")" }
+	define function sum() -> int: { return self.x + self.y }
+#protected:
+#private:
+}
+define function norm(p: P) -> int: { return p.x * p.x + p.y * p.y }
+define function shift(p: P, d: int) -> P: { return P(p.x + d, p.y + d) }
+define function main() -> None: {
+	let ps: list[P] = [P(1, 2), P(3, 4), P(5, 6)]
+	let t := spawn norm(ps[1])
+	ps[1] = P(0, 0)
+	ps[0] = P(0, 0)
+	println(t.join(), ps)
+	let a := P(7, 8)
+	let v := spawn<<a>>: { return a.sum() }
+	a = P(0, 1)
+	println(v.join(), a)
+}

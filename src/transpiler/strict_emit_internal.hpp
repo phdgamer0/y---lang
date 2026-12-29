@@ -52,6 +52,9 @@ struct Unsup {
 enum class K { TO, CL, I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P, ER, D, T, SE, FN, NM, U, RG, VC, TL, FX, LX, HD, M, TR }; // TR: the result of a function whose tuple holds fresh lists, dicts, sets or objects (tupRes); only unpacking, a literal index and `return f()` take it as it is // M: a matrix, a stack_array of stack_arrays (ys::SA<ys::SA<..>>, D191: index gives the row, everything else is the C++ value); HD: a native task handle (Task[R], Channel[T], Mutex[T], Atomic[T]: ys::tk::*, include/ylang/strict_task.hpp) // LX: a list of fixed-width numbers (a std::vector of the C++ type, int64 / float64 excluded); FX: a fixed-width number (int8 .. uint64, float32, float64) held as the C++ type of the same width (docs/strict-mode-log-fixed.md); // TL: a tuple that holds lists (LT3: the VM's tuple in a ys::V); VC: a vector (LT3: the VM's own VectorObject held in a ys::Vec, every operation through the VM); // U: a union of scalars with no cheaper kind (ys::Un, the VM's value); // NM: `int | float` (ys::Num); FN: a function value (ys::Fn: captureless, a lambda sees only its parameters and the globals); // SE: a set[int | str] (ys::Set, the VM's hash); T: a tuple of int, float, bool, str or tuples (a std::tuple); D: a dict[K, V] (K int or str, V int, float, bool or str) held as ys::Dict, the VM's hash and order; ER: a caught error held as a ys::Error (printing and `.message`/`.code`/`.line`/`.col` only); P: `T | None` for an int, float, bool, str or enum T (a std::optional of the scalar); G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
 
 extern std::map<std::string, K> gEnumKind; // enum class -> the kind its members have at run time (int or str)
+extern std::set<std::string> gValCls, gValOpt; // classes whose objects are held in place (strict_emit_value.cpp), and those of them whose place can hold None
+extern bool gNoValues;
+std::string objCpp(const std::string &cls);
 extern std::set<std::string> gUserClasses; // classes the emitter compiles (filled before any type is looked at)
 extern std::set<std::string> gHashCls; // 8J: classes usable as a set element / dict key (no base, scalar fields, no dunder that changes equality, copy or death): the VM hashes and compares them by their fields
 extern std::map<std::string, std::vector<std::string>> gClassParents;
@@ -820,6 +823,10 @@ public:
 	void checkDestructors(const std::vector<Stmt *> &program, const std::vector<FuncStmt *> &funcs);
 	// D208: weak fields. weakAnchors: the topmost class of a hierarchy that a weak field can point at (it carries the ys::WeakAnchor); weakFamily: those and their descendants (their ys_predtor clears the control block first)
 	std::set<std::string> weakAnchors, weakFamily;
+	void computeValueClasses(const std::vector<Stmt *> &program); // strict_emit_value.cpp
+	bool valDeep(CInfo &ci); // a value class with a handle in it (or in a value it holds)
+	std::map<std::string, std::string> valStructs; // class: its C++ struct
+	std::string clsDecls; // the forward declarations of every class
 	void computeWeak();
 	void emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::string &d);
 
@@ -975,7 +982,7 @@ public:
 	std::string convE(Expr *x, K want, const Sink &sk, TypeP wty = nullptr);
 
 	// ---- S18: type tests and `as` bindings on unions of scalars and optionals
-	static std::string altCpp(TypeP a) { return tupleAlt(a) ? cppT(a) : flatListT(a) ? "ys::Cp<" + cppT(a) + ">" : a->k == TK::Class ? "ys::op<" + CN(a->name) + ">" : a->k == TK::BigInt ? "ys::Num" : a->k == TK::Int ? "long long" : a->k == TK::Float ? "double" : a->k == TK::Bool ? "bool" : a->k == TK::Str ? "std::string" : "std::monostate"; }
+	static std::string altCpp(TypeP a) { return tupleAlt(a) ? cppT(a) : flatListT(a) ? "ys::Cp<" + cppT(a) + ">" : a->k == TK::Class ? objCpp(a->name) : a->k == TK::BigInt ? "ys::Num" : a->k == TK::Int ? "long long" : a->k == TK::Float ? "double" : a->k == TK::Bool ? "bool" : a->k == TK::Str ? "std::string" : "std::monostate"; }
 	std::set<LetStmt *> asElide; // an `as n` of a string that is never written, in a block where its source does not change: n is a const reference, not a copy
 	static bool tagKind(K k) { return k == K::N || k == K::U || k == K::P || k == K::NM || k == K::I || k == K::F || k == K::B || k == K::S || k == K::NL; }
 	static bool jsonPure(Expr *x);

@@ -1,0 +1,21 @@
+#mode=strict
+~ a class of another module whose objects are held in place
+import V2, mid, grow, ORIGIN from "mod_value_vecs.ymm"
+define class Body: {
+#public:
+	define function __construct__(at: V2, v: V2) -> object: { let self.at: V2 = at  let self.v: V2 = v  let self.trail: list[V2] = [] }
+	define function step(dt: float) -> None: { self.trail.append(self.at)  self.at = self.at + self.v * dt }
+#protected:
+#private:
+}
+define function main() -> None: {
+	let vs: list[V2] = [V2(1.0, 2.0), V2(3.0, 4.0)]
+	grow(vs)
+	grow(vs)
+	println(vs, mid(vs[0], vs[1]), ORIGIN, mid(ORIGIN, vs[1]))
+	let b := Body(vs[0], V2(1.0, 0.5))
+	for i in 0..4 do: { b.step(0.5) }
+	println(b.at, b.trail, vs[0])
+	vs[0] = ORIGIN
+	println(vs, b.trail[0])
+}

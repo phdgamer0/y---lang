@@ -1,0 +1,60 @@
+#mode=strict
+~ `is int` and `is bigint` on values that may be a BigInt: a small int in an `int | bigint` place stays an int, a `bigint` parameter or result makes it one
+define class C: {
+#public:
+	define function __construct__(b: bigint, u: int | bigint) -> object: { let self.b: bigint = b  let self.u: int | bigint = u }
+	define function set(b: bigint, u: int | bigint) -> None: { self.b = b  self.u = u }
+#protected:
+#private:
+}
+define function r(x: int) -> bigint: { return x }
+define function s(x: int) -> int | bigint: { return x }
+define function p(v: bigint) -> None: { println(v is int, v is bigint, v is float, v is not int, v is not bigint, v is str) }
+define function q(v: int | bigint) -> None: { println(v is int, v is bigint, v is float, v is not int, v is not bigint, v is str) }
+define function w(const v: int | bigint) -> int: { return int(v) }
+define function first() -> None: {
+	let z: bigint = 5
+	println(z is int, z is bigint)
+	z = z + 1
+	println(z is int, z is bigint)
+	p(z)
+	q(z)
+	p(7)
+	q(7)
+	p(2 ** 64)
+	q(2 ** 64)
+	z = r(3)
+	println(z is int, z is bigint, typeof(z), z)
+	let u: int | bigint = s(3)
+	println(u is int, u is bigint, typeof(u), u)
+	u = r(4)
+	println(u is int, u is bigint, typeof(u), u)
+	u = 2 ** 70
+	println(u is int, u is bigint, u is not bigint)
+	u = u // (2 ** 69)
+	println(u is int, u is bigint, u)
+	let n := 5
+	println(n is int, n is bigint)
+	let c := C(1, 2)
+	println(c.b is int, c.b is bigint, c.u is int, c.u is bigint)
+	c.set(3, 4)
+	println(c.b, c.u, w(12) + w(2 ** 40))
+	try: { println(w(2 ** 63)) } catch OverflowError as e do: { println(e.message) }
+}
+define function f2(v: int | bigint) -> None: { if v is int: { println("int", v) } else: { println("big", v) } }
+define function g2(v: int | bigint) -> None: { if v is bigint: { println("big", v, v + 1) } else: { println("small", v, v + 1) } }
+define function h2(v: int | bigint) -> int: {
+	if v is not bigint: { return 1 }
+	return 2
+}
+define function main() -> None: {
+	first()
+	f2(5)
+	f2(2 ** 70)
+	g2(5)
+	g2(2 ** 70)
+	println(h2(3), h2(3 ** 50))
+	let xs: list[int | bigint] = [1, 2 ** 65, 7]
+	for x in xs do: { println(x is bigint, x is int) }
+	println(xs[1] is bigint, xs[0] is bigint)
+}

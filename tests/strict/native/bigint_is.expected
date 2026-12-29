@@ -1,0 +1,99 @@
+warning[W0003 shadowed-builtin]: 'set' hides the built-in of the same name
+ --> bigint_is.Y:6:18
+  |
+6 |  define function set(b: bigint, u: int | bigint) -> None: { self.b = b  self.u = u }
+  |                  ^^^
+  = help: rename it; while it exists, calls to the built-in 'set' reach this variable instead
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> bigint_is.Y:12:19
+   |
+12 | define function p(v: bigint) -> None: { println(v is int, v is bigint, v is float, v is not int, v is not bigint, v is s...
+   |                   ^ only read
+   = help: write `const v` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const v`
+12 ~ define function p(const v: bigint) -> None: { println(v is int, v is bigint, v is float, v is not int, v is not bigint, ...
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> bigint_is.Y:13:19
+   |
+13 | define function q(v: int | bigint) -> None: { println(v is int, v is bigint, v is float, v is not int, v is not bigint, ...
+   |                   ^ only read
+   = help: write `const v` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const v`
+13 ~ define function q(const v: int | bigint) -> None: { println(v is int, v is bigint, v is float, v is not int, v is not bi...
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> bigint_is.Y:36:6
+   |
+36 |  let n := 5
+   |      ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+36 ~  let const n := 5
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> bigint_is.Y:44:20
+   |
+44 | define function f2(v: int | bigint) -> None: { if v is int: { println("int", v) } else: { println("big", v) } }
+   |                    ^ only read
+   = help: write `const v` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const v`
+44 ~ define function f2(const v: int | bigint) -> None: { if v is int: { println("int", v) } else: { println("big", v) } }
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> bigint_is.Y:45:20
+   |
+45 | define function g2(v: int | bigint) -> None: { if v is bigint: { println("big", v, v + 1) } else: { println("small", v, ...
+   |                    ^ only read
+   = help: write `const v` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const v`
+45 ~ define function g2(const v: int | bigint) -> None: { if v is bigint: { println("big", v, v + 1) } else: { println("small...
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> bigint_is.Y:46:20
+   |
+46 | define function h2(v: int | bigint) -> int: {
+   |                    ^ only read
+   = help: write `const v` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const v`
+46 ~ define function h2(const v: int | bigint) -> int: {
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> bigint_is.Y:58:6
+   |
+58 |  for x in xs do: { println(x is bigint, x is int) }
+   |      ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+58 ~  for const x in xs do: { println(x is bigint, x is int) }
+
+warning: bigint_is.Y (8 warnings)
+true false
+true false
+true true false false false false
+true false false false true false
+true true false false false false
+true false false false true false
+true true false false false false
+true true false false false false
+true true integer 3
+true false integer 3
+true true integer 4
+true true false
+true false 2
+true false
+true true true false
+3 4 1099511627788
+int overflow: int(9223372036854775808) (64 bits) needs 65 bits, int holds 64 (signed: 63+sign)
+int 5
+int 1180591620717411303424
+small 5 6
+big 1180591620717411303424 1180591620717411303425
+1 2
+false true
+true true
+false true
+true false
+Program finished successfully in X seconds with code 0
+rc=0

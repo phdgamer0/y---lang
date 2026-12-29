@@ -1,0 +1,14 @@
+#mode=strict
+~ helper of value_modules.ymm
+define class V2: {
+#public:
+	define function __construct__(x: float, y: float) -> object: { let self.x: float = x  let self.y: float = y }
+	define function __plus__(o: V2) -> V2: { return V2(self.x + o.x, self.y + o.y) }
+	define function __times__(k: float) -> V2: { return V2(self.x * k, self.y * k) }
+	define function __to_string__() -> str: { return f"<{self.x:.2f} {self.y:.2f}>" }
+#protected:
+#private:
+}
+let const ORIGIN: V2 = V2(0.0, 0.0)
+define function mid(a: V2, b: V2) -> V2: { return (a + b) * 0.5 }
+define function grow(vs: list[V2]) -> None: { vs.append(vs[0] + vs[length(vs) - 1]) }
