@@ -74,9 +74,10 @@ one() {
 }
 export -f one run norm no_trace same
 export ymm update here work to esc cr
+# YMM_SLOT: a command in front of each test that waits for a free core (scripts/slot.c)
 jobs="${YMM_TEST_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
 mkdir -p "$work/res"
-ls *.ymm | xargs -P "$jobs" -I{} bash -c 'one "$1" > "$work/res/$1.txt" 2>&1; n="${1%.ymm}"; find "$work/t/$n" -mindepth 1 ! -name "$n.*" -delete 2>/dev/null; true' _ {} # drop the copies of the other tests at once: ~190,000 files per run used up the inodes of /tmp when several checkouts tested together
+ls *.ymm | xargs -P "$jobs" -I{} ${YMM_SLOT:-} bash -c 'one "$1" > "$work/res/$1.txt" 2>&1; n="${1%.ymm}"; find "$work/t/$n" -mindepth 1 ! -name "$n.*" -delete 2>/dev/null; true' _ {} # drop the copies of the other tests at once: ~190,000 files per run used up the inodes of /tmp when several checkouts tested together
 pass=0 fail=0
 for f in *.ymm; do # report in name order, as the sequential loop did
 	name="${f%.ymm}"

@@ -58,7 +58,7 @@ one() {
 export -f one norm
 export src src2 vmonly to work ymm
 mkdir "$work/.res"
-printf '%s\n' $names | xargs -P "${YMM_TEST_JOBS:-1}" -I{} bash -c 'one "$1" > "$work/.res/$1" 2>&1' _ {} # YMM_TEST_JOBS: programs at once
+printf '%s\n' $names | xargs -P "${YMM_TEST_JOBS:-1}" -I{} ${YMM_SLOT:-} bash -c 'one "$1" > "$work/.res/$1" 2>&1' _ {} # YMM_TEST_JOBS: programs at once
 for name in $names; do
 	sed '$d' "$work/.res/$name"
 	read -r _ exact same < <(tail -1 "$work/.res/$name")

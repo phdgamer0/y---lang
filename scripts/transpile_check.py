@@ -19,7 +19,11 @@ timeout and is not in KNOWN_DIFF.
 Backend: a `#mode=strict` program is built either by the native backend (src/transpiler/strict_emit.cpp, the C++ includes strict_rt.hpp: `new`)
 or by the old one (`old`, a silent fallback). The report counts both; --native turns a strict program on the old backend into `unsupported`.
 """
-import atexit, contextlib, glob, itertools, signal, argparse, collections, concurrent.futures as cf, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time
+import atexit, contextlib, glob, itertools, signal, argparse, collections, concurrent.futures as cf, hashlib, json, os, random, re, shutil, subprocess, sys, tempfile, threading, time
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None
 
 TIMEOUT = int(os.environ.get("YMM_CHECK_TIMEOUT", "10"))
 CLASSES = ["pass", "unsupported", "cpp_error", "runtime_diff", "native_crash", "timeout", "vm_skip", "by_nature"]
@@ -135,7 +139,8 @@ class Env:
         o = os.path.join(self.scratch, "%s.%s.o" % (os.path.basename(src), sha1(self.base, self.seen('#include "%s"' % src), *flags)[:16]))
         if not os.path.exists(o):
             os.makedirs(self.scratch, exist_ok=True)
-            subprocess.run(["c++"] + self.flags + list(flags) + ["-c", src, "-o", "%s.%d" % (o, os.getpid())], check=True)
+            with SLOTS:
+                subprocess.run(["c++"] + self.flags + list(flags) + ["-c", src, "-o", "%s.%d" % (o, os.getpid())], check=True, env=in_slot())
             os.replace("%s.%d" % (o, os.getpid()), o)
         return o
 
@@ -152,7 +157,8 @@ class Env:
             with open(os.path.join(d, "pch.hpp"), "w") as f:
                 f.write("\n".join(lines) + "\n")
             tmp = "%s.%d.tmp" % (gch, os.getpid())  # two checks at once may build it together
-            r = subprocess.run(["c++"] + self.flags + ["-x", "c++-header", os.path.join(d, "pch.hpp"), "-o", tmp], capture_output=True, text=True)
+            with SLOTS:
+                r = subprocess.run(["c++"] + self.flags + ["-x", "c++-header", os.path.join(d, "pch.hpp"), "-o", tmp], capture_output=True, text=True, env=in_slot())
             if r.returncode:
                 sys.exit("cannot build the precompiled header:\n" + r.stderr[:2000])
             os.replace(tmp, gch)
@@ -341,7 +347,7 @@ def run(cmd, cwd, timeout=None):
     if hasattr(os, "getloadavg"):  # wall-clock limit: more runnable processes than cores make every program slower, not wrong
         timeout *= min(6, max(1, os.getloadavg()[0] / (os.cpu_count() or 1)))
     with tempfile.TemporaryFile() as o, tempfile.TemporaryFile() as e, SLOTS:
-        p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=o, stderr=e, start_new_session=True)
+        p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=o, stderr=e, env=in_slot(), start_new_session=True)
         rc = wait_capped(p, timeout, o, e)
         def rd(f):
             f.seek(0)
@@ -386,8 +392,56 @@ def first_diff(a, b):
     return "?"
 
 
-# Processes that may run at once (-j). With --batch there are more worker threads than that: most of them wait for a batch.
-SLOTS = threading.BoundedSemaphore(1 << 20)
+def full(cores):
+    """More runnable programs than cores already (some take no place), or little memory left."""
+    try:
+        run = int(open("/proc/loadavg").read().split()[3].split("/")[0])
+        kb = int(re.search(r"MemAvailable:\s+(\d+)", open("/proc/meminfo").read()).group(1))
+    except (OSError, AttributeError):
+        return False
+    return run > cores or kb < 1500000
+
+
+def take_place():
+    """One of the machine's places for heavy jobs, one per core: every build, check script and worktree takes them from the same folder (scripts/slot.c), so the load stays at or
+    below the number of cores however many of them run side by side. -> the open file that holds the place"""
+    if not fcntl or "YMM_IN_SLOT" in os.environ:
+        return None
+    cores = os.cpu_count() or 1
+    n = min(int(os.environ.get("YMM_SLOTS") or cores), cores)
+    os.makedirs("/tmp/ymm-slots", exist_ok=True)
+    while True:
+        for i in range(1 if full(cores) else n, 0, -1):
+            f = open("/tmp/ymm-slots/%d" % i, "a")
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return f
+            except OSError:
+                f.close()
+        time.sleep(random.uniform(0.02, 0.04))
+
+
+class Slots:
+    """Processes this run may have at once (-j; with --batch there are more worker threads than that, most of them wait for a batch), each in a place of the machine."""
+    def __init__(self, n):
+        self.own, self.mine = threading.BoundedSemaphore(n), threading.local()
+
+    def __enter__(self):
+        self.own.acquire()
+        self.mine.place = take_place()
+
+    def __exit__(self, *_):
+        if self.mine.place:
+            self.mine.place.close()
+        self.own.release()
+
+
+def in_slot(**more):
+    """The environment of a process started inside `with SLOTS`: what it starts runs in its place."""
+    return dict(os.environ, YMM_IN_SLOT="1", **more)
+
+
+SLOTS = Slots(1 << 20)
 INCLUDE_LINE = '#include "ylang/transpiler_runtime.hpp"'
 STRICT_LINE = '#include "ylang/strict_rt.hpp"'  # the native backend for `#mode=strict` files includes only this
 STRICT_PCH = [STRICT_LINE, '#include "ylang/strict_rt_files.hpp"', '#include "ylang/strict_rt_methods.hpp"']
@@ -516,7 +570,7 @@ def run_compiler(env, cpp_path, out, timeout, text):
     cmd = (["c++"] + env.flags + ["-I" + env.pch(text), "-include", "pch.hpp", "-pipe", cpp_path, "-o", out,  # -pipe: no assembler temp file on disk
             ] + link_flags(env) + env.objects(text) + [os.path.join(env.libdir, core_lib_name())] + core_deps(env) + ["-lm"] + link_libs())
     with SLOTS:
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=dict(os.environ, TMPDIR=env.tmp), start_new_session=True)
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=in_slot(TMPDIR=env.tmp), start_new_session=True)
         try:
             _, err = proc.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
@@ -637,7 +691,7 @@ def expected_view(s):
 def vm_text(env, name, sdir, cleanup):
     sb = sandbox(env, sdir, name); cleanup.append(sb)
     with tempfile.TemporaryFile() as o, SLOTS:
-        p = subprocess.Popen([env.ymm, name], cwd=sb, stdin=subprocess.DEVNULL, stdout=o, stderr=subprocess.STDOUT, start_new_session=True)
+        p = subprocess.Popen([env.ymm, name], cwd=sb, stdin=subprocess.DEVNULL, stdout=o, stderr=subprocess.STDOUT, env=in_slot(), start_new_session=True)
         rc = wait_capped(p, TIMEOUT, o)
         if rc is None or rc == CAPPED:
             return None
@@ -932,7 +986,7 @@ def main():
     env.native = a.native
     global SLOTS
     os.environ.setdefault("YLANG_HOME", env.repo)  # cppCompile() in a native program finds the headers although the scratch dir is elsewhere
-    SLOTS = threading.BoundedSemaphore(a.j)
+    SLOTS = Slots(a.j)
     env.batcher = Batcher(env, a.batch) if a.batch > 1 else None
     t0 = time.time()
     progs = find_programs(a.paths)

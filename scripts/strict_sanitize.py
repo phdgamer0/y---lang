@@ -21,7 +21,7 @@ a = ap.parse_args()
 files = []
 for p in a.paths:
     files += sorted(glob.glob(p + "/*.ymm")) if os.path.isdir(p) else [p]
-tc.SLOTS = threading.BoundedSemaphore(a.jobs)
+tc.SLOTS = tc.Slots(a.jobs)
 E = tc.Env(a.ymm, a.scratch or tc.default_scratch(a.ymm))
 # a program that uses native tasks gets the task runtime compiled with the sanitizers too (the fiber-switch annotations of src/task_rt.cpp need them)
 E.task_obj = [E.obj(x, "-O1") for x in ("src/task_rt.cpp", "src/ctx_switch_x86_64.S", "src/strict_task_rt.cpp")]
@@ -32,7 +32,7 @@ os.environ.update(YS_THREAD_MAIN="1", ASAN_OPTIONS="detect_leaks=" + os.environ.
 
 def reports(exe, sb):
     with tc.SLOTS:
-        p = subprocess.run([exe], cwd=sb, capture_output=True, text=True, errors="replace", timeout=60, stdin=subprocess.DEVNULL)
+        p = subprocess.run([exe], cwd=sb, capture_output=True, text=True, errors="replace", timeout=60, stdin=subprocess.DEVNULL, env=tc.in_slot())
     return [l for l in p.stderr.split("\n") if "runtime error:" in l or "AddressSanitizer" in l or "SUMMARY:" in l]
 
 
@@ -42,7 +42,7 @@ def one(f):
         sb = tc.sandbox(E, sdir, n + ".ymm")
         cpp = os.path.join(sb, "__" + n + ".cpp")
         with tc.SLOTS:
-            r = subprocess.run([E.ymm, "--emit-cpp", "--strict-report"] + (["--release"] if os.environ.get("YS_RELEASE") else []) + [n + ".ymm", "-o", cpp], cwd=sb, capture_output=True, text=True, errors="replace")
+            r = subprocess.run([E.ymm, "--emit-cpp", "--strict-report"] + (["--release"] if os.environ.get("YS_RELEASE") else []) + [n + ".ymm", "-o", cpp], cwd=sb, capture_output=True, text=True, errors="replace", env=tc.in_slot())
         if "strict-native: yes" not in r.stderr:
             return n, "skip", "not native"
         text = open(cpp, encoding="utf-8", errors="replace").read()

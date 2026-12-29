@@ -43,7 +43,7 @@ YMM_LIB_DESCRIBE="$w" "$ymm" describe.ymm > /dev/null 2>&1
 [ -f KitTest.json ] || { echo "FAIL: the library wrote no KitTest.json"; exit 1; }
 # the native builds are the slow part: YMM_TEST_JOBS at once
 export to ymm
-[ $update = 1 ] || ls ok_*.ymm | xargs -P "${YMM_TEST_JOBS:-1}" -I{} bash -c '$to "$ymm" -t "$1" > "${1%.ymm}.build.log" 2>&1' _ {}
+[ $update = 1 ] || ls ok_*.ymm | xargs -P "${YMM_TEST_JOBS:-1}" -I{} ${YMM_SLOT:-} bash -c '$to "$ymm" -t "$1" > "${1%.ymm}.build.log" 2>&1' _ {}
 for f in ok_*.ymm bad_*.ymm vm_*.ymm; do
 	name="${f%.ymm}"
 	n=$((n + 1))

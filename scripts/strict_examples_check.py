@@ -9,6 +9,7 @@ usage: scripts/strict_examples_check.py [-j N] [--ymm PATH] [--only SUBSTRING] [
 The sources: set A is `example programs/`, set B is the book examples (BOOK_EXAMPLES env, default ../ylang-book-work/examples next to the repo's parent).
 """
 import argparse, collections, concurrent.futures as cf, contextlib, difflib, os, re, shutil, subprocess, sys, tempfile
+import transpile_check as tc  # its places for heavy jobs
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -103,7 +104,8 @@ def run(ymm, args, cwd, timeout=60):
 
 def _run(ymm, args, cwd, timeout):
     try:
-        r = subprocess.run([ymm] + args, cwd=cwd, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, errors="replace")
+        with tc.SLOTS:
+            r = subprocess.run([ymm] + args, cwd=cwd, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, errors="replace", env=tc.in_slot())
         return r.stdout, r.stderr, r.returncode
     except subprocess.TimeoutExpired:
         return "", "timeout", 124

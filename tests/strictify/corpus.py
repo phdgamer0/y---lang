@@ -39,12 +39,14 @@ def one(args):
             return rel, "skip", "original timed out"
         out = os.path.join(b, "__strictified.ymm")
         if base:
-            r = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "to_strict.py"), name, "--ymm", ymm, "-o", out], cwd=b,
-                               capture_output=True, text=True, timeout=240, stdin=subprocess.DEVNULL, errors="replace")
+            with sec.tc.SLOTS:
+                r = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "to_strict.py"), name, "--ymm", ymm, "-o", out], cwd=b,
+                                   capture_output=True, text=True, timeout=240, stdin=subprocess.DEVNULL, errors="replace", env=sec.tc.in_slot())
         else:
             try:
-                r = subprocess.run([ymm, TOOL, "--", "--ymm", ymm, "--quiet", "--keep-lines", name, "-o", out], cwd=b, capture_output=True, text=True,
-                                   timeout=240, stdin=subprocess.DEVNULL, errors="replace")
+                with sec.tc.SLOTS:
+                    r = subprocess.run([ymm, TOOL, "--", "--ymm", ymm, "--quiet", "--keep-lines", name, "-o", out], cwd=b, capture_output=True, text=True,
+                                       timeout=240, stdin=subprocess.DEVNULL, errors="replace", env=sec.tc.in_slot())
             except subprocess.TimeoutExpired:
                 return rel, "tool timeout", ""
         if not os.path.exists(out):

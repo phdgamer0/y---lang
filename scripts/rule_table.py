@@ -544,7 +544,8 @@ def source(cells, prelude, strict):
 
 def run(cmd, cwd, timeout=60):
     try:
-        p = subprocess.run(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
+        with tc.SLOTS:
+            p = subprocess.run(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout, env=tc.in_slot())
         return p.returncode, p.stdout.decode("utf-8", "replace")
     except subprocess.TimeoutExpired:
         return 124, "timeout"
@@ -574,7 +575,6 @@ class Runner:
 
     def prepare(self):  # the native half: the headers the emitted C++ needs, compiled once
         os.environ.setdefault("YLANG_HOME", HERE)
-        tc.SLOTS = threading.BoundedSemaphore(os.cpu_count() or 4)
         self.env = tc.Env(self.ymm, tc.default_scratch(self.ymm))
 
     def build(self, p):
