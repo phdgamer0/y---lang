@@ -1647,7 +1647,7 @@ Em Emitter::callExpr(CallExpr *c) {
 				printArg = c->args[i];
 				printSiblings = &c->args;
 				const K argK = c->args[i]->sty ? kindOf(c->args[i]->sty) : K::X;
-				TempObj owner(*this, argK == K::I || argK == K::F || argK == K::B || argK == K::FX || (argK == K::S && i + 1 == c->args.size()) ? nullptr : c->args[i]);
+				TempObj owner(*this, argK == K::I || argK == K::F || argK == K::B || argK == K::FX || (argK == K::S && i + 1 == c->args.size()) || rawEm.count(c->args[i]) ? nullptr : c->args[i]); // (an argument the operand sequencing already hoisted has its owner: a second one would run the call again)
 				if (owner.obj) { oneLine = false; s += owner.pre; }
 				Em v = ex(c->args[i]);
 				if (i + 1 < c->args.size() && c->args[i]->sty && rebinds(effOf(std::vector<Expr *>(c->args.begin() + i + 1, c->args.end())), c->args[i], false)) {
