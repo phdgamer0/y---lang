@@ -1723,9 +1723,9 @@ Em Emitter::callExpr(CallExpr *c) {
 			}
 			unsup("length of this type", c->line, c->col);
 		}
-		if (n == "bigint" && !c->callee && c->args.size() == 1 && c->args[0]->sty && c->args[0]->sty->k == TK::Int && !bigT(c->args[0]->sty) && !getenv("YMM_NO_BI")) { // an int becomes the (small) BigInt the VM's coercion makes, without the bridge
+		if (n == "bigint" && !c->callee && c->args.size() == 1 && c->args[0]->sty && c->args[0]->sty->k == TK::Int && !bigT(c->args[0]->sty) && !getenv("YMM_NO_BI")) { // bigint(<int>) is the int itself, as in the VM, without the bridge
 			Em v = ex(c->args[0]);
-			if (v.k == K::I && !v.big) return Em{"ys::to_bg(ys::mk((ys::i64)(" + v.c + ")))", K::I, true, c->sty};
+			if (v.k == K::I && !v.big) return Em{"ys::mk((ys::i64)(" + v.c + "))", K::I, true, c->sty}; // the VM's bigint(n) of an int that fits is that int
 		}
 		if ((n == "int" || n == "float" || n == "bool" || n == "string") && c->args.size() == 1) {
 			Em v = ex(c->args[0]);

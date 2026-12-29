@@ -16,4 +16,5 @@ define function main() -> None: {
    let t: bigint = bigint(3)
    t += bigint(4)
    println(t, [bigint(1), bigint(2)], bigint(0))
+   try: { println(bigint(5) // bigint(0)) } catch DivisionByZeroError as err do: { println(err.message) }
 }
