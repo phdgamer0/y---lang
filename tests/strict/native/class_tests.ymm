@@ -1,0 +1,72 @@
+#mode=strict
+~ `is` and `is ... as`: a leaf class (one address comparison), a class with subclasses, several parents, None, a const source
+define class Shape: {
+   #public:
+      define function __construct__(const name: str) -> object: { let self.name: str = name }
+      define function area() -> int: { return 0 }
+   #protected:
+   #private:
+}
+define class Box: inherits Shape: {
+   #public:
+      define function __construct__(const w: int, const h: int, const name: str = "box") -> object: {
+         super().__construct__(name)
+         let self.w: int = w
+         let self.h: int = h
+      }
+      define function area() -> int: { return self.w * self.h }
+   #protected:
+   #private:
+}
+define class Cube: inherits Box: {
+   #public:
+      define function __construct__(const side: int) -> object: { super().__construct__(side, side, "cube") }
+      define function area() -> int: { return 6 * super().area() }
+   #protected:
+   #private:
+}
+define class Disc: inherits Shape: {
+   #public:
+      define function __construct__(const r: int) -> object: { super().__construct__("disc") let self.r: int = r }
+      define function area() -> int: { return 3 * self.r * self.r }
+   #protected:
+   #private:
+}
+define class Walker: { #public: define function walk() -> str: { return "walks" } #protected: #private: }
+define class Swimmer: { #public: define function swim() -> str: { return "swims" } #protected: #private: }
+define class Duck: inherits Walker, Swimmer: { #public: define function name() -> str: { return "duck" } #protected: #private: }
+
+define function describe(const s: Shape | None) -> str: {
+   if s === None: { return "nothing" }
+   let out := s.name + ":"
+   if s is Shape: { out += " shape" }
+   if s is Box as b: { out += f" box {b.w}x{b.h}" }
+   if s is Cube as c: { out += f" cube {c.w}" }
+   if s is Disc as d: { out += f" disc {d.r}" }
+   return out + f" {s.area()}"
+}
+define cached function mixed(const a: int, const b: bool) -> str: { println("  computing", a, b) return string(a * (2 if b else 3)) }
+
+define function main() -> None: {
+   let const all: list[Shape | None] = [Shape("plain"), Box(2, 3), Cube(2), None, Disc(1)]
+   for const s in all do: { println(describe(s)) }
+   let shapes: list[Shape] = [Box(1, 1), Cube(1), Disc(2)]
+   for s in shapes do: { if s is Box as b: { b.w += 10 } }
+   println([s.area() for s in shapes])
+   let const w: Walker = Duck()
+   println(w.walk(), w is Duck, w is Walker, Walker() is Duck)
+   if w is Duck as d: { println(d.name(), d.swim()) }
+   ~ a cached function with integer keys: more keys than its small table holds, negative ones too
+   let total := 0
+   for const round in 0..3 do: { for const i in -400..400 do: { total += length(mixed(i, false)) if i % 200 === 0 and round < 3 else 1 } }
+   println(total, mixed(-200, true), mixed(-200, false), mixed(-200, true))
+   ~ lists in lists: a shared row stays shared in the copy, a row of its own is copied
+   let row: list[int] = [1, 2]
+   let grid: list[list[int]] = [[0], [5, 6]]
+   grid.append(row)
+   grid.append(row)
+   let copy: list[list[int]] = $grid
+   copy[0].append(9)
+   copy[2].append(3)
+   println(grid, copy)
+}

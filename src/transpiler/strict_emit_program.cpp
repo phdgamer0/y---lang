@@ -937,7 +937,9 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			for (CInfo *p : ci.parents) baseList += std::string(baseList.empty() ? "" : ", ") + "virtual " + CN(p->name);
 			if (baseList.empty()) baseList = ci.errRoot.empty() ? "virtual ys::Obj" : "virtual ys::ErrObj";
 		} else baseList = ci.par ? CN(ci.par->name) : ci.errRoot.empty() ? std::string("ys::Obj") : std::string("ys::ErrObj");
-		std::string st = "struct " + C + " : " + baseList + (hasDtor && !ancHasDtor(&ci) ? ", ys::DReg" : "") + (weakAnchors.count(ci.name) ? ", ys::WeakAnchor" : "") + " {\n";
+		// `final`: no other class of the program derives from it (class tests compare one address then, ys::down, and its methods are called directly)
+		const bool leaf = std::none_of(classOrder.begin(), classOrder.end(), [&](CInfo *o) { return o != &ci && std::find(o->mro.begin(), o->mro.end(), &ci) != o->mro.end(); });
+		std::string st = "struct " + C + (leaf ? " final" : "") + " : " + baseList + (hasDtor && !ancHasDtor(&ci) ? ", ys::DReg" : "") + (weakAnchors.count(ci.name) ? ", ys::WeakAnchor" : "") + " {\n";
 		if (ci.fam) st += std::string("    ") + (ci.parents.empty() ? "virtual " : "") + "int ys_cid() const" + (ci.parents.empty() ? "" : " override") + " { return " + std::to_string(ci.cid) + "; }\n";
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);

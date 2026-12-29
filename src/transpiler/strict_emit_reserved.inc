@@ -299,6 +299,7 @@
 "errno_post",
 "errno_pre",
 "error_from",
+"exactly",
 "exchange",
 "exit_code",
 "exit_program",

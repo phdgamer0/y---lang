@@ -1,0 +1,52 @@
+warning[W0044 never-changed]: 'b' is never changed
+  --> class_tests.Y:43:19
+   |
+43 |    if s is Box as b: { out += f" box {b.w}x{b.h}" }
+   |                   ^ only read
+   = help: bind it with `as const b`
+   = suggestion: make it const: `const b`
+43 ~    if s is Box as const b: { out += f" box {b.w}x{b.h}" }
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> class_tests.Y:44:20
+   |
+44 |    if s is Cube as c: { out += f" cube {c.w}" }
+   |                    ^ only read
+   = help: bind it with `as const c`
+   = suggestion: make it const: `const c`
+44 ~    if s is Cube as const c: { out += f" cube {c.w}" }
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> class_tests.Y:45:20
+   |
+45 |    if s is Disc as d: { out += f" disc {d.r}" }
+   |                    ^ only read
+   = help: bind it with `as const d`
+   = suggestion: make it const: `const d`
+45 ~    if s is Disc as const d: { out += f" disc {d.r}" }
+
+warning[W0003 shadowed-builtin]: 'all' hides the built-in of the same name
+  --> class_tests.Y:51:14
+   |
+51 |    let const all: list[Shape | None] = [Shape("plain"), Box(2, 3), Cube(2), None, Disc(1)]
+   |              ^^^
+   = help: rename it; while it exists, calls to the built-in 'all' reach this variable instead
+
+warning: class_tests.Y (4 warnings)
+plain: shape 0
+box: shape box 2x3 6
+cube: shape box 2x2 cube 2 24
+nothing
+disc: shape disc 1 3
+[11, 66, 12]
+walks true true false
+duck swims
+  computing -400 false
+  computing -200 false
+  computing 0 false
+  computing 200 false
+  computing -200 true
+2427 -400 -600 -400
+[[0], [5, 6], [1, 2], [1, 2]] [[0, 9], [5, 6], [1, 2, 3], [1, 2, 3]]
+Program finished successfully in X seconds with code 0
+rc=0

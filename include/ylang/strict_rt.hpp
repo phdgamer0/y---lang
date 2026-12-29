@@ -1063,7 +1063,9 @@ template <class S> struct Lst : std::vector<S> {
 	Lst(Lst &&) = default;
 	void ord() noexcept { for (auto &e : *this) e = S(); }
 	void clear() noexcept { ord(); B::clear(); }
-	~Lst() { ord(); }
+#ifndef __GLIBCXX__
+	~Lst() { ord(); } // (the vector of libstdc++ destroys its elements first to last by itself)
+#endif
 	Lst &operator=(const Lst &) = default;
 	Lst &operator=(Lst &&o) noexcept { if (this != &o) { ord(); B::operator=(std::move(static_cast<B &>(o))); } return *this; }
 	Lst &operator=(std::initializer_list<S> il) { return *this = B(il); }
@@ -1232,6 +1234,7 @@ struct DMemo {
 template <class T> inline T deep(const T &x, DMemo &) { return x; }
 template <class S> inline std::vector<S> deep(const std::vector<S> &v, DMemo &m);
 template <class T> inline ys::Cp<T> deep(const ys::Cp<T> &p, DMemo &m) {
+	if (p.raw()->rc == 1) return ys::mkcell<T>(deep(*p, m)); // one owner, the one this copy came through: it cannot be met again, no need to remember it
 	auto it = m.m.find(p.raw());
 	if (it != m.m.end()) return ys::Cp<T>::from_raw(static_cast<CellBox<T> *>(it->second.np));
 	auto np = ys::mkcell<T>();
@@ -1870,7 +1873,25 @@ template <class V, class... A> struct CallMemo {
 		}
 	};
 	std::unordered_map<std::tuple<A...>, V, H> m;
-	const V *find(const std::tuple<A...> &k) const { auto it = m.find(k); return it == m.end() ? nullptr : &it->second; }
+	// integer arguments: the last results sit in a small table in front of the map (it points at the map's nodes, which never move and are never erased)
+	static constexpr bool quick = (std::is_integral<A>::value && ...);
+	struct Slot { std::tuple<A...> k{}; const V *v = nullptr; };
+	mutable Slot slot[quick ? 256 : 1];
+	const V *find(const std::tuple<A...> &k) const {
+		if constexpr (quick) {
+			uint64_t h = 0;
+			std::apply([&](auto... x) { ((h = (h ^ (uint64_t)x) * 0x9e3779b97f4a7c15ull), ...); }, k);
+			Slot &s = slot[h >> 56];
+			if (__builtin_expect(s.v != nullptr && s.k == k, 1)) return s.v;
+			auto it = m.find(k);
+			if (it == m.end()) return nullptr;
+			s.k = k;
+			return s.v = &it->second;
+		} else {
+			auto it = m.find(k);
+			return it == m.end() ? nullptr : &it->second;
+		}
+	}
 	template <class X> void put(const std::tuple<A...> &k, X &&v) { m.insert_or_assign(k, V(std::forward<X>(v))); }
 };
 
@@ -2367,9 +2388,28 @@ template <class T> inline T *nn_get(const op<T> &p, const char *name, int line, 
 template <class T> inline T *nn_call(const op<T> &p, const char *name, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_call(name, line, col); return p.get(); }
 template <class T> inline T *nn_set(const op<T> &p, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_set(line, col); return p.get(); }
 template <class T> inline std::string typeof_o(const op<T> &p) { return p ? "instance" : "None"; }
-template <class T, class U> inline bool obj_is(const op<U> &p) { return dynamic_cast<T *>(p.get()) != nullptr; } // `o is C` on a value whose static class is an ancestor of C (null: false)
-template <class T, class U> inline op<T> downcast(const op<U> &p) { op<T> r(dynamic_cast<T *>(p.get())); return p.cv() ? r.cview() : r; } // `o is C as v` (after the `is` test): v is as const as o
-template <class T, class U> inline bool is_a(const op<U> &p) { return p && dynamic_cast<const T *>(p.get()) != nullptr; }
+// Class tests. A class without subclasses is emitted `final`: an object is one of them exactly when its type_info is the class's own, one comparison of addresses (a dynamic_cast walks
+// the class tree and compares names). The program is one executable, so a class has one type_info.
+template <class T, class U> inline bool exactly(const U *p) {
+#ifdef _MSC_VER
+	return typeid(*p) == typeid(T);
+#else
+	return &typeid(*p) == &typeid(T);
+#endif
+}
+template <class T, class U, class = void> struct down_static : std::false_type {}; // false: U is a virtual base of T (classes with several parents) or no base at all
+template <class T, class U> struct down_static<T, U, std::void_t<decltype(static_cast<T *>(std::declval<U *>()))>> : std::true_type {};
+template <class T, class U> inline T *down(U *p) {
+	if (!p) return nullptr;
+	if constexpr (down_static<T, U>::value) {
+		if (exactly<T>(p)) return static_cast<T *>(p);
+		if constexpr (std::is_final<T>::value) return nullptr;
+	}
+	return dynamic_cast<T *>(p);
+}
+template <class T, class U> inline bool obj_is(const op<U> &p) { return down<T>(p.get()) != nullptr; } // `o is C` on a value whose static class is an ancestor of C (null: false)
+template <class T, class U> inline op<T> downcast(const op<U> &p) { op<T> r(down<T>(p.get())); return p.cv() ? r.cview() : r; } // `o is C as v` (after the `is` test): v is as const as o
+template <class T, class U> inline bool is_a(const op<U> &p) { return down<T>(p.get()) != nullptr; }
 
 // ---------------------------------------------------------------------------------------------------- dicts (docs/strict-mode-log-s7.md)
 // The VM's dict is OrdMap<Value, Value, ValueHash, ValueEqual> (include/ylang/ordtable.hpp); a typed OrdMap iterates in insertion order exactly
