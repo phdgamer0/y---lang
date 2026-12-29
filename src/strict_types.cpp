@@ -1733,17 +1733,33 @@ static bool returnsConstParam(const FuncInfo &f) {
 	return any;
 }
 
+std::vector<VarInfo *> &StrictTc::markable0() {
+	auto &g = scopes[0];
+	const VarInfo *first = g.empty() ? nullptr : &g.begin()->second;
+	if (g.size() != m0Size || first != m0First) {
+		m0Cache.clear();
+		for (auto &kv : g)
+			if (kv.second.kind == VarInfo::Local || kv.second.kind == VarInfo::Param || kv.second.kind == VarInfo::Global) m0Cache.push_back(&kv.second);
+		m0Size = g.size();
+		m0First = first;
+	}
+	return m0Cache;
+}
 std::map<VarInfo *, bool> StrictTc::constMarks() {
 	std::map<VarInfo *, bool> m;
-	for (auto &sc : scopes)
-		for (auto &kv : sc)
+	for (size_t i = 0; i < scopes.size(); i++) {
+		if (i == 0) { for (VarInfo *v : markable0()) if (v->holdsConst) m[v] = true; continue; }
+		for (auto &kv : scopes[i])
 			if (kv.second.holdsConst) m[&kv.second] = true;
+	}
 	return m;
 }
 void StrictTc::setConstMarks(const std::map<VarInfo *, bool> &m) {
-	for (auto &sc : scopes)
-		for (auto &kv : sc)
+	for (size_t i = 0; i < scopes.size(); i++) {
+		if (i == 0) { for (VarInfo *v : markable0()) v->holdsConst = m.count(v) > 0; continue; }
+		for (auto &kv : scopes[i])
 			kv.second.holdsConst = m.count(&kv.second) > 0;
+	}
 }
 void StrictTc::cfBegin(ConstFlow &f) { f.base = constMarks(); }
 void StrictTc::cfBranch(ConstFlow &f) { setConstMarks(f.base); }
@@ -1764,7 +1780,7 @@ void StrictTc::loopConst(const std::function<void()> &body) {
 	constEver = &ever;
 	body();
 	std::set<VarInfo *> live; // variables declared inside the body are gone
-	for (auto &sc : scopes) for (auto &kv : sc) live.insert(&kv.second);
+	for (size_t i = 0; i < scopes.size(); i++) { if (i == 0) { for (VarInfo *v : markable0()) live.insert(v); continue; } for (auto &kv : scopes[i]) live.insert(&kv.second); }
 	for (auto it = ever.begin(); it != ever.end();) it = live.count(*it) ? std::next(it) : ever.erase(it);
 	bool again = false;
 	for (VarInfo *v : ever) if (!entry.count(v)) again = true;
