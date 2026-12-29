@@ -1455,7 +1455,8 @@ void deliverToRecv(const WaiterP &w, const Value &v) {
 		w->sel->value = v;
 	fire(w);
 }
-Value takeSendValue(const WaiterP &w) { return w->needCopy ? transferOut(w->val) : w->val; }
+// a parked chanSend's value is moved out: the waiter record must not keep a second reference (the receiver's binding would then run __copy__ for a value nobody else holds)
+Value takeSendValue(const WaiterP &w) { return w->needCopy ? transferOut(w->val) : std::move(w->val); }
 
 enum class Try { Ok, Empty, Closed };
 Try tryRecv(ChanRec &c, Value &out) {

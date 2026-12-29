@@ -1,0 +1,17 @@
+define class Job: {
+   #public:
+      define function __construct__(id) -> object: { let self.id = id }
+      define function __copy__() -> object: { println("copy", self.id) return Job(self.id) }
+   #protected:
+   #private:
+}
+define function producer(ch, const n) -> None: {
+   for i in 0..n do: { println("send", i) ch.send(Job(i)) println("sent", i) }
+   ch.close()
+}
+define function main() -> None: {
+   let ch = Channel[Job](1)
+   let p = spawn producer(ch, 4)
+   for const j in ch do: { println("got", j.id) }
+   p.join()
+}
