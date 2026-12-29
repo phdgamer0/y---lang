@@ -125,6 +125,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 		computePure();
 		borrowSet = borrowNames(f, fi);
 		stackSet = stackObjects(f);
+		chSet = chDictLocals(f);
 		intRangeVars.clear();
 		std::string prologue;
 		tryCatches.clear();
@@ -1651,6 +1652,9 @@ void Emitter::finishLet(const std::string &name, K k, bool locked, const std::st
 			vi.capBoxed = true;
 			out += ind(1) + "auto " + vi.box + " = std::make_shared<" + ty + ">(" + val + ");\n";
 			out += ind(1) + ty + " &" + vi.cpp + " = *" + vi.box + ";\n";
+		} else if (!vi.boxed && !dyn && cur && cur->f && k == K::D && chSet.count(name) && sty && !capBox.count(name)) { // a dict that only `d[s[i]] = v` / `d.get(s[i], dflt)` touch: a table of bytes (strict_rt.hpp ChDict)
+			vi.chDict = true;
+			out += ind(1) + "ys::ChDict<" + cppT(sty->args[1]) + "> " + vi.cpp + ";\n";
 		} else {
 			out += ind(1) + ty + " " + vi.cpp + " = " + val + ";\n";
 			if (!vi.boxed && !dyn && cur && cur->f && (k == K::I || k == K::F || k == K::B) && vrefInfo(cur->f).srcs.count(name)) { vi.alive = vi.cpp + "_al"; out += ind(1) + "ys::AliveG " + vi.alive + ";\n"; }

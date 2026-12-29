@@ -211,6 +211,7 @@ struct VarInfo {
 	bool vmixed = false; // LT3: a vector whose element kinds may differ from the checker's type (mixed ints and floats, empty): only printed, measured and searched
 	std::string vrefVec, vrefIdx; // LT3: the variable of `for @e in v`: a local copy of the element, written back to the vector at every assignment
 	double bound = HUGE_VAL; // |value| never exceeds this (a range-loop variable the body does not assign)
+	bool chDict = false; // a local dict[str, scalar] held as a ys::ChDict (chDictLocals): only `d[s[i]] = v` and `d.get(s[i], dflt)` may touch it
 	bool borrowed = false; // a local handle of a handle-pure function held as a raw pointer (computePure)
 	bool capBoxed = false; // docs/closures.md: the variable lives in a std::shared_ptr (`box`) so a closure that captures it with `@` may outlive the function; `cpp` is a reference into it
 	std::string box;
@@ -760,6 +761,9 @@ public:
 	// `self` escape nowhere (same rule, checked in m's body); `c` is declared once and never rebound; the class has no inheritance, no `__` method but the constructor
 	// (no __destruct__, __copy__, __clone__, __display__...), is not an error class, and the file has no cycle collector. Anything else keeps the heap object.
 	std::set<std::string> stackSet; // the locals of the function being emitted that are stack objects
+	std::set<std::string> chSet; // the locals of the function being emitted that can be a ys::ChDict
+	std::set<std::string> chDictLocals(FuncStmt *f);
+	bool chDictVar(Expr *base) { if (!base || base->type != ExprType::VAR) return false; VarInfo *v = find(static_cast<VarExpr *>(base)->name); return v && v->chDict; }
 	bool escMentions(Expr *e, const std::string &n); // total: an unknown or unwalked node counts as a mention
 	static Expr *escRoot(Expr *e) {
 		while (e && (e->type == ExprType::GET || e->type == ExprType::INDEX)) e = e->type == ExprType::GET ? static_cast<GetExpr *>(e)->object : static_cast<IndexExpr *>(e)->base;

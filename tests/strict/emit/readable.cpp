@@ -6,7 +6,7 @@ namespace prog {
 
 struct Counter;
 
-struct Counter : ys::Obj {
+struct Counter final : ys::Obj {
     int64_t n{};
     std::string label{};
 

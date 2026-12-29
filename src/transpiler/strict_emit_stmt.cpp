@@ -1122,6 +1122,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 					out += I + "    ys::dput_ch(" + base.c + ", " + key + ", std::move(" + val + "));\n" + I + "}\n";
 					return;
 				}
+				if (chDictVar(ix->base)) unsup("a one-byte key dict used in another way than the analysis allowed", a->line, a->col); // chDictLocals and the emitter must agree
 				out += I + "{\n" + I + "    " + cppKey(kt) + " " + key + " = " + conv(idx, kk, ksk, ix->line, ix->col, kt) + ";\n";
 				if (dictCell(vt)) {
 					if (a->op == TokenType::ASSIGN && cellShape(a->value, false)) { // generics v5.1: `d[k] = first(xs)`: the dict holds the very list

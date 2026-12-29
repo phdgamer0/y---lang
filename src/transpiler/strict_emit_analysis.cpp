@@ -3279,6 +3279,68 @@ std::set<std::string> Emitter::stackObjects(FuncStmt *f) {
 		return res;
 	}
 
+	// The local `dict[str, V]` (V an int, float or bool) of function f that can be a ys::ChDict: made by `{}`, declared once, and every mention is
+	// `d[s[i]] = v` (plain assignment) or `d.get(s[i], dflt)` with s a string and the key one indexing. Then the insertion order, the count and the keys are never seen,
+	// and a one-byte key is all there is (the emitter already makes these two forms by byte, dput_ch / dget_ch). A mention anywhere else (a loop, a print, `@d`, `$d`, a call,
+	// a return, `length`, `is in`, `del`, a rebinding, a lambda or nested function) keeps the dict as it is.
+std::set<std::string> Emitter::chDictLocals(FuncStmt *f) {
+		std::set<std::string> res;
+		if (!proofsOn || f->hasCaptures || !f->captures.empty()) return res;
+		std::map<std::string, int> declared;
+		std::map<std::string, LetStmt *> cands;
+		bool bail = false;
+		for (auto &p : f->params) declared[p.name]++;
+		auto oneStr = [&](Expr *e) { // `s[i]`: one indexing of a string by an int
+			if (!e || e->type != ExprType::INDEX) return false;
+			auto *ix = static_cast<IndexExpr *>(e);
+			if (!ix->base->sty || kindOf(ix->base->sty) != K::S || !ix->index->sty || ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) return false;
+			return kindOf(ix->index->sty) == K::I && !bigT(ix->index->sty);
+		};
+		std::set<const Expr *> allowed;
+		visitStmts(f->body, [&](Stmt *st) {
+			switch (st->type) {
+			case StmtType::LET: {
+				auto *l = static_cast<LetStmt *>(st);
+				declared[l->name]++;
+				if (l->isConst || l->asNarrow || !l->value || !l->sty || l->value->type != ExprType::DICT || !static_cast<DictExpr *>(l->value)->items.empty()) break;
+				if (l->name.find('.') != std::string::npos || l->sty->k != TK::Dict || l->sty->args.size() != 2 || isOrdered(l->sty)) break;
+				TypeP kt = l->sty->args[0], vt = l->sty->args[1];
+				K vk = kindOf(vt);
+				if (!kt || !vt || kt->k != TK::Str || bigT(kt) || !(vk == K::I || vk == K::F || vk == K::B) || bigT(vt) || vt->k == TK::Union || dictCell(vt)) break;
+				cands[l->name] = l;
+				break;
+			}
+			case StmtType::MULTI_LET: for (auto &n : static_cast<MultiLetStmt *>(st)->names) declared[n]++; break;
+			case StmtType::FOR_EACH: for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) declared[n]++; break;
+			case StmtType::TRY: for (auto &c : static_cast<TryStmt *>(st)->catches) if (!c.binding.empty()) declared[c.binding]++; break;
+			case StmtType::FUNC: bail = true; break;
+			case StmtType::ASSIGN: {
+				auto *a = static_cast<AssignStmt *>(st);
+				if (a->op == TokenType::ASSIGN && a->target->type == ExprType::INDEX) {
+					auto *ix = static_cast<IndexExpr *>(a->target);
+					K vk = a->value->sty ? kindOf(a->value->sty) : K::X;
+					if (ix->base->type == ExprType::VAR && oneStr(ix->index) && (vk == K::I || vk == K::F || vk == K::B)) allowed.insert(ix->base);
+				}
+				break;
+			}
+			default: break;
+			}
+		}, [&](Expr *x) {
+			if (x->type == ExprType::LAMBDA) bail = true;
+			if (x->type == ExprType::METHOD_CALL) {
+				auto *m = static_cast<MethodCallExpr *>(x);
+				if (m->object->type == ExprType::VAR && m->method == "get" && m->args.size() == 2 && oneStr(m->args[0])) allowed.insert(m->object);
+			}
+		});
+		if (bail) return res;
+		for (auto &kv : cands) if (declared[kv.first] == 1) res.insert(kv.first);
+		if (res.empty()) return res;
+		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+			if (x->type == ExprType::VAR && res.count(static_cast<VarExpr *>(x)->name) && !allowed.count(x)) res.erase(static_cast<VarExpr *>(x)->name);
+		});
+		return res;
+	}
+
 	// the name n is used in body only as the object of a field read or a method call, or against None (never stored, passed on or assigned)
 bool Emitter::onlyWalkUses(const std::vector<Stmt *> &body, const std::string &n) {
 		std::set<const Expr *> allowed;
