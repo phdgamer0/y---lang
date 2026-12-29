@@ -88,7 +88,7 @@ def build_native(app):
             h.update(open(os.path.join(dp, f), "rb").read())
     st = os.stat(YMM)
     h.update(f"{st.st_size}{st.st_mtime_ns}{a.pch}".encode())
-    for hp in sorted(glob.glob(R + "/include/ylang/strict_rt*.hpp") + [R + "/include/ylang/ordtable.hpp"]):
+    for hp in sorted(glob.glob(R + "/include/ylang/strict_rt*.hpp") + [R + "/include/ylang/ordtable.hpp", R + "/include/ylang/strict_native_rt.hpp"]):
         h.update(open(hp, "rb").read())
     out = f"{S}/{app}.{h.hexdigest()[:10]}.bin"
     if a.rebuild or not os.path.exists(out):

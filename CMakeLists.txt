@@ -203,6 +203,7 @@ set(CORE_SOURCES
     src/transpiler/strict_emit_lex.cpp
     src/transpiler/strict_emit_shape.cpp
     src/transpiler/strict_emit_format.cpp
+    src/transpiler/strict_emit_headers.cpp
     src/transpiler/strict_share_scan.cpp
     src/explain.cpp
     src/explain_text.cpp

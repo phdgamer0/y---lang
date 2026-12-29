@@ -1,7 +1,14 @@
 #pragma once
 // y_i128 / y_u128: 128-bit integers. GCC and Clang have __int128; MSVC does not, so there they are a small
 // two-limb class with the same operators. YLANG_SOFT_I128 forces the class on any compiler (used to test it on Linux).
+#if defined(__GNUC__) || defined(__clang__)
+#define Y128_FREXP __builtin_frexp // the builtins: no <cmath> (a native program parses it at every compile)
+#define Y128_LDEXP __builtin_ldexp
+#else
 #include <cmath>
+#define Y128_FREXP std::frexp
+#define Y128_LDEXP std::ldexp
+#endif
 #include <type_traits>
 
 #if (defined(_MSC_VER) && !defined(__clang__)) || defined(YLANG_SOFT_I128)
@@ -36,8 +43,8 @@ template <bool S> struct W {
 		if (d < 18446744073709551616.0) { lo = (u64)d; hi = 0; }
 		else {
 			int e;
-			double m = std::frexp(d, &e); // d = m * 2^e, 0.5 <= m < 1
-			u64 mant = (u64)std::ldexp(m, 53);
+			double m = Y128_FREXP(d, &e); // d = m * 2^e, 0.5 <= m < 1
+			u64 mant = (u64)Y128_LDEXP(m, 53);
 			int sh = e - 53; // >= 11 here
 			if (sh >= 128) { lo = hi = ~0ULL; }
 			else { W t(mant); t = t << sh; lo = t.lo; hi = t.hi; }
@@ -55,7 +62,7 @@ template <bool S> struct W {
 			u64 top = t.lo;
 			W back = t << shift;
 			if (back.lo != m.lo || back.hi != m.hi) top |= 1; // sticky
-			r = std::ldexp((double)top, shift);
+			r = Y128_LDEXP((double)top, shift);
 		}
 		return neg() ? -r : r;
 	}

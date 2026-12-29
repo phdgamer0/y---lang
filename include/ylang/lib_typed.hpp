@@ -5,7 +5,6 @@
 #include <cmath>
 #include <ctime>
 #include <functional>
-#include <random>
 #include <string>
 #include <vector>
 
@@ -103,5 +102,4 @@ std::string RegexEscape(const std::string &s);
 
 // ---- Random: one generator, seeded from std::random_device (the library has no seed function)
 double RandFloat();
-std::mt19937 &rng();
 } // namespace ylt

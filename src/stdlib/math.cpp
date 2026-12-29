@@ -12,6 +12,7 @@
 #include <dlfcn.h>
 #endif
 
+namespace ylt { std::mt19937 &rng(); } // src/stdlib/lib_typed.cpp (not in lib_typed.hpp: a native program includes that header)
 void Interpreter::registerMathModules() {
 	modules["Math"] = [](std::shared_ptr<Env> env, const vector<string> &symbols) {
 		auto moduleNamespace = std::make_shared<ClassObject>("Math");

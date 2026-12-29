@@ -58,4 +58,11 @@ template <class A, class B, class R> bool __builtin_mul_overflow(A a, B b, R *r)
 		return !(ylang_ovf::wide<A, B>(*r) == w);
 	}
 }
+#include <cmath>
+#define __builtin_fmod std::fmod
+#define __builtin_fabs std::fabs
+#define __builtin_isfinite std::isfinite
+#define __builtin_isinf std::isinf
+#define __builtin_isnan std::isnan
+#define __builtin_pow std::pow // strict_rt_core.hpp uses the builtin so GCC and clang need no <cmath> there
 #endif

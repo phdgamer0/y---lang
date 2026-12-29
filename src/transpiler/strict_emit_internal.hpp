@@ -1301,6 +1301,7 @@ inline bool isHookName(const std::string &n) { return n.size() > 4 && n.compare(
 size_t skipLit(const std::string &s, size_t i);
 std::string lowerStmtExprs(const std::string &s);
 std::string formatCpp(const std::string &s);
+std::string pickRtHeaders(const std::string &text); // strict_emit_headers.cpp: the runtime parts and standard headers a program includes
 std::string polishCpp(const std::string &s, const std::set<std::string> &callees); // strict_emit_polish.cpp: int64_t, literals without LL
 std::string shapeCpp(const std::string &s); // strict_emit_shape.cpp: redundant parentheses, `(void)((x, 0))`, unreachable raise
 std::string concNamed(Emitter *, MethodCallExpr *m, const char *name, Expr *&val);
