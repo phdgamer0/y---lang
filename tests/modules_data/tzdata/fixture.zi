@@ -1,0 +1,6 @@
+# Source of the zone Fixture/Test (tests/time_zone_fixture.ymm): zic -b slim -d . fixture.zi
+# An invented zone: local mean time +0:30:20 until 1990, then +1:00 with daylight time (+2:00) from the last Sunday of March 01:00 UTC to the last Sunday of October 01:00 UTC.
+Rule	Fx	2001	max	-	Mar	lastSun	1:00u	1:00	S
+Rule	Fx	2001	max	-	Oct	lastSun	1:00u	0	-
+Zone	Fixture/Test	0:30:20	-	LMT	1990 Jan 1
+			1:00	Fx	FX%sT

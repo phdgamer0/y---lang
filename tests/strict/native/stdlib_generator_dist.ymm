@@ -1,0 +1,79 @@
+#mode=strict
+import Math
+import Generator, shuffle, choice, sample from Random
+
+~ distributions of Random.Generator: fixed numbers for a seed (only + - * / and sqrt: the same on every platform), and the shape checked against
+~ the exact mean / variance / probabilities of each law (python's random and math gave the reference values during development)
+define function main() -> None: {
+   let g := Generator(2026)
+   println(g.normal(), g.normal(), g.normal(10.0, 2.0), g.exponential(), g.exponential(4.0), g.bernoulli(0.5), g.bernoulli(0.0), g.bernoulli(1.0))
+   println(g.poisson(0.0), g.poisson(2.5), g.poisson(20.0), g.poisson(55.5), g.poisson(1000.0), g.weighted_index([0.0, 5.0, 1.0]), g.weighted_index([2.0]))
+   let xs: list[int] = [1, 2, 3, 4, 5, 6, 7, 8]
+   let words: list[str] = ["a", "b", "c", "d"]
+   shuffle(g, @xs)
+   shuffle(g, @words)
+   println(xs, words, choice(g, xs), choice(g, words), sample(g, xs, 3), sample(g, words, 4), sample(g, xs, 0), xs)
+   let h := Generator(7)
+   h.normal()
+   let k := h.copy()
+   println(h.normal() === k.normal(), h.exponential(1.0) === k.exponential(1.0), h.poisson(9.0) === k.poisson(9.0))
+
+   let const n: int = 4000
+   let total: float = 0.0
+   let sq: float = 0.0
+   let tail: int = 0
+   for const _i in 0..n do: {
+      let const v: float = g.normal(1.0, 3.0)
+      total += v
+      sq += v * v
+      if v > 1.0 + 1.96 * 3.0: { tail += 1 }
+   }
+   let const mean: float = total / float(n)
+   println("normal", abs(mean - 1.0) < 0.15, abs(sq / float(n) - mean * mean - 9.0) < 0.8, abs(float(tail) / float(n) - 0.025) < 0.012)
+   total = 0.0
+   let below1: int = 0
+   for const _i in 0..n do: {
+      let const v: float = g.exponential(0.5)
+      total += v
+      if v < 2.0: { below1 += 1 }
+   }
+   println("exponential", abs(total / float(n) - 2.0) < 0.12, abs(float(below1) / float(n) - 0.6321205588285577) < 0.025)
+   for const lam in [0.3, 3.0, 25.0, 60.0] do: {
+      total = 0.0
+      sq = 0.0
+      for const _i in 0..n do: {
+         let const v: float = float(g.poisson(lam))
+         total += v
+         sq += v * v
+      }
+      let const m: float = total / float(n)
+      println("poisson", lam, abs(m - lam) < 0.08 * Math.Sqrt(lam) + 0.02, abs(sq / float(n) - m * m - lam) < 0.12 * lam + 0.1)
+   }
+   let hits: list[int] = [0, 0, 0]
+   let ones: int = 0
+   let firsts: list[int] = [0, 0, 0, 0]
+   for const _i in 0..n do: {
+      hits[g.weighted_index([1.0, 0.0, 3.0])] += 1
+      if g.bernoulli(0.25): { ones += 1 }
+      let ys: list[int] = [0, 1, 2, 3]
+      shuffle(g, @ys)
+      firsts[ys[0]] += 1
+   }
+   println("weights", hits[1], abs(float(hits[0]) / float(n) - 0.25) < 0.025, abs(float(ones) / float(n) - 0.25) < 0.025, [abs(float(f) / float(n) - 0.25) < 0.025 for f in firsts])
+
+   for const bad in ["normal", "exponential", "bernoulli", "poisson", "weights_empty", "weights_neg", "weights_zero", "weights_inf", "sample", "indices"] do: {
+      try: {
+         if bad === "normal": { g.normal(0.0, -1.0) }
+         elif bad === "exponential": { g.exponential(0.0) }
+         elif bad === "bernoulli": { g.bernoulli(1.5) }
+         elif bad === "poisson": { g.poisson(-1.0) }
+         elif bad === "weights_empty": { g.weighted_index([]) }
+         elif bad === "weights_neg": { g.weighted_index([1.0, -1.0]) }
+         elif bad === "weights_zero": { g.weighted_index([0.0, 0.0]) }
+         elif bad === "weights_inf": { g.weighted_index([1.0, Math.INF]) }
+         elif bad === "sample": { sample(g, xs, 9) }
+         else: { g.sample_indices(3, -1) }
+         println(bad, "no error")
+      } catch ValueError as e do: { println(e.message) }
+   }
+}

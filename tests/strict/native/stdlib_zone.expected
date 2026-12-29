@@ -1,0 +1,84 @@
+Zone(Fixture/Test) Fixture/Test 152
+315532800 1980-01-01T00:30:20+00:30:20 1980-01-01T00:30:20+00:30:20 LMT false Fixture/Test 0:30:20 00:30:20 LMT +0030
+631152000 1990-01-01T01:00:00+01:00 1990-01-01T01:00:00+01:00 FXT false Fixture/Test 1:00:00 01:00:00 FXT +0100
+991353600 2001-06-01T02:00:00+02:00 2001-06-01T02:00:00+02:00 FXST true Fixture/Test 2:00:00 02:00:00 FXST +0200
+1774745999 2026-03-29T01:59:59+01:00 2026-03-29T01:59:59+01:00 FXT false Fixture/Test 1:00:00 01:59:59 FXT +0100
+1774746000 2026-03-29T03:00:00+02:00 2026-03-29T03:00:00+02:00 FXST true Fixture/Test 2:00:00 03:00:00 FXST +0200
+1792889940 2026-10-25T02:59:00+02:00 2026-10-25T02:59:00+02:00 FXST true Fixture/Test 2:00:00 02:59:00 FXST +0200
+1792890000 2026-10-25T02:00:00+01:00 2026-10-25T02:00:00+01:00 FXT false Fixture/Test 1:00:00 02:00:00 FXT +0100
+4118083200 2100-07-01T02:00:00+02:00 2100-07-01T02:00:00+02:00 FXST true Fixture/Test 2:00:00 02:00:00 FXST +0200
+-9000000000 1684-10-19T08:30:20+00:30:20 1684-10-19T08:30:20+00:30:20 LMT false Fixture/Test 0:30:20 08:30:20 LMT +0030
+30 true 1820000000
+0 2026-03-29T03:30:00+02:00 1774747800 FXST 2026-10-25T02:30:00+02:00 1792888200 FXST
+1 2026-03-29T01:30:00+01:00 1774744200 FXT 2026-10-25T02:30:00+01:00 1792891800 FXT
+2 2026-03-29T03:00:00+02:00 1774746000 FXST 2026-10-25T02:00:00+01:00 1792890000 FXT
+1 2 0
+Time.Zone 'Fixture/Test': the wall clock time does not exist (the clock skips it)
+Time.Zone 'Fixture/Test': the wall clock time is ambiguous (the clock shows it twice)
+2026-06-01T12:00:00+02:00 2026-06-01T12:00:00+02:00
+2026-10-25T02:30:00+01:00 2026-10-25T03:30:00+01:00 FXT -1 day, 23:00:00
+2026-03-29T03:00:00+02:00
+cuts accepted at [124] refused 151
+[0, 0] ValueError: Time.Zone 'Fixture/Bad': damaged file (it is not a TZif file)
+[4, 7] ValueError: Time.Zone 'Fixture/Bad': damaged file (unknown version)
+[32, 255] ValueError: Time.Zone 'Fixture/Bad': damaged file (it ends too early)
+[36, 255] ValueError: Time.Zone 'Fixture/Bad': damaged file (it ends too early)
+[40, 255] ValueError: Time.Zone 'Fixture/Bad': damaged file (it ends too early)
+[83, 255] ValueError: Time.Zone 'Fixture/Bad': damaged file (it ends too early)
+[86, 0] ValueError: Time.Zone 'Fixture/Bad': damaged file (a type is out of range)
+[90, 0] ValueError: Time.Zone 'Fixture/Bad': damaged file (no types)
+[91, 200] ValueError: Time.Zone 'Fixture/Bad': damaged file (it ends too early)
+[94, 0] ValueError: Time.Zone 'Fixture/Bad': damaged file (no types)
+[94, 3] ValueError: Time.Zone 'Fixture/Bad': damaged file (an abbreviation has no end)
+[95, 200] Zone(Fixture/Bad)
+[103, 9] ValueError: Time.Zone 'Fixture/Bad': damaged file (a transition names a type that does not exist)
+[108, 7] ValueError: Time.Zone 'Fixture/Bad': damaged file (a type is out of range)
+[109, 200] ValueError: Time.Zone 'Fixture/Bad': damaged file (a type is out of range)
+[110, 127] ValueError: Time.Zone 'Fixture/Bad': damaged file (an offset of 2130710032 seconds)
+[119, 65] Zone(Fixture/Bad)
+[123, 65] ValueError: Time.Zone 'Fixture/Bad': damaged file (an abbreviation has no end)
+[124, 0] ValueError: Time.Zone 'Fixture/Bad': damaged file (the footer does not start with a newline)
+[130, 33] ValueError: Time.Zone 'Fixture/Bad': damaged file (zone rule 'FXT-1!XST,M3.5.0,M10.5.0/3': a zone abbreviation of 3 or more letters was expected at position 5)
+[140, 255] ValueError: Time.Zone 'Fixture/Bad': damaged file (zone rule 'FXT-1FXST,M3.5.ÿ,M10.5.0/3': a number was expected at position 15)
+[151, 0] ValueError: Time.Zone 'Fixture/Bad': damaged file (the footer has no end)
+../x ValueError: Time.Zone: '../x' is not a zone name (no '..', no leading '/', no ':' or backslash)
+/etc/passwd ValueError: Time.Zone: '/etc/passwd' is not a zone name (no '..', no leading '/', no ':' or backslash)
+a/../b ValueError: Time.Zone: 'a/../b' is not a zone name (no '..', no leading '/', no ':' or backslash)
+ ValueError: Time.Zone: '' is not a zone name (no '..', no leading '/', no ':' or backslash)
+C:x ValueError: Time.Zone: 'C:x' is not a zone name (no '..', no leading '/', no ':' or backslash)
+Fixture/ ValueError: Time.Zone: no zone file for 'Fixture/' in tzfx_dir, /usr/share/zoneinfo, /usr/share/lib/zoneinfo, /usr/lib/zoneinfo
+Fixture ValueError: Time.Zone: no zone file for 'Fixture' in tzfx_dir, /usr/share/zoneinfo, /usr/share/lib/zoneinfo, /usr/lib/zoneinfo
+Nowhere/Zone ValueError: Time.Zone: no zone file for 'Nowhere/Zone' in tzfx_dir, /usr/share/zoneinfo, /usr/share/lib/zoneinfo, /usr/lib/zoneinfo
+back\slash ValueError: Time.Zone: 'back\slash' is not a zone name (no '..', no leading '/', no ':' or backslash)
+ValueError: Time.Zone: no zone file for 'Nowhere/Zone' in /usr/share/zoneinfo, /usr/share/lib/zoneinfo, /usr/lib/zoneinfo
+ValueError: Time.Zone: no zone file for 'Nowhere/Zone' in tzfx_dir, /usr/share/zoneinfo, /usr/share/lib/zoneinfo, /usr/lib/zoneinfo
+settled dates, wrong: 0
+Zone(UTC) 0 UTC
+1774746000 (7200, "CEST", true)
+1792890000 (3600, "CET", false)
+1774745999 (3600, "CET", false)
+1792889999 (7200, "CEST", true)
+(10800, "+03", false) (-18000, "EST", false) (39600, "AEDT", true)
+(10800, "XYZ", false) (-19800, "ABC", false) (-12600, "-0330", false)
+zone rule '': a zone abbreviation of 3 or more letters was expected at position 0
+zone rule 'AB1': a zone abbreviation of 3 or more letters was expected at position 0
+zone rule 'ABC': a number was expected at position 3
+zone rule 'ABC1X': a zone abbreviation of 3 or more letters was expected at position 4
+zone rule 'ABC1DEF,M13.1.0,M1.1.0': Mm.w.d out of range
+zone rule 'ABC1DEF,M3.2.0': the end rule is missing
+zone rule 'ABC1DEF,M3.2.0,M11.1.0,x': unexpected text at position 22
+zone rule '<ab>1': a zone abbreviation <...> of 3 or more characters was expected at position 0
+zone rule 'ABC99': the offset must be less than 24 hours
+zone rule 'ABC1DEF,J0,J5': Jn must be 1..365
+zone rule 'ABC1DEF,M3.2.0/200,M11.1.0': the rule time is out of range
+Fixture/Test 7200
+Fixture/Test
+Local 7200
+Local 7200
+local: zone_local: the file '/no/such/file' cannot be read
+Time.Zone: pick must be one of Time.Pick (0 to 3), not 7
+(7200, "QRS", false)
+Zone(UTC)
+local: zone_local: TZ='no way' is neither a zone file (Time.Zone: no zone file for 'no way' in tzfx_dir, /usr/share/zoneinfo, /usr/share/lib/zoneinfo, /usr/lib/zoneinfo) nor a POSIX rule (zone rule 'no way': a zone abbreviation of 3 or more letters was expected at position 0)
+Program finished successfully in X seconds with code 0
+rc=0

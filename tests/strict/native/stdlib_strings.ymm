@@ -1,0 +1,19 @@
+#mode=strict
+import replace_many, split_any, split_nonempty, longest_common_prefix, longest_common_suffix from Strings
+
+~ replace_many follows absl::StrReplaceAll (1,500 random cases matched it); the splits and prefixes were compared with python's re.split / os.path.commonprefix
+define function main() -> None: {
+   println(replace_many("$who bought $count #Noun. Thanks $who!", {"$count": "5", "$who": "Bob", "#Noun": "Apples"}))
+   println(replace_many("ab", {"a": "b", "b": "a"}), replace_many("hello world", {"o": "0", "l": "1", "ll": "LL"}), replace_many("aaa", {"a": "aa", "aa": "b"}))
+   println(replace_many("<a href=\"x\">&</a>", {"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;"}), replace_many("aXbXc", {"X": "YY", "b": ""}))
+   println(replace_many("abc", {"": "X", "b": "B"}), replace_many("", {"a": "b"}), replace_many("abc", {}), replace_many("caf\u00e9 caf\u00e9", {"\u00e9": "e", "caf": "tea"}))
+   let const text: str = "x-y-z"
+   println(replace_many(text, {"-": "+"}), text)
+
+   println(split_any("a, b;c", ",; "), split_any("a, b;c", ",; ", true), split_any(",,a,,b,,", ","), split_any(",,a,,b,,", ",", true))
+   println(split_any("", ","), split_any("", ",", true), split_any("abc", ""), split_any("a\tb\nc", "\t\n"), split_any("one two", " "), split_any("a;b", ",;:", true))
+   println(split_nonempty("a,,b,", ","), split_nonempty(",,", ","), split_nonempty("", ","), split_nonempty("abc", ""), split_nonempty("a--b----c", "--"))
+
+   println(longest_common_prefix(["flower", "flow", "flight"]), longest_common_prefix(["dog", "racecar"]), longest_common_prefix(["same"]), longest_common_prefix([]), longest_common_prefix(["ab", "", "ab"]), longest_common_prefix(["abc", "abc"]))
+   println(longest_common_suffix(["running", "jumping", "ping"]), longest_common_suffix(["dog", "racecar"]), longest_common_suffix(["same"]), longest_common_suffix([]), longest_common_suffix(["ab", "", "ab"]), longest_common_suffix(["xabc", "abc"]))
+}

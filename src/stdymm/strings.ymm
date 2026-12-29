@@ -1,0 +1,94 @@
+#mode=strict
+~ Strings: text functions that str has no method for (the parts of Abseil's strings library that were missing).
+~ `import replace_many, split_any from Strings` or `Strings.replace_many(...)`. They work on the characters of the str, like its other methods.
+
+~ replace_many(text, {"old": "new", ...}): all replacements in one pass (absl::StrReplaceAll). The text is read from left to right; at each place
+~ the longest key that matches wins, its replacement is written and reading goes on after the matched text, so a replacement is never searched again
+~ ({"a": "b", "b": "a"} swaps). An empty key is ignored. The text is not changed (a new str is returned).
+define function replace_many(const text: str, const pairs: dict[str, str]) -> str: {
+   let keys: list[str] = []
+   for const k in pairs.keys() do: {
+      if length(k) > 0: { keys.append(k) }
+   }
+   ~ longest first, so the first key that matches at a place is the longest
+   for let i = 1 if i < length(keys) then i++ do: {
+      let k: str = keys[i]
+      let j: int = i - 1
+      while j >= 0 and length(keys[j]) < length(k) do: {
+         keys[j + 1] = keys[j]
+         j -= 1
+      }
+      keys[j + 1] = k
+   }
+   let out: list[str] = []
+   let n: int = length(text)
+   let i: int = 0
+   let plain: int = 0
+   while i < n do: {
+      let hit: str = ""
+      let found: bool = false
+      for const k in keys do: {
+         if not found and text[i] === k[0] and i + length(k) <= n and text[i:i + length(k)] === k: {
+            hit = k
+            found = true
+         }
+      }
+      if found: {
+         if plain < i: { out.append(text[plain:i]) }
+         out.append(pairs[hit])
+         i += length(hit)
+         plain = i
+      } else: { i += 1 }
+   }
+   if plain < n: { out.append(text[plain:n]) }
+   return out.join("")
+}
+
+~ split_any("a, b;c", ",; ") cuts at every character of `seps` (absl::StrSplit with ByAnyChar): ["a", "", "b", "c"]. With skip_empty = true the empty
+~ parts are dropped: ["a", "b", "c"] (absl::SkipEmpty). An empty `seps` gives the whole text as one part; an empty text gives [""] (or [] when skipping).
+define function split_any(const text: str, const seps: str, const skip_empty: bool = false) -> list[str]: {
+   let parts: list[str] = []
+   let start: int = 0
+   for let i = 0 if i < length(text) then i++ do: {
+      if seps.find(text[i]) >= 0: {
+         if not skip_empty or i > start: { parts.append(text[start:i]) }
+         start = i + 1
+      }
+   }
+   if not skip_empty or start < length(text): { parts.append(text[start:length(text)]) }
+   return parts
+}
+
+~ split_nonempty("a,,b,", ",") is ["a", "b"]: text.split(sep) without the empty parts. An empty `sep` gives the characters, as split does.
+define function split_nonempty(const text: str, const sep: str) -> list[str]: {
+   let out: list[str] = []
+   for const p in text.split(sep) do: {
+      if length(p) > 0: { out.append(p) }
+   }
+   return out
+}
+
+~ the longest text every item starts with ("" for an empty list)
+define function longest_common_prefix(const items: list[str]) -> str: {
+   if length(items) === 0: { return "" }
+   let first: str = items[0]
+   let n: int = length(first)
+   for const s in items do: {
+      let k: int = 0
+      while k < n and k < length(s) and s[k] === first[k] do: { k += 1 }
+      n = k
+   }
+   return first[0:n]
+}
+~ the longest text every item ends with ("" for an empty list)
+define function longest_common_suffix(const items: list[str]) -> str: {
+   if length(items) === 0: { return "" }
+   let first: str = items[0]
+   let n: int = length(first)
+   for const s in items do: {
+      let k: int = 0
+      while k < n and k < length(s) and s[length(s) - 1 - k] === first[length(first) - 1 - k] do: { k += 1 }
+      n = k
+   }
+   return first[length(first) - n:length(first)]
+}

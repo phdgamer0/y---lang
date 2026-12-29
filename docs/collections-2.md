@@ -52,10 +52,11 @@ Proleptic Gregorian calendar, microsecond resolution (a `DateTime` has a fixed U
 | `TimeDelta(days = 0, hours = 0, minutes = 0, seconds = 0, millis = 0, micros = 0)` | a length of time; `total_seconds() total_micros() days_part() seconds_part() micros_part() abs()`, `+ - -x * int`, the comparisons, prints `1 day, 2:03:04` |
 | `Date(year = 1970, month = 1, day = 1)` | `ValueError` for a day that does not exist. `to_days()` (since 1970-01-01), `weekday()` (Monday = 0), `day_of_year() is_leap() plus_days(n) plus_months(n)` (the day is cut to the month: Jan 31 + 1 month = Feb 28/29), `iso() format(fmt)`, `date - date` is a `TimeDelta`, `date + delta` moves whole days, the comparisons, prints `2026-12-21` |
 | `DateTime(year, month, day, hour = 0, minute = 0, second = 0, micro = 0, offset = 0)` | `offset` is minutes east of UTC. `to_micros() to_epoch()` (the instant, seconds as `Time.Now()`), `date() weekday() plus(delta)`, `iso()` (`2026-12-21T13:05:09.000250`), `format(fmt)`, `dt - dt`, `dt + delta`, the comparisons (all on the instant); offsets: next section |
+| `timedelta_parse(text)`, `td.to_text()` | duration text, see "Durations as text" |
 | `date_from_days(n)`, `date_today()`, `datetime_at(secs, offset = 0)`, `datetime_from_micros(us, offset = 0)`, `datetime_now()`, `datetime_local_now()`, `datetime_parse(text, fmt)`, `datetime_parse_iso(text)` | constructors; `datetime_parse` is `Time.Parse` (UTC, `ValueError` on a mismatch) turned into a `DateTime`; `datetime_parse_iso` reads ISO 8601 with an offset |
 
 `format(fmt)` knows `%Y %y %m %d %e %H %I %M %S %f %p %j %a %A %b %B %z %%` (English names; anything else stays as written). `Time.Format` is not used: it formats in local time, these classes are UTC.
-Not done: named time zones (no tz database), a time-of-day class without a date, week numbers, `strptime` of names (`%b`). The module `Time` keeps its functions (`Now`, `Format`, `Parse`, ...).
+Named zones: section "Named time zones". Not done: a time-of-day class without a date, week numbers, `strptime` of names (`%b`). The module `Time` keeps its functions (`Now`, `Format`, `Parse`, ...).
 
 ### Offsets and local time (D188)
 
@@ -68,19 +69,83 @@ A `DateTime` is an instant plus a fixed offset: the fields (`year` .. `micro`) a
 | `local()` | the same instant on the machine's local clock: its UTC offset at that instant (DST included, rounded to the minute). The `TZ` variable decides (it is read at every call); POSIX rule strings such as `XYZ-3` (3 hours east) work without a database |
 | `plus(delta)`, `dt + delta` | move the instant, keep the offset |
 | `iso()` | as before for UTC (no suffix), `...+03:00` for another offset; `iso_offset()` always has it (`...Z` for UTC); `iso_local()` never |
-| `format(fmt)` | `%z` gives `+0300` |
+| `format(fmt)` | `%z` gives `+0300`, `%Z` the zone abbreviation of a zoned value (empty for a fixed offset) |
 | `datetime_parse_iso(text)` | `YYYY-MM-DDTHH:MM:SS[.f..][Z or +hh:mm or -hh:mm or +hhmm or +hh]` (a space may stand for `T`; 1 to 6 fraction digits; no suffix means UTC). Anything else is a `ValueError` |
 | `datetime_local_now()`, `datetime_at(secs, offset)` | local now; an epoch time shown with an offset |
 
 `Time.UtcOffset(timestamp) -> int` (native, `src/stdlib/time.cpp`) is the machine's offset in seconds at an epoch time. Weekday, `date()` and `%j` follow the wall clock. A date-only `Date` is unchanged.
-Not done: named zones and a tz database; seconds in an offset (the local offset is rounded to the minute).
+A `DateTime` of a named zone keeps its offset in seconds (`utc_offset()` is exact; `utc_offset_minutes()` is rounded). `local()` still rounds the machine's offset to the minute.
 The test `tests/strict/native/stdlib_datetime_offset` sets `TZ` itself with `Os.SetEnv`, so it does not depend on the machine's zone.
+
+### Durations as text
+
+`Time.timedelta_parse(text) -> TimeDelta` and `td.to_text() -> str` are `absl::ParseDuration` / `FormatDuration` at microsecond resolution (`println(td)` keeps the long form `1 day, 2:03:04`).
+Text: an optional sign for the whole value, then one or more numbers (optional fraction) each followed by `ns us ms s m h`, in any order: `1h30m`, `250ms`, `-1.5s`, `2h45m`, `0`. No spaces, no `inf` (a `TimeDelta` has no infinity), no days.
+A part of a microsecond is rounded to the nearest microsecond, half away from zero (`1500ns` is `2us`); at most 9 fraction digits count. `ValueError` for any other text and for a value above the range of a `TimeDelta` (about 292,000 years).
+`to_text()`: `0`; below 1 s the unit is `ms` or `us` (`250ms`, `1.5ms`, `17us`); from 1 s `[N h][N m][N[.f] s]` with zero parts left out and hours not split into days (`72h3m0.5s`, `1h`). The texts were compared with Abseil on 1,500 random strings and 3,000 random values (ranges beyond Abseil's 292 years excepted: it saturates there, a `TimeDelta` does not).
+Test: `tests/strict/native/stdlib_timedelta_text`.
+
+### Named time zones
+
+`Time.Zone(name)` reads the TZif file `name` (v1, v2+ with the POSIX rule at its end, so dates after the table work to any year) from `TZDIR` if set, then `/usr/share/zoneinfo`,
+`/usr/share/lib/zoneinfo`, `/usr/lib/zoneinfo`; `"UTC"` needs no file. Written in y-- (`src/stdymm/datetime.ymm`), so the VM and the native backend agree. Leap-second tables ("right/") are skipped. Each `Zone(...)` reads the file again (no cache).
+Compared with python's `zoneinfo` on all 598 zone names of tzdata (230,711 instants from 1868 to 2100, among them both sides of every offset change since 1884, 714,779 wall clock times around the transitions; the script is not committed): same offset and abbreviation, same wall-to-instant results. The daylight flag was compared too, except for the zones with negative daylight time (Dublin, Casablanca, El Aaiun, Windhoek).
+
+| | |
+|---|---|
+| `Zone(name)`, `zone_utc()`, `zone_local()`, `zone_posix(rule)` | `zone_local()`: `TZ` (a zone name or the full path of a zone file, with or without a leading `:`, or a POSIX rule; empty = UTC), else `/etc/localtime`; `ValueError` if neither works. `zone_posix("CET-1CEST,M3.5.0,M10.5.0/3")` is a zone made of a rule alone; `zone_dirs()` lists the folders searched |
+| `z.name()`, `z.info_at(us) -> (offset seconds, abbreviation, is_dst)`, `z.offset_at(us)`, `z.abbreviation_at(us)`, `z.is_dst_at(us)` | the instant `us` is in microseconds since the epoch; an offset is seconds east of UTC |
+| `dt.in_zone(z)` | the same instant on the clock of `z`; the value keeps `z`: `dt.zone_name()`, `dt.abbreviation()`, `dt.is_dst()`, `utc_offset()` (exact seconds) |
+| `datetime_zoned(z, year, month, day, hour = 0, minute = 0, second = 0, micro = 0, pick = 0)` | from a wall clock time to an instant, see below |
+| `dt + delta`, `dt.plus(delta)` | elapsed time (as `absl::Time + Duration`): the new instant shown in the same zone, so the offset may change. A fixed-offset value keeps its offset |
+
+A wall clock time can have no instant (the clock skipped it: 02:30 on the night clocks jump from 02:00 to 03:00) or two (the clock ran it twice). `z.kind_of(wall_us)` says which (0 = once, 1 = skipped, 2 = twice);
+`z.instant_of(wall_us, pick)` and `datetime_zoned(..., pick)` choose with the Enum `Time.Pick` (pass its number; native code needs a constant default):
+
+| `pick` | time that exists twice | time that does not exist |
+|---|---|---|
+| `Pick.EARLIER` (0, default) | the first pass (summer time) | read with the offset from before the change: 02:30 becomes 03:30 (Abseil `pre`, python `fold=0`) |
+| `Pick.LATER` (1) | the second pass | read with the offset from after the change: 02:30 becomes 01:30 (`post`, `fold=1`) |
+| `Pick.TRANSITION` (2) | the instant of the change | the instant of the change (03:00) (`trans`) |
+| `Pick.STRICT` (3) | `ValueError` | `ValueError` |
+
+A name with `..`, a leading `/` or `\`, or a `:` is a `ValueError` (the file system is never asked). A name no folder has: `ValueError` that lists the folders searched (on Windows there are none unless `TZDIR` is set). A damaged file (bad magic, counts that do not fit the file, unordered transitions, a type or abbreviation out of range, an unreadable footer) is a `ValueError`; every read is bounds-checked, nothing loops on file data.
+Limits: `candidates` looks at the offsets one day either side of a wall time, so two changes within 48 hours may be mis-read; a v2 file without a footer is accepted and uses its last transition forever; `datetime_parse_iso` reads minutes only (a zone of the 19th century with seconds prints `+00:09:21`).
+Tests: `tests/strict/native/stdlib_zone` (a fixture embedded as hex, damaged variants of every byte range, real zones on settled dates), `tests/time_zone_fixture` (the zic output in `tests/modules_data/tzdata`, source `fixture.zi`).
 
 ## Random.Generator
 
 `Random.Generator(seed = 0)`: its own state, apart from the global `Random.Seed`. xoshiro128** on four 32-bit words kept inside `int` (no overflow), seeded from the 64-bit seed by a mixer, so the sequence is the same on every platform, on the VM and natively.
 `next_u32()`, `next_float()` (53 bits, `[0, 1)`), `below(n)` (`0 .. n-1`, no modulo bias, `n` up to 2**53, `ValueError` otherwise), `randint(lo, hi)` (both included), `uniform(lo, hi)`, `permutation(n)` (a random order of `0 .. n-1`), `reseed(seed)`, `copy()` (the same numbers from here on), `seed_value`.
-There is no `choice` / `shuffle`: a generic method does not compile natively. Use `xs[g.below(length(xs))]` and `[xs[i] for i in g.permutation(length(xs))]`. Not for cryptography.
+More laws and helpers (all in y--, VM and native alike):
+
+| | |
+|---|---|
+| `normal(mean = 0.0, sd = 1.0)` | Marsaglia's polar method; every second call returns the spare of the first (`reseed` drops it, `copy()` keeps it). `sd < 0` is `ValueError` |
+| `exponential(rate = 1.0)` | mean `1 / rate`; `rate <= 0` is `ValueError` |
+| `bernoulli(p)` | `true` with probability `p` in `0 .. 1` |
+| `poisson(lam)` | `0 <= lam <= 10 million`; Knuth's product method on parts of at most 20 that are added, so the work grows with `lam` |
+| `weighted_index(weights: list[float])` | index `i` with chance `weights[i] / sum`; `ValueError` for no weights, a negative or NaN weight, a sum that is zero or infinite |
+| `sample_indices(n, k)` | `k` different numbers of `0 .. n-1`, random order (Floyd: `k` draws, no list of `n`) |
+| `Random.shuffle(g, @xs)`, `Random.choice(g, xs)`, `Random.sample(g, xs, k)` | generic functions with the generator as first argument (`import shuffle, choice, sample from Random`; a generic *method* of a module class does not compile natively). `shuffle` is in place with the swaps of `permutation(length(xs))`; `sample` leaves `xs` alone |
+| float range | `uniform(lo, hi)` (already there) |
+
+Same numbers everywhere: the laws use only `+ - * /` and `Math.Sqrt` (correctly rounded by IEEE 754) and an `ln` / `exp` written with those operations (a series after range reduction; relative error about 1e-16 against `math.log`), never libm `log`, `exp` or `cos`, whose last bit can differ between platforms.
+Test: `tests/strict/native/stdlib_generator_dist` (fixed numbers; the first normals equal an independent python implementation of the same algorithm digit for digit; means, variances and probabilities within 5 sigma of the exact values). During development 100,000 draws per law were checked with a KS test (normal, exponential) and chi-square (Poisson 0.5 .. 300), and shuffle / sample were uniform.
+Not for cryptography.
+
+## Strings (module `Strings`)
+
+Functions for what `str` has no method for, written in y-- (`src/stdymm/strings.ymm`): `import replace_many, split_any from Strings` or `Strings.replace_many(...)`. They are functions, not `str` methods, so the checker and both native backends needed no change; they work on characters like the `str` methods.
+
+| | |
+|---|---|
+| `replace_many(text, {"old": "new", ...}) -> str` | all replacements in one pass (`absl::StrReplaceAll`): read left to right, the longest key that matches at a place wins, a replacement is never searched again (`{"a": "b", "b": "a"}` swaps), an empty key is ignored (Abseil aborts on one). 1,500 random cases gave Abseil's text |
+| `split_any(text, seps, skip_empty = false) -> list[str]` | cut at every character of `seps`; `skip_empty = true` drops the empty parts (`absl::SkipEmpty`) |
+| `split_nonempty(text, sep) -> list[str]` | `text.split(sep)` without the empty parts |
+| `longest_common_prefix(items) / longest_common_suffix(items) -> str` | of a whole list (`""` for an empty list); `s.common_prefix(t)` stays for two strings |
+
+Test: `tests/strict/native/stdlib_strings`. Not done: a `common_suffix` method on `str`, `StrJoin` / `StrCat` / `Substitute` (the language has `join`, `+` and f-strings).
 
 ## Process handles
 
@@ -111,7 +176,7 @@ The native emitter has name-based sharing rules (`docs/native-gap.md`) that fire
 * `DefaultDict[K, list[V]]`: `list method pop on a list of lists or strings` (its `remove`).
 * `OrderedMap[K, V]` with `V` a list or str where the program keeps the result of `m[k]` / `get`: the same sharing message; `OrderedMap` with int/float values is native.
 * The tuple results (`items`, `range`, `pop_first`) with a list `V`: "method result type list[tuple[...]]".
-* A generic method of the class (`choice[T]`, `shuffle[T]`) is "method result type T": left out of `Generator`.
+* A generic method of the class (`choice[T]`, `shuffle[T]`) does not compile natively once the class is imported from a module ("parameter type list[T]"): they are the functions `Random.choice/shuffle/sample(g, ...)`.
 * `__destruct__` inside an imported module is refused: `Process.Child` has `close()` and no destructor.
 
 The tests: `tests/strict/native/collections2_*.ymm`, `stdlib_generator`, `stdlib_datetime`, `stdlib_process_child`, `stdlib_process_close`, `stdlib_datetime_offset`, `filestream_buffered` (VM = native); `tests/strict/ok_collections2_vm.ymm` (VM only).

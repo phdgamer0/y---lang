@@ -1,0 +1,23 @@
+0.9963793079426774 -0.7434801345730113 9.328148186317279 0.38057777988315394 0.11659238971292396 false false true
+0 3 18 53 1028 1 0
+[1, 2, 7, 5, 6, 3, 8, 4] ["c", "a", "d", "b"] 6 c [3, 4, 2] ["a", "b", "c", "d"] [] [1, 2, 7, 5, 6, 3, 8, 4]
+true true true
+normal true true true
+exponential true true
+poisson 0.3 true true
+poisson 3.0 true true
+poisson 25.0 true true
+poisson 60.0 true true
+weights 0 true true [true, true, true, true]
+Generator.normal: sd must be 0 or more
+Generator.exponential: rate must be above 0
+Generator.bernoulli: p must be from 0 to 1
+Generator.poisson: lam must be from 0 to 10 million
+Generator.weighted_index: the weights must have a finite sum above 0
+Generator.weighted_index: a weight is negative or not a number
+Generator.weighted_index: the weights must have a finite sum above 0
+Generator.weighted_index: the weights must have a finite sum above 0
+Generator.sample_indices: k must be from 0 to 8
+Generator.sample_indices: k must be from 0 to 3
+Program finished successfully in X seconds with code 0
+rc=0
