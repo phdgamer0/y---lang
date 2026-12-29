@@ -1,0 +1,34 @@
+#mode=strict
+~ sum() of a comprehension of ints or floats: a plain loop in native code, the VM's result (bigint on overflow, 0 for nothing)
+
+define class Acct: {
+   #public:
+      define function __construct__(cash: int, rate: float) -> object: { let self.cash: int = cash let self.rate: float = rate }
+   #protected:
+   #private:
+}
+
+define function total(const xs: list[Acct]) -> int: { return sum([a.cash for a in xs]) }
+define function weighted(const xs: list[Acct]) -> float: { return sum([a.cash * a.rate for a in xs]) }
+define function rates(const xs: list[Acct]) -> float: { return sum([a.rate for a in xs if a.cash > 0]) }
+define function by_name(const d: dict[str, Acct]) -> int: { return sum([a.cash for _n, a in d]) }
+define function squares(const n: int) -> int: { return sum([i * i for i in 0..n]) }
+define function big(const k: int) -> None: { println(sum([k * 4611686018427387904 for _i in 0..3])) }
+define function nested(const xs: list[list[int]]) -> int: { return sum([sum([v * 2 for v in row]) for row in xs]) }
+
+define function main() -> None: {
+   let xs: list[Acct] = [Acct(10, 0.5), Acct(-4, 1.5), Acct(7, 0.25)]
+   println(total(xs))
+   println(weighted(xs))
+   println(rates(xs))
+   println(total([]))
+   println(rates([]))
+   println(by_name({"a": Acct(3, 0.0), "b": Acct(4, 0.0)}))
+   println(squares(5))
+   println(squares(0))
+   big(1)
+   big(3)
+   println(nested([[1, 2], [3], []]))
+   println(typeof(total([])))
+   println(typeof(rates([])))
+}
