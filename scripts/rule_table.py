@@ -575,8 +575,7 @@ class Runner:
     def prepare(self):  # the native half: the headers the emitted C++ needs, compiled once
         os.environ.setdefault("YLANG_HOME", HERE)
         tc.SLOTS = threading.BoundedSemaphore(os.cpu_count() or 4)
-        self.env = tc.Env(self.ymm, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(self.ymm))), "build", "transpile_check"))
-        self.env.ensure_pch()
+        self.env = tc.Env(self.ymm, tc.default_scratch(self.ymm))
 
     def build(self, p):
         """-> (binary or None, the first error)"""
@@ -588,7 +587,7 @@ class Runner:
         if not os.path.exists(p + ".cpp"):
             m = re.search(r"error.*", out)
             return None, m[0] if m else out[-200:]
-        return tc.compile_single(self.env, p + ".cpp", open(p + ".cpp").read())
+        return tc.compile_cpp(self.env, p + ".cpp", open(p + ".cpp").read())
 
     def write(self, text):
         with self.lock:

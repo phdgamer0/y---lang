@@ -22,35 +22,48 @@ pass=0 fail=0 refused=0 vmo=0 parok=0 parbad=""
 norm() { sed -E "/^Program finished successfully in /d; s/\r\$//; s/in [0-9.e+-]+ seconds/in X seconds/; s#$work/[^ ]*/##g"; }
 names="$*"
 [ -z "$names" ] && names="$(ls "$src" "$src2" | grep '\.ymm$' | sed 's/\.ymm$//')"
-for name in $names; do
+# one program: its messages, then a last line `@ EXACT PARALLEL` for the totals
+one() {
+	name=$1
 	f="$src/$name.ymm"
 	[ -f "$f" ] || f="$src2/$name.ymm"
-	[ -f "$f" ] || { echo "BAD $name: no such program"; fail=$((fail + 1)); continue; }
+	[ -f "$f" ] || { echo "BAD $name: no such program"; echo "@ fail -"; return; }
 	why="$(sed -n "s/^$name: *//p" "$vmonly" 2>/dev/null | head -1)"
-	if [ -n "$why" ]; then echo "VM-ONLY $name: $why" | cut -c1-120; vmo=$((vmo + 1)); continue; fi
-	[ $name = n10_memory ] && { [ ! -r /proc/self/statm ] || case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) true ;; *) false ;; esac; } && { echo "SKIP $name: it reads its memory size from /proc"; continue; }
+	if [ -n "$why" ]; then echo "VM-ONLY $name: $why" | cut -c1-120; echo "@ vmonly -"; return; fi
+	[ $name = n10_memory ] && { [ ! -r /proc/self/statm ] || case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) true ;; *) false ;; esac; } && { echo "SKIP $name: it reads its memory size from /proc"; echo "@ - -"; return; }
 	flags="$(sed -n 's/^~ flags: *//p' "$f" | head -1)"
-	mkdir -p "$work/$name" && cp "$f" "$work/$name/" && cd "$work/$name" || exit 1
+	mkdir -p "$work/$name" && cp "$f" "$work/$name/" && cd "$work/$name" || return
 	vm="$($to "$ymm" $flags "$name.ymm" </dev/null 2>&1; echo "rc=$?")"
 	vm="$(printf '%s\n' "$vm" | norm)"
 	b="$("$ymm" -t $flags -o "$work/$name/prog" "$name.ymm" 2>&1; echo "rc=$?")"
 	if ! printf '%s' "$b" | grep -q 'Successfully built native executable'; then
 		reason="$(printf '%s\n' "$b" | grep -E 'refuses it|VM-only|cannot transpile' | head -1 | cut -c1-150)"
 		echo "REFUSED $name: ${reason:-$(printf '%s\n' "$b" | tail -2 | head -1 | cut -c1-150)}"
-		refused=$((refused + 1)); cd "$here" || exit 1; continue
+		echo "@ refused -"; return
 	fi
 	# exact lane: ONE worker (the VM's own order of tasks); parallel lane: several workers, the multiset of output lines and the exit status must be the VM's
 	nat="$(YMM_WORKERS=1 $to "$work/$name/prog" </dev/null 2>&1; echo "rc=$?")"
 	nat="$(printf '%s\n' "$nat" | norm)"
 	par="$(YMM_WORKERS=${NATIVE_WORKERS:-4} $to "$work/$name/prog" </dev/null 2>&1; echo "rc=$?")"
 	par="$(printf '%s\n' "$par" | norm | sort)"
-	cd "$here" || exit 1
-	if [ "$vm" = "$nat" ]; then pass=$((pass + 1)); else
-		echo "FAIL $name"; printf '%s\n' "$nat" | diff - <(printf '%s\n' "$vm") | head -8; fail=$((fail + 1))
+	exact=pass same=same
+	if [ "$vm" != "$nat" ]; then
+		echo "FAIL $name"; printf '%s\n' "$nat" | diff - <(printf '%s\n' "$vm") | head -8; exact=fail
 	fi
-	if [ "$(printf '%s\n' "$vm" | sort)" = "$par" ]; then parok=$((parok + 1)); else
-		parbad="$parbad $name"; if [ -n "${VERBOSE:-}" ]; then echo "PARALLEL-DIFF $name"; printf '%s\n' "$par" | diff - <(printf '%s\n' "$vm" | sort) | head -6; fi
+	if [ "$(printf '%s\n' "$vm" | sort)" != "$par" ]; then
+		same=other; if [ -n "${VERBOSE:-}" ]; then echo "PARALLEL-DIFF $name"; printf '%s\n' "$par" | diff - <(printf '%s\n' "$vm" | sort) | head -6; fi
 	fi
+	echo "@ $exact $same"
+}
+export -f one norm
+export src src2 vmonly to work ymm
+mkdir "$work/.res"
+printf '%s\n' $names | xargs -P "${YMM_TEST_JOBS:-1}" -I{} bash -c 'one "$1" > "$work/.res/$1" 2>&1' _ {} # YMM_TEST_JOBS: programs at once
+for name in $names; do
+	sed '$d' "$work/.res/$name"
+	read -r _ exact same < <(tail -1 "$work/.res/$name")
+	case "$exact" in pass) pass=$((pass + 1)) ;; refused) refused=$((refused + 1)) ;; vmonly) vmo=$((vmo + 1)) ;; -) ;; *) fail=$((fail + 1)) ;; esac
+	case "$same" in same) parok=$((parok + 1)) ;; other) parbad="$parbad $name" ;; esac
 done
 echo "concurrency native lane: $pass same as the VM, $fail differ, $refused refused, $vmo vm-only"
 echo "parallel lane (${NATIVE_WORKERS:-4} workers, same lines in any order): $parok same${parbad:+, order- or schedule-dependent:$parbad}"

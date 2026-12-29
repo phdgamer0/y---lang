@@ -136,7 +136,6 @@ def main():
     ymm = os.path.abspath(a.ymm)
     import transpile_check as tc
     env = tc.Env(ymm, os.path.join(scratch, "s"))
-    env.ensure_pch()
     print("%-24s %-18s %-18s %-18s %-18s" % ("shape", "VM via value", "native", "VM direct", "native"))
     for n in names:
         row = []

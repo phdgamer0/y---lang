@@ -41,6 +41,9 @@ cd "$w" || exit 1
 printf "import KitTest\n" > describe.ymm
 YMM_LIB_DESCRIBE="$w" "$ymm" describe.ymm > /dev/null 2>&1
 [ -f KitTest.json ] || { echo "FAIL: the library wrote no KitTest.json"; exit 1; }
+# the native builds are the slow part: YMM_TEST_JOBS at once
+export to ymm
+[ $update = 1 ] || ls ok_*.ymm | xargs -P "${YMM_TEST_JOBS:-1}" -I{} bash -c '$to "$ymm" -t "$1" > "${1%.ymm}.build.log" 2>&1' _ {}
 for f in ok_*.ymm bad_*.ymm vm_*.ymm; do
 	name="${f%.ymm}"
 	n=$((n + 1))
@@ -53,7 +56,7 @@ for f in ok_*.ymm bad_*.ymm vm_*.ymm; do
 		fi
 		rep="$("$ymm" --emit-cpp --strict-report "$f" -o /dev/null 2>&1 </dev/null | grep '^strict-native')"
 		[ "$rep" = "strict-native: yes" ] || { echo "FAIL $name: not on the native backend ($rep)"; fail=1; continue; }
-		$to "$ymm" -t "$f" > "$name.build.log" 2>&1 || { echo "FAIL $name: native build"; tail -5 "$name.build.log"; fail=1; continue; }
+		grep -q "^Successfully built native executable" "$name.build.log" || { echo "FAIL $name: native build"; tail -5 "$name.build.log"; fail=1; continue; }
 		nat="$($to "./$name" 2>&1 </dev/null | norm)"
 		[ "$nat" = "$out" ] || { echo "FAIL $name: the native output differs from the VM's"; diff <(printf '%s\n' "$out") <(printf '%s\n' "$nat") | head -10; fail=1; }
 		;;

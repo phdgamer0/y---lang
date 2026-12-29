@@ -6,7 +6,8 @@ usage: transpile_check.py --ymm build/release/ymm [-j N] [--json results.json] [
 
 PATH is a .ymm file or a directory (searched recursively). For every program the VM is run (the
 reference), the C++ is emitted into the scratch dir (never next to the source), compiled with a
-precompiled header at -O0 (cached by content hash) and the native binary is run the same way.
+precompiled header at -O0 and the native binary is run the same way. Binaries are cached by content (Env.key): the program's C++ and
+every runtime header it includes. All worktrees share the cache of the main checkout; $YMM_CHECK_GB limits its size.
 Programs run in a throw-away copy of their directory, with stdin from /dev/null.
 
 Classes: pass, unsupported, cpp_error, runtime_diff, native_crash, timeout, vm_skip, by_nature
@@ -86,28 +87,19 @@ class Env:
         self.flags = ["-w", "-O0", "-std=c++17", "-fPIE", "-ffp-contract=off", "-DYLANG_NO_HEAVY_INCLUDES",
                       "-I" + os.path.join(inc, "ylang"), "-I" + inc, "-I" + os.path.join(self.repo, "src")]
         self.flags += os.environ.get("YMM_CHECK_CXXFLAGS", "").split()  # e.g. -DYS_ATOMIC_RC (the strict runtime's atomic reference counts)
-        self.extra_obj = []
-        if "-DYS_ATOMIC_RC" in self.flags:
-            # the library was built without the macro: its ys:: functions take the other pointer type. Build the strict runtime again with the macro
-            # and link it before the library (the executable's definitions win)
-            o = os.path.join(os.path.abspath(scratch), "strict_rt_atomic.o")
-            if not os.path.exists(o):
-                os.makedirs(os.path.dirname(o), exist_ok=True)
-                subprocess.run(["c++"] + [f for f in self.flags if f != "-fPIE"] + ["-O1", "-fPIC", "-c", os.path.join(self.repo, "src", "strict_rt.cpp"), "-o", o], check=True)
-            self.extra_obj = [o]
-        hh = hashlib.sha1()
-        for f in sorted(os.listdir(os.path.join(inc, "ylang"))):
-            if f.endswith(".hpp"):
-                hh.update(open(os.path.join(inc, "ylang", f), "rb").read())
-        hh.update(" ".join(self.flags).encode())
-        # the core library's exported symbols: an ABI change (a removed or renamed function) must not reuse binaries built against the old one
+        self.lock, self.seen_ = threading.RLock(), {}
+        self.strip = True
         lib = os.path.join(self.libdir, core_lib_name())
-        try:
-            hh.update(subprocess.run(["nm", "-D" if lib.endswith((".so", ".dylib")) else "-g", "--defined-only", lib], capture_output=True).stdout)
-        except OSError:
-            pass
-        self.hdr_hash = hh.hexdigest()[:16]
-        self.pch_dir = os.path.join(self.scratch, "pch", self.hdr_hash)
+        # what goes into every key besides the C++ and its headers. The library's functions are not in it: a new one changes no program, and one that is gone
+        # shows as an undefined symbol when the program runs. (Its `nm` output was, addresses included: every build of the compiler emptied the cache.)
+        self.base = sha1(" ".join(self.flags).replace(self.repo, ""), subprocess.run(["c++", "--version"], capture_output=True).stdout.split(b"\n")[0],
+                         open(lib, "rb").read() if lib.endswith(".a") else b"")
+        # -DYS_ATOMIC_RC: the library was built without the macro, so its ys:: functions take the other pointer type. Build the strict runtime again with the macro
+        # and link it before the library (the executable's definitions win)
+        self.extra_obj = [self.obj("src/strict_rt.cpp", "-O1", "-fPIC")] if "-DYS_ATOMIC_RC" in self.flags else []
+        self.task_obj = []  # linked into the programs that use native tasks (scripts/strict_sanitize.py)
+        if sys.platform == "linux":  # a cached binary may have been built by another worktree: it must load the library of this one
+            os.environ["LD_LIBRARY_PATH"] = ":".join(x for x in (self.libdir, os.environ.get("LD_LIBRARY_PATH")) if x)
         self.tmp = os.environ.get("YMM_CHECK_TMP") or tempfile.gettempdir()  # c++ temp files: RAM; the HDD stalled under 12 jobs
         # run folders hold a few small files each and are made three times per program: on the system temp dir (a RAM
         # disk here) they cost no disk I/O; $YMM_CHECK_RUN overrides
@@ -116,19 +108,80 @@ class Env:
         for d in ("cpp", "cache", "run", "tmp"):
             os.makedirs(os.path.join(self.scratch, d), exist_ok=True)
 
-    def ensure_pch(self):
-        gch = os.path.join(self.pch_dir, "pch.hpp.gch")
-        if os.path.exists(gch):
-            return
-        os.makedirs(self.pch_dir, exist_ok=True)
-        with open(os.path.join(self.pch_dir, "pch.hpp"), "w") as f:
-            f.write('#include "ylang/transpiler_runtime.hpp"\n')
-        tmp = "%s.%d.tmp" % (gch, os.getpid())  # two checks at once (scripts/checks_for_change.sh) may build it together
-        r = subprocess.run(["c++"] + self.flags + ["-x", "c++-header", os.path.join(self.pch_dir, "pch.hpp"), "-o", tmp],
-                           capture_output=True, text=True)
-        if r.returncode:
-            sys.exit("cannot build the precompiled header:\n" + r.stderr[:2000])
-        os.replace(tmp, gch)
+    def seen(self, include):
+        """hash of every file of this repository that an `#include` line pulls in, by the compiler's own list"""
+        with self.lock:
+            if include not in self.seen_:
+                r = subprocess.run(["c++"] + self.flags + ["-MM", "-x", "c++", "-"], input=include + "\n", capture_output=True, text=True)
+                if r.returncode:
+                    sys.exit("cannot list the headers of the runtime:\n" + r.stderr[:2000])
+                root, h = os.path.realpath(self.repo) + os.sep, []
+                for f in sorted({os.path.realpath(x.replace("\\ ", " ")) for x in re.split(r"(?<!\\)\s+", r.stdout.replace("\\\n", " "))}):
+                    if f.startswith(root) and os.path.isfile(f):
+                        h += [f[len(root):], open(f, "rb").read()]
+                self.seen_[include] = sha1(*h)
+            return self.seen_[include]
+
+    def key(self, text):
+        """name of a program's cache entry: its C++ and everything that is compiled into it"""
+        return sha1(text, self.base, *map(self.seen, sorted(set(re.findall(r'^#include "ylang/.*"', text, re.M)))), *map(os.path.basename, self.objects(text)))
+
+    def objects(self, text):
+        return self.extra_obj + (self.task_obj if '"ylang/strict_task.hpp"' in text else [])
+
+    def obj(self, src, *flags):
+        """a source file of the repository compiled with the flags of the programs, kept under a name with its hash"""
+        src = os.path.join(self.repo, src)
+        o = os.path.join(self.scratch, "%s.%s.o" % (os.path.basename(src), sha1(self.base, self.seen('#include "%s"' % src), *flags)[:16]))
+        if not os.path.exists(o):
+            os.makedirs(self.scratch, exist_ok=True)
+            subprocess.run(["c++"] + self.flags + list(flags) + ["-c", src, "-o", "%s.%d" % (o, os.getpid())], check=True)
+            os.replace("%s.%d" % (o, os.getpid()), o)
+        return o
+
+    def pch(self, text):
+        """folder of the precompiled header of the runtime a program includes; built when the first program needs it"""
+        lines = STRICT_PCH if STRICT_LINE in text else [INCLUDE_LINE]
+        d = os.path.join(self.scratch, "pch", sha1(self.base, *map(self.seen, lines))[:16])
+        gch = os.path.join(d, "pch.hpp.gch")
+        with self.lock:
+            if os.path.exists(gch):
+                os.utime(gch)
+                return d
+            os.makedirs(d, exist_ok=True)
+            with open(os.path.join(d, "pch.hpp"), "w") as f:
+                f.write("\n".join(lines) + "\n")
+            tmp = "%s.%d.tmp" % (gch, os.getpid())  # two checks at once may build it together
+            r = subprocess.run(["c++"] + self.flags + ["-x", "c++-header", os.path.join(d, "pch.hpp"), "-o", tmp], capture_output=True, text=True)
+            if r.returncode:
+                sys.exit("cannot build the precompiled header:\n" + r.stderr[:2000])
+            os.replace(tmp, gch)
+        return d
+
+
+def default_scratch(ymm):
+    """$YMM_CHECK_SCRATCH, else build/transpile_check of the main checkout: its worktrees share one cache"""
+    repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(ymm))))
+    try:
+        git = subprocess.run(["git", "-C", repo, "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True).stdout.strip()
+    except OSError:
+        git = ""
+    return os.environ.get("YMM_CHECK_SCRATCH") or os.path.join(os.path.dirname(git) if os.path.basename(git) == ".git" else repo, "build", "transpile_check")
+
+
+def trim(scratch, gb=float(os.environ.get("YMM_CHECK_GB", "6"))):
+    """the builds that were not used for the longest time go when the cache is larger than gb (a hit refreshes the time of its file)"""
+    files, seen, size = [], set(), 0
+    for f in glob.glob(os.path.join(scratch, "cache", "*")) + glob.glob(os.path.join(scratch, "pch", "*", "*.gch")):
+        with contextlib.suppress(OSError):
+            files.append((os.stat(f), f))
+    for st, f in sorted(files, key=lambda x: -x[0].st_mtime):
+        if st.st_ino not in seen:  # the programs of a batch are links to one binary
+            seen.add(st.st_ino)
+            size += st.st_size
+        if size > gb * 2**30:
+            with contextlib.suppress(OSError):
+                os.remove(f)
 
 
 TEMPLATES, TEMPLATE_LOCK = {}, threading.Lock()
@@ -337,6 +390,7 @@ def first_diff(a, b):
 SLOTS = threading.BoundedSemaphore(1 << 20)
 INCLUDE_LINE = '#include "ylang/transpiler_runtime.hpp"'
 STRICT_LINE = '#include "ylang/strict_rt.hpp"'  # the native backend for `#mode=strict` files includes only this
+STRICT_PCH = [STRICT_LINE, '#include "ylang/strict_rt_files.hpp"', '#include "ylang/strict_rt_methods.hpp"']
 MAIN_HEAD = "int main(int argc, char* argv[])"
 BACKEND = {}  # program path -> "new" / "old": which backend emitted its C++ (only `#mode=strict` programs are looked at)
 
@@ -348,20 +402,23 @@ class Batcher:
     A batch that fails or times out is compiled again one program at a time, so results never depend on batching."""
 
     def __init__(self, env, size):
-        self.env, self.size, self.lock, self.pending = env, size, threading.Lock(), []
+        self.env, self.size, self.lock = env, size, threading.Lock()
+        self.pending = collections.defaultdict(list)  # (which runtime, objects to link) -> requests: what can be compiled together
         self.uncached = {}  # key -> result of a compile that left nothing in the cache
 
     def compile(self, key, cpp_path, text):
         if text.count(INCLUDE_LINE) + text.count(STRICT_LINE) != 1 or text.count(MAIN_HEAD) != 1 or len(text) > 400000:
             return compile_single(self.env, cpp_path, text)
         req = (key, cpp_path, text, threading.Event())
+        kind, batch = (STRICT_LINE in text, tuple(self.env.objects(text))), None
         with self.lock:
-            self.pending.append(req)
-            batch, self.pending = (self.pending, []) if len(self.pending) >= self.size else (None, self.pending)
+            self.pending[kind].append(req)
+            if len(self.pending[kind]) >= self.size:
+                batch = self.pending.pop(kind)
         while batch is None and not req[3].wait(1.5):  # nobody filled the batch: build what is waiting
             with self.lock:
-                if req in self.pending:
-                    batch, self.pending = self.pending, []
+                if req in self.pending[kind]:
+                    batch = self.pending.pop(kind)
         if batch:
             self.build(batch)
         return cached(self.env, key) or self.uncached.get(key) or (None, "compiler gave no result")
@@ -380,7 +437,7 @@ class Batcher:
 
     def build_together(self, batch):
         env = self.env
-        parts = [INCLUDE_LINE, STRICT_LINE, "#include <cstring>"]
+        parts = [STRICT_LINE if STRICT_LINE in batch[0][2] else INCLUDE_LINE, "#include <cstring>"]
         pick = []
         for i, (key, _, text, _) in enumerate(batch):
             if STRICT_LINE in text:  # it specialises templates of ::ys, so it cannot sit in a namespace: its own namespace `prog` gets a number (a macro leaves string literals alone)
@@ -395,7 +452,7 @@ class Batcher:
         out = os.path.join(env.scratch, "cache", name + ".tmp")
         with open(src, "w", encoding="utf-8", errors="replace") as f:
             f.write("\n".join(parts))
-        ok = run_compiler(env, src, out, 60 + 20 * len(batch))[0] == 0
+        ok = run_compiler(env, src, out, 60 + 20 * len(batch), batch[0][2])[0] == 0
         if ok:
             for key, _, _, _ in batch:
                 bin_ = os.path.join(env.scratch, "cache", key + ".bin")
@@ -414,10 +471,15 @@ class Batcher:
 def cached(env, key):
     """-> (binary, "") / (None, error) from the cache, or None when the program was not compiled yet."""
     bin_, errf = os.path.join(env.scratch, "cache", key + ".bin"), os.path.join(env.scratch, "cache", key + ".err")
-    if os.path.exists(bin_):
-        return bin_, ""
-    if os.path.exists(errf):
-        return None, open(errf).read()
+    try:
+        if os.path.exists(bin_):
+            os.utime(bin_)
+            return bin_, ""
+        if os.path.exists(errf):
+            os.utime(errf)
+            return None, open(errf).read()
+    except OSError:  # another run trimmed the cache
+        pass
     return None
 
 
@@ -431,7 +493,7 @@ def link_flags(env):
         return ["-Wl,-rpath," + env.libdir]  # no -no-pie / -rdynamic / -Wl,-s there
     if sys.platform in ("win32", "cygwin", "msys"):
         return ["-Wl,-s", "-Wl,--stack,268435456"]
-    return ["-no-pie", "-rdynamic", "-Wl,-s", "-Wl,-rpath," + env.libdir]
+    return ["-no-pie", "-rdynamic", "-Wl,-rpath," + env.libdir] + ["-Wl,-s"] * env.strip
 
 
 def core_deps(env):
@@ -449,10 +511,10 @@ def link_libs():
     return ["-ldl", "-lrt"]
 
 
-def run_compiler(env, cpp_path, out, timeout):
-    """-> (exit status or None on timeout, stderr)."""
-    cmd = (["c++"] + env.flags + ["-I" + env.pch_dir, "-include", "pch.hpp", "-pipe", cpp_path, "-o", out,  # -pipe: no assembler temp file on disk
-            ] + link_flags(env) + env.extra_obj + [os.path.join(env.libdir, core_lib_name())] + core_deps(env) + ["-lm"] + link_libs())
+def run_compiler(env, cpp_path, out, timeout, text):
+    """-> (exit status or None on timeout, stderr). text: the program, or one of the batch."""
+    cmd = (["c++"] + env.flags + ["-I" + env.pch(text), "-include", "pch.hpp", "-pipe", cpp_path, "-o", out,  # -pipe: no assembler temp file on disk
+            ] + link_flags(env) + env.objects(text) + [os.path.join(env.libdir, core_lib_name())] + core_deps(env) + ["-lm"] + link_libs())
     with SLOTS:
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=dict(os.environ, TMPDIR=env.tmp), start_new_session=True)
         try:
@@ -466,7 +528,7 @@ def run_compiler(env, cpp_path, out, timeout):
 
 def compile_cpp(env, cpp_path, text):
     """-> (binary path or None, first error line). Cached by content hash."""
-    key = sha1(text, env.hdr_hash)
+    key = env.key(text)
     hit = cached(env, key)
     if hit is not None:
         return hit
@@ -476,13 +538,13 @@ def compile_cpp(env, cpp_path, text):
 
 
 def compile_single(env, cpp_path, text):
-    key = sha1(text, env.hdr_hash)
+    key = env.key(text)
     bin_, errf = os.path.join(env.scratch, "cache", key + ".bin"), os.path.join(env.scratch, "cache", key + ".err")
     tmp_bin = "%s.%d.tmp" % (bin_, os.getpid())  # the scratch dir may be shared by several runs
-    rc, err = run_compiler(env, cpp_path, tmp_bin, 120)
+    rc, err = run_compiler(env, cpp_path, tmp_bin, 120, text)
     if rc and re.search(r"Killed|Cannot allocate|out of memory", err):  # memory was short for a moment
         time.sleep(20)
-        rc, err = run_compiler(env, cpp_path, tmp_bin, 120)
+        rc, err = run_compiler(env, cpp_path, tmp_bin, 120, text)
     if rc is None:
         return None, "compiler timeout"
     r = subprocess.CompletedProcess([], rc, "", err)
@@ -492,7 +554,8 @@ def compile_single(env, cpp_path, text):
     lines = [l for l in r.stderr.split("\n") if re.search(r"error:|undefined reference|ld returned", l)]
     first = lines[0] if lines else (r.stderr.strip().split("\n") or ["?"])[0]
     first = re.sub(r"^\S+?:\d+:\d+: ", "", first)
-    if not re.search(r"No space left|quota|Killed|Cannot allocate|cc1plus: fatal error", r.stderr):  # machine trouble is not a result
+    # machine trouble is not a result, and a function that is missing in the library can be there after its next build
+    if not re.search(r"No space left|quota|Killed|Cannot allocate|cc1plus: fatal error|undefined reference|ld returned|Undefined symbols", r.stderr):
         open(errf, "w").write(first)
     return None, first
 
@@ -851,7 +914,7 @@ def main():
     ap.add_argument("paths", nargs="+")
     ap.add_argument("--ymm", required=True)
     ap.add_argument("-j", type=int, default=int(os.environ.get("YMM_JOBS") or os.environ.get("YMM_TEST_JOBS") or os.cpu_count() or 4))
-    ap.add_argument("--scratch", default=None, help="default: $YMM_CHECK_SCRATCH, else <repo>/build/transpile_check")
+    ap.add_argument("--scratch", default=None, help="default: $YMM_CHECK_SCRATCH, else build/transpile_check of the main checkout")
     ap.add_argument("--json", default=None)
     ap.add_argument("--md", default=None)
     ap.add_argument("--strict", action="store_true")
@@ -863,7 +926,8 @@ def main():
     a = ap.parse_args()
     signal.signal(signal.SIGTERM, stop_children)
     signal.signal(signal.SIGINT, stop_children)
-    env = Env(a.ymm, a.scratch or os.environ.get("YMM_CHECK_SCRATCH") or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(a.ymm)))), "build", "transpile_check"))
+    env = Env(a.ymm, a.scratch or default_scratch(a.ymm))
+    trim(env.scratch)
     env.expected = "write" if a.write_expected else "check" if a.expected else None
     env.native = a.native
     global SLOTS
@@ -871,7 +935,6 @@ def main():
     SLOTS = threading.BoundedSemaphore(a.j)
     env.batcher = Batcher(env, a.batch) if a.batch > 1 else None
     t0 = time.time()
-    env.ensure_pch()
     progs = find_programs(a.paths)
     mods = find_modules(progs)
     with cf.ThreadPoolExecutor(min(a.j * max(a.batch, 1), 256)) as ex:  # threads waiting for a batch hold no process slot
