@@ -1,0 +1,104 @@
+#mode=strict
+~ `for t in xs` over a list of objects, t not const: the loop variable may be the slot of the list when nothing in the body can change the list or rebind t; otherwise it is a copy
+
+define class Item: {
+   #public:
+      define function __construct__(name: str, n: int) -> object: { let self.name: str = name let self.n: int = n }
+      define function bump() -> None: { self.n += 1 }
+   #protected:
+   #private:
+}
+
+define class Bag: {
+   #public:
+      define function __construct__() -> object: { let self.items: list[Item] = [Item("a", 1), Item("b", 2), Item("c", 3)] }
+      define function find(const name: str) -> Item | None: {
+         for t in self.items do: {
+            t.n += 0
+            if t.name === name: { return t }
+         }
+         return None
+      }
+      define function total() -> int: {
+         let acc := 0
+         for t in self.items do: { t.n += 0 acc += t.n }
+         return acc
+      }
+      define function bump_all() -> None: { for t in self.items do: { t.bump() } }
+      define function grow(const name: str) -> None: { self.items.append(Item(name, 10)) }
+      define function grow_while_looping() -> int: {
+         let seen := 0
+         for t in self.items do: {
+            seen += 1
+            t.n += 0
+            if length(self.items) < 6: { self.grow(t.name + "!") }
+         }
+         return seen
+      }
+      define function swap_while_looping() -> str: {
+         let out := ""
+         for t in self.items do: {
+            out += t.name
+            t.n += 0
+            self.items[2] = Item("z", 0)
+         }
+         return out
+      }
+      define function rebind_var() -> str: {
+         let out := ""
+         for t in self.items do: {
+            out += t.name
+            t = Item("r", 9)
+            out += t.name
+         }
+         return out + self.items[0].name
+      }
+      define function drop_first_seen() -> str: {
+         let out := ""
+         for t in self.items do: {
+            out += t.name
+            t.n += 0
+            if length(self.items) > 1: { self.items.pop(0) }
+         }
+         return out + string(length(self.items))
+      }
+   #protected:
+   #private:
+}
+
+define function names(xs: list[Item]) -> str: {
+   let out := ""
+   for t in xs do: { t.n += 0 out += t.name }
+   return out
+}
+
+define function keep(xs: list[Item]) -> list[Item]: {
+   let kept: list[Item] = []
+   for t in xs do: {
+      t.n += 0
+      if t.n > 1: { kept.append(t) }
+   }
+   return kept
+}
+
+define function main() -> None: {
+   let b := Bag()
+   println(b.total())
+   let const fb: Item | None = b.find("b")
+   if fb is Item as const it: { println(it.n) }
+   b.bump_all()
+   println(b.total())
+   println(b.find("zz") === None)
+   println(names(b.items))
+   let k := keep(b.items)
+   k[0].bump()
+   println(b.total())
+   println(b.grow_while_looping())
+   println(names(b.items))
+   println(b.swap_while_looping())
+   println(names(b.items))
+   println(b.rebind_var())
+   println(names(b.items))
+   println(b.drop_first_seen())
+   println(names(b.items))
+}
