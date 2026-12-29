@@ -1,0 +1,51 @@
+warning[W0044 never-changed]: 'z' is never changed
+ --> bigint_of_int_native.Y:9:8
+  |
+9 |    let z := bigint(0)
+  |        ^ only read
+  = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const z`
+9 ~    let const z := bigint(0)
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> bigint_of_int_native.Y:10:8
+   |
+10 |    let a := bigint(5)
+   |        ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+10 ~    let const a := bigint(5)
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> bigint_of_int_native.Y:12:8
+   |
+12 |    let x := 9223372036854775807
+   |        ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+12 ~    let const x := 9223372036854775807
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> bigint_of_int_native.Y:13:8
+   |
+13 |    let b := bigint(x)
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+13 ~    let const b := bigint(x)
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> bigint_of_int_native.Y:14:8
+   |
+14 |    let c := bigint(x) + bigint(1)
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+14 ~    let const c := bigint(x) + bigint(1)
+
+warning: bigint_of_int_native.Y (5 warnings)
+0 5 integer integer true 6 1000000000000000000000000000000 16000000000000000000 9
+9223372036854775807 9223372036854775808 9223372036854775807 9223372036854775808 integer integer 3 1267650600228229401496703205376
+7 [1, 2] 0
+Program finished successfully in X seconds with code 0
+rc=0
