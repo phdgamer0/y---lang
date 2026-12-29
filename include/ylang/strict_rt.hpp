@@ -259,7 +259,11 @@ __attribute__((noinline, cold)) void frame_slow(); // past soft_depth: the real 
 struct Frame {
 	__attribute__((always_inline)) Frame() { // inline in every function: the compare is two instructions, a call to it cost 4% of a call-heavy program
 		if (__builtin_expect(depth >= soft_depth, 0)) { // a task checks the stack address on every call (soft_depth 0): the compare is inline, only the raise is out of line
+#ifdef __MINGW32__ // out of line as before: since the inline compare, errors raised in native tasks were lost on Windows (suspected: the frame address in every function upsets the unwinder)
+			frame_slow();
+#else
 			if (depth >= max_depth || (char *)__builtin_frame_address(0) < stack_floor) raise_recursion();
+#endif
 		}
 		++depth;
 	}
