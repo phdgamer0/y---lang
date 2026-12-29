@@ -239,7 +239,7 @@ define class Game: {
             case "go" then do: { self.go(noun) break }
             case "take" then do: { self.take(noun) break }
             case "drop" then do: {
-               let const t: Thing | None = self.player.drop(noun)
+               let t: Thing | None = self.player.drop(noun)
                if t === None: { println("You do not have that.") } else: { self.here.things.append(t) println("Dropped.") }
                break
             }

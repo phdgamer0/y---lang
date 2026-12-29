@@ -1,0 +1,14 @@
+take all
+use lamp
+go up
+take key
+go north
+hit rat
+hit rat
+hit rat
+take sword
+drop sword
+take sword
+use sword
+bag
+quit

@@ -117,7 +117,6 @@ enum Kind : uint8_t { K_THING, K_FOOD, K_GEAR, K_LAMP, K_KEY, K_TREASURE }; // a
 struct Thing {
 	std::string name, text;
 	Kind kind = K_THING;
-	bool frozen = false; // the program's `drop` command binds the object with `let const`: it stays const (book 4.8) and later writes raise ConstError
 	Thing(std::string n, std::string t) : name(std::move(n)), text(std::move(t)) {}
 	virtual ~Thing() {}
 	virtual std::string describe() { return text; }
@@ -135,7 +134,6 @@ struct Gear : Thing {
 	bool worn = false;
 	Gear(std::string n, std::string t, int64_t a, int64_t d) : Thing(std::move(n), std::move(t)), attack(a), defence(d) { kind = K_GEAR; }
 	std::string use(Player &) override {
-		if (frozen) throw Crash{"ConstError: Cannot change property 'worn' of a const object"};
 		worn = !worn;
 		return std::string("You ") + (worn ? "ready" : "put away") + " the " + name + ".";
 	}
@@ -148,13 +146,11 @@ struct Lamp : Thing {
 	Lamp(std::string n, std::string t) : Thing(std::move(n), std::move(t)) { kind = K_LAMP; }
 	std::string use(Player &) override {
 		if (oil <= 0) return "The lamp is empty.";
-		if (frozen) throw Crash{"ConstError: Cannot change property 'lit' of a const object"};
 		lit = !lit;
 		return lit ? "The lamp burns." : "The lamp is out.";
 	}
 	bool burn() {
 		if (!lit) return false;
-		if (frozen) throw Crash{"ConstError: Cannot change property 'oil' of a const object"};
 		oil--;
 		if (oil == 0) lit = false;
 		return oil == 0;
@@ -337,7 +333,7 @@ public:
 		else if (verb == "drop") {
 			ThingP t = player.drop(noun);
 			if (!t) say("You do not have that.");
-			else { t->frozen = true; here->things.push_back(std::move(t)); say("Dropped."); }
+			else { here->things.push_back(std::move(t)); say("Dropped."); }
 		} else if (verb == "use") {
 			Thing *t = player.find(noun);
 			if (!t) say("You do not have that.");
