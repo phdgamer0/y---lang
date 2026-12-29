@@ -2670,6 +2670,11 @@ void StrictTc::collect(const std::vector<Stmt *> &prog) {
 	for (Stmt *s : prog)
 		if (s && s->type == StmtType::CLASS) {
 			auto *c = static_cast<ClassStmt *>(s);
+			for (auto &be : builtinErrorTypes())
+				if (c->name == be.name) { // the VM stops with NameError "Cannot redefine class" when it runs the definition
+					err("duplicate-overload", "'" + c->name + "' is a built-in error class and cannot be defined again", c->line, c->col, c->name, "built-in name").helps.push_back("choose another name, for example `My" + c->name + "`");
+					break;
+				}
 			if (!seenClasses.insert(c->name).second) {
 				err("duplicate-overload", "the class '" + c->name + "' is defined twice", c->line, c->col, c->name, "second definition");
 				continue;

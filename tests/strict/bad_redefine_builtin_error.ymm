@@ -1,0 +1,10 @@
+#mode=strict
+define class ParseError: inherits Error: {
+   #public:
+      define function __construct__(m: str) -> object: { super().__construct__(m) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   try: { throw ParseError("x") } catch ParseError as e do: { println("caught", e.message) }
+}
