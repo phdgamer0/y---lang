@@ -1880,7 +1880,7 @@ void VM::run(Chunk &chunk) {
 						} else
 							throw AttributeError("Cannot set property on non-object",
 								line, col);
-						stack.push_back(Value::None()); // the statement pops it (val has moved into the field)
+						stack.emplace_back().type = ValueType::NONE; // the statement pops it (val has moved into the field)
 					}
 					DISPATCH();
 				}
@@ -4369,13 +4369,16 @@ void VM::run(Chunk &chunk) {
 									ip = jumpOffsetAddr + 2 + offset;
 									DISPATCH();
 								}
-								{ // a block of its own: DISPATCH() is a computed goto, it runs no destructors
-									Value v = r->isFloat ? Value::Float(current) : Value::Int((long long)current);
-									if (constMask & 1)
-										v.isConst = true;
-									indexVal.iVal++; // before the push: it may move the stack
-									stack.push_back(std::move(v));
+								indexVal.iVal++; // before the push: it may move the stack
+								Value &v = stack.emplace_back(); // built in place: a local value would need its destructor on every turn of the loop
+								if (r->isFloat) {
+									v.type = ValueType::FLOAT;
+									v.fVal = current;
+								} else {
+									v.type = ValueType::INT;
+									v.iVal = (long long)current;
 								}
+								v.isConst = constMask & 1;
 								DISPATCH();
 							}
 							if (one.type == ValueType::LIST) {
@@ -4384,8 +4387,16 @@ void VM::run(Chunk &chunk) {
 									ip = jumpOffsetAddr + 2 + offset;
 									DISPATCH();
 								}
+								const Value &el = list->elements[stepCount];
+								if (!el.ref && el.type != ValueType::REFERENCE && !(refMask & 0x80)) { // a scalar: nothing to copy but the value
+									indexVal.iVal++;
+									Value &v = stack.emplace_back(el);
+									v.isLocked = false;
+									v.isConst = constMask & 1;
+									DISPATCH();
+								}
 								{ // a block of its own: DISPATCH() is a computed goto, it runs no destructors
-									Value v = list->elements[stepCount];
+									Value v = el;
 									const bool keepConst = constInstance(v, isConstView(one));
 									if (!(refMask & 0x80) && v.type != ValueType::REFERENCE) {
 										if (v.ref)
