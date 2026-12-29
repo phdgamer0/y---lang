@@ -115,10 +115,7 @@ std::vector<std::string> s_lines_raw(const std::string &s) { // splitLines
 	return r;
 }
 std::vector<std::string> s_chars_raw(const std::string &s, int nargs, i64 b, i64 e) {
-	int start = 0, end = INT_MAX;
-	if (nargs >= 1) start = (int)b;
-	if (nargs >= 2) end = (int)e;
-	return ::chars(s, start, end);
+	return ::chars(s, nargs >= 1 ? b : 0, nargs >= 2 ? e : LLONG_MAX);
 }
 std::tuple<std::string, std::string, std::string> s_partition(const std::string &s, const std::string &sep, bool last, int line, int col) {
 	if (sep.empty()) vm_raise(s, last ? "rpartition" : "partition", {V::of(sep)}, line, col);

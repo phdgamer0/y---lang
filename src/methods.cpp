@@ -264,7 +264,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 	if (m->method == "base") {
 		if (m->args.size() != 1)
 			error("base() takes exactly one argument", "ArgumentError");
-		int base = intArg(0);
+		const long long base = intArg(0);
 		if (base < 2 || base > 36)
 			error("base() target must be between 2 and 36", "ValueError");
 		if (target.type == ValueType::INT || target.type == ValueType::FLOAT) {
@@ -279,9 +279,9 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				res = "0";
 			else {
 				while (intPart > 0) {
-					int rem = intPart % base;
-					res += (rem < 10 ? '0' + rem : 'A' + (rem - 10));
-					intPart /= base;
+					const int rem = (int)(intPart % (unsigned long long)base);
+					res += (char)(rem < 10 ? '0' + rem : 'A' + (rem - 10));
+					intPart /= (unsigned long long)base;
 				}
 			}
 			if (isNeg)
@@ -291,9 +291,9 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				res += '.';
 				int precision = 8;
 				while (fracPart > 0 && precision-- > 0) {
-					fracPart *= base;
+					fracPart *= (double)base;
 					int digit = (int)fracPart;
-					res += (digit < 10 ? '0' + digit : 'A' + (digit - 10));
+					res += (char)(digit < 10 ? '0' + digit : 'A' + (digit - 10));
 					fracPart -= digit;
 					if (fracPart < 1e-9)
 						break;
@@ -742,8 +742,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		}
 		if (m->method == "chars") {
 			auto *str = static_cast<StringObject *>(target.ref.get());
-			int start = 0;
-			int end = INT_MAX;
+			long long start = 0;
+			long long end = LLONG_MAX;
 			if (m->args.size() >= 1)
 				start = intArg(0);
 			if (m->args.size() >= 2)
@@ -1133,7 +1133,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			auto *rang = static_cast<RangeObject *>(target.ref.get());
 			if (!rang->isValid)
 				error("step() arg is an empty range", "ValueError");
-			return Value::Int(rang->step);
+			return rang->isFloat ? Value::Float(rang->step) : Value::Int((long long)rang->step);
 		}
 		noMethod("range");
 	}

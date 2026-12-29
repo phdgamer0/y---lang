@@ -2571,7 +2571,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 				if (x.c.compare(0, sizeof at - 1, at) != 0 || !asStrLit(lit.c, q, n) || n != 1) return false;
 				std::string ch = q.substr(1, q.size() - 2);
 				if (ch == "'") ch = "\\'";
-				res = std::string(neq ? "(" : "(") + "ys::str_ch(" + x.c.substr(sizeof at - 1) + (neq ? " != '" : " == '") + ch + "')";
+				res = std::string("(ys::str_ch(") + x.c.substr(sizeof at - 1) + (neq ? " != '" : " == '") + ch + "')";
 				return true;
 			};
 			std::string res;

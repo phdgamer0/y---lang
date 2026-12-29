@@ -331,7 +331,7 @@ void registerMathExt(const std::function<void(string, NativeFunc, const char *)>
 			throw ValueError(string(fn) + "() needs k <= 20000", l, c);
 		Value r = Value::Int(1);
 		for (long long i = 1; i <= k; i++) {
-			r = numMul(r, Value::Int(perm ? n - k + i : n - k + i));
+			r = numMul(r, Value::Int(n - k + i));
 			if (!perm)
 				r = normBig(BigIntObject::div(r, Value::Int(i)));
 			r = normBig(r);

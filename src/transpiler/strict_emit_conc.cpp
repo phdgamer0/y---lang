@@ -749,7 +749,7 @@ std::string Emitter::ffiBind(LetStmt *l, bool local) {
 	for (auto &n : sig.libs) libs += (libs.empty() ? "" : ", ") + quote(n);
 	std::string where = std::to_string(l->line) + ", " + std::to_string(l->col);
 	std::string out, id = std::to_string(h);
-	const std::string pad = local ? "    " : "    ";
+	const std::string pad = "    ";
 	if (sig.symbol.empty()) { // an empty block: the library is all it loads
 		return pad + "ys::ffi_rt::resolve({" + libs + "}, \"\", " + where + ");\n";
 	}

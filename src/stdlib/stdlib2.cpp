@@ -846,7 +846,9 @@ void Interpreter::registerStdlib2Modules() {
 #ifdef _WIN32
 			if (!reapChild(ch, false)) TerminateProcess(ch.hProc, 1); // no signals on Windows: the signal number is ignored, the exit status is 1
 #else
-			if (!reapChild(ch, false)) ::kill((pid_t)ch.pid, a.size() > 1 ? (int)a[1].asInt() : SIGTERM);
+			const long long sig = a.size() > 1 ? a[1].asInt() : SIGTERM;
+			if (sig != (int)sig) throw ValueError("Process.kill() got a signal number that does not exist: " + std::to_string(sig), l, c);
+			if (!reapChild(ch, false)) ::kill((pid_t)ch.pid, (int)sig);
 #endif
 			return Value::None();
 		}, "handle:i, ?signal:i");

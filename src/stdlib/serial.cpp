@@ -59,11 +59,11 @@ void Interpreter::registerSerialModule() {
 #else
 				int fd = (int)(intptr_t)self->fields["ptr"].aspInt();
 				char *buf = new char[n + 1];
-				int bytesRead = ::read(fd, buf, n);
+				ssize_t bytesRead = ::read(fd, buf, (size_t)n);
 				if (bytesRead < 0)
 					bytesRead = 0;
 				buf[bytesRead] = '\0';
-				string res(buf, bytesRead);
+				string res(buf, (size_t)bytesRead);
 				delete[] buf;
 				return Value::String(res);
 #endif
@@ -102,7 +102,9 @@ void Interpreter::registerSerialModule() {
 			AccessLevel::PUBLIC};
 		define("open", [=](const vector<Value> &args, int l, int c) -> Value {
 			string port = args[0].asString();
-			int baud = args[1].asInt();
+			if (args[1].asInt() < 1 || args[1].asInt() > INT_MAX)
+				throw ValueError("Serial.open() needs a baud rate of 1 or more, got " + std::to_string(args[1].asInt()), l, c);
+			const int baud = (int)args[1].asInt();
 			auto inst = std::make_shared<InstanceObject>(serialClass.get());
 #ifdef _WIN32
 			HANDLE hComm = CreateFileA(port.c_str(), GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);

@@ -254,7 +254,7 @@ Value fixedConvert(uint8_t k, const Value &x) {
 		if (!bigToI128(x, i))
 			throw OverflowError(std::string(fwName(k)) + "(" + valueToString(x) + ") does not fit " + fwRangeText(k), 0, 0);
 	} else if (x.type == ValueType::FLOAT || (x.type == ValueType::FIXED && fwIsFloat(fwKind(x)))) {
-		double d = x.type == ValueType::FLOAT ? x.fVal : x.fVal;
+		double d = x.fVal;
 		if (std::isnan(d))
 			throw ValueError("Cannot convert nan to " + std::string(fwName(k)), 0, 0);
 		if (std::isinf(d) || std::fabs(d) >= 1.7e38)

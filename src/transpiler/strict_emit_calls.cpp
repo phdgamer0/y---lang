@@ -2822,7 +2822,7 @@ bool Emitter::builtinListFn(CallExpr *c, Em &out) {
 	auto natList = [&](Expr *x) { TypeP t = x->sty; if (!t || t->k != TK::List || t->args.size() != 1 || bigT(t->args[0])) return false; K k = kindOf(t); return (k == K::LI && t->args[0]->k == TK::Int) || (k == K::LF && t->args[0]->k == TK::Float) || (k == K::G && t->args[0]->k == TK::Str); };
 	const std::string where = std::to_string(c->line) + ", " + std::to_string(c->col);
 	if (n == "sorted" || n == "reversed") {
-		if (c->args.size() != (size_t)(n == "sorted" ? 1 : 1) || !natList(c->args[0]) || kindOf(c->sty) != kindOf(c->args[0]->sty) || cppT(c->sty) != cppT(c->args[0]->sty)) return false;
+		if (c->args.size() != 1 || !natList(c->args[0]) || kindOf(c->sty) != kindOf(c->args[0]->sty) || cppT(c->sty) != cppT(c->args[0]->sty)) return false;
 		Em a = ex(c->args[0]);
 		if (a.k != kindOf(c->args[0]->sty)) return false;
 		gUsesMeth = true;

@@ -1223,7 +1223,7 @@ bytes.to_str() -> str
 bytes.decode() -> str
 range.min() -> int | float
 range.max() -> int | float
-range.step() -> int
+range.step() -> int | float
 range.reverse() -> range
 range.reverse(mutate: bool = true) -> range
 

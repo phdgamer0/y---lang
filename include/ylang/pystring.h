@@ -21,9 +21,9 @@ inline string capitalize(const string &s) {
 	return res;
 }
 
-inline std::vector<std::string> chars(const std::string &s, int begin = 0, int end = INT_MAX) {
+inline std::vector<std::string> chars(const std::string &s, long long begin = 0, long long end = LLONG_MAX) {
 	std::vector<std::string> result;
-	int len = (int)s.length();
+	const long long len = (long long)s.length();
 
 	// 1. Handle Negative Start
 	// If begin is -1, it means the last character. -2 is second to last, etc.
@@ -48,9 +48,9 @@ inline std::vector<std::string> chars(const std::string &s, int begin = 0, int e
 		return result; // Empty range
 
 	// 3. Extract Characters
-	result.reserve(end - begin);
-	for (int i = begin; i < end; i++) {
-		result.push_back(std::string(1, s[i]));
+	result.reserve((size_t)(end - begin));
+	for (long long i = begin; i < end; i++) {
+		result.push_back(std::string(1, s[(size_t)i]));
 	}
 
 	return result;
