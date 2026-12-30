@@ -1,0 +1,18 @@
+#mode=strict
+~ The text of a division by zero does not depend on how the zero is held (a bigint that became small, or a bigint object).
+define function quotient(const a: bigint, const b: bigint) -> bigint: { return a // b }
+define function rest(const a: bigint, const b: bigint) -> bigint: { return a % b }
+define function f(const a: bigint, const b: bigint, const k: int) -> None: {
+   let const z: bigint = a - b
+   try: { println(a // z) } catch Error as e do: { println("//", e, e.line, e.col) }
+   try: { println(a % z) } catch Error as e do: { println("%", e, e.line, e.col) }
+   try: { println(k % z) } catch Error as e do: { println("int %", e, e.line, e.col) }
+   try: { println(k // z) } catch Error as e do: { println("int //", e, e.line, e.col) }
+   try: { println(quotient(a, z)) } catch Error as e do: { println("quotient", e, e.line, e.col) }
+   try: { println(rest(a, z)) } catch Error as e do: { println("rest", e, e.line, e.col) }
+   println(quotient(a, b), rest(a, b), quotient(z, b), rest(z, b))
+}
+define function main() -> None: {
+   f(36893488147419103232, 36893488147419103232, 7)
+   f(5, 5, 7)
+}

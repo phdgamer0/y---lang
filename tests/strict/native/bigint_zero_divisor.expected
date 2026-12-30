@@ -1,0 +1,16 @@
+// DivisionByZeroError: Division by zero 7 21
+% DivisionByZeroError: Modulo by zero 8 21
+int % DivisionByZeroError: Modulo by zero 9 21
+int // DivisionByZeroError: Division by zero 10 21
+quotient DivisionByZeroError: Division by zero 3 82
+rest DivisionByZeroError: Modulo by zero 4 78
+1 0 0 0
+// DivisionByZeroError: Division by zero 7 21
+% DivisionByZeroError: Modulo by zero 8 21
+int % DivisionByZeroError: Modulo by zero 9 21
+int // DivisionByZeroError: Division by zero 10 21
+quotient DivisionByZeroError: Division by zero 3 82
+rest DivisionByZeroError: Modulo by zero 4 78
+1 0 0 0
+Program finished successfully in X seconds with code 0
+rc=0

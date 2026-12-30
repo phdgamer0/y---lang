@@ -1,0 +1,42 @@
+true 103
+and 203
+818 205 2 true
+7 405
+4
+0 3
+814 407
+loop 102
+loop 202
+302
+loop 103
+loop 203
+303
+true 104
+and 204
+822 206 2 true
+-72 406
+4
+0 3
+816 408
+loop 94
+loop 194
+loop 294
+394
+loop 104
+loop 204
+304
+0 TypeError: Type mismatch for 's': expected int(), got bigint() 40 33
+9223372036854775808 9223372036854775806
+1 TypeError: Return type mismatch in 'num': expected int(), got bigint() 4 47
+9223372036854775808 9223372036854775807
+2 TypeError: Type mismatch for 'x': expected int(), got bigint() 42 25
+9223372036854775808 9223372036854775806
+3 TypeError: Type mismatch for 'start': expected int(), got bigint() 43 33
+9223372036854775808 9223372036854775806
+9223372036854775806 0
+4 TypeError: Type mismatch for 'by': expected int(), got bigint() 44 63
+9223372036854775808 0
+5 TypeError: Type mismatch for 's': expected int(), got bigint() 45 38
+9223372036854775808 9223372036854775806
+Program finished successfully in X seconds with code 0
+rc=0

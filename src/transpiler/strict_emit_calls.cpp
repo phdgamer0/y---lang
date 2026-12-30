@@ -617,7 +617,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				if (vi->k == K::P) unsup("reference argument of an optional type (the checker's narrowing would not hold)", line, col);
 				if (vi->boxed) unsup("reference argument that is put in a list", line, col);
 				ar.ref = true;
-				ar.refName = vi->cpp;
+				ar.refName = vi->dyn && !bigT(p.sty) ? "ys::iref(" + vi->cpp + ", " + quote(p.name) + ", " + std::to_string(line) + ", " + std::to_string(col) + ")" : vi->cpp;
 				if (ar.want == K::O && vi->ty && p.sty && cppT(vi->ty) != cppT(p.sty)) { // a derived-class variable for an `@p: Base` parameter: the C++ reference cannot bind to another pointer type
 					if (reassigns(fd->body, p.name)) unsup("a derived-class variable passed to a reference parameter that the function reassigns", line, col);
 					std::string t = tmp(); // the callee only works on the object, so a base pointer to the same object does as well as the variable

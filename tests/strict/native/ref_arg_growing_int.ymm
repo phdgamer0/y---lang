@@ -1,0 +1,53 @@
+#mode=strict
+~ `f(@s)` with an inferred int whose value can leave 64 bits (`let s := a + b`): the parameter `@p: int` takes it while it is an int, a BigInt is the VM's TypeError.
+define function bump(@s: int) -> bool: { s += 100 return s < 300 }
+define function num(@s: int) -> int: { s += 1 return s * 2 }
+define function both(@x: int, const k: int, @y: int) -> None: { let const old := x x = y + k y = old }
+define function read(@const s: int) -> int: { return s + 1 }
+define function gen[T](@v: T, const w: T) -> None: { v = w }
+define class Counter: {
+   #public:
+      define function __construct__(@start: int) -> object: { let self.n: int = start start = 0 }
+      define function add(@by: int) -> None: { self.n += by by += 1 }
+   #protected:
+   #private:
+}
+define function plain(const a: int, const b: int) -> None: {
+   let s := a + b
+   println(bump(@s), s)
+   if s > 0 and bump(@s): { println("and", s) }
+   println(num(@s) + num(@s), s, 1 if bump(@s) else 2, not bump(@s))
+   let t := a * b
+   both(@s, 5, @t)
+   println(s, t)
+   gen(@s, 3)
+   println(read(@s))
+   let c := Counter(@s)
+   println(s, c.n)
+   c.add(@t)
+   c.add(@t)
+   println(c.n, t)
+   for const d in [1, b] do: {
+      let u := a + d
+      while bump(@u) do: { println("loop", u) }
+      println(u)
+   }
+}
+define function big(const which: int, const a: int) -> None: {
+   let s := a + 1
+   let t := a - 1
+   try: {
+      if which === 0: { println(bump(@s)) }
+      if which === 1: { println(num(@t), t) both(@t, 1, @s) }
+      if which === 2: { both(@s, 1, @t) }
+      if which === 3: { println(Counter(@s).n) }
+      if which === 4: { let c := Counter(@t) println(c.n, t) c.add(@s) }
+      if which === 5: { if t > 0 and bump(@s): { println("no") } }
+   } catch Error as e do: { println(which, e, e.line, e.col) }
+   println(s, t)
+}
+define function main() -> None: {
+   plain(1, 2)
+   plain(-7, 11)
+   for const which in 0..6 do: { big(which, 9223372036854775807) }
+}

@@ -1,0 +1,30 @@
+1 IndexError: List assignment index out of range 14 17
+2 TypeError: Cannot put bigint() into list()[int()] 15 17
+3 IndexError: List index out of range 16 18
+4 TypeError: Cannot put bigint() into list()[int()] 17 17
+5 IndexError: List index out of range 18 12
+6 IndexError: List assignment index out of range 19 19
+7 TypeError: Cannot put bigint() into list()[int()] 20 19
+8 IndexError: List assignment index out of range 21 19
+9 TypeError: Cannot put bigint() into list()[int()] 22 19
+10 TypeError: Cannot put bigint() into dict()[string(), int()] as a value 23 18
+11 IndexError: List assignment index out of range 24 21
+12 IndexError: List assignment index out of range 25 21
+loop 2 TypeError: Cannot put bigint() into list()[int()] 26 43
+loop 3 IndexError: List assignment index out of range 26 43
+loop 4 IndexError: List assignment index out of range 26 43
+loop 5 IndexError: List assignment index out of range 26 43
+[1, 4611686018427387904, 3] [[1, 2], [3]] {"a" : 1} [1, 2, 3]
+1 IndexError: List assignment index out of range 14 17
+3 IndexError: List index out of range 16 18
+5 IndexError: List index out of range 18 12
+6 IndexError: List assignment index out of range 19 19
+8 IndexError: List assignment index out of range 21 19
+11 IndexError: List assignment index out of range 24 21
+12 IndexError: List assignment index out of range 25 21
+loop 3 IndexError: List assignment index out of range 26 43
+loop 4 IndexError: List assignment index out of range 26 43
+loop 5 IndexError: List assignment index out of range 26 43
+[21, 5, 10] [[1, 2], [20]] {"a" : 1, "b" : 20} [1, 2, 20]
+Program finished successfully in X seconds with code 0
+rc=0

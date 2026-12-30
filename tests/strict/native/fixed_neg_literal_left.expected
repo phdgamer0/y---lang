@@ -1,0 +1,13 @@
+true -15 -8 2 -2 3 false
+-105
+error[E0051 OverflowError]: int8 overflow: -3 (2 bits) * 50 (6 bits) needs 9 bits, int8 holds 8 (signed: 7+sign)
+ --> fixed_neg_literal_left.Y:4:23  in ints()
+  |
+4 |    println(-3 < k, -3 * k, -3 - k, -3 + k, -7 // k, -7 % k, -3 === k)
+  |                       ^
+  = note: OverflowError (code -3400200): a result is too large to represent
+  = called from:
+      main() at fixed_neg_literal_left.Y:10:4
+
+Program crashed: error code -3400200, process exit status 1
+rc=1

@@ -1363,7 +1363,11 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			out += I + "    auto " + iv + " = " + idx.c + ";\n";
 			if (a->op == TokenType::ASSIGN) {
 				std::string vv = tmp();
-				out += I + "    auto " + vv + " = " + convE(a->value, ek, sk) + ";\n";
+				const Em val = ex(a->value);
+				if (ek == K::I && val.k == K::I && val.big) { // both the index and the value can be wrong: the VM names the index then
+					out += I + "    const ys::I " + vv + " = " + val.c + ";\n" + I + "    if (__builtin_expect(" + vv + ".b != nullptr, 0)) ys::raise_put(" + base.c + ", " + iv + ", " + vv + ".b, " + where + ", " + where + ");\n";
+					vv += ".v";
+				} else out += I + "    auto " + vv + " = " + conv(val, ek, sk, a->value->line, a->value->col) + ";\n";
 				out += I + "    " + atW(base.c, iv, where, ix) + " = " + vv + ";\n";
 			} else {
 				out += I + "    auto " + ref + " = " + atR(base.c, iv, where, ix, idx.big) + ";\n";

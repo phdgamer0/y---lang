@@ -1916,6 +1916,8 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 			BigIntObject tx(0), ty(0);
 			const BigIntObject &bx = a.type == ValueType::BIGINT ? *static_cast<BigIntObject *>(a.ref.get()) : (tx = BigIntObject(a.asInt()));
 			const BigIntObject &by = b.type == ValueType::BIGINT ? *static_cast<BigIntObject *>(b.ref.get()) : (ty = BigIntObject(b.asInt()));
+			if (by.chunks.size() == 1 && by.chunks[0] == 0) // a zero held as a bigint
+				throw std::runtime_error("Division by zero");
 			auto qr = bx.divMod(by);
 			if (!(qr.second.chunks.size() == 1 && qr.second.chunks[0] == 0) && qr.second.isNegative != by.isNegative)
 				qr.first = qr.first - BigIntObject(1);
@@ -1951,6 +1953,8 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 			BigIntObject tx(0), ty(0);
 			const BigIntObject &bx = a.type == ValueType::BIGINT ? *static_cast<BigIntObject *>(a.ref.get()) : (tx = BigIntObject(a.asInt()));
 			const BigIntObject &by = b.type == ValueType::BIGINT ? *static_cast<BigIntObject *>(b.ref.get()) : (ty = BigIntObject(b.asInt()));
+			if (by.chunks.size() == 1 && by.chunks[0] == 0)
+				throw std::runtime_error("Modulo by zero");
 			auto qr = bx.divMod(by);
 			BigIntObject r = qr.second;
 			if (!(r.chunks.size() == 1 && r.chunks[0] == 0) && r.isNegative != by.isNegative)

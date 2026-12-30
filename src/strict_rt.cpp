@@ -1104,14 +1104,15 @@ V call_method(V &recv, const char *name, std::initializer_list<V> args, int line
 		const Value *t = vp(recv);
 		while (t->type == ValueType::REFERENCE && t->get_ptr_safe()) t = t->get_ptr_safe();
 		if (t->type == ValueType::FILE) { // the VM's own file methods, without the method-call node
-			fileGate(*t, name, line, col);
+			const Value file = *t; // (the call may wait for another task, which can give the variable another value)
+			fileGate(file, name, line, col);
 			Value av[2], out;
 			size_t n = 0;
 			for (const V &x : args) {
 				if (n < 2) av[n] = *vp(x);
 				n++;
 			}
-			if (fileOp(*t, name, av, n, line, col, out)) return mk(out);
+			if (fileOp(file, name, av, n, line, col, out)) return mk(out);
 		}
 		Boot &b = boot();
 		std::vector<ValueExpr> holders;

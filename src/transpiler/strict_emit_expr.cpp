@@ -2183,7 +2183,12 @@ Em Emitter::fxBinary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr
 		auto isIn = [&](const Em &v) { return v.k == K::I || (v.k == K::FX && !fwIsFloat(fxK(v.ty))); };
 		if (!((isFl(L) && isFl(R)) || (isIn(L) && isIn(R)))) unsup("ordering of these number types", line, col);
 		bool gt = op == TokenType::GT || op == TokenType::GTE, eq = op == TokenType::LTE || op == TokenType::GTE;
-		if (sameT) return Em{two([&](std::string a, std::string b) { return "(" + a + (op == TokenType::LT ? " < " : op == TokenType::LTE ? " <= " : op == TokenType::GT ? " > " : " >= ") + b + ")"; }), K::B};
+		auto wide = [this](Expr *x, std::string &c) { // a plain literal next to a float32 has the fixed type, but the order is exact: it is compared unrounded (`w < 1e-50`, `w <= 0.1`)
+			auto *m = x && x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->unary && static_cast<BinExpr *>(x)->op == TokenType::MINUS ? static_cast<BinExpr *>(x)->right : nullptr;
+			auto *n = m ? m : x;
+			if (n && n->type == ExprType::NUMBER && !static_cast<NumberExpr *>(n)->fw && static_cast<NumberExpr *>(n)->isFloat) c = floatLit(m ? -static_cast<NumberExpr *>(n)->val : static_cast<NumberExpr *>(n)->val);
+		};
+		if (sameT) return Em{two([&](std::string a, std::string b) { if (fwIsFloat(fxK(L.ty))) { wide(lexpr, a); wide(rexpr, b); } return "(" + a + (op == TokenType::LT ? " < " : op == TokenType::LTE ? " <= " : op == TokenType::GT ? " > " : " >= ") + b + ")"; }), K::B};
 		return Em{two([&](std::string a, std::string b) { return std::string("ys::fx::") + (eq ? "le" : "lt") + "(" + (gt ? b + ", " + a : a + ", " + b) + ")"; }), K::B};
 	}
 	if (op == TokenType::PLUS && (L.k == K::S || R.k == K::S)) {

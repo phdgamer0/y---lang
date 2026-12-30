@@ -1,0 +1,21 @@
+#mode=strict
+~ A write of 20,000 bytes parks its task; the other task then gives the variable another file. The write keeps the file it started with.
+import FileStream
+import Os
+let log := FileStream.open("file_replaced_a.tmp", FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
+define function writer(const n: int) -> int: {
+   for const i in 0..n do: { log.write("x" * 20000) }
+   return n
+}
+define function swapper(const n: int) -> int: {
+   for const i in 0..n do: { log = FileStream.open("file_replaced_b.tmp", FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE) }
+   return n
+}
+define function main() -> None: {
+   let const t := spawn writer(50)
+   let const u := spawn swapper(50)
+   println(t.join(), u.join())
+   log.close()
+   Os.Remove("file_replaced_a.tmp")
+   Os.Remove("file_replaced_b.tmp")
+}

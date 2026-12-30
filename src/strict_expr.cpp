@@ -1825,7 +1825,8 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 	} else {
 		bool hint = isEmptyLiteral(b->right) && (L->k == TK::List || L->k == TK::Set || L->k == TK::Dict);
 		R = expr(b->right, hint || L->k == TK::Fixed || isWideningUnion(L) ? L : nullptr); // a literal next to a fixed-width operand takes its type
-		if (R->k == TK::Fixed && L->k != TK::Fixed && b->left->type == ExprType::NUMBER)
+		auto literal = [](Expr *e) { auto *m = e->type == ExprType::BINARY ? static_cast<BinExpr *>(e) : nullptr; return e->type == ExprType::NUMBER || (m && m->unary && m->op == TokenType::MINUS && m->right && m->right->type == ExprType::NUMBER); };
+		if (R->k == TK::Fixed && L->k != TK::Fixed && literal(b->left)) // (`-3 * k`: the sign belongs to the literal)
 			L = expr(b->left, R);
 	}
 	(void)expected;

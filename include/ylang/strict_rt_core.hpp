@@ -375,6 +375,11 @@ inline i64 to_int(I x, int sink, const char *name, int line, int col) {
 	if (__builtin_expect(x.b != nullptr, 0)) raise_big(x.b, sink, name, line, col);
 	return x.v;
 }
+// `f(@s)` for a parameter `@p: int`, with an inferred int s that may have left 64 bits: the callee works on the plain number
+inline i64 &iref(I &s, const char *name, int line, int col) {
+	if (__builtin_expect(s.b != nullptr, 0)) raise_big(clone(s).b, S_PARAM, name, line, col);
+	return s.v;
+}
 inline I add(I a, I b) {
 	i64 r;
 	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && !__builtin_add_overflow(a.v, b.v, &r), 1)) return I{r, nullptr};
@@ -950,6 +955,13 @@ template <class T> inline T &at_w(std::vector<T> &v, i64 i, int line, int col) {
 	return v[(size_t)i];
 }
 template <class T> inline T &at_w(std::vector<T> &v, I i, int line, int col) { if (i.b) { big_free(i.b); raise_index_w(line, col); } return at_w(v, i.v, line, col); }
+// `xs[i] = v` with a v that left 64 bits: the VM looks at the index first (l, c), then at the value
+template <class T, class N> [[noreturn]] __attribute__((noinline, cold)) void raise_put(std::vector<T> &v, N i, Big *b, int l, int c, int line, int col) {
+	IOwn held(I{0, b});
+	(void)at_w(v, i, l, c);
+	held.b = nullptr;
+	raise_big(b, S_ELEM, "", line, col);
+}
 template <class T> inline const T &at(const std::vector<T> &v, I i, int line, int col) { return v[at_ix(i, v.size(), line, col)]; }
 // an element of a temporary list is read by value: a reference would dangle
 template <class T> inline T at(std::vector<T> &&v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
