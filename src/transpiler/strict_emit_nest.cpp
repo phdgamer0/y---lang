@@ -1204,7 +1204,13 @@ struct NestGuard { // the state of one region, reset also when emission throws
 };
 
 void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
-	versioned(f, out, d, [&](std::string &o, int dd) { forEachBody(f, o, dd); });
+	std::string pre;
+	const std::vector<std::string> views = setViews(f, pre);
+	struct Drop { Emitter *e; const std::vector<std::string> &v; ~Drop() { for (auto &p : v) e->lookupViews.erase(p); } } drop{this, views};
+	if (views.empty()) { versioned(f, out, d, [&](std::string &o, int dd) { forEachBody(f, o, dd); }); return; }
+	out += ind(d) + "{\n" + pre;
+	versioned(f, out, d + 1, [&](std::string &o, int dd) { forEachBody(f, o, dd); });
+	out += ind(d) + "}\n";
 }
 
 // a loop: the plan of its region in front of it when it is the outermost loop of one, then the loop (an innermost one twice: the unchecked copy behind the flags, and as written)

@@ -81,6 +81,7 @@ template <class T> inline std::string skey_str(const std::vector<T> &k) { return
 template <class... T> inline std::string skey_str(const std::tuple<T...> &k) { return V::str(vof(k)); }
 [[noreturn]] void raise_set_missing(const std::string &key, int line, int col); // "Element not found in set: k"
 template <class K> inline void sremove(Set<K> &s, const K &k, int line, int col) { if (__builtin_expect(s.erase(k) == 0, 0)) raise_set_missing(skey_str(k), line, col); }
+template <class K, class V> inline bool vhas(const K &k, const V &v) { return v.has(k); } // `k is in s` through a look-up view of s (Set::view)
 template <class K> inline bool shas(const K &k, const Set<K> &s) { return s.find(k) != s.end(); }
 inline std::string dfmt(std::monostate) { return "None"; }
 template <class... T> inline std::string dfmt(const std::variant<T...> &u) { return std::visit([](const auto &x) { return dfmt(x); }, u); }

@@ -1,0 +1,22 @@
+warning[W0026 shadowed-variable]: 's' hides the variable of the same name
+   --> speed_set_view.ymm:101:17
+    |
+101 |       let const s: set[int] = {i}
+    |                 ^
+    = help: the outer 's' (line 98) is untouched and comes back when this block ends; assign with `s = ...` to change it, or pick another name
+
+warning: speed_set_view.ymm (1 warning)
+10
+6
+6
+6
+2
+1
+1
+3
+4
+3
+3
+5
+Program finished successfully in X seconds with code 0
+rc=0

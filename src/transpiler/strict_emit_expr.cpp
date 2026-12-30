@@ -2329,6 +2329,11 @@ bool Emitter::snapKind(const Em &L, TypeP lt, std::string &ty) {
 }
 
 Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col, TypeP lt, TypeP rt) {
+	bool useView = false; // `x is in S` where the loop around holds a look-up view of S (setViews)
+	if ((op == TokenType::IS_IN || op == TokenType::IS_NOT_IN) && R.k == K::SE && R.ty && !R.ty->args.empty() && !objKey(R.ty->args[0])) {
+		auto v = lookupViews.find(R.c);
+		if (v != lookupViews.end()) { R.c = v->second; useView = true; }
+	}
 	std::string where = std::to_string(line) + ", " + std::to_string(col);
 	if (lt && isBitset(lt) && (op == TokenType::BITWISE_AND || op == TokenType::BITWISE_OR || op == TokenType::BITWISE_XOR || op == TokenType::BITWISE_SHL || op == TokenType::BITWISE_SHR)) return bitsetBinary(op, L, R, lt, line, col); // `a &&= b` (D187)
 	if (L.k == K::ER || R.k == K::ER) unsup("operator on a caught error value", line, col);
@@ -2506,7 +2511,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			return Em{(op == TokenType::IS_NOT_IN ? "(!" : "(") + r + ")", K::B};
 		}
 		if (L.k == K::T && (R.k == K::D || R.k == K::SE) && L.ty && R.ty && cppT(L.ty) == cppT(R.ty->args[0])) { // LT7: a tuple key of a dict / an element of a set
-			std::string r = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { return std::string(R.k == K::D ? "ys::dhas_key(" : "ys::shas(") + a + ", " + b + ")"; });
+			std::string r = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { return std::string(R.k == K::D ? "ys::dhas_key(" : useView ? "ys::vhas(" : "ys::shas(") + a + ", " + b + ")"; });
 			return Em{(op == TokenType::IS_NOT_IN ? "(!" : "(") + r + ")", K::B};
 		}
 		if (!(R.k == K::G && L.k == K::T && L.ty && R.ty && cppT(L.ty) == cppT(R.ty->args[0]))) unsup("`is in` with a tuple on these types", line, col);
@@ -2846,7 +2851,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			if ((L.k == K::I || L.k == K::F || L.k == K::B || L.k == K::S) && L.k != kindOf(R.ty->args[0]) && (kindOf(R.ty->args[0]) == K::I || kindOf(R.ty->args[0]) == K::S)) // LT2: a key of another kind is never found (probed: 1.0 in {1}, true in {1}, 1 in {"a"})
 				return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return "((void)(" + a + "), (void)(" + c + "), " + (neg ? "true" : "false") + ")"; }), K::B};
 			if (L.big || L.k != kindOf(R.ty->args[0])) unsup("`is in` a dict or set with this key", line, col);
-			fn = R.k == K::D ? "ys::dhas_key" : "ys::shas";
+			fn = R.k == K::D ? "ys::dhas_key" : useView ? "ys::vhas" : "ys::shas";
 			if (objKey(R.ty->args[0])) { if (!L.ty || cppT(L.ty) != cppT(R.ty->args[0])) unsup("`is in` a set of objects with an object of another class", line, col); okeyIn = cppKey(R.ty->args[0]); }
 		} else if (R.k == K::RG && ((L.k == K::I && !L.big) || L.k == K::F)) { // S21: the VM's own test on the RangeObject
 			std::string r = seq(L.c, tyOf(L), R.c, "ys::V", [&](std::string a, std::string b) { return "ys::in_range(" + vOf(Em{a, L.k, false}, line, col) + ", " + b + ")"; });

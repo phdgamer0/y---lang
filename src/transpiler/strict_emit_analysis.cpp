@@ -2987,6 +2987,65 @@ bool Emitter::objMoves(Expr *obj, const Eff &e, bool dry) {
 	return e.all || e.names.count(n) || e.refT.count(t);
 }
 
+// A loop that reads a set with `x is in S` and, as far as the compiler can prove, never changes S (no store to its place, no change in place of a set of its type by the
+// body, the calls, the hooks or the loop header) holds the table of S in locals (OrdTable::View). Not proved: the lookups stay as they were.
+std::vector<std::string> Emitter::setViews(ForEachStmt *f, std::string &pre) {
+	std::vector<std::string> mine;
+	if (!proofsOn || gSpawnTicks || !cur || !cur->f || compParts.count(f)) return mine;
+	std::vector<Expr *> places;
+	visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+		if (x->type != ExprType::BINARY || (static_cast<BinExpr *>(x)->op != TokenType::IS_IN && static_cast<BinExpr *>(x)->op != TokenType::IS_NOT_IN)) return;
+		Expr *r = static_cast<BinExpr *>(x)->right;
+		if (r->sty && kindOf(r->sty) == K::SE && (r->type == ExprType::VAR || (r->type == ExprType::GET && static_cast<GetExpr *>(r)->object->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<GetExpr *>(r)->object)->name == "self"))) places.push_back(r);
+	});
+	for (Expr *place : places) {
+		const std::string name = place->type == ExprType::VAR ? static_cast<VarExpr *>(place)->name : static_cast<GetExpr *>(place)->name;
+		std::string setT;
+		try { setT = cppT(place->sty); } catch (...) { continue; }
+		auto isSet = [&](TypeP t) { if (!t) return true; try { return cppT(t) == setT; } catch (...) { return true; } };
+		const bool var = place->type == ExprType::VAR;
+		if (var) {
+			VarInfo *vi = find(name);
+			if (!vi || vi->global || vi->boxed || vi->capBoxed || vi->isAlias || vi->viaRef || vi->refElem || refCaptured(name)) continue;
+		} else {
+			auto *g = static_cast<GetExpr *>(place);
+			StaticRef sr;
+			if (staticRefOf(g, sr) || !isPlainCls(g->object->sty) || narrowedOpt(g) || trackedF(g->object->sty, g->name) || weakF(g->object->sty, g->name) || replacesField(f->body, name)) continue;
+		}
+		bool bad = false;
+		auto stores = [&](Expr *t) { if (isSet(t->sty) || (t->type == ExprType::VAR && static_cast<VarExpr *>(t)->name == name) || (t->type == ExprType::GET && static_cast<GetExpr *>(t)->name == name)) bad = true; };
+		visitStmts(f->body, [&](Stmt *st) {
+			switch (st->type) {
+			case StmtType::ASSIGN: stores(static_cast<AssignStmt *>(st)->target); break;
+			case StmtType::MULTI_ASSIGN: for (Expr *t : static_cast<MultiAssignStmt *>(st)->targets) stores(t); break;
+			case StmtType::LET: if (static_cast<LetStmt *>(st)->name == name) bad = true; break; // a variable of the same name inside the loop
+			case StmtType::MULTI_LET: for (auto &n : static_cast<MultiLetStmt *>(st)->names) if (n == name) bad = true; break;
+			case StmtType::FOR_EACH: { auto *fe = static_cast<ForEachStmt *>(st); for (auto &v : fe->loopVars) if (v == name) bad = true; for (bool r : fe->isRef) if (r) bad = true; break; }
+			case StmtType::DELETE: case StmtType::FUNC: case StmtType::CLASS: case StmtType::IMPORT: bad = true; break;
+			default: break;
+			}
+		}, [&](Expr *x) {
+			if (x->type == ExprType::LAMBDA || (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF)) bad = true;
+			else if (x->type == ExprType::METHOD_CALL && x->res && x->res->kind == Resolved::BuiltinMethod && !readOnlyMethods().count(static_cast<MethodCallExpr *>(x)->method) && isSet(static_cast<MethodCallExpr *>(x)->object->sty)) bad = true;
+		});
+		for (Expr *c : f->collections) visit(c, [&](Expr *x) { if (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL || x->type == ExprType::LAMBDA) bad = true; }); // (the header runs before the view is made, but the view must also hold if it is evaluated again)
+		if (bad) continue;
+		const Eff e = bodyEff(f);
+		auto touches = [&](const Writes &w) { if (w.all) return true; for (auto *x : {&w.t, &w.ip, &w.sub, &w.refT}) for (const std::string &y : *x) if (y.find(setT) != std::string::npos) return true; return false; };
+		if (e.all || rebinds(e, place, false)) continue;
+		for (auto *x : {&e.t, &e.ip, &e.refT}) for (const std::string &y : *x) if (y.find(setT) != std::string::npos) bad = true;
+		for (auto &kv : wMethods) if (isHookName(kv.first)) for (const FuncStmt *h : kv.second) if (touches(writesOf(h, true))) bad = true; // a hook runs where the text shows no call (a destructor, a copy)
+		if (bad) continue;
+		const std::string text = ex(place).c;
+		if (lookupViews.count(text)) continue; // an outer loop holds it
+		const std::string v = tmp("view");
+		pre += ind(0) + "    const auto " + v + " = " + text + ".view();\n";
+		lookupViews[text] = v;
+		mine.push_back(text);
+	}
+	return mine;
+}
+
 Expr *Emitter::tempRoot(Expr *x) {
 	bool part = false, top = true;
 	for (; x; top = false) {

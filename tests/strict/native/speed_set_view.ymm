@@ -1,0 +1,123 @@
+#mode=strict
+~ `x is in S` in a loop that never changes S reads S through a view held in locals; every loop that can change S (itself, a call, an alias, a rebinding) keeps the plain look-up
+define class Board: {
+   #public:
+      let self.seen: set[tuple[int, int]] = set()
+      let self.names: set[str] = set()
+      define function __construct__() -> object: { self.seen.add((1, 1)) self.seen.add((2, 0)) }
+      define function note(const x: int, const y: int) -> None: { self.seen.add((x, y)) }
+      define function reset() -> None: { self.seen = set() self.seen.add((0, 0)) }
+      define function free_cells(const w: int, const h: int) -> int: {
+         let n := 0
+         for const y in 0..h do: {
+            for const x in 0..w do: { if (x, y) is not in self.seen: { n++ } }
+         }
+         return n
+      }
+      define function mark_as_you_go(const w: int, const h: int) -> int: {
+         let n := 0
+         for const y in 0..h do: {
+            for const x in 0..w do: {
+               if (x, y) is not in self.seen: { n++ self.seen.add((x + 1, y)) }
+            }
+         }
+         return n
+      }
+      define function mark_by_call(const w: int, const h: int) -> int: {
+         let n := 0
+         for const y in 0..h do: {
+            for const x in 0..w do: {
+               if (x, y) is not in self.seen: { n++ self.note(x + 1, y) }
+            }
+         }
+         return n
+      }
+      define function mark_by_alias(const w: int) -> int: {
+         let n := 0
+         let t := self.seen
+         for const x in 0..w do: {
+            if (x, 0) is not in self.seen: { n++ t.add((x + 1, 0)) }
+         }
+         return n
+      }
+      define function rebind_in_loop(const w: int) -> int: {
+         let n := 0
+         for const x in 0..w do: {
+            if (x, 0) is in self.seen: { n++ }
+            if x === 1: { self.reset() }
+         }
+         return n
+      }
+      define function inner_changes(const w: int) -> int: {
+         let n := 0
+         for const y in 0..2 do: {
+            for const x in 0..w do: {
+               if (x, y) is in self.seen: { n++ }
+            }
+            self.seen.add((w - 1, y))
+         }
+         return n
+      }
+      define function name_hits(const words: list[str]) -> int: {
+         let n := 0
+         for const w in words do: { if w is in self.names: { n++ } }
+         return n
+      }
+   #protected:
+   #private:
+}
+
+define function count_local(const w: int) -> int: {
+   let s: set[int] = set()
+   s.add(3)
+   let n := 0
+   for const i in 0..w do: { if i is in s: { n++ } }
+   for const i in 0..w do: {
+      if i is not in s: { s.add(i + 1) n++ }
+   }
+   return n
+}
+
+define function swap_local(const w: int) -> int: {
+   let s: set[int] = {1, 2, 3}
+   let n := 0
+   for const i in 0..w do: {
+      if i is in s: { n++ }
+      if i === 1: { s = {5, 6} }
+   }
+   return n
+}
+
+define function param_set(const s: set[int], const w: int) -> int: {
+   let n := 0
+   for const i in 0..w do: { if i is in s: { n++ } }
+   return n
+}
+
+define function shadow(const w: int) -> int: {
+   let s: set[int] = {1}
+   let n := 0
+   for const i in 0..w do: {
+      let const s: set[int] = {i}
+      if i is in s: { n++ }
+   }
+   return n + param_set(s, w)
+}
+
+define function main() -> None: {
+   let b := Board()
+   println(b.free_cells(4, 3))
+   println(b.mark_as_you_go(4, 3))
+   println(b.free_cells(4, 3))
+   println(b.mark_by_call(4, 3))
+   println(b.mark_by_alias(5))
+   println(b.rebind_in_loop(4))
+   println(b.inner_changes(4))
+   b.names.add("a")
+   b.names.add("b")
+   println(b.name_hits(["a", "c", "b", "a"]))
+   println(count_local(6))
+   println(swap_local(8))
+   println(param_set({0, 2, 4}, 6))
+   println(shadow(4))
+}

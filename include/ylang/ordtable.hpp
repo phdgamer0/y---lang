@@ -187,6 +187,24 @@ template <class T, class KeyOf, class Hash, class Eq> class OrdTable {
 	}
 	template <class P> const_iterator find_hashed(std::size_t h, P pred) const { std::size_t f = locate_hashed(h, pred); return const_iterator(this, f == npos ? nodes_.size() : f); }
 	template <class P> iterator find_hashed(std::size_t h, P pred) { std::size_t f = locate_hashed(h, pred); return iterator(this, f == npos ? nodes_.size() : f); }
+	// the table's pointers in a struct of their own: a loop that never changes the table keeps them in registers (the compiler cannot see that a call in the loop leaves the table alone)
+	struct View {
+		const Node *nodes; std::size_t n; const std::uint32_t *idx; std::size_t mask; unsigned shift; Hash hash; Eq eq;
+		template <class K> bool has(const K &k) const {
+			const std::size_t h = hash(k);
+			if (!idx) {
+				for (std::size_t j = 0; j < n; j++)
+					if (nodes[j].h == h && nodes[j].live && eq(KeyOf()(nodes[j].v), k)) return true;
+				return false;
+			}
+			for (std::size_t i = (std::size_t)(((std::uint64_t)h * 0x9E3779B97F4A7C15ull) >> shift);; i = (i + 1) & mask) {
+				const std::uint32_t s = idx[i];
+				if (s == EMPTY) return false;
+				if (s != DEL && nodes[s].h == h && eq(KeyOf()(nodes[s].v), k)) return true;
+			}
+		}
+	};
+	View view() const { return View{nodes_.data(), nodes_.size(), idx_.empty() ? nullptr : idx_.data(), idx_.size() - 1, shift_, hash_, eq_}; }
 	template <class K> std::size_t count(const K &k) const { return locate(k, hash_(k)) != npos; }
 	template <class K> bool contains(const K &k) const { return locate(k, hash_(k)) != npos; }
 	template <class K> std::size_t erase(const K &k) {
