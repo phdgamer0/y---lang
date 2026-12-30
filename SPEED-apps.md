@@ -2,25 +2,25 @@
 
 The goal is 1.2x of handwritten C++ for every app in `apps/`. Each app has a hand version (`apps/<name>/hand/`) that prints the same output.
 
-Cycles of the heavy case, native / hand, best of three runs on a quiet machine. "Same flags": both sides built with the flags of `ymm -t`. "Plain -O3": the hand version built with `-O3` only.
+Cycles of the heavy case, native / hand, best of three runs on a quiet machine. "Same flags": both sides built with the flags of `ymm -t`. "Plain -O3": the hand version built with `-O3` only. That column is from the first run of the day, tarn excepted. The hand version of cavern varies by 10 % from run to run.
 
 | app | instructions, 29 Dec | instructions, 30 Dec | cycles, 30 Dec | cycles against plain `-O3` | what is left |
 |---|---|---|---|---|---|
 | bourse | 2.74x | 2.20x | 0.46x | 0.45x | nothing (the hand version uses a slower ordered map) |
 | sudoku | 1.51x | 1.41x | 0.84x | 0.85x | nothing |
 | calc | 0.83x | 0.80x | 1.03x | 1.03x | nothing |
-| cavern | 1.89x | 1.56x | 1.30x | 1.42x | the text of the screen |
-| topview | not measured | 1.08x | 1.44x | 1.46x | 15 % is opening, reading and closing 15,000 files through the VM library; the rest is flat |
+| cavern | 1.89x | 1.55x | 1.25x | 1.42x | the text of the screen |
+| topview | not measured | 1.07x | 1.41x | 1.46x | 15 % is opening, reading and closing 15,000 files through the VM library; the rest is flat |
 | chess | 2.35x | 1.63x | 1.51x | 1.44x | `attacked` (30 %): the squares are not known to be inside the board |
-| wordle | 3.66x | 1.63x | 1.55x | 1.48x | bounds checks on strings in counted loops |
-| sweeper | 3.20x | 1.45x | 1.65x | 1.87x | the text of the board (40 %) |
-| ydb | 2.87x | 1.62x | 1.67x | 1.30x | `round`, `typeof` and file writes through the VM |
-| ledger | 4.70x | 1.84x | 1.71x | 1.63x | flat profile, no single cause |
-| glimmer | 3.18x | 1.59x | 1.82x | 1.73x | `Tree::hit` (47 %): reference counts of the nodes on the way down |
-| logmill | 4.95x | 2.44x | 1.91x | 1.79x | PCRE2 itself, and the pieces of a line that are copied |
-| tarn | 3.78x | 1.61x | 1.43x | 1.11x | every value on the stack has a counted cell of its own |
-| snake | 5.42x | 2.49x | 3.65x | 3.59x | searching a set of points (the hand version keeps a byte per square) |
-| twenty48 | 8.44x | 4.52x | 5.28x | 5.26x | five blocks of memory per 4 x 4 board (the hand version keeps the board in one) |
+| wordle | 3.66x | 1.63x | 1.51x | 1.48x | bounds checks on strings in counted loops |
+| sweeper | 3.20x | 1.43x | 1.63x | 1.87x | the text of the board (40 %) |
+| ydb | 2.87x | 1.59x | 1.60x | 1.30x | `round`, `typeof` and file writes through the VM |
+| ledger | 4.70x | 1.82x | 1.66x | 1.63x | flat profile, no single cause |
+| glimmer | 3.18x | 1.59x | 1.77x | 1.73x | `Tree::hit` (47 %): reference counts of the nodes on the way down |
+| logmill | 4.95x | 2.43x | 1.92x | 1.79x | PCRE2 itself, and the pieces of a line that are copied |
+| tarn | 3.78x | 1.61x | 1.43x | 1.13x | every value on the stack has a counted cell of its own |
+| snake | 5.42x | 2.49x | 4.04x | 3.59x | searching a set of points (the hand version keeps a byte per square) |
+| twenty48 | 8.44x | 4.52x | 5.20x | 5.26x | five blocks of memory per 4 x 4 board (the hand version keeps the board in one) |
 
 ## What moved the numbers on 30 December
 
@@ -45,7 +45,7 @@ Cycles of the heavy case, native / hand, best of three runs on a quiet machine. 
 
 * **twenty48**: a grid is `list[list[int]]`, so every board is five blocks of memory; the hand version uses one fixed array. Needs grids stored as one block, where it can be proved that no row is shared and changed (approved, not started).
 * **snake**: 92 % of the time is the search for a free cell in a set of points. The hand version marks cells in a byte grid: another data structure, not another compiler.
-* **logmill**: PCRE2 does the matching; the hand version has a scanner written for this one format.
+* **logmill**: PCRE2 does the matching; the hand version has a scanner written for this one format. Its wall time is 3.1x (0.88 s against 0.28 s): the hand version runs on several cores, while the tasks of the native program talk through channels and stay on one.
 * **glimmer**: `Hit | None` is returned through memory, divisions keep their zero check. **chess**: `attacked`, a third of the time. **sweeper**: 40 % is the text of the board.
 
 ## Traps found on the way
