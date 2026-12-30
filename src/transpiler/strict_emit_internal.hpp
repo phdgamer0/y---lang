@@ -91,6 +91,7 @@ bool litNum(Expr *x, double &v); // an int literal, `-2` too (null: 0)
 double literalTurns(ForEachStmt *f); // how often a loop over a literal range or list runs; HUGE_VAL: not known
 std::string litArray(const std::string &base); // a list literal of scalars as a stack std::array (sp8)
 bool hasMember(TypeP t, TK k);
+bool noVmForm(TypeP t); // strict_emit_expr.cpp: a value without a form in the VM
 bool isNumUnion(TypeP t);
 // the scalar type T of `T | None` (int, float, bool, str, enum), else null
 TypeP optInner(TypeP t);

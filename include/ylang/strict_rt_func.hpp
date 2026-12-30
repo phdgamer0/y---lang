@@ -128,6 +128,9 @@ template <class F> inline F mark_bound(F f, const char *name) { f.name = name; f
 template <class F> inline F mark_named(F f, const char *name) { f.name = name; return f; }
 template <class R, class... A> inline std::string typeof_fn(const Fn<R(A...)> &x) { return x.id && *x.id == 1 ? "native function" : x.id && *x.id == 2 ? "bound method" : "function"; }
 template <class R, class... A> inline std::string fmt_fn(const Fn<R(A...)> &x) { if (x.id && *x.id == 1) return "<native function>"; if (x.id && *x.id == 2) return std::string("<bound method ") + x.name + ">"; return *x.name ? std::string("<function ") + x.name + ">" : std::string("<function>"); }
+template <class S> inline std::string dfmt(const Fn<S> &x) { return fmt_fn(x); } // a function held by a dict or a list
+template <class S> inline std::string dfmt(const Cp<Fn<S>> &p) { return fmt_fn(*p); }
+template <class S> inline std::string fmt_g(const std::vector<Cp<Fn<S>>> &v) { std::string r = "["; for (size_t i = 0; i < v.size(); i++) r += (i ? ", " : "") + fmt_fn(*v[i]); return r + "]"; }
 template <class R, class... A, size_t... Ix> inline V vfn_call(const Fn<R(A...)> &fn, const std::vector<V> &a, std::index_sequence<Ix...>) {
 	if constexpr (std::is_void<R>::value) { fn.f(from<std::decay_t<A>>(a[Ix])...); return V::none(); }
 	else return vof(fn.f(from<std::decay_t<A>>(a[Ix])...));

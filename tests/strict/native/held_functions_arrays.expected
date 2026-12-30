@@ -1,0 +1,20 @@
+[<function twice>, <function thrice>, <function>] 15
+{"a" : <function twice>, "b" : <function thrice>} 21
+run first
+1 1
+run first
+9 1
+run bits
+0 0
+run bits
+1
+0b00001000
+None 0b00000000
+None
+[1.5, 2.0]
+{1 : [true, false]}
+OrderedMap({"k": 1}) OrderedMap({"k": 1, "l": 2})
+nine
+{1 : [[1, None], []]}
+Program finished successfully in X seconds with code 0
+rc=0

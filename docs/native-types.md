@@ -168,6 +168,7 @@ define function main() -> None: {
 | `T.MAX` / `T.BITS` in a size | not in this version |
 | `for @row in m` over a matrix, a span of a matrix | not in this version |
 | `bitset` / `ordered_map` in a collection or as a field of an object that is `$`-copied by the VM | not in this version (S0069 for the collections) |
+| a program with `bitset` or `ordered_map` that the strict native backend refuses for another reason | refused by `ymm -t`: the older backend has no such types. It runs on the VM |
 | `ordered_map` with `bool` / fixed-width keys, values that are lists / objects, `<` | not in this version |
 | done in D191 | `typeof` names, ordered_map `===` / `delete` / `for k, v`, `stack_array[T, N](list)`, matrices |
 

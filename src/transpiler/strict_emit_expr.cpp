@@ -132,7 +132,7 @@ void Emitter::switchStmt(SwitchStmt *sw, std::string &out, int d) {
 		if (!(T.k == K::I || T.k == K::F || T.k == K::B || T.k == K::S || T.k == K::NL || (T.k == K::O && T.ty && T.ty->k == TK::Class && T.ty->name != "object") || T.k == K::LI || T.k == K::LF || T.k == K::LB || ((T.k == K::U || T.k == K::NM || T.k == K::P) && T.ty && !isClassUnion(T.ty)))) unsup("switch on this type", sw->line, sw->col); // 8L: a union of scalars (`===` per member)
 		if (T.k == K::O) for (auto &kv : classes) for (FuncStmt *f : kv.second.methods) if (f->name == "__identical__") unsup("switch on an object while a class defines __identical__ (the VM calls it)", sw->line, sw->col); // LT8B: otherwise the match is the deep `===`
 		std::string t = tmp();
-		std::string ty = (T.k == K::U || T.k == K::NM || T.k == K::P) ? cppT(T.ty) : T.k == K::NL ? "std::nullptr_t" : T.k == K::O ? cppT(T.ty) : (T.k == K::LI || T.k == K::LF || T.k == K::LB) ? std::string(cppOf(T.k)) : T.big ? "ys::I" : T.k == K::B ? "bool" : T.k == K::I ? "long long" : T.k == K::F ? "double" : "std::string"; // LT2: None and lists of scalars too
+		std::string ty = (T.k == K::U || T.k == K::NM || T.k == K::P) ? cppT(T.ty) : T.k == K::NL ? "std::nullptr_t" : T.k == K::O ? cppT(T.ty) : (T.k == K::LI || T.k == K::LF || T.k == K::LB) ? cppK(T.k, T.ty) : T.big ? "ys::I" : T.k == K::B ? "bool" : T.k == K::I ? "long long" : T.k == K::F ? "double" : "std::string"; // LT2: None and lists of scalars too
 		// the VM re-evaluates the subject after a body that does not leave: the switch is a loop
 		out += I + "for (;;) {\n" + I + "    " + ty + " " + t + " = " + T.c + ";\n";
 		Em tv{t, T.k, T.big, T.ty};
@@ -192,7 +192,9 @@ std::string Emitter::fmtAny(const Em &v, int line, int col) {
 		case K::LF: return "ys::fmt_lf(" + v.c + ")";
 			case K::M: return "ys::fmt_mat(" + v.c + ")";
 			case K::LB: return "ys::fmt_lb(" + v.c + ")";
-			case K::G: return "ys::fmt_g(" + v.c + ")";
+			case K::G:
+				if (v.ty && v.ty->args.size() == 1 && v.ty->args[0]->k == TK::List && noVmForm(v.ty)) unsup("text of a list of lists of functions, bitsets or ordered maps", line, col);
+				return "ys::fmt_g(" + v.c + ")";
 			case K::D: return "ys::fmt_d(" + v.c + ")";
 			case K::SE: return "ys::fmt_set(" + v.c + ")";
 			case K::T: case K::TO: return "ys::dfmt(" + v.c + ")";
@@ -522,14 +524,28 @@ bool Emitter::simpleObj(Expr *x) { // a variable, self or a chain of fields / el
 		return false;
 	}
 
+bool noVmForm(TypeP t) { // a function value (the VM tells two of them apart by identity, a bridged one is new each time), a bitset or an ordered map, alone or inside a container
+	if (!t) return false;
+	if (t->k == TK::Func || isBitset(t) || isOrdered(t)) return true;
+	return std::any_of(t->args.begin(), t->args.end(), [](TypeP a) { return noVmForm(a); });
+}
+
 std::string Emitter::vOf(const Em &v, int line, int col) {
+		if (v.k == K::FN && v.ty ? noVmForm(v.ty->ret) || std::any_of(v.ty->args.begin(), v.ty->args.end(), [](TypeP a) { return noVmForm(a); }) : noVmForm(v.ty)) unsup("a function, bitset or ordered map that the VM's own code would work on", line, col);
 		switch (v.k) {
 		case K::I: case K::F: case K::B: case K::S: case K::LI: case K::LF: case K::LB: return "ys::V::of(" + v.c + ")";
 		case K::FX: return "ys::fx::to_v<" + cppT(v.ty) + ">(" + v.c + ")";
 		case K::LX: return "ys::vof(" + v.c + ")";
 		case K::G: return "ys::vof(" + v.c + ")";
 		case K::T: return "ys::vof(" + v.c + ")";
-		case K::FN: return "ys::vfn(" + v.c + ")";
+		case K::FN: {
+			auto fixed = [](TypeP t) { return kindOf(t) == K::FX; };
+			if (!v.ty || !(fixed(v.ty->ret) || std::any_of(v.ty->args.begin(), v.ty->args.end(), fixed))) return "ys::vfn(" + v.c + ")";
+			std::string as; // an int64 is a plain int64_t in C++: only the type written here says that the VM's value is a fixed-width one
+			for (size_t i = 0; i < v.ty->args.size(); i++) as += (i ? ", " : "") + std::string(fixed(v.ty->args[i]) ? "ys::fx::from_v<" : "ys::from<") + cppT(v.ty->args[i]) + ">(a[" + std::to_string(i) + "])";
+			const std::string call = "f.f(" + as + ")";
+			return "ys::V::native([f = " + v.c + "](const std::vector<ys::V> &a) -> ys::V { " + (kindOf(v.ty->ret) == K::N ? call + "; return ys::V::none();" : "return " + std::string(fixed(v.ty->ret) ? "ys::fx::to_v<" + cppT(v.ty->ret) + ">(" : "ys::vof(") + call + ");") + " })";
+		}
 		case K::D: { K dk = kindOf(v.ty->args[0]), dv = kindOf(v.ty->args[1]); if (!(dk == K::I || dk == K::S) || !(dv == K::I || dv == K::F || dv == K::B || dv == K::S || dv == K::LI || dv == K::LF || dv == K::LB) || bigT(v.ty->args[0]) || bigT(v.ty->args[1])) unsup("argument of this type for a library call", line, col); return "ys::vof(" + v.c + ")"; }
 		case K::NL: return "((void)(" + v.c + "), ys::V::none())";
 		case K::SE: if (kindOf(v.ty->args[0]) != K::I) unsup("argument of this type for a library call", line, col); return "ys::vof(ys::ssnap(" + v.c + "))"; // a set[int] as a list, in the table's order
@@ -744,7 +760,8 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 				std::string T = cppT(e->sty);
 				return Em{"(" + condOf(t->condition) + " ? " + T + "(" + a.c + ") : " + T + "(" + b.c + "))", k, false, e->sty};
 			}
-			r.c = "(" + condOf(t->condition) + " ? " + std::string(cppOf(k)) + "(" + a.c + ") : " + std::string(cppOf(k)) + "(" + b.c + "))";
+			r.c = "(" + condOf(t->condition) + " ? " + cppK(k, e->sty) + "(" + a.c + ") : " + cppK(k, e->sty) + "(" + b.c + "))";
+			if (cppK(k, e->sty) != cppOf(k)) r.ty = e->sty;
 		}
 		return r;
 	}

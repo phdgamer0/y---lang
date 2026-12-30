@@ -2805,6 +2805,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		bool freshRows = mn == "transpose" && m->args.empty() && (isList(ek) || ek == K::LX || (ek == K::G && et->args.size() == 1 && bigT(et->args[0]))); // new rows of immutable elements
 		if (kindOf(m->sty) == K::G && !freshRows && !((disc || onceUse) && ek == K::S && mn == "sort") && !onceUse && !(strFrozen && ek == K::S && m->sty->args.size() == 1 && kindOf(m->sty->args[0]) == K::S) /* no string is changed in place anywhere: shared cells cannot be told from copies (D221) */ && !((ek == K::T || ek == K::NM || bigT(et)) && m->sty->args.size() == 1 && (bigT(et) ? bigT(m->sty->args[0]) : kindOf(m->sty->args[0]) == ek))) unsup("list method " + mn + " returning a list of lists or strings (element sharing not probed)", m->line, m->col);
 		std::string list;
+		if (noVmForm(recv.ty)) unsup("list method " + mn + " on a list of functions, bitsets or ordered maps", m->line, m->col);
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
 		std::string call = "ys::mcall(" + (mutating ? recv.c : "ys::cv(" + recv.c + ")") + ", " + quote(m->method) + ", {" + list + "}, " + where + ")";
 		if (m->sty && m->sty->k == TK::None) return Em{tpre.empty() ? "((void)" + call + ")" : "\001 " + tpre + "(void)" + call + "; })", K::N};
@@ -2850,6 +2851,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		r.c = "\001 " + bind + r.c + "; })";
 		return r;
 	}
+	if (noVmForm(recv.ty)) unsup("method " + m->method + " of this type", m->line, m->col);
 	std::string call = "ys::mcall(" + (lvalue ? recv.c : std::string(cppOf(recv.k)) + "(" + recv.c + ")") + ", " + quote(m->method) + ", {" + list + "}, " + where + ")";
 	if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};
 	return fromV(call, m->sty, m->line, m->col);

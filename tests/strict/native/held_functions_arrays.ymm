@@ -1,0 +1,56 @@
+#mode=strict
+~ functions, stack arrays and bitsets inside lists, dicts, optionals, a switch, a conditional and as arguments of `cached` functions
+define function twice(const x: int) -> int: { return x * 2 }
+define function thrice(const x: int) -> int: { return x * 3 }
+define cached function first(const p: stack_array[int, 3]) -> int: {
+   println("run first")
+   return p[0]
+}
+define cached function bits(const p: bitset[8]) -> int: {
+   println("run bits")
+   return p.count()
+}
+define function pick(const n: int) -> bitset[8] | None: {
+   if n > 1: { return bitset[8]() }
+   return None
+}
+define function main() -> None: {
+   let const l: list[function[(int) -> int]] = [twice, thrice, define lambda function(const v: int) -> int: { return v }]
+   println(l, l[1](5))
+   let const d: dict[str, function[(int) -> int]] = {"a": twice, "b": thrice}
+   println(d, d["b"](7))
+   let a: stack_array[int, 3] = [1, 2, 3]
+   let const b: stack_array[int, 3] = [1, 2, 3]
+   println(first(a), first(b))
+   a[0] = 9
+   println(first(a), first(b))
+   let x: bitset[8] = bitset[8]()
+   println(bits(x), bits(x))
+   x.set(3)
+   println(bits(x))
+   println(x if length(a) > 2 else bitset[8]())
+   println(pick(1), pick(2))
+   let o: stack_array[float, 2] | None = None
+   println(o)
+   o = [1.5, 2.0]
+   println(o)
+   let const names: dict[int, stack_array[bool, 2]] = {1: [true, false]}
+   println(names)
+   let m: ordered_map[str, int] = ordered_map[str, int]()
+   m["k"] = 1
+   let c: ordered_map[str, int] = $m
+   c["l"] = 2
+   println(m, c)
+   switch a: {
+      case [9, 2, 3] then do: {
+         println("nine")
+         break
+      }
+      default do: {
+         println("other")
+         break
+      }
+   }
+   let const nest: dict[int, list[list[int | None]]] = {1: [[1, None], []]}
+   println(nest)
+}

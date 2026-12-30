@@ -9,6 +9,8 @@ template <class T, class = std::enable_if_t<fx::is_lx<T>>> inline void read_back
 	for (size_t i = 0; i < n; i++) r.push_back((T)fx::from_v<fx::base_t<T>>(V::at(v, i)));
 	dst = std::move(r);
 }
+template <class T, class = std::enable_if_t<fx::is_lx<T>>, class = void> inline void read_back(const V &v, T &dst) { dst = (T)fx::from_v<fx::base_t<T>>(v); }
+inline void read_back(const V &v, uint8_t &dst) { dst = fx::from_v<uint8_t>(v); } // (the list element of a uint8 is a type of its own)
 V binop(int tok, const V &a, const V &b, int line, int col);
 // `bytes` (docs/bytes-type.md): the VM's own BytesObject held as a ys::V; only operations that never change it are emitted (a program that changes one is refused)
 V vm_index(const V &base, const V &idx, int line, int col);									 // base[i]: a uint8 (as a V)

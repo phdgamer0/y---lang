@@ -1860,6 +1860,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 	// being the element itself; every other reference loop is refused (also `for k, @v in d`: S15 n01)
 	bool refLoop = false;
 	for (bool b : f->isRef) if (b) refLoop = true;
+	if (refLoop && std::any_of(f->collections.begin(), f->collections.end(), [](Expr *c) { return isBitset(c->sty); })) unsup("reference loop over a bitset (its bits are no places of their own)", f->line, f->col);
 	// S23: the VM refuses a reference loop over a string, a range or a set (its items are not stored places) and over the keys of a dict, when the loop starts
 	if (refLoop && f->collections.size() == 1 && f->loopVars.size() == 1 && f->isRef[0] && f->collections[0]->sty) {
 		TK ck = f->collections[0]->sty->k;

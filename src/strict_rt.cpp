@@ -408,6 +408,7 @@ static I fromValue(const Value &v0) {
 	if (v.type == ValueType::REFERENCE && v.get_ptr_safe()) v = *v.get_ptr_safe();
 	if (v.type == ValueType::INT) return I{v.iVal, nullptr};
 	if (v.type == ValueType::BOOL) return I{v.bVal ? 1 : 0, nullptr};
+	if (v.type == ValueType::FIXED) return I{v.iVal, nullptr}; // an int64 place: a plain int64_t in C++ (the other fixed-width types have their own read_back)
 	if (v.type == ValueType::BIGINT) return I{0, mkbig(v)}; // a BigInt value stays boxed, even one that fits 64 bits (S9: a small BigInt differs from an int under `===` and as an index)
 	if (v.type == ValueType::FLOAT) { // the VM turned a float into an int-valued result (`//`): not reached for int-typed nodes
 		if (v.fVal != std::trunc(v.fVal)) raise("TypeError", "internal: the float " + valueToString(v) + " came back where an int was expected"); // `2.pow(-1)` is 0.5: never cut it to 0
@@ -1045,6 +1046,7 @@ double as_f(const V &v) {
 	const Value &x = deref(v);
 	if (x.type == ValueType::FLOAT) return x.fVal;
 	if (x.type == ValueType::INT) return (double)x.iVal;
+	if (x.type == ValueType::FIXED) return x.fVal; // a float64 place
 	return x.asFloat();
 }
 bool as_b(const V &v) { return deref(v).isTruthy(); }

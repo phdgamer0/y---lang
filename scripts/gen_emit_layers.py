@@ -27,6 +27,8 @@ EXTRA = {
 }
 # parts whose declared names are common words: only these count
 ONLY = {"ffi": ["ffi_rt"]}
+# overloads for one type of the part (ys::Fn): a program that needs them names that type too, and other parts have functions of the same name
+SKIP = {"func": {"feq", "dfmt"}}
 # function names too common to say anything (members like `V::of`, `V::none`)
 COMMON = {"type", "none", "fmt", "opened", "of", "str", "len", "at", "tag", "call_method", "native"}
 def clean(t):
@@ -69,6 +71,7 @@ for part, h in PARTS:
     names = {n for n in names if len(n) > 2 or n == "V"} | set(EXTRA.get(part, []))
     types = set(re.findall(r"^(?:template\s*<[^\n]*>\s*)?(?:struct|class|using)\s+([A-Za-z_]\w*)\s*(?:<[^{};\n]*>)?\s*[{:=]", t, re.M))  # two letters (ys::BS, ys::OM), or a name the core only declares (ys::Fn)
     quals = {n for n, body in functions(t).items() if body and n not in core_defines} | types
+    quals -= SKIP.get(part, set())
     if part in ONLY: names, quals = set(ONLY[part]), set()
     names = sorted(n for n in names if n not in ("ys", "std", "if", "for", "while", "switch", "return", "sizeof", "decltype", "template", "operator", "namespace", "static_assert", "noexcept", "alignas", "const", "inline", "static", "extern", "typename", "unsigned", "int", "long", "double", "bool", "void", "char", "auto", "constexpr", "defined", "catch", "new", "delete"))
     names += [":" + n for n in sorted(quals - set(names)) if not n.startswith("operator")]

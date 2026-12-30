@@ -219,6 +219,23 @@ template <class T, size_t N> inline std::string fmt_mat(const SA<T, N> &m) { // 
 	else if constexpr (std::is_same_v<T, B8>) return fmt_lb(std::vector<B8>(m.begin(), m.end()));
 	else return fx::fmt_list(m);
 }
+// one of them held by an optional, a union or a dict (a shared cell), and as the argument of a `cached` function
+template <class T, size_t N> struct CellFmt<SA<T, N>> { static std::string f(const SA<T, N> &x) { return fmt_mat(x); } };
+template <size_t N> struct CellFmt<BS<N>> { static std::string f(const BS<N> &x) { return fmt_bs(x); } };
+template <class T, size_t N> inline std::string dfmt(const Cp<SA<T, N>> &p) { return fmt_mat(*p); }
+template <size_t N> inline std::string dfmt(const Cp<BS<N>> &p) { return fmt_bs(*p); }
+template <class T, size_t N> inline size_t khash(const SA<T, N> &v) {
+	size_t h = N;
+	for (auto &e : v) {
+		size_t x;
+		if constexpr (is_sa_t<T>::value) x = khash(e);
+		else x = std::hash<fx::base_t<T>>{}((fx::base_t<T>)e);
+		h ^= x + 0x9e3779b9 + (h << 6) + (h >> 2);
+	}
+	return h;
+}
+template <size_t N> inline size_t khash(const BS<N> &v) { return std::hash<std::bitset<N>>{}(v.b); }
+template <class K, class V> inline OM<K, V> dcopy(const OM<K, V> &d) { return d; }
 template <class T, size_t N> inline void sa_swap(SA<T, N> &v, i64 i, i64 j, int line, int col) { std::swap(v[at_idx(i, N, line, col)], v[at_idx(j, N, line, col)]); }
 
 } // namespace ys

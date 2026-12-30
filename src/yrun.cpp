@@ -1125,7 +1125,7 @@ int main(int argc, char *argv[]) {
 			std::vector<Stmt *> monoProgram; // generics (docs/generics.md): the program with one ordinary class / function per instance
 			bool hasGenerics = false;
 			if (pragma.strict) {
-				if (std::getenv("YMM_STRICT_OLD")) nativeWhy = "forced to the old backend (YMM_STRICT_OLD)";
+				if (const char *old = std::getenv("YMM_STRICT_OLD")) nativeWhy = std::string(old) == "failed" ? "the C++ compiler refused its code" : "forced to the old backend (YMM_STRICT_OLD)";
 				else onBigStack([&] {
 					gFxRelease = releaseBuild; gIntOverflow = intOverflow;
 					for (Stmt *t : program)
@@ -1240,6 +1240,8 @@ int main(int argc, char *argv[]) {
 				for (size_t i = 0; i + 2 < toks.size(); i++)
 					if (toks[i].type == TokenType::IDENTIFIER && toks[i].value == "stack_array" && toks[i + 1].type == TokenType::LBRACKET && toks[i + 2].type == TokenType::IDENTIFIER && toks[i + 2].value == "stack_array")
 						strictRefusal(toks[i].line, toks[i].col);
+					else if (toks[i].type == TokenType::IDENTIFIER && (toks[i].value == "bitset" || toks[i].value == "ordered_map") && toks[i + 1].type == TokenType::LBRACKET && !(i > 0 && toks[i - 1].type == TokenType::DOT))
+						strictRefusal(toks[i].line, toks[i].col); // `-t` leaves out the classes that the VM runs these on (g_stdNativeContainers): the program would end with a NameError
 			}
 			if (!nativeStrict) { // the packed `bytes` type (and the read_bytes that returns one): the old native backend has no object for it; the strict native backend takes it for reads (docs/bytes-type.md)
 				std::vector<Token> toks = tokenize(code);
@@ -1353,9 +1355,9 @@ int main(int argc, char *argv[]) {
 				if (nativeStrict && !std::getenv("YMM_NO_FALLBACK")) {
 					std::cerr << "note: the older, slower backend builds the program now. If that works, the failure is a fault of ymm: please report the program\n";
 #ifdef _WIN32
-					_putenv_s("YMM_STRICT_OLD", "1");
+					_putenv_s("YMM_STRICT_OLD", "failed");
 #else
-					setenv("YMM_STRICT_OLD", "1", 1);
+					setenv("YMM_STRICT_OLD", "failed", 1);
 #endif
 					std::vector<std::string> again(argv, argv + argc);
 					again[0] = selfPath().string();
