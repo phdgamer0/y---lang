@@ -135,6 +135,16 @@ lane() { # lane NAME: everything below, with the library built as the lane says
 	[ $fail = 0 ] && echo "strict library tests ($lane): $n programs pass (checker, vm, native)"
 	return $fail
 }
+# the host table has no hole: what inline code of the headers needs from ymm is in the table (an unresolved name here would be LNK2019 on Windows)
+if [ $table = 1 ]; then
+	hw="$(mktemp -d)"; ws+=("$hw")
+	${CXX:-g++} -std=c++17 -O0 -fPIC -shared -Wl,-z,defs -DYLANG_HOST_TABLE -fkeep-inline-functions -w -isystem "$root/include" -isystem "$root/include/ylang" -isystem "$root/src" -I"$here/kittest" "$here/hosttable.cpp" -o "$hw/hosttable.so" 2> "$hw/log" || { echo "FAIL host table: a name of ymm is needed by a header and not in the table (library_host.hpp):"; grep -o "undefined reference to .*" "$hw/log" | sort -u | head -20; rc=1; }
+	# a library built for a longer table than ymm's: it says so and the output printed before is not lost, also when stdout is a pipe
+	cp -r "$root/include" "$hw/inc" && sed -i 's|^\tvoid (\*concThreadName)(std::string &);|&\n\tvoid (*futureMember)();|' "$hw/inc/ylang/library_host.hpp" && grep -q futureMember "$hw/inc/ylang/library_host.hpp" \
+		&& ${CXX:-g++} -std=c++17 -O1 -fPIC -shared -DYLANG_LIBRARY -DYLANG_HOST_TABLE -w -isystem "$hw/inc" -isystem "$hw/inc/ylang" -isystem "$root/src" -I"$here/kittest" "$here/kittest/module.cpp" -o "$hw/liby-kittest.so" \
+		&& mkdir "$hw/run" && cp "$hw/liby-kittest.so" "$hw/run/" && printf 'define function main(): {\n   println("before")\n   import KitTest\n   println(KitTest.Add(1, 2))\n}\n' > "$hw/run/new.ymm" \
+		&& got="$(cd "$hw/run" && "$ymm" --quiet new.ymm 2>&1 | cat)" && [ "$got" = "$(printf 'before\nerror: a y-- library was built for a newer ymm than this one: run `yenv update`')" ] || { echo "FAIL host table: a library for a longer table: the output of the program is lost or the message is not given"; printf "%s\n" "${got:-}"; rc=1; }
+fi
 lane default || rc=1
 if [ $table = 1 ]; then lane host-table "-DYLANG_LIBRARY -DYLANG_HOST_TABLE" || rc=1; fi
 exit ${rc:-0}

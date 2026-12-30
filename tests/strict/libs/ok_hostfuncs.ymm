@@ -1,0 +1,20 @@
+#mode=strict
+~ library functions that need ymm itself: dict and set slots, big integers, ordering, deep copies (on Windows: the host table of ymm)
+import KitTest
+
+define function main() -> None: {
+   let const d := KitTest.Squares(3)
+   println(length(d), d[(2, "k")], d[(3, "k")])
+   println(length(KitTest.Distinct([1, 2, 2, 3])), length(KitTest.Distinct(["a", "b", "a"])), length(KitTest.Distinct([(1, "x"), (1, "x"), (2, "y")])))
+   let const big := [9223372036854775807, 9223372036854775807, 1]
+   let const total: int | bigint = KitTest.BigSum(big)
+   println(total, total > 9223372036854775807)
+   println(KitTest.BigSum([1, 2, 3]))
+   println(KitTest.BigLess(1 << 70, 1 << 71), KitTest.BigLess(1 << 71, 1 << 70))
+   println(KitTest.BigDivMod((1 << 70) + 12345, (1 << 64) - (1 << 63)))
+   println(KitTest.Sorted([3, 1, 2]), KitTest.Sorted(["b", "c", "a"]))
+   let xs := [KitTest.Pt.at(1)]
+   xs.append(KitTest.Pt.at(2))
+   println(length(KitTest.Cloned(xs)), KitTest.Cloned(xs)[1].x)
+   println(KitTest.SharesObjects(xs))
+}
