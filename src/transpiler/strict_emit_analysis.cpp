@@ -3112,7 +3112,7 @@ void Emitter::markGuardedDivs(FuncStmt *f) {
 		auto *i = static_cast<IfStmt *>(s);
 		if (!i->elifs.empty() || !i->elseBody.empty() || i->body.empty() || i->condition->type != ExprType::BINARY) return "";
 		auto *c = static_cast<BinExpr *>(i->condition);
-		if ((c->op != TokenType::LT && c->op != TokenType::LTE) || c->right->type != ExprType::NUMBER || c->left->type != ExprType::CALL && c->left->type != ExprType::METHOD_CALL) return "";
+		if ((c->op != TokenType::LT && c->op != TokenType::LTE) || c->right->type != ExprType::NUMBER || (c->left->type != ExprType::CALL && c->left->type != ExprType::METHOD_CALL)) return "";
 		auto *n = static_cast<NumberExpr *>(c->right);
 		if (!(n->val > 0)) return "";
 		const Resolved *r = c->left->res;
