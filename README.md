@@ -67,9 +67,9 @@ cmake --build build_cmake --parallel
 The binary and library end up in `build/release/`. Two CMake options:
 
 - `-DYLANG_NATIVE=ON`: optimizes for your CPU (`-march=native`). The binary may not run on other machines.
-- `-DYLANG_LTO=OFF`: turns off link-time optimization, so development builds link faster.
+- `-DYLANG_LTO=OFF`: turns off link-time optimization, so development builds link faster (GCC and Clang; never used with `cl`).
 
-With Visual Studio's `cl` (a "Developer Command Prompt", `cmake -B b -G Ninja -DCMAKE_BUILD_TYPE=Release -DYLANG_LTO=OFF`) the VM, the compiler and the checker build and run the same programs as with GCC. `ymm -t` and the strict native backend do not: the C++ they generate uses GCC extensions, so with an MSVC build `ymm -t` stops with a message; use `ymm --emit-cpp` and build the file with GCC or Clang, or use a MinGW build of ymm.
+On Windows, Visual Studio 2022 or 2026 with the C++ tools builds it: `cmake -B build_cmake` and `cmake --build build_cmake --config Release` (Visual Studio 2026 needs CMake 4.2 or newer). `ymm -t` works there as well and uses the same compiler. C++ libraries (`yenv install json` and the like) do not build on Windows yet.
 
 ## Usage
 

@@ -41,8 +41,8 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 # Use flags exactly as requested + CPU optimizations
 # Off by default: binaries built with -march=native crash ("illegal instruction") on other CPUs
 option(YLANG_NATIVE "Optimize for the build machine's CPU (-march=native)" OFF)
-# LTO makes the link step slow; turn off for quicker dev builds
-option(YLANG_LTO "Enable link-time optimization" ON)
+# LTO makes the link step slow; turn off for quicker dev builds. Not with cl: there every `ymm -t` would generate the code of the whole core again (minutes, not seconds)
+option(YLANG_LTO "Enable link-time optimization (GCC, Clang)" ON)
 # Warnings are off by default, so a newer compiler with a new warning never breaks a user's build. ON: our own code builds with
 # the warnings of YLANG_WARN_FLAGS as errors (below), external code (replxx, PCRE2, yyjson) and generated programs keep -w.
 option(YLANG_WARNINGS "Build our own C++ with many warnings, as errors (GCC, Clang)" OFF)
@@ -56,10 +56,15 @@ if(MSVC)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /W0 /O2 /utf-8 /bigobj /Zc:__cplusplus /EHsc /fp:precise /Z7")
     add_compile_definitions(NOMINMAX _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS _USE_MATH_DEFINES)
     include_directories(BEFORE include/ylang/msvc) # unistd.h
-    if(YLANG_LTO)
-        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /GL")
-        set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} /LTCG")
-        set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} /LTCG")
+    if(CMAKE_GENERATOR MATCHES "Visual Studio")
+        # such a project compiles its files one after the other unless cl is told otherwise: one process per core, 1.5 GB of memory for each
+        cmake_host_system_information(RESULT mpCores QUERY NUMBER_OF_LOGICAL_CORES)
+        cmake_host_system_information(RESULT mpJobs QUERY TOTAL_PHYSICAL_MEMORY)
+        math(EXPR mpJobs "${mpJobs} / 1500 + 1")
+        if(mpJobs GREATER mpCores)
+            set(mpJobs ${mpCores})
+        endif()
+        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /MP${mpJobs}")
     endif()
 else()
     if(YLANG_SANITIZE)
