@@ -2,7 +2,7 @@
 
 Status 2026-12-20, phase 3 (typing, I/O, errors, bytecode) on top of phase 2 of `docs/concurrency-proposal.md`, plus the 1.1 API features (`RwLock`, `cancel_after`, priorities, `Task.each/map/fold`, `Thread.start`; section "Concurrency 1.1 API" below) at one worker. Tasks run in the VM on ONE worker thread; a task is a coroutine with its
 own call stack and its own value stack. There is no second OS thread in the VM (a thread, even an idle one, would make every `shared_ptr`
-count atomic: +15-42% on object-heavy programs). Native builds (`ymm -t`) of a `#mode=strict` file run tasks natively on Linux x86-64 (see "Native tasks"); every other native build refuses them.
+count atomic: +15-42% on object-heavy programs). Native builds (`ymm -t`) of a `#mode=strict` file run tasks natively on Linux and macOS (see "Native tasks"); on Windows, and for a file that is not strict, a native build refuses them.
 The 40 programs in `tests/concurrency/` (35 spec programs, `state_guards`, 4 more for the runtime) all pass.
 
 count atomic: +15-42% on object-heavy programs). Native builds (`ymm -t`) refuse programs that use any of this (see "Not yet").

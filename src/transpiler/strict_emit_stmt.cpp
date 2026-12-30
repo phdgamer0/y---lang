@@ -1837,7 +1837,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 	std::string I = ind(d);
 	if (f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->sty && f->collections[0]->sty->k == TK::Class && f->collections[0]->sty->name == "channel") { // `for v in ch`: until the channel is closed and empty
 		TypeP ct = f->collections[0]->sty;
-		if (!kNativeTasks) unsup("concurrency is VM-only on this platform: native tasks need Linux x86-64", f->line, f->col);
+		if (!kNativeTasks) unsup("concurrency is VM-only on this platform: native tasks need Linux or macOS", f->line, f->col);
 		if (kindOf(ct) != K::HD) unsup("a loop over a Channel whose element type native tasks cannot hold", f->line, f->col);
 		gUsesConc = true;
 		TypeP want = ct->args[0];
