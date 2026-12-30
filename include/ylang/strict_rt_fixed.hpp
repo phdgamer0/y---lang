@@ -158,6 +158,7 @@ template <class T, class S> inline T ctor(S v, int l, int c) {
 	}
 }
 inline I u64_to_I(uint64_t v) { return v <= (uint64_t)INT64_MAX ? mk((i64)v) : big_lit(std::to_string(v).c_str()); }
+inline i64 u64_int(uint64_t v, int line, int col) { return __builtin_expect(v <= (uint64_t)INT64_MAX, 1) ? (i64)v : int_of(u64_to_I(v), line, col).v; } // int(u): OverflowError past int64
 // the Rust-style methods: a op b in exact arithmetic, then wrapped / clamped / flagged
 template <class T> struct Arith { T wrap, sat; bool over; };
 template <class T> inline Arith<T> arith(char op, T a, T b) {

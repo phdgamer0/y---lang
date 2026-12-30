@@ -635,6 +635,7 @@ inline double fmodf_(double a, double b, int line, int col) {
 }
 I ffloor(double a, double b, int line, int col);	// float `//`
 I int_of(I x, int line, int col); // int(bigint): an int when it fits 64 bits, else OverflowError (the VM's int())
+inline i64 int_v(I x, int line, int col) { return __builtin_expect((uintptr_t)x.b <= 1, 1) ? x.v : int_of(x, line, col).v; } // (inline: int_of is a call into the library)
 I from_double(double d, int line, int col);			// int(float)
 inline I d2i(double d, int line, int col) {
 	if (d > -9.0e18 && d < 9.0e18) return I{(i64)d, nullptr};

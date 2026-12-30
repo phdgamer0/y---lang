@@ -1760,7 +1760,7 @@ Em Emitter::callExpr(CallExpr *c) {
 				uint8_t fk = fxK(v.ty);
 				if (n == "float") return Em{fk == FW_U64 ? "ys::tof(ys::fx::u64_to_I(" + v.c + "))" : "(double)(" + v.c + ")", K::F};
 				if (fwIsFloat(fk)) return Em{"ys::d2i((double)(" + v.c + "), " + where + ")", K::I, true};
-				if (fk == FW_U64) return n == "int" ? Em{"ys::int_of(ys::fx::u64_to_I(" + v.c + "), " + where + ")", K::I, true} : Em{"ys::fx::u64_to_I(" + v.c + ")", K::I, true};
+				if (fk == FW_U64) return n == "int" ? Em{"ys::fx::u64_int(" + v.c + ", " + where + ")", K::I} : Em{"ys::fx::u64_to_I(" + v.c + ")", K::I, true};
 				return Em{"(long long)(" + v.c + ")", K::I};
 			}
 			if (v.k == K::O && (n == "int" || n == "float")) { // the class's own __to_int__ / __to_float__ (the VM insists on an int / a number)
@@ -1788,7 +1788,7 @@ Em Emitter::callExpr(CallExpr *c) {
 				unsup("float() of this type", c->line, c->col);
 			}
 			if (numUnionV(v)) return Em{"ys::as_I(ys::call_func(\"int\", {ys::vof(" + v.c + ")}, " + where + "))", K::I, true}; // `int | bigint | float` (or the part of it a test left): the VM's own int()
-			if (v.k == K::I) return v.big ? Em{"ys::int_of(" + v.c + ", " + where + ").v", K::I} : v; // what comes back fits 64 bits
+			if (v.k == K::I) return v.big ? Em{"ys::int_v(" + v.c + ", " + where + ")", K::I} : v; // what comes back fits 64 bits
 			if (v.k == K::B) return Em{"(long long)(" + v.c + ")", K::I};
 			if (v.k == K::F) return Em{"ys::d2i(" + v.c + ", " + where + ")", K::I, true};
 			if (v.k == K::S && !getenv("YMM_NO_BI")) return Em{"ys::bi_int_str(" + v.c + ", " + where + ")", K::I, true}; // N9

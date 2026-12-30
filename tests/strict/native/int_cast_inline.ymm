@@ -1,0 +1,20 @@
+#mode=strict
+~ int(x) of an int expression that may leave 64 bits, and of a uint64: the value when it fits, OverflowError (same text, line and column) when it does not
+define function grow(const a: int, const b: int) -> int: { return int(a * b) }
+define function sh(const u: uint64, const k: uint64) -> int: { return int(u >> k) }
+define function main() -> None: {
+   let const m: int = 9223372036854775807
+   let const xs: list[int] = [1, 3037000499, 3037000500, 9223372036854775807, 4611686018427387904, -4611686018427387904, -9223372036854775807]
+   let const ys: list[int] = [5, 3037000499, 3037000500, 1, 2, 2, 2]
+   for const i in 0..7 do: {
+      try: { println(grow(xs[i], ys[i])) } catch OverflowError as e do: { println(e.message) }
+   }
+   let const x := m
+   try: { println(int(x + 1 - 1), int(x + 1 - 2)) } catch OverflowError as e do: { println(e.message) }
+   try: { println(int(x + 1)) } catch OverflowError as e do: { println(e.message) }
+   let const us: list[uint64] = [uint64(0), uint64(7), uint64(9223372036854775807), uint64(9223372036854775808), uint64(18446744073709551615)]
+   for const u in us do: {
+      try: { println(int(u)) } catch OverflowError as e do: { println(e.message) }
+      try: { println(sh(u, uint64(0)), sh(u, uint64(1)), sh(u, uint64(63))) } catch OverflowError as e do: { println(e.message) }
+   }
+}
