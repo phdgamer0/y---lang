@@ -1324,6 +1324,64 @@ const TypedLib typedLibs[] = {
 };
 } // namespace
 
+// A call of the Regex library function `name` (as Regex.name(...) or imported by name).
+bool Emitter::rxLib(Expr *e, const char *name, std::vector<Expr *> &args, const Resolved *&rs) {
+	if (!e || !e->res || e->res->kind != Resolved::ModuleFunction || e->res->owner != "Regex" || e->res->name != name) return false;
+	if (e->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(e); if (c->callee) return false; args = c->args; }
+	else if (e->type == ExprType::METHOD_CALL) args = static_cast<MethodCallExpr *>(e)->args;
+	else return false;
+	for (auto *a : args) if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) return false; // a named argument
+	rs = e->res;
+	return true;
+}
+// `let const m := Regex.search(p, s)` in a function, where m is only read as m[<int literal>] and length(m): the groups stay offsets into a copy of s (ylt::RxM),
+// no vector of strings is built. The pattern's compiled form is kept at the call site. The old path (a vector) runs for every other use of m.
+bool Emitter::rxLet(LetStmt *l, std::string &out) {
+	std::vector<Expr *> args;
+	const Resolved *rs = nullptr;
+	if (getenv("YMM_STRICT_BOXED_LIB") || getenv("YS_NO_PROOFS") || !l->isConst || !l->value || !cur || !cur->f || l->name.compare(0, 5, "self.") == 0 || l->asNarrow || !rxLib(l->value, "search", args, rs) || args.size() != 2) return false;
+	if (!l->sty || l->sty->k != TK::List) return false;
+	const std::string &n = l->name;
+	int decls = 0, uses = 0, allowed = 0;
+	bool bad = false;
+	auto isM = [&](Expr *x) { return x && x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == n; };
+	for (auto &p : cur->f->params) if (p.name == n) decls++;
+	visitStmts(cur->f->body, [&](Stmt *st) {
+		if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == n) decls++;
+		else if (st->type == StmtType::MULTI_LET) { for (auto &v : static_cast<MultiLetStmt *>(st)->names) if (v == n) decls++; }
+		else if (st->type == StmtType::FOR_EACH) { for (auto &v : static_cast<ForEachStmt *>(st)->loopVars) if (v == n) decls++; }
+		else if (st->type == StmtType::FUNC || st->type == StmtType::CLASS) bad = true; // (a nested function sees the name)
+	}, [&](Expr *x) {
+		if (x->type == ExprType::LAMBDA) bad = true;
+		else if (isM(x)) uses++;
+		else if (x->type == ExprType::INDEX && isM(static_cast<IndexExpr *>(x)->base) && static_cast<IndexExpr *>(x)->index->type == ExprType::NUMBER && !static_cast<NumberExpr *>(static_cast<IndexExpr *>(x)->index)->isFloat && !static_cast<NumberExpr *>(static_cast<IndexExpr *>(x)->index)->fw) allowed++;
+		else if (x->type == ExprType::CALL && x->res && x->res->kind == Resolved::Builtin && x->res->name == "length" && static_cast<CallExpr *>(x)->args.size() == 1 && isM(static_cast<CallExpr *>(x)->args[0])) allowed++;
+		else if (x->type == ExprType::OWNERSHIP || x->type == ExprType::INC_DEC) { visit(x, [&](Expr *y) { if (isM(y)) bad = true; }); } // @m[1], m[1]++
+	});
+	visitStmts(cur->f->body, [&](Stmt *st) {
+		auto touches = [&](Expr *t) { visit(t, [&](Expr *y) { if (isM(y)) bad = true; }); };
+		if (st->type == StmtType::ASSIGN) touches(static_cast<AssignStmt *>(st)->target);
+		else if (st->type == StmtType::MULTI_ASSIGN) for (auto *t : static_cast<MultiAssignStmt *>(st)->targets) touches(t);
+		else if (st->type == StmtType::DELETE) touches(static_cast<DeleteStmt *>(st)->target);
+	}, [](Expr *) {});
+	if (bad || decls != 1 || uses != allowed) return false;
+	int impure = 0, read = 0;
+	bool run = false;
+	for (auto *a : args) {
+		if (!(a->type == ExprType::NUMBER || a->type == ExprType::STRING || a->type == ExprType::VAR)) impure++;
+		if (a->type != ExprType::NUMBER && a->type != ExprType::STRING) read++;
+		run |= runsCode(a);
+	}
+	if (impure > 1 || (run && read > 1)) return false;
+	Em pat = ex(args[0]), sub = ex(args[1]);
+	if (pat.k != K::S || sub.k != K::S) return false;
+	VarInfo &vi = declare(n, K::G, true, l->line, l->col, l->sty);
+	vi.rx = true;
+	out += ind(1) + "ylt::RxM " + vi.cpp + ";\n";
+	out += ind(1) + "ylt::RegexSearchAt(ylt::rxSite<" + std::to_string(++uniq) + ">(), " + pat.c + ", " + sub.c + ", " + vi.cpp + ", " + std::to_string(l->value->line) + ", " + std::to_string(l->value->col) + ");\n";
+	return true;
+}
+
 Em Emitter::libCall(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col) {
 	if (owner == "System" && name == "Exit" && args.size() <= 1) { // as `exit()`: the survivors are destroyed, what is written goes out, the other workers are left where they are
 		const std::string at = std::to_string(line) + ", " + std::to_string(col);
@@ -1412,6 +1470,7 @@ Em Emitter::libCall0(const std::string &owner, const std::string &name, const st
 		for (size_t i = 0; i < tv.size(); i++) list += (i ? ", " : "") + tv[i];
 		if (t.pos) list += std::string(list.empty() ? "" : ", ") + where;
 		std::string call = std::string(t.fn) + "(" + list + ")";
+		if (key == "Regex.match" || key == "Regex.replace" || key == "Regex.find_all") call = std::string(t.fn) + "At(ylt::rxSite<" + std::to_string(++uniq) + ">(), " + list + ")"; // the compiled pattern is kept at the call site
 		Em r;
 		switch (t.ret) {
 		case 'F': r.k = K::F; r.c = call; break;
@@ -1789,7 +1848,13 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::I) return v.big ? Em{"ys::int_of(" + v.c + ", " + where + ").v", K::I} : v; // what comes back fits 64 bits
 			if (v.k == K::B) return Em{"(long long)(" + v.c + ")", K::I};
 			if (v.k == K::F) return Em{"ys::d2i(" + v.c + ", " + where + ")", K::I, true};
-			if (v.k == K::S && !getenv("YMM_NO_BI")) return Em{"ys::bi_int_str(" + v.c + ", " + where + ")", K::I, true}; // N9
+			if (v.k == K::S && !getenv("YMM_NO_BI")) { // N9
+				if (Expr *a0 = c->args[0]; a0->type == ExprType::INDEX && static_cast<IndexExpr *>(a0)->base->type == ExprType::VAR && static_cast<IndexExpr *>(a0)->index->type == ExprType::NUMBER) { // a group of an in-place match: up to 18 digits are read without making the text
+					VarInfo *mv = find(static_cast<VarExpr *>(static_cast<IndexExpr *>(a0)->base)->name);
+					if (mv && mv->rx) return Em{"ys::bi_int_grp(" + mv->cpp + ", " + std::to_string((long long)static_cast<NumberExpr *>(static_cast<IndexExpr *>(a0)->index)->val) + ", " + loc(a0) + ", " + where + ")", K::I, true};
+				}
+				return Em{"ys::bi_int_str(" + v.c + ", " + where + ")", K::I, true};
+			}
 			if (v.k == K::S) return Em{"ys::as_I(ys::call_func(\"int\", {ys::V::of(" + v.c + ")}, " + where + "))", K::I, true};
 			if (v.k == K::LI || v.k == K::LF || v.k == K::LB || v.k == K::G || v.k == K::N || v.k == K::NL || v.k == K::T || v.k == K::D || v.k == K::TL) // 8H: the VM's own TypeError ("Cannot cast ... to int")
 				return Em{"ys::as_I(ys::call_func(\"int\", {" + vOf(v, c->line, c->col) + "}, " + where + "))", K::I, true};

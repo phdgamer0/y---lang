@@ -1824,6 +1824,19 @@ I bi_int_str(const std::string &s, int line, int col) {
 	if (r == 0) raise("ValueError", "Invalid literal for int(): '" + s + "'", line, col);
 	return as_I(call_func("int", {V::of(s)}, line, col)); // beyond 64 bits: the VM builds the BigInt
 }
+I bi_int_grp(const ylt::RxM &m, long long k, int il, int ic, int line, int col) {
+	const long long j = m.idx(k);
+	if (j < 0) raise_index(il, ic);
+	if (!m.spill) {
+		const char *p = m.base + m.ov[2 * j];
+		const size_t n = m.ov[2 * j + 1] - m.ov[2 * j];
+		i64 v = 0;
+		size_t i = 0;
+		for (; i < n && p[i] >= '0' && p[i] <= '9'; i++) v = v * 10 + (p[i] - '0');
+		if (n >= 1 && n <= 18 && i == n) return I{v, nullptr};
+	}
+	return bi_int_str(m.at(k, il, ic), line, col);
+}
 double bi_float_str(const std::string &s, int line, int col) {
 	double d;
 	if (!ycv::parse_float(s, d)) raise("ValueError", "Could not convert string to float: '" + s + "'", line, col);

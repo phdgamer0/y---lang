@@ -138,28 +138,71 @@ void expand(const Code &cd, const std::string &s, const std::vector<long long> &
 		} else out += ch;
 	}
 }
-} // namespace
 
-bool RegexMatch(const std::string &pattern, const std::string &subject, int l, int c) {
-	CodeP cd = compiled(pattern, l, c);
-	if (!cd->full) cd->full = compileRaw(pattern, PCRE2_ANCHORED | PCRE2_ENDANCHORED, l, c);
-	MatchData m(*cd);
-	return exec(*cd, cd->full, m, subject, 0, 0, l, c);
+bool matchCode(Code &cd, const std::string &subject, int l, int c) {
+	if (!cd.full) cd.full = compileRaw(cd.pattern, PCRE2_ANCHORED | PCRE2_ENDANCHORED, l, c);
+	MatchData m(cd);
+	return exec(cd, cd.full, m, subject, 0, 0, l, c);
 }
-std::vector<std::string> RegexSearch(const std::string &pattern, const std::string &subject, int l, int c) {
-	CodeP cd = compiled(pattern, l, c);
+std::vector<std::string> searchCode(Code &cd, const std::string &subject, int l, int c) {
 	std::vector<std::string> r;
-	each(*cd, subject, 1, l, c, [&](const std::vector<long long> &sp) {
-		r.reserve((size_t)cd->groups + 1);
-		for (size_t g = 0; g <= cd->groups; g++) r.push_back(grp(subject, sp, g));
+	each(cd, subject, 1, l, c, [&](const std::vector<long long> &sp) {
+		r.reserve((size_t)cd.groups + 1);
+		for (size_t g = 0; g <= cd.groups; g++) r.push_back(grp(subject, sp, g));
 	});
 	return r;
 }
-std::vector<std::string> RegexFindAll(const std::string &pattern, const std::string &subject, int l, int c) {
-	CodeP cd = compiled(pattern, l, c);
+std::vector<std::string> findAllCode(Code &cd, const std::string &subject, int l, int c) {
 	std::vector<std::string> r;
-	each(*cd, subject, (size_t)-1, l, c, [&](const std::vector<long long> &sp) { r.push_back(grp(subject, sp, 0)); });
+	each(cd, subject, (size_t)-1, l, c, [&](const std::vector<long long> &sp) { r.push_back(grp(subject, sp, 0)); });
 	return r;
+}
+std::string replaceCode(Code &cd, const std::string &subject, const std::string &repl, int l, int c) {
+	std::string out;
+	size_t last = 0;
+	bool plain = repl.find('$') == std::string::npos, any = false;
+	each(cd, subject, (size_t)-1, l, c, [&](const std::vector<long long> &sp) {
+		any = true;
+		out.append(subject, last, (size_t)sp[0] - last);
+		if (plain) out += repl;
+		else expand(cd, subject, sp, repl, out);
+		last = (size_t)sp[1];
+	});
+	if (!any) return subject;
+	out.append(subject, last, std::string::npos);
+	return out;
+}
+// the code of a call site: kept in the site while the pattern is the same text, else looked up (a failed compile raises, as every call does)
+Code &siteCode(RxSite &s, const std::string &pattern, int l, int c) {
+	if (Code *cd = static_cast<Code *>(s.code.get()); cd && cd->pattern.size() == pattern.size() && !memcmp(cd->pattern.data(), pattern.data(), pattern.size())) return *cd;
+	CodeP cp = compiled(pattern, l, c);
+	s.code = cp;
+	return *cp;
+}
+} // namespace
+
+bool RegexMatch(const std::string &pattern, const std::string &subject, int l, int c) { return matchCode(*compiled(pattern, l, c), subject, l, c); }
+std::vector<std::string> RegexSearch(const std::string &pattern, const std::string &subject, int l, int c) { return searchCode(*compiled(pattern, l, c), subject, l, c); }
+std::vector<std::string> RegexFindAll(const std::string &pattern, const std::string &subject, int l, int c) { return findAllCode(*compiled(pattern, l, c), subject, l, c); }
+bool RegexMatchAt(RxSite &s, const std::string &pattern, const std::string &subject, int l, int c) { return matchCode(siteCode(s, pattern, l, c), subject, l, c); }
+std::vector<std::string> RegexFindAllAt(RxSite &s, const std::string &pattern, const std::string &subject, int l, int c) { return findAllCode(siteCode(s, pattern, l, c), subject, l, c); }
+std::string RegexReplaceAt(RxSite &s, const std::string &pattern, const std::string &subject, const std::string &repl, int l, int c) { return replaceCode(siteCode(s, pattern, l, c), subject, repl, l, c); }
+void RegexSearchAt(RxSite &s, const std::string &pattern, const std::string &subject, RxM &out, int l, int c) {
+	Code &cd = siteCode(s, pattern, l, c);
+	out.n = 0;
+	out.spill = cd.groups >= RxM::MaxG;
+	if (out.spill) { out.all = searchCode(cd, subject, l, c); return; }
+	MatchData m(cd);
+	if (!exec(cd, cd.search, m, subject, 0, 0, l, c)) return;
+	const PCRE2_SIZE *ov = pcre2_get_ovector_pointer(m.md);
+	out.n = (size_t)cd.groups + 1;
+	for (size_t g = 0; g < out.n; g++) { // a group that took no part reads as ""
+		const bool set = ov[2 * g] != PCRE2_UNSET;
+		out.ov[2 * g] = set ? ov[2 * g] : 0;
+		out.ov[2 * g + 1] = set ? ov[2 * g + 1] : 0;
+	}
+	if (subject.size() <= RxM::Inline) { memcpy(out.buf, subject.data(), subject.size()); out.base = out.buf; }
+	else { out.heap = subject; out.base = out.heap.data(); }
 }
 std::vector<std::vector<std::string>> RegexFindIter(const std::string &pattern, const std::string &subject, int l, int c) {
 	CodeP cd = compiled(pattern, l, c);
@@ -219,22 +262,7 @@ std::vector<std::string> RegexSplit(const std::string &pattern, const std::strin
 	r.push_back(subject.substr(last));
 	return r;
 }
-std::string RegexReplace(const std::string &pattern, const std::string &subject, const std::string &repl, int l, int c) {
-	CodeP cd = compiled(pattern, l, c);
-	std::string out;
-	size_t last = 0;
-	bool plain = repl.find('$') == std::string::npos, any = false;
-	each(*cd, subject, (size_t)-1, l, c, [&](const std::vector<long long> &sp) {
-		any = true;
-		out.append(subject, last, (size_t)sp[0] - last);
-		if (plain) out += repl;
-		else expand(*cd, subject, sp, repl, out);
-		last = (size_t)sp[1];
-	});
-	if (!any) return subject;
-	out.append(subject, last, std::string::npos);
-	return out;
-}
+std::string RegexReplace(const std::string &pattern, const std::string &subject, const std::string &repl, int l, int c) { return replaceCode(*compiled(pattern, l, c), subject, repl, l, c); }
 std::string RegexReplaceWith(const std::string &pattern, const std::string &subject, const std::function<std::string(const std::vector<std::string> &)> &f, int l, int c) {
 	CodeP cd = compiled(pattern, l, c);
 	std::vector<std::vector<long long>> all; // collected first: f may use Regex itself

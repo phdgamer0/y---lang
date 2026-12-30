@@ -212,6 +212,7 @@ struct VarInfo {
 	std::string home;	  // an alias: the C++ name of the variable whose storage it names (empty: not an alias)
 	const char *refSink = nullptr; // a reference loop variable of a dict: the sink of a failed store (S_DVALS / S_DVALI); empty: S_ELEM
 	std::string elemKey;  // 8D: `let q = @l[<int literal>]`: "l[3]" (a later `q = @l[3]` rebinds q to the same place: nothing happens)
+	bool rx = false;	  // `let const m := Regex.search(...)` that is only read as m[<int literal>] and length(m): a ylt::RxM (the groups are read in place)
 	bool eref = false;	  // `let q = @l[i]` of a list the function shrinks or reorders (S20): a ys::ERef, read only by println / print / typeof, written by `q = v`
 	bool vref = false;	  // 8F: a plain scalar local that `r = @y` / `r = @b.f` binds to another place: a ys::VRef (eref is set too, so a read is .val())
 	std::string alive;	  // 8F: a scalar local that such an `r = @y` names: the C++ name of its ys::AliveG (the reference dies with the scope)
@@ -1390,6 +1391,8 @@ public:
 	Em fromV(const std::string &v, TypeP t, int line, int col);
 	std::string loc(Expr *e) { return std::to_string(e->line) + ", " + std::to_string(e->col); }
 	Em libCall(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col);
+	bool rxLet(LetStmt *l, std::string &out);
+	bool rxLib(Expr *e, const char *fn, std::vector<Expr *> &args, const Resolved *&rs);
 	Em libCall0(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col);
 	// FFI (docs/ffi.md): `extern` functions are direct calls through function pointers that are resolved when the program starts (src/transpiler/ffi_emit.inc)
 	std::set<uint64_t> ffiDeclared;
