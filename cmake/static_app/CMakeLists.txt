@@ -82,7 +82,7 @@ target_include_directories(app PRIVATE ${YLANG_DIR}/include/ylang ${YLANG_DIR}/i
 target_compile_definitions(app PRIVATE YLANG_NO_HEAVY_INCLUDES)
 target_compile_options(app PRIVATE -w -O3 -ffp-contract=off)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_NAME STREQUAL "Linux") # the same flags as `ymm -t` (src/yrun.cpp says why)
-    target_compile_options(app PRIVATE --param=early-inlining-insns=60 --param=inline-unit-growth=100 -flto=auto)
+    target_compile_options(app PRIVATE --param=early-inlining-insns=60 --param=inline-unit-growth=100 -fno-stack-protector -flto=auto)
     target_link_options(app PRIVATE --param=early-inlining-insns=60 --param=inline-unit-growth=100 -flto=auto)
 endif()
 target_link_libraries(app PRIVATE ${link} ${CORE_LIB} ${CORE_PCRE2} Threads::Threads ${CMAKE_DL_LIBS} m)

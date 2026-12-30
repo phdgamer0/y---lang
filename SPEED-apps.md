@@ -30,12 +30,12 @@ Cycles of the heavy case, native / hand, best of three runs on a quiet machine. 
 * **Values in lists.** A text, tuple or union in a list sits in a counted cell that never changes. `ys.append(xs[i])` now shares that cell instead of copying the value into a new one, `let v = xs[i]` and `let v = xs.pop()` name the value inside the cell when nothing changes `v`, and a value made by a call is built inside its cell (tarn 2.50x to 1.43x).
 * **Loops.** Every `enumerate(xs)` walks the list by index; lists filled by loops make room once; a loop names its row as long as the body does not change it; loops over a grid may call functions that store nothing and still lose their bounds checks.
 * **Numbers.** Big integers up to 128 bits are plain numbers and no VM values (ledger 2.5x to 1.8x). Constant tables are fixed arrays. Value ranges know shifts, masks, `min`, `max`, `abs` and the results of small functions.
+* **Calls.** The number of open calls is counted down from the limit, and both tests at the start of a function (count, free stack) end in a function that never returns: a slow path that can return makes the compiler save registers in every call. The stack protector is off (`-fno-stack-protector`, in the hand versions too). glimmer -11 % cycles, the other apps between -4 % and +2 %.
 * **Dicts.** `d[k] = d.get(k, 0) + 1` looks the key up once; a deleted key leaves no marker behind, so the snake's body no longer makes look-ups longer (9.3x to 3.7x).
 
 ## Did not work
 
 * Storing the unions of tarn directly in the list: no gain, the hand version also uses `std::variant`. The copies were the cost.
-* Reading the stack pointer instead of the frame address, or leaving the stack protector out: no difference.
 * Cheap call frames without a depth count in the leaf functions: at most 15 % on glimmer, 4 % on ydb, nothing elsewhere; not worth a second counting rule.
 * `-O2`, `-fno-plt`, `max-inline-insns-auto=30`, growth limits of 200 and 400: no gain or a loss.
 * A faster hit path of the call memo, and hand-inlined arithmetic in the twenty48 heuristic: under 4 %.

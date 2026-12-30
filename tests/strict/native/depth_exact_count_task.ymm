@@ -1,0 +1,25 @@
+#mode=strict
+~ A program with tasks: the main program counts as before, a task raises RecursionError in time and its counter is right again afterwards.
+let deepest: int = 0
+define function dive(const d: int) -> int: {
+   deepest = d
+   return dive(d + 1) + 1
+}
+define function reach() -> int: {
+   try: { println(dive(1)) } catch RecursionError as _e do: { return deepest }
+   return deepest
+}
+define function sink(const d: int) -> int: { return sink(d + 1) + 1 }
+define function in_task(const k: int) -> int: {
+   let caught: int = 0
+   for const i in 0..k do: { try: { println(sink(0)) } catch RecursionError as _e do: { caught += 1 } }
+   return caught
+}
+define function fib(const n: int) -> int: { if n < 2: { return n } return fib(n - 1) + fib(n - 2) }
+define function main() -> None: {
+   println(reach(), reach())
+   let const t := spawn in_task(5)
+   let const u := spawn fib(20)
+   println(t.join(), u.join())
+   println(reach())
+}

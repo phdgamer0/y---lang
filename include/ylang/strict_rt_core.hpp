@@ -264,36 +264,49 @@ void flush();
 [[noreturn]] void exit_program(i64 code, int line, int col); // `exit(n)`: output flushed, no finally block runs (the VM's exit)
 
 // ---------------------------------------------------------------------------------------------------- frames
-long default_soft_depth(); // min(max_depth, 20000): every worker thread starts with it
 extern long max_depth; // 20,000 unless YMM_MAX_DEPTH says otherwise (read at start-up)
-inline YS_TLS long depth = 1; // starts at 1: the VM counts the frame of the script itself
+inline YS_TLS int frames_left = 19999; // max_depth minus the calls that are open now; it starts one lower: the VM counts the frame of the script itself
 inline YS_TLS char *stack_floor = nullptr; // the lowest address the program may use (set when the body starts)
-inline YS_TLS long soft_depth = 20000; // min(max_depth, 20000): the one compare of every call; past it the real limit and the stack address are checked
-// a limit above the default (`--max-depth`, YMM_MAX_DEPTH) can need more stack than the program has: past 20,000 nested calls the address of the frame is checked too
-__attribute__((noinline, cold)) void frame_slow(int file); // past soft_depth: the real limit and the stack address (its own frame is a little below the caller's: the test fires at most one frame early) (A7)
-struct Frame {
-	__attribute__((always_inline)) explicit Frame(int file = 0) { // inline in every function: the compare is two instructions, a call to it cost 4% of a call-heavy program
-		if (__builtin_expect(depth >= soft_depth, 0)) { // a task checks the stack address on every call (soft_depth 0): the compare is inline, only the raise is out of line
-#ifdef __MINGW32__ // out of line as before: since the inline compare, errors raised in native tasks were lost on Windows (suspected: the frame address in every function upsets the unwinder)
-			frame_slow(file);
+inline YS_TLS bool small_stack = false; // in a task (64 KB)
+// Little stack left? A task has room for a few hundred calls only, and a limit above the default (`--max-depth`, YMM_MAX_DEPTH) can need more stack than the program has (A7)
+__attribute__((always_inline)) inline bool stack_low() {
+#if defined(__GNUC__) && !defined(__MINGW32__) && (defined(__x86_64__) || defined(__aarch64__))
+#ifdef __x86_64__
+	register char *sp __asm__("rsp");
 #else
-			if (depth >= max_depth || (char *)__builtin_frame_address(0) < stack_floor) raise_recursion(file);
+	register char *sp __asm__("sp");
 #endif
-		}
-		++depth;
+	__asm__("" : "+r"(sp)); // __builtin_frame_address(0) would take a register from every function for a frame pointer
+	return sp < stack_floor;
+#else
+	return (char *)__builtin_frame_address(0) < stack_floor;
+#endif
+}
+[[noreturn]] __attribute__((noinline, cold)) void frame_raise(int file); // (it never returns: a call that could come back would cost every function registers)
+#ifdef __MINGW32__
+__attribute__((noinline)) void frame_slow(int file);
+#endif
+struct Frame {
+	__attribute__((always_inline)) explicit Frame(int file = 0) { // inline in every function: counting down makes the count and its test one instruction and a branch
+#ifdef __MINGW32__
+		if (__builtin_expect(--frames_left < 0, 0)) frame_raise(file);
+		if (__builtin_expect(small_stack, 0)) frame_slow(file); // out of line: with the address of the frame in every function, errors raised in native tasks were lost on Windows (suspected: it upsets the unwinder)
+#else
+		if (__builtin_expect(--frames_left < 0, 0) || __builtin_expect(stack_low(), 0)) frame_raise(file);
+#endif
 	}
-	~Frame() { --depth; }
+	~Frame() { ++frames_left; }
 };
 // B4: a recursion that passes `p - k` (k >= 1) and calls only while p >= lo has at most p0 - lo + 1 frames below an entry with p = p0: true when they all fit under the
 // limit the checked frames use (with spare), so the frame-free clone can run it
 inline bool rec_ok(int64_t p0, int64_t lo) {
 	int64_t d;
 	if (__builtin_expect(__builtin_sub_overflow(p0, lo, &d), 0)) return false;
-	int64_t room = soft_depth - depth;
-	return d < room - 4;
+	const int64_t left = max_depth > 20000 ? frames_left - (max_depth - 20000) : frames_left; // the clone does not look at the stack: 20,000 calls always fit, but not in a task
+	return d < left - 4 && !small_stack;
 }
-inline bool leaf_ok() { return depth < max_depth; }
-inline void leaf_check(int file = 0) { if (__builtin_expect(depth >= max_depth, 0)) raise_recursion(file); }
+inline bool leaf_ok() { return frames_left > 0; }
+inline void leaf_check(int file = 0) { if (__builtin_expect(frames_left <= 0, 0)) raise_recursion(file); }
 
 // ---------------------------------------------------------------------------------------------------- ints with growth
 // Every int expression that can leave 64 bits is evaluated as an I: v is the value, b (non-null) a boxed BigInt that

@@ -1372,6 +1372,7 @@ int main(int argc, char *argv[]) {
 					outCpp.string(), "-o", outBinPath.string(), "-pthread"};
 				// GCC stops inlining once a program has grown by 40 %: small functions of hot loops then stay calls (15 apps: 9 % fewer cycles with these two, up to 23 %). clang ignores them
 				for (const char *f : {"--param=early-inlining-insns=60", "--param=inline-unit-growth=100"}) cmd.push_back(f);
+				cmd.push_back("-fno-stack-protector"); // some distributions switch it on for every program; the checks of the language leave it nothing to find (glimmer: 3 % of the cycles)
 #ifdef YS_WIN_FIBERS
 				cmd.push_back("-DYS_WIN_FIBERS"); // the same task backend as this ymm (include/ylang/task_platform.hpp)
 #endif

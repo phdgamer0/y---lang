@@ -38,7 +38,6 @@ namespace ys {
 long max_depth = [] {
 	if (const char *e = std::getenv("YMM_TEST_DEPTH")) return std::max(2L, std::atol(e)); // see yrun.cpp
 	const char *e = std::getenv("YMM_MAX_DEPTH"); long n = e ? std::atol(e) : 0; return n >= 100 && n <= 5000000 ? n : 20000L; }(); // the VM accepts 100 .. 5,000,000 and keeps 20,000 for anything else
-long default_soft_depth() { return max_depth < 20000 ? max_depth : 20000L; }
 static std::string gScript = "program.ymm";
 
 // ------------------------------------------------------------------------------------------------ errors
@@ -176,7 +175,13 @@ void warn_plain(const char *type, const std::string &msg, int line, int col) {
 [[noreturn]] void raise_recursion(int file) {
 	raise("RecursionError", "Maximum recursion depth exceeded (" + std::to_string(max_depth) + " nested calls). Check the base case of the recursive function.", file);
 }
-void frame_slow(int file) { if (depth >= max_depth || (char *)__builtin_frame_address(0) < stack_floor) raise_recursion(file); }
+[[noreturn]] void frame_raise(int file) {
+	++frames_left; // a constructor that raises has no destructor
+	raise_recursion(file);
+}
+#ifdef __MINGW32__
+void frame_slow(int file) { if (stack_low()) frame_raise(file); }
+#endif
 [[noreturn]] void raise_key(const std::string &key, bool del, int line, int col) {
 	raise("KeyError", del ? "Cannot delete key " + key + ": it is not in the dictionary" : "Key not found: " + key, line, col);
 }
@@ -1704,7 +1709,7 @@ struct MainArgs {
 static int runBody(void (*body)(), size_t room) {
 	char probe;
 	stack_floor = reinterpret_cast<char *>(reinterpret_cast<std::uintptr_t>(&probe) - room); // an address far below this frame, not an element of probe
-	soft_depth = default_soft_depth();
+	frames_left = (int)max_depth - 1;
 	int rc = 0;
 	try {
 		body();

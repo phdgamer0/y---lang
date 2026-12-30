@@ -1,0 +1,52 @@
+#mode=strict
+~ The number of open calls is counted exactly: the same depth is reached each time, also after a caught RecursionError, below other calls and for a function without calls of its own.
+define class Node: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function down(const k: int) -> int: {
+         if k <= 0: { return self.n }
+         return self.down(k - 1) + 1
+      }
+   #protected:
+   #private:
+}
+let deepest: int = 0
+define function leaf(const x: int) -> int: { return x * 2 }
+define function dive(const d: int) -> int: {
+   deepest = d
+   return dive(d + 1) + 1
+}
+define function dive_leaf(const d: int) -> int: {
+   deepest = d
+   let const x := leaf(d)
+   return dive_leaf(d + 1) + x
+}
+define function even(const n: int) -> bool: { if n === 0: { return true } return odd(n - 1) }
+define function odd(const n: int) -> bool: { if n === 0: { return false } return even(n - 1) }
+define function reach(const which: int) -> int: {
+   deepest = 0
+   try: {
+      if which === 0: { println(dive(1)) } else: { println(dive_leaf(1)) }
+   } catch RecursionError as _e do: { return deepest }
+   return deepest
+}
+define function nested(const k: int) -> int: { if k === 0: { return reach(0) } return nested(k - 1) }
+define function main() -> None: {
+   for const i in 0..5 do: { println(reach(0), reach(1)) }
+   println(nested(10), nested(100))
+   let const n := Node(7)
+   let lo: int = 1
+   let hi: int = 30000
+   while lo < hi do: {
+      let const mid := (lo + hi) // 2
+      try: { let const _v := n.down(mid) lo = mid + 1 } catch RecursionError as _e do: { hi = mid }
+   }
+   println("first depth that is too deep:", lo)
+   let a: int = 1
+   let b: int = 30000
+   while a < b do: {
+      let const mid := (a + b) // 2
+      try: { let const _v := even(mid) a = mid + 1 } catch RecursionError as _e do: { b = mid }
+   }
+   println("two functions:", a)
+}

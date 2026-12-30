@@ -19,7 +19,6 @@ extern "C" const int YS_RC_MARKER = 0;
 namespace ys {
 namespace ffi_rt { int (*thread_ident)(std::string &) = nullptr; } // (the program's FFI bookkeeping, src/strict_rt.cpp: the registration only)
 long max_depth = 20000;
-long default_soft_depth() { return 20000; }
 thread_local std::vector<const std::vector<const char *> *> try_regs;
 void raise(const char *type, const std::string &msg, int, int) { throw Error{mksp<std::string>(std::string(type) + ": " + msg), {}}; }
 bool Error::is(const char *t) const {
@@ -34,7 +33,7 @@ int Error::line() const { return 0; }
 int Error::col() const { return 0; }
 Error clone_error(const Error &e) { Error r; r.p = mksp<std::string>(*static_cast<std::string *>(e.p.get())); return r; }
 int run_main(const char *, void (*body)()) { body(); return 0; }
-void frame_slow(int) {}
+void frame_raise(int) { std::abort(); }
 int shown_line(int line) { return line; }
 void sweep_ended_workers() {}
 namespace bridge { bool g_on = false; void enable() {} void gc_off() {} bool lock_slow() { return false; } void unlock_slow() {} int Release::unlock_all() { return 0; } void Release::relock(int) {} } // (the VM bridge lock, src/strict_rt.cpp)

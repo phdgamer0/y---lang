@@ -113,7 +113,8 @@ std::string num(double d) {
 
 // ---- per-task copies of strict_rt's globals ---------------------------------------------------------------------------
 struct Saved {
-	long depth = 1, soft = 0;
+	int frames = 0;
+	bool small = false;
 	char *floor = nullptr;
 	std::vector<const std::vector<const char *> *> tries;
 	ScopeMark *scope = nullptr;
@@ -123,10 +124,9 @@ struct Saved {
 };
 thread_local Saved g_sched; // the worker thread's own scheduler-side values while one of its tasks runs
 bool g_first = true;     // the first task entered on worker 0 is the root: it runs on the big main stack
-long g_default_soft = 0;
 void load(Saved &s) {
-	ys::depth = s.depth;
-	ys::soft_depth = s.soft;
+	ys::frames_left = s.frames;
+	ys::small_stack = s.small;
 	ys::stack_floor = s.floor;
 	ys::try_regs.swap(s.tries);
 	g_scope_top = s.scope;
@@ -134,8 +134,8 @@ void load(Saved &s) {
 	ys::nest_depth = s.nest;
 }
 void store(Saved &s) {
-	s.depth = ys::depth;
-	s.soft = ys::soft_depth;
+	s.frames = ys::frames_left;
+	s.small = ys::small_stack;
 	s.floor = ys::stack_floor;
 	ys::try_regs.swap(s.tries);
 	s.scope = g_scope_top;
@@ -146,8 +146,10 @@ void hook_enter(void *&st) {
 	store(g_sched); // the scheduler's own values wait while the task runs (store/load swap try_regs)
 	if (!st) {
 		auto *n = new Saved();
-		if (ys::current_worker() == 0 && g_first) { g_first = false; n->soft = g_default_soft; n->floor = ys::g_stack_limit; }
-		else { n->soft = 0; n->floor = ys::g_stack_limit; } // a task: every call checks the stack address (64 KB)
+		n->frames = (int)ys::max_depth - 1;
+		n->floor = ys::g_stack_limit;
+		if (ys::current_worker() == 0 && g_first) g_first = false;
+		else n->small = true; // a task: 64 KB
 		st = n;
 	}
 	load(*static_cast<Saved *>(st));
@@ -756,7 +758,6 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 			else if (k == "deterministic") { g_det = true; uint64_t sd = (uint64_t)std::atoll(v.c_str()); ys::set_deterministic(sd); g_rng = (sd + 1) * 0x9E3779B97F4A7C15ull; }
 		}
 		if (const char *e = std::getenv("YMM_WORKERS"); e && !g_det) workers = std::atoi(e); // over the number built in with --workers=N
-		g_default_soft = ys::soft_depth;
 		if (usesBridge) ys::bridge::gc_off(); // D210: a Value held in native code (a library object, a Server) is not a root of the VM's collector, which would run its destructor while it is in use
 		if (ffi && mt_ok && workers != 1) { if (workers > 1 && std::getenv("YS_WORKERS_NOTE")) fprintf(stderr, "ys: this program calls C libraries: its tasks run on one worker (its Thread.start threads are OS threads)\n"); workers = 1; }
 		ys::set_threads(threads && mt_ok && !g_det);
@@ -768,7 +769,7 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 		if (usesBridge && mt_ok && workers != 1) workers = 1; // MSVC: the VM state is one global, a program that uses the bridge keeps one worker
 #endif
 		ys::set_workers(workers < 0 ? 0 : workers);
-		ys::set_thread_init_hook([] { ys::soft_depth = ys::default_soft_depth(); });
+		ys::set_thread_init_hook([] { ys::frames_left = (int)ys::max_depth - 1; });
 		ys::set_context_hooks(&kHooks);
 		g_concNative = ConcNativeHooks{native_can_yield, native_wait_fd, native_spawn, [] { if (ys::bridge::g_on) ys::bridge::lock_slow(); }, [] { if (ys::bridge::g_on) ys::bridge::unlock_slow(); }};
 		ys::ffi_rt::thread_ident = thread_ident;

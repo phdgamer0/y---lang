@@ -47,7 +47,7 @@ a = ap.parse_args()
 YMM = os.path.abspath(a.ymm)
 S = os.path.abspath(a.scratch)
 os.makedirs(S, exist_ok=True)
-FLAGS = ["-std=c++17", "-O3", "-DNDEBUG", "-w", "-fPIE", "-ffp-contract=off", "--param=early-inlining-insns=60", "--param=inline-unit-growth=100", "-flto=auto"]  # those of `ymm -t` (src/yrun.cpp)
+FLAGS = ["-std=c++17", "-O3", "-DNDEBUG", "-w", "-fPIE", "-ffp-contract=off", "--param=early-inlining-insns=60", "--param=inline-unit-growth=100", "-fno-stack-protector", "-flto=auto"]  # those of `ymm -t` (src/yrun.cpp)
 env = dict(os.environ, TMPDIR=S)
 if os.path.isdir(R + "/build/yenv-home"):
     env.setdefault("YENV_HOME", R + "/build/yenv-home")
