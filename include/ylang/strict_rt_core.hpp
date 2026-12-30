@@ -111,8 +111,26 @@ template <class T, class U> inline op<T> dcast(const op<U> &p) { return op<T>(dy
 // Storage A (30 Dec 2026): an object held in place, with the interface of `op`. The emitter uses it for a class whose objects never change after the constructor and are never tested for
 // identity (src/transpiler/strict_emit_value.cpp): a copy cannot be told from the object, so there is no count and no allocation. `T::ys_opt`: some type of the program is `T | None`, the
 // place carries a flag; `T::ys_deep`: a field holds a handle, a deep copy has to follow it.
+// an optional that sets only its flag when empty (a std::optional of a big class in `held` zeroed all of its bytes); the code tests has_value() before every use of the value
+template <class T> class OptBox {
+	union { T v_; };
+	bool has_ = false;
+public:
+	OptBox() noexcept {}
+	explicit OptBox(const T &x) : has_(true) { ::new ((void *)&v_) T(x); }
+	OptBox(const OptBox &o) : has_(o.has_) { if (has_) ::new ((void *)&v_) T(o.v_); }
+	OptBox(OptBox &&o) noexcept(std::is_nothrow_move_constructible_v<T>) : has_(o.has_) { if (has_) ::new ((void *)&v_) T(std::move(o.v_)); }
+	OptBox &operator=(const OptBox &o) { if (this != &o) { if (!o.has_) reset(); else if (has_) v_ = o.v_; else { ::new ((void *)&v_) T(o.v_); has_ = true; } } return *this; }
+	OptBox &operator=(OptBox &&o) noexcept(std::is_nothrow_move_constructible_v<T> && std::is_nothrow_move_assignable_v<T>) { if (this != &o) { if (!o.has_) reset(); else if (has_) v_ = std::move(o.v_); else { ::new ((void *)&v_) T(std::move(o.v_)); has_ = true; } } return *this; }
+	~OptBox() { reset(); }
+	bool has_value() const { return has_; }
+	T &operator*() { return v_; }
+	const T &operator*() const { return v_; }
+	void reset() { if (has_) { has_ = false; v_.~T(); } }
+	T &emplace() { reset(); ::new ((void *)&v_) T(); has_ = true; return v_; }
+};
 template <class T> class held {
-	std::conditional_t<T::ys_opt, std::optional<T>, T> v_{};
+	std::conditional_t<T::ys_opt, OptBox<T>, T> v_{};
 public:
 	typedef T element_type;
 	held() = default;

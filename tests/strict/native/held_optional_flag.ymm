@@ -1,0 +1,61 @@
+#mode=strict
+~ a small immutable class that is also used as `C | None` is held in place with a flag; an empty place has to read as None, copy, move, be reassigned and be destroyed like the VM's
+define class Hit: {
+   #public:
+   define function __construct__(t: float, name: int, n: int) -> object: { let self.t: float = t let self.name: int = name let self.n: int = n }
+   #protected:
+   #private:
+}
+define class Slot: {
+   #public:
+   define function __construct__() -> object: { let self.best: Hit | None = None let self.tag: str = "s" }
+   #protected:
+   #private:
+}
+define function find(const x: int) -> Hit | None: {
+   if x < 0: { return None }
+   return Hit(x * 0.5, x * 7, x)
+}
+define function pick(const xs: list[int]) -> Hit | None: {
+   let best: Hit | None = None
+   for const x in xs do: {
+      let const h: Hit | None = find(x)
+      if h === None: { continue }
+      if best === None or h.t > best.t: { best = h }
+   }
+   return best
+}
+define function main() -> None: {
+   let a: Hit | None = find(3)
+   let const b: Hit | None = find(-1)
+   let const c: Hit | None = a
+   println(a === None, b === None, c === None)
+   if a !== None: { println(a.t, a.name, a.n) }
+   a = None
+   println(a === None, c === None)
+   if c !== None: { println(c.name) }
+   let const r: Hit | None = pick([-3, 4, 9, -1, 2])
+   if r !== None: { println(r.name, r.t) }
+   let const r2: Hit | None = pick([-3, -1])
+   println(r2 === None)
+   let s := Slot()
+   println(s.best === None)
+   s.best = find(7)
+   if s.best !== None: { println(s.best.name) }
+   let const s2 := s
+   s.best = None
+   println(s.best === None, s2.best === None)
+   let hits: list[Hit | None] = [find(1), None, find(-2), find(5)]
+   hits.append(find(6))
+   for const h in hits do: {
+      if h === None: { println("none") } else: { println(h.name) }
+   }
+   let d: dict[str, Hit | None] = {}
+   d["a"] = find(2)
+   d["b"] = None
+   println(d["a"] !== None, d["b"] === None)
+   let const last: Hit | None = hits[3]
+   hits[3] = None
+   if last !== None: { println(last.name) }
+   println(hits[3] === None)
+}
