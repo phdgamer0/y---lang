@@ -172,3 +172,17 @@ jobs:
           "$YENV" run native
           "$YENV" run > log.txt # what the program prints goes where yenv's own output goes
           cat log.txt; grep -q -i hello log.txt
+      - name: yenv install a C++ library, run a program with it (VM and native)
+        run: |
+          export PATH="$HOME/.yenv/bin:$PATH"
+          "$YENV" install qrgen
+          cd proj/demo
+          cat > src/main.ymm <<'Y'
+          import QRgen
+          define function main(): {
+              let const q = QRgen.QrCode.encode_text("hello", QRgen.Ecc.LOW)
+              println(q.version, q.size)
+          }
+          Y
+          "$YENV" run | tee vm.txt; grep -q '^1 21' vm.txt
+          "$YENV" run native | tee nat.txt; grep -q '^1 21' nat.txt
