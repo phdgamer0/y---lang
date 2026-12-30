@@ -1,0 +1,8 @@
+0 76000001479
+5 136000002524
+127 740000007468
+128 684000007915
+9223372036854775807 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+-3 14000000116
+Program finished successfully in X seconds with code 0
+rc=0

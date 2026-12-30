@@ -1,0 +1,16 @@
+0 11 132
+5 53 124
+34 288 116
+119 List index out of range 115
+127 List index out of range 109
+128 List index out of range 106
+135 List index out of range 103
+200 1608 95
+255 List index out of range 95
+-1 2 87
+-17 -127 79
+-137 List index out of range 78
+9223372036854775807 List index out of range 78
+-9223372036854775807 List index out of range 78
+Program finished successfully in X seconds with code 0
+rc=0

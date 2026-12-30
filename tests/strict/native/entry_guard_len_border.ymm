@@ -1,0 +1,29 @@
+#mode=strict
+~ The list field has 126 to 130 elements and the indexes `s` and `s + 1` want 128 and 129: the test at the entry must pick the checked copy exactly where an index can leave the list.
+let const STEPS: list[int] = [1, -1, 16, -16, 15, 17, -15, -17]
+define class Board: {
+   #public:
+      define function __construct__(const n: int) -> object: {
+         let self.cells: list[int] = [1] * n
+         let self.log: list[int] = []
+      }
+      define function probe(const sq: int) -> int: {
+         let n := 0
+         for const d in STEPS do: {
+            let const s := sq + d
+            if (s && 136) === 0: { n += self.cells[s] + self.cells[s + 1] }
+            n += s * 2
+         }
+         return n
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   for const k in [126, 127, 128, 129, 130] do: {
+      let b := Board(k)
+      for const sq in [0, 5, 110, 111, 112, 113, 126, 127, 128] do: {
+         try: { println(sq, b.probe(sq), length(b.cells)) } catch Error as e do: { println(sq, e.message, length(b.cells)) }
+      }
+   }
+}

@@ -1,0 +1,19 @@
+#mode=strict
+~ A parameter that the function changes before the loop is not in 0..H-1 any more: the entry test says nothing about the new value.
+let const STEPS: list[int] = [1, -1, 16, -16, 15, 17, -15, -17]
+define function f(sq: int) -> int: {
+   let n := 0
+   sq = sq * 1000000
+   for const d in STEPS do: {
+      let const s := sq + d
+      if (s && 136) === 0: { n += s + STEPS[s] }
+      n += s
+   }
+   sq += 9223372036854775800
+   return n + sq
+}
+define function main() -> None: {
+   for const x in [0, 5, 127, 128, 9223372036854775807, -3] do: {
+      try: { println(x, f(x)) } catch Error as e do: { println(x, e.message) }
+   }
+}

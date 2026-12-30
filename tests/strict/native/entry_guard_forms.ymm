@@ -1,0 +1,22 @@
+#mode=strict
+~ Every way to write the mask test (operands swapped, `0 ===`, `!==` with else, `not`, `or` with another condition): only where the test really holds does s count as on the board.
+let const STEPS: list[int] = [1, -1, 16, -16, 15, 17, -15, -17]
+define function f(const x: int, const m: int) -> int: {
+   let n := 0
+   for const d in STEPS do: {
+      let const s := x + d
+      if 0 === (s && 136): { n += STEPS[s] }
+      if (136 && s) === 0: { n += STEPS[s] }
+      if (s && 136) !== 0: { n += 1 } else: { n += STEPS[s] }
+      if not ((s && 136) === 0): { n += 1 } else: { n += STEPS[s] }
+      if (s && 8) !== 0 or (s && 8) !== 0: { n += 0 } else: { n += STEPS[s] }
+      if (s && 8) === 0 or m > 3: { n += STEPS[s % 8] }
+      n += s * s
+   }
+   return n
+}
+define function main() -> None: {
+   for const x in [0, 5, 7, 8, 16, -1, -9, 9223372036854775807, -9223372036854775807] do: {
+      try: { println(x, f(x, 1), f(x, 9)) } catch Error as e do: { println(x, e.message) }
+   }
+}

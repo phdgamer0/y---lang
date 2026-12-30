@@ -1,0 +1,63 @@
+#mode=strict
+~ The copy returns every kind of result like the function itself: str, list, tuple, optional, float, bool, object, dict, None, bigint, function.
+let const STEPS: list[int] = [1, -1, 16, -16, 15, 17, -15, -17]
+define class P: {
+   #public:
+      define function __construct__(const k: int) -> object: { let self.k: int = k }
+   #protected:
+   #private:
+}
+define function r_str(const x: int) -> str: { let out := "" 
+ for const d in STEPS do: { let const s := x + d
+ if (s && 136) === 0: { out += string(s * 3) }
+ out += "." } return out }
+define function r_list(const x: int) -> list[int]: { let out: list[int] = [] 
+ for const d in STEPS do: { let const s := x + d
+ if (s && 136) === 0: { out.append(s * 3) }
+ } return out }
+define function r_tup(const x: int) -> tuple[int, str]: { let n := 0 
+ for const d in STEPS do: { let const s := x + d
+ if (s && 136) === 0: { n += s * 3 }
+ } return (n, "t") }
+define function r_opt(const x: int) -> int | None: { let n := 0 
+ for const d in STEPS do: { let const s := x + d
+ if (s && 136) === 0: { n += s * 3 }
+ } if n > 100: { return n }
+ return None }
+define function r_flt(const x: int) -> float: { let n := 0 
+ for const d in STEPS do: { let const s := x + d
+ if (s && 136) === 0: { n += s * 3 }
+ } if n > 100: { return 1 }
+ return 2.5 }
+define function r_bool(const x: int) -> bool: { let n := 0 
+ for const d in STEPS do: { let const s := x + d
+ if (s && 136) === 0: { n += s * 3 }
+ } return n > 100 }
+define function r_obj(const x: int) -> P: { let n := 0 
+ for const d in STEPS do: { let const s := x + d
+ if (s && 136) === 0: { n += s * 3 }
+ } return P(n) }
+define function r_dict(const x: int) -> dict[str, int]: { let out: dict[str, int] = {} 
+ for const d in STEPS do: { let const s := x + d
+ if (s && 136) === 0: { out[string(d)] = s * 3 }
+ } return out }
+define function r_none(const x: int) -> None: { let n := 0 
+ for const d in STEPS do: { let const s := x + d
+ if (s && 136) === 0: { n += s * 3}
+ } println(n) }
+define function r_big(const x: int) -> int: { let n := 1 
+ for const d in STEPS do: { let const s := x + d
+ if (s && 136) === 0: { n = n * (s + 1000000) * 1000000 }
+ } return n }
+define function r_lam(const x: int) -> function[() -> int]: { let n := 0 
+ for const d in STEPS do: { let const s := x + d
+ if (s && 136) === 0: { n += s * 3 }
+ } return define lambda function<<n>>() -> int: { return n * 2 } }
+define function main() -> None: {
+   for const x in [0, 5, 60, 127, 128, 9223372036854775807, -3] do: {
+      try: {
+         println(x, r_str(x), r_list(x), r_tup(x), r_opt(x), r_flt(x), r_bool(x), r_obj(x).k, r_dict(x), r_big(x), r_lam(x)())
+         r_none(x)
+      } catch Error as e do: { println(x, e.message) }
+   }
+}

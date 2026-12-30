@@ -1,0 +1,27 @@
+#mode=strict
+~ Two functions that call each other (not direct recursion, so the copy is made) down to the same RecursionError depth.
+let const STEPS: list[int] = [1, -1, 16, -16, 15, 17, -15, -17]
+let depth: list[int] = [0]
+define function a(const x: int) -> int: {
+   let n := 0
+   depth[0] = x
+   for const d in STEPS do: {
+      let const s := x + d
+      if (s && 1099511627776) === 0: { n += s * 3 }
+   }
+   if x < 5000000: { n += b(x + 1) }
+   return n
+}
+define function b(const x: int) -> int: {
+   let n := 0
+   for const d in STEPS do: {
+      let const s := x + d
+      if (s && 1099511627776) === 0: { n += s * 5 }
+   }
+   if x < 5000000: { n += a(x + 1) }
+   return n
+}
+define function main() -> None: {
+   try: { println(a(0)) } catch Error as e do: { println(e.message, depth[0]) }
+   try: { println(a(1000)) } catch Error as e do: { println(e.message, depth[0]) }
+}

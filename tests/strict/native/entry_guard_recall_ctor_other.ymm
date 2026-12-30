@@ -1,0 +1,32 @@
+#mode=strict
+~ The constructor runs again on another variable that names the same object.
+let const STEPS: list[int] = [1, -1, 16, -16, 15, 17, -15, -17]
+define class Board: {
+   #public:
+      define function __construct__(const n: int) -> object: {
+         let self.cells: list[int] = [1] * n
+         let self.log: list[int] = []
+      }
+      define function probe(const sq: int, o: Board) -> int: {
+         let n := 0
+         for const d in STEPS do: {
+            let s := sq + d
+            if (s && 136) === 0 and self.cells[s] !== 0: { n += 1 }
+            while (s && 136) === 0 do: {
+               if self.cells[s] !== 0: { break }
+               s += d
+            }
+            n += s
+            o.__construct__(3)
+         }
+         return n
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let b := Board(140)
+   for const sq in [0, 5, 119, 127, 128] do: {
+      try: { println(sq, b.probe(sq, b), length(b.cells)) } catch Error as e do: { println(sq, e.message, length(b.cells)) }
+   }
+}

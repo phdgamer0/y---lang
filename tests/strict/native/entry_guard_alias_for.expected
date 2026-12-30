@@ -1,0 +1,16 @@
+0 3 131
+5 45 131
+34 280 131
+119 955 131
+127 1017 131
+128 1026 131
+135 1082 131
+200 1600 131
+255 List index out of range 131
+-1 -6 131
+-17 -135 131
+-137 List index out of range 131
+9223372036854775807 List index out of range 131
+-9223372036854775807 List index out of range 131
+Program finished successfully in X seconds with code 0
+rc=0

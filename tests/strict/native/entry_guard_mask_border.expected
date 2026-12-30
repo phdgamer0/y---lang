@@ -1,0 +1,14 @@
+0 1655
+1 1756
+2 1861
+3 2154
+1152921504606846975 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+1152921504606846976 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+2305843009213693951 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+4611686018427387903 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+9223372036854775807 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+-1152921504606846976 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+-9223372036854775807 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+-3 1248
+Program finished successfully in X seconds with code 0
+rc=0

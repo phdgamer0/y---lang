@@ -1,0 +1,19 @@
+#mode=strict
+~ The mask test sets s to 0 in one branch and adds to it in another: the facts of one branch are not the facts after the `if`.
+let const STEPS: list[int] = [1, -1, 16, -16, 15, 17, -15, -17]
+define function f(const x: int) -> int: {
+   let n := 0
+   for const d in STEPS do: {
+      let s := x + d
+      if (s && 136) !== 0: { s = 0 }
+      n += s * s * STEPS[s % 8]
+      if (s && 136) === 0: { s += 1000 }
+      n += s * 1000000007 * 1000000007
+   }
+   return n
+}
+define function main() -> None: {
+   for const x in [0, 5, 127, 128, 9223372036854775807, -3] do: {
+      try: { println(x, f(x)) } catch Error as e do: { println(x, e.message) }
+   }
+}

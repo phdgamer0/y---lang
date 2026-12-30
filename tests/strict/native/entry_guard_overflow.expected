@@ -1,0 +1,16 @@
+0 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) 140
+5 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) 140
+34 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) 140
+119 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) 140
+127 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) 140
+128 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) 140
+135 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) 140
+200 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) 140
+255 List index out of range 140
+-1 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) 140
+-17 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) 140
+-137 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) 140
+9223372036854775807 List index out of range 140
+-9223372036854775807 List index out of range 140
+Program finished successfully in X seconds with code 0
+rc=0

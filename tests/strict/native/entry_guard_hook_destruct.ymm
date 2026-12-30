@@ -1,0 +1,43 @@
+#mode=strict
+~ A destructor that pops from a board kept in a global list runs inside the loop.
+let const STEPS: list[int] = [1, -1, 16, -16, 15, 17, -15, -17]
+let G: list[Board] = []
+define class Board: {
+   #public:
+      define function __construct__(const n: int) -> object: {
+         let self.cells: list[int] = [1] * n
+         let self.log: list[int] = []
+         let self.v: V = V(0)
+      }
+      define function probe(const sq: int) -> int: {
+         let n := 0
+         for const d in STEPS do: {
+            let s := sq + d
+            if (s && 136) === 0 and self.cells[s] !== 0: { n += 1 }
+            while (s && 136) === 0 do: {
+               if self.cells[s] !== 0: { break }
+               s += d
+            }
+            n += s
+            let const z := V(1)
+            n += z.k
+         }
+         return n
+      }
+   #protected:
+   #private:
+}
+define class V: {
+   #public:
+      define function __construct__(const k: int) -> object: { let self.k: int = k }
+      define function __destruct__() -> None: { G[0].cells.pop() }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let b := Board(140)
+   G.append(b)
+   for const sq in [0, 5, 34, 119, 127, 128, 135, 200, 255, -1, -17, -137, 9223372036854775807, -9223372036854775807] do: {
+      try: { println(sq, b.probe(sq), length(b.cells)) } catch Error as e do: { println(sq, e.message, length(b.cells)) }
+   }
+}

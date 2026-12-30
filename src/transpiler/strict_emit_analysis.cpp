@@ -2762,6 +2762,7 @@ bool Emitter::fieldLenStable(const FuncStmt *f, const std::string &name) {
 			}, [&](Expr *x) {
 				if (x->type == ExprType::METHOD_CALL) {
 					auto *m = static_cast<MethodCallExpr *>(x);
+					if (m->method == "__construct__" && !(x->res && x->res->kind == Resolved::SuperCall && g->name == "__construct__")) ok = false; // (an object built again in place gets new fields)
 					if (m->object->sty && m->object->sty->k == TK::List && !readOnlyMethods().count(m->method) && !keeps.count(m->method) && mayBe(m->object)) ok = false;
 				} else if (x->type == ExprType::CALL && x->res && (x->res->kind == Resolved::Builtin || x->res->kind == Resolved::ModuleFunction || x->res->kind == Resolved::ImportedFunction) && !pureFn.count(static_cast<CallExpr *>(x)->name)) {
 					for (Expr *a : static_cast<CallExpr *>(x)->args) if (a && has(a)) ok = false;

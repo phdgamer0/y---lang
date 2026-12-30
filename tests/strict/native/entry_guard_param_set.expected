@@ -1,0 +1,8 @@
+0 List index out of range
+5 List index out of range
+127 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+128 List index out of range
+9223372036854775807 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+-3 List index out of range
+Program finished successfully in X seconds with code 0
+rc=0

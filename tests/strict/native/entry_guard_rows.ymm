@@ -1,0 +1,25 @@
+#mode=strict
+~ A list of lists: the outer list also shrinks (pop) inside the loop, so no length is assumed.
+let const STEPS: list[int] = [1, -1, 16, -16, 15, 17, -15, -17]
+define class Grid: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.rows: list[list[int]] = [[1] * 8 for i in 0..n] }
+      define function probe(const sq: int) -> int: {
+         let n := 0
+         for const d in STEPS do: {
+            let const s := sq + d
+            if (s && 136) === 0: { n += self.rows[s][s % 8] }
+            if (s && 136) === 0: { self.rows[s].append(1) self.rows[s].pop() self.rows.pop() }
+            n += s * 2
+         }
+         return n
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let b := Grid(130)
+   for const sq in [0, 5, 119, 127, 128, 9223372036854775807, -3] do: {
+      try: { println(b.probe(sq), length(b.rows)) } catch Error as e do: { println(e.message, length(b.rows)) }
+   }
+}

@@ -1,0 +1,50 @@
+#mode=strict
+~ A field of the base class, a method of the derived class: the test and the copy see the same field; the derived class shrinks it between calls.
+let const STEPS: list[int] = [1, -1, 16, -16, 15, 17, -15, -17]
+define class Base: {
+   #public:
+      define function __construct__(const n: int) -> object: {
+         let self.cells: list[int] = [1] * n
+         let self.log: list[int] = []
+      }
+      define function probe(const sq: int) -> int: {
+         let n := 0
+         for const d in STEPS do: {
+            let s := sq + d
+            if (s && 136) === 0 and self.cells[s] !== 0: { n += 1 }
+            while (s && 136) === 0 do: {
+               if self.cells[s] !== 0: { break }
+               s += d
+            }
+            n += s
+
+         }
+         return n
+      }
+   #protected:
+   #private:
+}
+define class Der: inherits Base: {
+   #public:
+      define function __construct__(const n: int) -> object: { super().__construct__(n) }
+      define function probe2(const sq: int) -> int: {
+         let n := 0
+         for const d in STEPS do: {
+            let s := sq + d
+            if (s && 136) === 0 and self.cells[s] !== 0: { n += 1 }
+            while (s && 136) === 0 do: { s += d n += s }
+         }
+         return n
+      }
+      define function shrink() -> None: { self.cells.pop() }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let b := Der(135)
+   for const sq in [0, 5, 119, 127, 128, 9223372036854775807, -3] do: {
+      try: { println(b.probe2(sq), b.probe(sq)) } catch Error as e do: { println(e.message) }
+      b.shrink()
+   }
+   println(length(b.cells))
+}
