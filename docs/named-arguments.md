@@ -165,7 +165,8 @@ round(x: int, digits: int) -> int | float
 chr(code: int) -> str
 ord(char: str) -> int
 divmod(a: int, b: int) -> tuple[int, int]
-divmod(a: num, b: num) -> tuple[int, float]
+divmod(a: bigint, b: bigint) -> tuple[bigint, bigint]
+divmod(a: num, b: num) -> tuple[float, float]
 clamp(x: int, lo: int, hi: int) -> int
 clamp(x: float, lo: float, hi: float) -> float
 tuple(items: iter[T]) -> tuple[T, ...]
