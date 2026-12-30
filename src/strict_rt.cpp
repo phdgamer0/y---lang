@@ -441,6 +441,103 @@ void eout(const std::string &s) { eout(s.data(), s.size()); }
 void flush() { fflush(stdout); }
 std::string fmt_f(double d) { return valueToString(Value::Float(d)); }
 std::string fmt_i(I x) { return x.b ? slow_str(x) : std::to_string(x.v); }
+// ---- texts made of pieces (ys::Tx)
+static inline unsigned digits10(uint64_t u) {
+	unsigned n = 1;
+	for (;; u /= 10000, n += 4) {
+		if (u < 10) return n;
+		if (u < 100) return n + 1;
+		if (u < 1000) return n + 2;
+		if (u < 10000) return n + 3;
+	}
+}
+static inline uint64_t mag(i64 v) { return v < 0 ? 0ull - (uint64_t)v : (uint64_t)v; }
+static inline size_t tx_body(const Tx &t) { return t.p ? t.n : digits10(mag(t.v)) + (t.v < 0); }
+static inline size_t tx_len(std::initializer_list<Tx> l) {
+	size_t n = 0;
+	for (const Tx &t : l) { const size_t k = tx_body(t); n += k < t.w ? t.w : k; }
+	return n;
+}
+static inline char *tx_copy(char *o, const char *p, size_t n) { // (most pieces are a few bytes: no call for them)
+	if (n > 16) { memcpy(o, p, n); return o + n; }
+	if (n >= 8) { uint64_t x, y; memcpy(&x, p, 8); memcpy(&y, p + n - 8, 8); memcpy(o, &x, 8); memcpy(o + n - 8, &y, 8); return o + n; }
+	if (n >= 4) { uint32_t x, y; memcpy(&x, p, 4); memcpy(&y, p + n - 4, 4); memcpy(o, &x, 4); memcpy(o + n - 4, &y, 4); return o + n; }
+	for (size_t i = 0; i < n; i++) o[i] = p[i];
+	return o + n;
+}
+static inline char *tx_num(char *o, i64 v, size_t n) { // n: how many characters v has
+	uint64_t u = mag(v);
+	char *e = o + n;
+	if (v < 0) *o = '-';
+	for (char *q = e; ; ) {
+		if (u < 10) { *--q = (char)('0' + u); break; }
+		const unsigned r = (unsigned)(u % 100);
+		u /= 100;
+		*--q = (char)('0' + r % 10);
+		*--q = (char)('0' + r / 10);
+		if (!u) break;
+	}
+	return e;
+}
+static char *tx_pad(char *o, const Tx &t, size_t k) { // the rules of applyFormatSpec (stdlib/builtins.cpp)
+	char b[24];
+	const char *p = t.p;
+	if (!p) { tx_num(b, t.v, k); p = b; }
+	size_t fill = t.w - k, before = t.a == '<' ? 0 : t.a == '^' ? fill / 2 : fill;
+	char z = t.z;
+	if (t.a == '=' || t.a == '0') {
+		const bool neg = k && *p == '-';
+		if (t.a == '0' && !(k > neg && p[neg] >= '0' && p[neg] <= '9')) z = ' '; // inf and nan are filled with spaces
+		else if (neg) { *o++ = '-'; p++; k--; }
+	}
+	memset(o, z, before);
+	o = tx_copy(o + before, p, k);
+	memset(o, z, fill - before);
+	return o + (fill - before);
+}
+static inline char *tx_put(char *o, std::initializer_list<Tx> l) {
+	for (const Tx &t : l) {
+		const size_t k = tx_body(t);
+		if (__builtin_expect(k < t.w, 0)) o = tx_pad(o, t, k);
+		else o = t.p ? tx_copy(o, t.p, k) : tx_num(o, t.v, k);
+	}
+	return o;
+}
+// n more characters behind d, which has room for them
+static inline void tx_fill(std::string &d, size_t n, std::initializer_list<Tx> l) {
+	const size_t old = d.size();
+#if defined(__GLIBCXX__) && _GLIBCXX_RELEASE >= 12
+	d.__resize_and_overwrite(old + n, [&](char *o, size_t) { tx_put(o + old, l); return old + n; });
+#else
+	d.resize(old + n);
+	tx_put(&d[old], l);
+#endif
+}
+std::string text(std::initializer_list<Tx> l) {
+	const size_t n = tx_len(l);
+	std::string r;
+	if (n > r.capacity()) r.reserve(n);
+	tx_fill(r, n, l);
+	return r;
+}
+void text_add(std::string &d, std::initializer_list<Tx> l) {
+	const size_t n = tx_len(l);
+	if (__builtin_expect(d.capacity() - d.size() >= n, 1)) { tx_fill(d, n, l); return; }
+	std::string r; // the old text goes last: a piece may lie in it
+	r.reserve(std::max(d.size() + n, 2 * d.capacity()));
+	r.append(d);
+	tx_fill(r, n, l);
+	d.swap(r);
+}
+std::string fmt_fix(double x, int prec) { // what "%.*f" prints; a nan has no sign
+	if (std::isnan(x)) return "nan";
+	char b[1400]; // 309 digits, a sign, a point and at most 1000 decimals (the emitter checks prec)
+#if defined(__cpp_lib_to_chars) && __cpp_lib_to_chars >= 201611L
+	return std::string(b, std::to_chars(b, b + sizeof b, x, std::chars_format::fixed, prec).ptr);
+#else
+	return std::string(b, (size_t)snprintf(b, sizeof b, "%.*f", prec, x));
+#endif
+}
 std::string fmt_li(const std::vector<i64> &v) {
 	std::string r = "[";
 	for (size_t i = 0; i < v.size(); i++) r += (i ? ", " : "") + std::to_string(v[i]);

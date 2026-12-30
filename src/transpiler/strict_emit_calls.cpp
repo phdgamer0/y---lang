@@ -85,7 +85,7 @@ Em Emitter::compExpr(CompExpr *c) {
 			} else if (jn) {
 				Sink sk{"ys::S_ELEM", "", c->line, c->col};
 				std::string v = convE(c->expression, K::S, sk);
-				o += ind(d) + "{ if (!" + r + "_f) " + strAppend(r, "std::string(" + jsep + ")") + "; " + r + "_f = false; " + strAppend(r, v) + "; }\n"; // (v runs after the separator is added: only an error can tell, and then the string is dropped)
+				o += ind(d) + "{ if (!" + r + "_f) " + strAppend(r, "std::string(" + jsep + ")") + "; " + r + "_f = false; " + strAppend(r, v, true) + "; }\n"; // (v runs after the separator is added: only an error can tell, and then the string is dropped)
 			} else if (rk == K::G) {
 				o += ind(d) + r + ".push_back(" + handle(c->expression, c->sty->args[0]) + ");\n";
 			} else if (rk == K::LX) {
@@ -2571,6 +2571,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 				if (kindOf(m->sty) != vk) unsup("dict get() with a default of another type", m->line, m->col);
 				Em dv = ex(m->args[1]);
 				if (dv.big && !safeInt(m->args[1])) unsup("dict get() with a default that can overflow", m->line, m->col);
+				if (m == slotGet) return Em{"(" + slotName + " ? *" + slotName + " : " + cppT(vt) + "(" + conv(dv, vk, sk, m->line, m->col, vt) + "))", vk, false, vt};
 				std::string r = tmp(), tk = tmp(), td = tmp();
 				if (kk == K::S && cppT(kt) == "std::string" && vt->k != TK::Class && isOneStrAt(k.c)) // sp10: `d.get(s[i], dflt)`: the key is one byte, looked up without making a string
 					return Em{"\001 auto &&" + r + " = " + recv.c + "; char " + tk + " = ys::str_ch(" + k.c.substr(sizeof "ys::str_at1(" - 1) + "; " + cppT(vt) + " " + td + " = " + conv(dv, vk, sk, m->line, m->col, vt) + "; ys::dget_ch(" + r + ", " + tk + ", " + td + "); })", vk, false, vt};

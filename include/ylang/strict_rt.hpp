@@ -688,6 +688,22 @@ inline char str_ch(const std::string &s, I i, int line, int col) {
 // `a + "lit"` and `"lit" + b` with one allocation (A12)
 inline std::string cat(const std::string &a, const char *p, size_t n) { std::string r; r.reserve(a.size() + n); r.append(a); r.append(p, n); return r; }
 inline std::string cat(const char *p, size_t n, const std::string &b) { std::string r; r.reserve(n + b.size()); r.append(p, n); r.append(b); return r; }
+// One piece of a text that is put together in one go (`f"{a}: {n}"`, `a + ", " + b`): a string (held by address: it stays as it is until the text is made) or an int.
+// w, a, z: the width, the alignment (`<`, `>`, `^`, `=`: fill after the sign, `0`: the zero flag of a format spec) and the fill character
+struct Tx {
+	const char *p; // null: an int
+	union { size_t n; i64 v; };
+	unsigned w = 0;
+	char a = 0, z = 0;
+	Tx(const std::string &s) : p(s.data()), n(s.size()) {}
+	template <size_t N> Tx(const char (&s)[N]) : p(s), n(N - 1) {}
+	Tx(i64 x) : p(nullptr), v(x) {}
+	Tx(const std::string &s, unsigned width, char align, char fill) : p(s.data()), n(s.size()), w(width), a(align), z(fill) {}
+	Tx(i64 x, unsigned width, char align, char fill) : p(nullptr), v(x), w(width), a(align), z(fill) {}
+};
+std::string text(std::initializer_list<Tx> t);				  // the pieces one after the other, with one allocation
+void text_add(std::string &d, std::initializer_list<Tx> t);	  // `d += text(t)`; a piece may lie in d
+std::string fmt_fix(double x, int prec);					  // `{x:.3f}`
 std::string str_slice(const std::string &s, I start, I end, bool inclusive, I step, int line, int col); // s[start..end..step] as the VM's range index
 bool slice_bounds(I a, I b, bool inclusive, I c, size_t n, int64_t &lo, int64_t &hi, int64_t &step, int line, int col);
 template <class T> inline std::vector<T> list_slice(const std::vector<T> &v, I a, I b, bool inclusive, I c, int line, int col) { // elements are copied (shared cells stay shared)
@@ -2781,6 +2797,11 @@ template <class V> struct ChDict {
 		for (unsigned j = 0; j < n; j++) if (k[j] == c) return v[j];
 		return dflt;
 	}
+	V *at(char c) {
+		if (big) return big->has[(unsigned char)c] ? &big->val[(unsigned char)c] : nullptr;
+		for (unsigned j = 0; j < n; j++) if (k[j] == c) return &v[j];
+		return nullptr;
+	}
 	void put(char c, V x) {
 		if (big) { big->has[(unsigned char)c] = true; big->val[(unsigned char)c] = std::move(x); return; }
 		for (unsigned j = 0; j < n; j++) if (k[j] == c) { v[j] = std::move(x); return; }
@@ -2795,6 +2816,15 @@ template <class V> inline V dget_ch(const ChDict<V> &d, char c, const V &dflt) {
 template <class V> inline void dput_ch(ChDict<V> &d, char c, V v) { d.put(c, std::move(v)); }
 template <class V> inline V dget(const ChDict<V> &d, const std::string &k, const V &dflt) { return d.get(k[0], dflt); } // (the key is always one character)
 template <class K, class V> inline V dget(const Dict<K, V> &d, const K &k, const V &dflt) { auto it = d.find(k); return it == d.end() ? dflt : it->second; }
+// the slot of k (null: none); it stays where it is until the next insert
+template <class K, class V> inline V *dfind(Dict<K, V> &d, const K &k) { auto it = d.find(k); return it == d.end() ? nullptr : &it->second; }
+template <class V> inline V *dfind(Dict<std::string, V> &d, char c) {
+	auto it = d.find_hashed(sh_hash(&c, 1), [c](const std::string &k) { return k.size() == 1 && k[0] == c; });
+	return it == d.end() ? nullptr : &it->second;
+}
+template <class V> inline V *dfind(ChDict<V> &d, char c) { return d.at(c); }
+// `d[k] = v`; k may be a text that d itself holds: a new entry gets its own copy before the table moves
+template <class K, class V> inline void dset(Dict<K, V> &d, const K &k, V v) { d.set(k, std::move(v)); }
 template <class K, class V> inline std::vector<std::pair<K, V>> dsnap(const Dict<K, V> &d) { return std::vector<std::pair<K, V>>(d.begin(), d.end()); } // a loop runs over a snapshot (probed)
 template <class K, class V> inline std::vector<std::pair<K, char>> dsnap_k(const Dict<K, V> &d) { std::vector<std::pair<K, char>> r; r.reserve(d.size()); for (auto &kv : d) r.emplace_back(kv.first, 0); return r; } // a reference loop over objects: keys only, so a replaced object is freed at once
 inline void dpush(std::vector<i64> &v, i64 x) { v.push_back(x); }

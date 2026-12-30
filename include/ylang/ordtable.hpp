@@ -252,6 +252,13 @@ template <class K, class V, class H = std::hash<K>, class E = std::equal_to<K>> 
 		if (!r.second) this->nodes_[r.first].v.second = std::forward<Bv>(v);
 		return {iterator(this, r.first), r.second};
 	}
+	// d[k] = v; k may lie in the table: a new entry copies it before the entries move
+	void set(const K &k, V &&v) {
+		std::size_t h = this->hash_(k), f = this->locate(k, h);
+		if (f != this->npos) { this->nodes_[f].v.second = std::move(v); return; }
+		K own(k);
+		this->add_new(h, std::move(own), std::move(v));
+	}
 	// a key that is not a K (a one-char view): looked up by its hash and a predicate; `mk` makes the K only when the entry is new
 	template <class P, class MK> V &slot_hashed(std::size_t h, P pred, MK mk) {
 		std::size_t f = this->locate_hashed(h, pred);

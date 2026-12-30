@@ -1710,6 +1710,11 @@ bool Emitter::cellsStay(ForEachStmt *f, const std::string &var, TypeP et, TypeP 
 		const std::vector<Stmt *> &body = f->body;
 		bool ok = !gSpawnTicks && !mutatedNames(body).count(var) && !reassigns(body, var); // (with tasks, another one can run at each turn)
 		const std::string te = cppT(et), tc = coll ? cppT(coll) : std::string();
+		auto storesNothing = [&](const FuncStmt *d) { // the method and every one that overrides it
+			directWrites(d); // fills wMethods
+			for (const FuncStmt *g : wMethods[d->name]) if (sameTree(g, d) && !writesNothing(g)) return false;
+			return writesNothing(d);
+		};
 		auto same = [&](const SType *t) { if (!t) return false; std::string c = cppT(t); return c == te || (!tc.empty() && c == tc); };
 		visitStmts(body, [&](Stmt *st) {
 			switch (st->type) {
@@ -1727,7 +1732,7 @@ bool Emitter::cellsStay(ForEachStmt *f, const std::string &var, TypeP et, TypeP 
 				auto *mc = static_cast<MethodCallExpr *>(x);
 				if (!x->res) { ok = false; break; }
 				if (x->res->kind == Resolved::BuiltinMethod) { if (same(mc->object->sty)) ok = false; }
-				else if (x->res->kind == Resolved::Method && x->res->decl) { if (!deoptPure(x->res->decl)) ok = false; }
+				else if (x->res->kind == Resolved::Method && x->res->decl) { if (!deoptPure(x->res->decl) && !storesNothing(x->res->decl)) ok = false; }
 				else ok = false;
 				break;
 			}
@@ -1735,7 +1740,7 @@ bool Emitter::cellsStay(ForEachStmt *f, const std::string &var, TypeP et, TypeP 
 				auto *c = static_cast<CallExpr *>(x);
 				if (!x->res || c->callee) { ok = false; break; }
 				if (x->res->kind == Resolved::Builtin) { for (Expr *a : c->args) if (same(a->sty) && c->name != "length") ok = false; }
-				else if (x->res->kind == Resolved::UserFunction && x->res->decl) { if (!deoptPure(x->res->decl)) ok = false; }
+				else if (x->res->kind == Resolved::UserFunction && x->res->decl) { if (!deoptPure(x->res->decl) && !writesNothing(x->res->decl)) ok = false; }
 				else ok = false;
 				break;
 			}

@@ -1226,7 +1226,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 				if (l->isWeak) continue;
 				if (k == K::O || k == K::LO) d += "    o->" + FLD(l->name.substr(5)) + " = ys::dp(o->" + FLD(l->name.substr(5)) + ", m);\n";
 				else if (k == K::D && !dictScalar(l->sty)) d += "    o->" + FLD(l->name.substr(5)) + " = " + dictDeep("o->" + FLD(l->name.substr(5)), l->sty) + ";\n"; // D218
-				else if (k == K::G) d += "    o->" + FLD(l->name.substr(5)) + " = ys::deep(o->" + FLD(l->name.substr(5)) + fsfx(l->name.substr(5), l->sty) + ");\n";
+				else if (k == K::G && !frozenStrs(l->sty)) d += "    o->" + FLD(l->name.substr(5)) + " = ys::deep(o->" + FLD(l->name.substr(5)) + fsfx(l->name.substr(5), l->sty) + ");\n";
 			}
 			d += "    return o;\n}\n";
 			protos += "static ys::op<" + C + "> ys_plain_" + ci.name + "(const ys::op<" + C + "> &);\n";
@@ -1245,7 +1245,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 				if (l->isWeak) { d += "    ys::wdp(" + TF(l->name.substr(5)) + ", m, this, false);\n"; continue; }
 				if (k == K::O || k == K::LO) d += "    " + TF(l->name.substr(5)) + " = ys::dp(" + TF(l->name.substr(5)) + ", m);\n";
 				else if (k == K::D && !dictScalar(l->sty)) d += "    " + TF(l->name.substr(5)) + " = " + dictDeep(TF(l->name.substr(5)), l->sty) + ";\n"; // D218
-				else if (k == K::G) d += "    " + TF(l->name.substr(5)) + " = ys::deep(" + TF(l->name.substr(5)) + fsfx(l->name.substr(5), l->sty) + ");\n";
+				else if (k == K::G && !frozenStrs(l->sty)) d += "    " + TF(l->name.substr(5)) + " = ys::deep(" + TF(l->name.substr(5)) + fsfx(l->name.substr(5), l->sty) + ");\n";
 			}
 			d += "}\n";
 		}

@@ -170,6 +170,7 @@ std::string Emitter::fmtAny(const Em &v, int line, int col) {
 		case K::S: return v.c;
 		case K::I:
 			if (ftOk(v)) return ftUse({&v}, [&](const std::vector<std::string> &f) { return "ys::fmt_i(" + f[0] + ")"; }, [&](const std::vector<std::string> &g) { return "ys::fmt_i(" + g[0] + ")"; });
+			if (!v.big) textOf["ys::fmt_i(" + v.c + ")"] = {{{v.c, true}}, false};
 			return "ys::fmt_i(" + v.c + ")";
 		case K::F: return "ys::fmt_f(" + v.c + ")";
 		case K::B: return "ys::fmt_b(" + v.c + ")";
@@ -199,6 +200,112 @@ std::string Emitter::fmtAny(const Em &v, int line, int col) {
 			default: unsup("a value of this type in a string", line, col);
 		}
 	}
+
+// working x out runs no code of the program and changes nothing (it may raise)
+bool Emitter::quietText(Expr *x) {
+	if (!x) return true;
+	auto all = [&](const std::vector<Expr *> &v) { for (Expr *y : v) if (!quietText(y)) return false; return true; };
+	auto plain = [](TypeP t) { return t && (t->k == TK::Int || t->k == TK::Float || t->k == TK::Bool || t->k == TK::Str || t->k == TK::Fixed || t->k == TK::BigInt); };
+	static const std::set<std::string> fns = {"length", "abs", "min", "max", "string", "int", "float", "bool", "round", "ord", "chr"};
+	static const std::set<std::string> meths = {"length", "contains", "startswith", "endswith", "uppered", "lowered", "trimmed", "padded_left", "padded_right", "replaced", "get", "find", "index", "count"};
+	switch (x->type) {
+	case ExprType::NUMBER: case ExprType::BOOL: case ExprType::STRING: return true;
+	case ExprType::VAR: return !x->res;
+	case ExprType::GET: return (!x->res || x->res->kind == Resolved::EnumMember) && quietText(static_cast<GetExpr *>(x)->object);
+	case ExprType::INDEX: {
+		auto *ix = static_cast<IndexExpr *>(x);
+		const SType *b = ix->base->sty;
+		return !x->res && b && (b->k == TK::List || b->k == TK::Dict || b->k == TK::Str || b->k == TK::Tuple) && quietText(ix->base) && plain(ix->index->sty) && quietText(ix->index);
+	}
+	case ExprType::BINARY: { auto *b = static_cast<BinExpr *>(x); return !x->res && (!b->left || (plain(b->left->sty) && quietText(b->left))) && (!b->right || (plain(b->right->sty) && quietText(b->right))); }
+	case ExprType::TERNARY: { auto *t = static_cast<TernaryExpr *>(x); return plain(x->sty) && quietText(t->condition) && quietText(t->trueBranch) && quietText(t->falseBranch); }
+	case ExprType::FSTRING: { for (Expr *y : static_cast<FStringExpr *>(x)->parts) if (y->type != ExprType::STRING && !plain(y->sty) && !(y->type == ExprType::CALL && static_cast<CallExpr *>(y)->name == "__format__")) return false; return all(static_cast<FStringExpr *>(x)->parts); }
+	case ExprType::CALL: {
+		auto *c = static_cast<CallExpr *>(x);
+		if (c->name == "__format__" && c->args.size() == 2) return plain(c->args[0]->sty) && all(c->args);
+		return !c->callee && x->res && x->res->kind == Resolved::Builtin && fns.count(x->res->name) && plain(x->sty) && all(c->args) && (x->res->name == "length" || std::all_of(c->args.begin(), c->args.end(), [&](Expr *a) { return plain(a->sty); }));
+	}
+	case ExprType::METHOD_CALL: {
+		auto *m = static_cast<MethodCallExpr *>(x);
+		return x->res && x->res->kind == Resolved::BuiltinMethod && meths.count(m->method) && plain(x->sty) && m->object->sty && (m->object->sty->k == TK::Str || m->object->sty->k == TK::Dict || m->object->sty->k == TK::List) && quietText(m->object) && all(m->args);
+	}
+	default: return false;
+	}
+}
+
+Emitter::Text Emitter::textPieces(const Em &v, Expr *e, int line, int col) {
+	Text r{{}, quietText(e)};
+	const std::string c = fmtAny(v, line, col);
+	std::string q;
+	size_t n;
+	auto it = textOf.find(c);
+	if (it != textOf.end()) { r.p = it->second.p; r.quiet = r.quiet || it->second.quiet; }
+	else if (asStrLit(c, q, n)) { if (n) r.p.push_back({q, true}); return r; }
+	else r.p.push_back({c, c[0] == '\001' || v.k == K::F || v.k == K::B || (v.k == K::I && !v.big)});
+	// the objects a call makes on the way die with the value of the operand, not with the whole text
+	if (!r.quiet && !dtorClasses.empty()) r = {{{c[0] == '\001' ? c : "\001 " + c + "; })", true}}, false};
+	return r;
+}
+void Emitter::keepPieces(Text &t) { for (Piece &p : t.p) if (!p.kept) { p.c = "std::string(" + p.c + ")"; p.kept = true; } }
+std::string Emitter::makeText(const Text &t) {
+	if (t.p.empty()) return "std::string()";
+	const std::string s = "ys::text({" + pieceList(t) + "})";
+	textOf[s] = t;
+	return s;
+}
+std::string Emitter::pieceList(const Text &t) {
+	std::string s;
+	for (const Piece &p : t.p) s += (s.empty() ? "" : ", ") + (p.pad.empty() ? p.c : "ys::Tx(" + p.c + p.pad + ")");
+	return s;
+}
+std::string Emitter::strAppend(const std::string &place, const std::string &text, bool own) {
+	std::string q;
+	size_t n;
+	if (asStrLit(text, q, n)) return n <= 8 ? "ys::sapp(" + place + ", " + q + ", " + std::to_string(n) + ")" : place + ".append(" + q + ", " + std::to_string(n) + ")"; // sp16
+	auto it = textOf.find(text);
+	if (it == textOf.end() || !(own || it->second.quiet)) return place + " += " + text; // (C++ works out the right side of `+=` first)
+	return it->second.p.empty() ? "(void)0" : "ys::text_add(" + place + ", {" + pieceList(it->second) + "})";
+}
+
+// the format specs that are a width, a fill, an alignment or the decimals of a float: the rules of applyFormatSpec (stdlib/builtins.cpp), read here instead of at run time
+bool Emitter::formatted(CallExpr *c, const Em &v, Piece &p) {
+	if (c->args[1]->type != ExprType::STRING || v.big || !(v.k == K::I || v.k == K::F || v.k == K::S || v.k == K::B)) return false;
+	const std::string &s = static_cast<StringExpr *>(c->args[1])->val;
+	const bool num = v.k == K::I || v.k == K::F;
+	auto isAlign = [](char ch) { return ch == '<' || ch == '>' || ch == '^' || ch == '='; };
+	char fill = ' ', align = 0;
+	size_t i = 0;
+	if (s.size() >= 2 && isAlign(s[1])) { fill = s[0]; align = s[1]; i = 2; }
+	else if (!s.empty() && isAlign(s[0])) { align = s[0]; i = 1; }
+	const bool zero = i < s.size() && s[i] == '0';
+	if (zero) i++;
+	int width = 0, prec = -1;
+	for (; i < s.size() && isdigit((unsigned char)s[i]); i++) if ((width = width * 10 + (s[i] - '0')) > 10000) return false;
+	if (i < s.size() && s[i] == '.') {
+		prec = 0;
+		if (++i >= s.size() || !isdigit((unsigned char)s[i])) return false;
+		for (; i < s.size() && isdigit((unsigned char)s[i]); i++) if ((prec = prec * 10 + (s[i] - '0')) > 1000) return false;
+	}
+	const char type = i < s.size() ? s[i++] : 0;
+	if (i < s.size() || (zero && !num)) return false;
+	std::string x = v.c;
+	if (v.k == K::I && type == 'f') x = "ys::fmt_fix((double)(" + v.c + "), " + std::to_string(prec < 0 ? 6 : prec) + ")";
+	else if (v.k == K::I) { if (prec >= 0 || (type && type != 'd')) return false; }
+	else if (v.k == K::F) {
+		if (type == 'f') x = "ys::fmt_fix(" + v.c + ", " + std::to_string(prec < 0 ? 6 : prec) + ")";
+		else if (!type && prec < 0) x = "ys::fmt_f(" + v.c + ")";
+		else return false;
+	} else if (prec >= 0 || (type && type != 's')) return false;
+	else if (v.k == K::B) x = "ys::fmt_b(" + v.c + ")";
+	if (!align) align = zero ? '0' : num ? '>' : '<';
+	if (align == '0') fill = '0';
+	if (align == '=' && !num) align = '>';
+	p = {x, v.k != K::S};
+	if (!width) return true;
+	auto ch = [](char z) { return z == '\'' || z == '\\' ? std::string("'\\") + z + "'" : (unsigned char)z < 32 || (unsigned char)z >= 127 ? "(char)" + std::to_string((int)z) : std::string("'") + z + "'"; };
+	p.pad = ", " + std::to_string(width) + ", " + ch(align) + ", " + ch(fill);
+	return true;
+}
 
 	// native-int fast path (see FT)
 std::shared_ptr<FT> Emitter::ftOf(const Em &e) {
@@ -547,7 +654,8 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 			if (v.k == K::O || v.k == K::LO) v.c = "(ys::clone_at(" + loc(e) + "), ys::dp(" + v.c + "))";
 			else if (v.k == K::G) { // `$` copies the elements too
 				std::function<bool(TypeP)> holdsObj = [&](TypeP t) { return t && (classOfType(t) || (t->k == TK::List && t->args.size() == 1 && holdsObj(t->args[0]))); };
-				v.c = std::string(holdsObj(v.ty) ? "(ys::clone_at(" + loc(e) + "), " : "(") + "ys::deep(" + v.c + "))";
+				if (frozenStrs(v.ty)) v.c = cppT(v.ty) + "(" + v.c + ")";
+				else v.c = std::string(holdsObj(v.ty) ? "(ys::clone_at(" + loc(e) + "), " : "(") + "ys::deep(" + v.c + "))";
 			}
 			else if (isList(v.k) || v.k == K::S) v.c = std::string(v.ty && (isStackArray(v.ty) || isBitset(v.ty)) ? cppT(v.ty) : cppOf(v.k)) + "(" + v.c + ")"; // N7: `$` of a stack_array / bitset is its own C++ type
 			else if (v.k == K::LX) v.c = cppT(v.ty) + "(" + v.c + ")";
@@ -629,35 +737,42 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 	}
 	case ExprType::FSTRING: {
 		auto *f = static_cast<FStringExpr *>(e);
-		std::string s = "\001 std::string _s;";
-		for (Expr *p : f->parts) {
-			if (p->type == ExprType::STRING) { s += coldMsg ? " _s += " + strLit(static_cast<StringExpr *>(p)->val) + ";" : " " + strAppend("_s", strLit(static_cast<StringExpr *>(p)->val)) + ";"; continue; }
+		Text all{{}, true};
+		for (size_t i = 0; i < f->parts.size(); i++) {
+			Expr *p = f->parts[i];
+			if (p->type == ExprType::STRING) { const std::string &t = static_cast<StringExpr *>(p)->val; if (!t.empty()) all.p.push_back({quote(t), true}); continue; }
 			if (!p->sty) unsup("f-string part without a type", p->line, p->col);
+			Text t;
 			if (p->type == ExprType::CALL && static_cast<CallExpr *>(p)->name == "__format__") {
 				auto *c = static_cast<CallExpr *>(p);
 				if (c->args.size() != 2) unsup("format spec", p->line, p->col);
 				Em v = ex(c->args[0]), sp = ex(c->args[1]);
 				if (sp.k != K::S) unsup("format spec", p->line, p->col);
-				if (v.k == K::O) { // 8J: an object formats as its text (valueToString) under a text spec; a type letter makes the VM name the class in its error: refused
-					std::string q;
-					size_t qn = 0;
-					if (!asStrLit(sp.c, q, qn)) unsup("format spec of an object that is not a literal", p->line, p->col);
-					char last = q.size() > 2 ? q[q.size() - 2] : 0;
-					if (isalpha((unsigned char)last) && last != 's') unsup("format spec of an object with a type letter", p->line, p->col);
-					s += " _s += ys::as_s(ys::call_func(\"__format__\", {ys::V::of(" + fmtAny(v, p->line, p->col) + "), ys::V::of(" + sp.c + ")}, " + loc(p) + "));";
-					continue;
+				Piece one;
+				t.quiet = quietText(p);
+				if (!formatted(c, v, one)) {
+					one.kept = true;
+					if (v.k == K::O) { // 8J: an object formats as its text (valueToString) under a text spec; a type letter makes the VM name the class in its error: refused
+						std::string q;
+						size_t qn = 0;
+						if (!asStrLit(sp.c, q, qn)) unsup("format spec of an object that is not a literal", p->line, p->col);
+						char last = q.size() > 2 ? q[q.size() - 2] : 0;
+						if (isalpha((unsigned char)last) && last != 's') unsup("format spec of an object with a type letter", p->line, p->col);
+						one.c = "ys::as_s(ys::call_func(\"__format__\", {ys::V::of(" + fmtAny(v, p->line, p->col) + "), ys::V::of(" + sp.c + ")}, " + loc(p) + "))";
+					} else if (!getenv("YMM_NO_BI") && ((v.k == K::I && !v.big) || v.k == K::F || v.k == K::S || v.k == K::B)) // N9: the VM's applyFormatSpec, no bridge
+						one.c = std::string("ys::bi_fmt_") + (v.k == K::I ? "i((ys::i64)(" : v.k == K::F ? "f((double)(" : v.k == K::S ? "s(std::string(" : "b((bool)(") + v.c + "), " + sp.c + ", " + loc(p) + ")";
+					else one.c = "ys::as_s(ys::call_func(\"__format__\", {" + vOf(v, p->line, p->col) + ", ys::V::of(" + sp.c + ")}, " + loc(p) + "))";
 				}
-				if (!getenv("YMM_NO_BI") && ((v.k == K::I && !v.big) || v.k == K::F || v.k == K::S || v.k == K::B)) { // N9: the VM's applyFormatSpec, no bridge
-					s += std::string(" _s += ys::bi_fmt_") + (v.k == K::I ? "i((ys::i64)(" : v.k == K::F ? "f((double)(" : v.k == K::S ? "s(std::string(" : "b((bool)(") + v.c + "), " + sp.c + ", " + loc(p) + ");";
-					continue;
-				}
-				s += " _s += ys::as_s(ys::call_func(\"__format__\", {" + vOf(v, p->line, p->col) + ", ys::V::of(" + sp.c + ")}, " + loc(p) + "));";
-				continue;
-			}
-			s += " _s += " + fmtAny(ex(p), p->line, p->col) + ";";
+				if (!t.quiet && !dtorClasses.empty() && one.c[0] != '\001') { one.c = "\001 " + one.c + "; })"; one.kept = true; } // (see textPieces)
+				t.p.push_back(one);
+			} else t = textPieces(ex(p), p, p->line, p->col);
+			bool later = false; // a part behind it runs code of the program, which may change the string this one names
+			for (size_t j = i + 1; j < f->parts.size(); j++) later = later || !quietText(f->parts[j]);
+			if (later) keepPieces(t);
+			all.quiet = all.quiet && t.quiet;
+			all.p.insert(all.p.end(), t.p.begin(), t.p.end());
 		}
-		s += " _s; })";
-		return Em{s, K::S};
+		return Em{makeText(all), K::S};
 	}
 	case ExprType::LIST: {
 		auto *l = static_cast<ListExpr *>(e);
@@ -2401,6 +2516,14 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 	switch (op) {
 	case TokenType::PLUS:
 		if (L.k == K::S || R.k == K::S) {
+			// the pieces of both sides in one text, unless the left side is a variable that the right side's code may change: the VM reads it when the operator runs
+			if (lexpr && rexpr && !(order && lexpr->type == ExprType::VAR && L.k == K::S && !quietText(rexpr))) {
+				Text a = textPieces(L, lexpr, line, col), b = textPieces(R, rexpr, line, col);
+				if (!b.quiet) keepPieces(a);
+				a.p.insert(a.p.end(), b.p.begin(), b.p.end());
+				a.quiet = a.quiet && b.quiet;
+				return Em{makeText(a), K::S};
+			}
 			if (L.k == K::S && R.k == K::S) {
 				std::string q; size_t n;
 				if (asStrLit(R.c, q, n)) return Em{"ys::cat(" + L.c + ", " + q + ", " + std::to_string(n) + ")", K::S}; // one allocation, no temporary for the literal

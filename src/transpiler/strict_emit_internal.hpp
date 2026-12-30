@@ -144,8 +144,6 @@ std::string quote(const std::string &s);
 std::string strLit(const std::string &s);
 // c is exactly one strLit(...): its quoted text (with the quotes) and its length; false for any other expression text (A12, A13)
 bool asStrLit(const std::string &c, std::string &q, size_t &n);
-// `place += text` where a literal text is appended without a temporary string
-std::string strAppend(const std::string &place, const std::string &text);
 
 
 // the value the VM compiler folds a literal-only expression to (nullopt: not literal-only, or the fold raises: the VM then computes it at run time)
@@ -591,6 +589,10 @@ public:
 	// D221: no code of the program changes a string in place (`s[i] = c`, `+=` on an element, a reference to a string element, an in-place string method on an element): two lists that
 	// hold one string cell cannot be told apart from two lists that hold equal strings, so the sharing of the cells need not be reproduced
 	bool strFrozen = false;
+	bool frozenStrs(TypeP t) { return strFrozen && t && t->k == TK::List && t->args.size() == 1 && t->args[0]->k == TK::Str && kindOf(t) == K::G; } // `$x` of such a list can hold the same cells
+	const Expr *slotGet = nullptr; // the `d.get(k, c)` of `d[k] = d.get(k, c) + 1`: the slot is looked up once, slotName points to it
+	std::string slotName;
+	static bool sameRead(Expr *a, Expr *b); // the same variable, field, element or literal
 	bool strCallMut = false; // some in-place string method is called on the result of a call (`f(x).upper()`): a function that returns a shared string is then observable
 	void computeStrFrozen(const std::vector<Stmt *> &program);
 	static bool cellType(TypeP t);
@@ -1185,6 +1187,17 @@ public:
 	int nonStrHookV = -1;
 	bool nonStrHook(); // some class has a __display__ / __to_string__ / __inspect__ that does not return a string: the print site is kept for the VM's TypeError
 	std::string fmtAny(const Em &v, int line, int col);
+	// A text made of several values (an f-string, a chain of `+`) is written as one ys::text({..}): each piece is an int, a literal or a string held by address
+	struct Piece { std::string c; bool kept; std::string pad = {}; }; // kept: nothing that runs after it can change it (a literal, an int, a temporary); pad: `, 8, '>', ' '`
+	struct Text { std::vector<Piece> p; bool quiet; }; // quiet: working the pieces out runs no code of the program
+	std::unordered_map<std::string, Text> textOf; // the C++ text of a string expression -> its pieces
+	bool quietText(Expr *e);
+	Text textPieces(const Em &v, Expr *e, int line, int col);
+	static void keepPieces(Text &t);
+	std::string makeText(const Text &t);
+	bool formatted(CallExpr *c, const Em &v, Piece &p); // `{x:>8}` as one piece (false: the general way)
+	static std::string pieceList(const Text &t);
+	std::string strAppend(const std::string &place, const std::string &text, bool own = false); // `place += text`; own: a local the emitter made
 	// evaluates v and throws the value away; a BigInt box it holds is freed
 	std::string dropOf(const Em &v) { return v.big ? "ys::drop(" + v.c + ")" : "(void)(" + v.c + ")"; }
 	std::string asI(const Em &v) { return v.big ? v.c : "ys::mk(" + v.c + ")"; }

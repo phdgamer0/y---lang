@@ -687,7 +687,7 @@ std::string Emitter::varAssignExpr(AssignStmt *a) {
 		std::string place = vi->boxed ? "(*" + vi->cpp + ")" : vi->cpp;
 		auto store = [&](const std::string &val) { if (vi->borrowed) return vi->cpp + " = (" + val + ").get()"; return vi->boxed ? vi->cpp + " = ys::mkc<" + cppK(k, vi->ty) + ">(" + val + ")" : rebindTo(vi->cpp, k, val); }; // a boxed name is rebound: the list keeps the old object
 		if (a->op == TokenType::ASSIGN) return store((k == K::O || k == K::U) ? ctagIf(a->value, convE(a->value, k, sk, vi->ty)) : convE(a->value, k, sk, vi->ty)); // (a variable that takes a const object can be passed as `@x`)
-		if (k == K::S && !vi->boxed && a->op == TokenType::PLUS_EQ && !(pinsOn(), strPins) && !(vi->global && effectful(a->value)) && laterWrites(a->target, a->value) != 1) {
+		if (k == K::S && !vi->boxed && a->op == TokenType::PLUS_EQ && !(pinsOn(), strPins) && !(vi->global && effectful(a->value)) && laterWrites(a->target, a->value) != 1 && !(strChange(a->target, {a->value}) & 1)) {
 			Em rhs = ex(a->value); // in place: `s = s + x` would copy the whole string every time
 			return strAppend(vi->cpp, fmtAny(rhs, a->line, a->col));
 		}
@@ -977,7 +977,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				const std::string val = fk == K::O || fk == K::U ? ctagIf(a->value, convE(a->value, fk, sk, tg->sty)) : ctagCont(a->value, convE(a->value, fk, sk, tg->sty));
 				out += I + (cellField(g->name, tg->sty) ? place + " = " + val : rebindTo(place, fk, val)) + ";\n"; // (a store into a cell field leaves a held cell alone)
 			}
-			else if (fk == K::S && a->op == TokenType::PLUS_EQ && laterWrites(tg, a->value) != 1) {
+			else if (fk == K::S && a->op == TokenType::PLUS_EQ && laterWrites(tg, a->value) != 1 && !(strChange(tg, {a->value}) & 1)) {
 				std::string v = fmtAny(ex(a->value), a->line, a->col);
 				if (!stored.empty()) { out += I + "{ std::string _v = " + v + "; " + strAppend(stored, "_v") + "; }\n"; return; }
 				out += I + strAppend(place, v) + ";\n";
@@ -1116,6 +1116,50 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				Sink vsk{kk == K::S ? "ys::S_DVALS" : "ys::S_DVALI", "", a->line, a->col};
 				std::string key = tmp(), val = tmp();
 				if (objKey(kt) && (dictCell(vt) || bigT(vt))) unsup("dict keyed by objects with this value type", a->line, a->col);
+				// nothing in the statement runs code of the program: the key can be read where it is, and the slot found for the old value takes the new one
+				const bool plainSlot = (kt->k == TK::Str || kt->k == TK::Int) && !bigT(kt) && (vk == K::I || vk == K::F || vk == K::B || vk == K::S) && !dictCell(vt) && !bigT(vt) && !(isOrdered(ix->base->sty)) && quietText(ix->base) && quietText(ix->index) && quietText(a->value);
+				const bool oneCh = kk == K::S && cppKey(kt) == "std::string" && isOneStrAt(idx.c);
+				if (plainSlot && (!chDictVar(ix->base) || oneCh)) {
+					const std::string slot = tmp("slot"), at = I + "    ";
+					out += I + "{\n" + at + (oneCh ? "char " + key + " = ys::str_ch(" + idx.c.substr(sizeof "ys::str_at1(" - 1) : (kk == K::S ? "const auto &" : cppKey(kt) + " ") + key + " = " + conv(idx, kk, ksk, ix->line, ix->col, kt)) + ";\n";
+					if (a->op != TokenType::ASSIGN) {
+						out += at + "auto &" + slot + " = ys::dat(" + base.c + ", " + (oneCh ? "std::string(1, " + key + ")" : key) + ", " + std::to_string(a->line) + ", " + std::to_string(a->col) + ");\n";
+						if (vk == K::S && a->op == TokenType::PLUS_EQ) out += at + strAppend(slot, fmtAny(ex(a->value), a->line, a->col)) + ";\n";
+						else {
+							out += at + "const " + cppT(vt) + " " + val + "_c = " + slot + ";\n"; // (the variable of the old value: a compound of ints reads it more than once)
+							Em res = compound(a, Em{val + "_c", vk, false, vt});
+							out += at + slot + " = " + conv(res, vk, vsk, a->line, a->col, vt) + ";\n";
+						}
+						out += I + "}\n";
+						return;
+					}
+					MethodCallExpr *get = nullptr;
+					int gets = 0;
+					visit(a->value, [&](Expr *x) {
+						auto *m = x->type == ExprType::METHOD_CALL ? static_cast<MethodCallExpr *>(x) : nullptr;
+						if (m && m->method == "get" && m->args.size() == 2 && sameRead(m->object, ix->base) && sameRead(m->args[0], ix->index)) { get = m; gets++; }
+					});
+					const std::string put = oneCh ? "ys::dput_ch(" : "ys::dset(";
+					if (gets == 1) {
+						out += at + "auto *" + slot + " = ys::dfind(" + base.c + ", " + key + ");\n";
+						struct Reset { const Expr *&p; ~Reset() { p = nullptr; } } reset{slotGet};
+						slotGet = get;
+						slotName = slot;
+						auto *sum = a->value->type == ExprType::BINARY ? static_cast<BinExpr *>(a->value) : nullptr;
+						if (vk == K::S && sum && sum->op == TokenType::PLUS && sum->left == get) { // `d[k] = d.get(k, "") + x`: x goes behind the text that is there
+							out += at + "if (" + slot + ") " + strAppend("(*" + slot + ")", fmtAny(ex(sum->right), a->line, a->col)) + ";\n";
+							out += at + "else " + put + base.c + ", " + key + ", " + convE(a->value, vk, vsk, vt) + ");\n" + I + "}\n";
+							return;
+						}
+						out += at + cppT(vt) + " " + val + " = " + convE(a->value, vk, vsk, vt) + ";\n";
+						out += at + "if (" + slot + ") *" + slot + " = std::move(" + val + ");\n";
+						out += at + "else " + put + base.c + ", " + key + ", std::move(" + val + "));\n" + I + "}\n";
+						return;
+					}
+					out += at + cppT(vt) + " " + val + " = " + convE(a->value, vk, vsk, vt) + ";\n";
+					out += at + put + base.c + ", " + key + ", std::move(" + val + "));\n" + I + "}\n";
+					return;
+				}
 				if (kk == K::S && cppKey(kt) == "std::string" && a->op == TokenType::ASSIGN && (vk == K::I || vk == K::F || vk == K::B) && !dictCell(vt) && !bigT(vt) && isOneStrAt(idx.c)) { // sp14: `d[s[i]] = v`: the key is one byte, found or made without a temporary string
 					out += I + "{\n" + I + "    char " + key + " = ys::str_ch(" + idx.c.substr(sizeof "ys::str_at1(" - 1) + ";\n";
 					out += I + "    " + cppT(vt) + " " + val + " = " + convE(a->value, vk, vsk, vt) + ";\n";
@@ -1315,6 +1359,18 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 	}
 
 	// `cur op= value` as the value of `cur op value`
+bool Emitter::sameRead(Expr *a, Expr *b) {
+	if (!a || !b || a->type != b->type) return false;
+	switch (a->type) {
+	case ExprType::VAR: return static_cast<VarExpr *>(a)->name == static_cast<VarExpr *>(b)->name;
+	case ExprType::STRING: return static_cast<StringExpr *>(a)->val == static_cast<StringExpr *>(b)->val;
+	case ExprType::NUMBER: { auto *x = static_cast<NumberExpr *>(a), *y = static_cast<NumberExpr *>(b); return !x->isFloat && !y->isFloat && x->val == y->val && std::fabs(x->val) < 9007199254740992.0; }
+	case ExprType::GET: return static_cast<GetExpr *>(a)->name == static_cast<GetExpr *>(b)->name && sameRead(static_cast<GetExpr *>(a)->object, static_cast<GetExpr *>(b)->object);
+	case ExprType::INDEX: return sameRead(static_cast<IndexExpr *>(a)->base, static_cast<IndexExpr *>(b)->base) && sameRead(static_cast<IndexExpr *>(a)->index, static_cast<IndexExpr *>(b)->index);
+	default: return false;
+	}
+}
+
 Em Emitter::compound(AssignStmt *a, const Em &cur2) {
 		TokenType op;
 		switch (a->op) {
@@ -1358,7 +1414,9 @@ Em Emitter::compound(AssignStmt *a, const Em &cur2) {
 		if (verCalc.count(a) && cur2.k == K::FX && rhs.k == K::FX && op != TokenType::FLOOR_DIV && !otherCalls(a->value, true)) return fxExact(op, cur2, rhs);
 		std::string snapT; // `target op= call()`: the VM read the target before the call stored a new value into it
 		Em left = cur2;
-		const bool snap = laterWrites(a->target, a->value) == 1 && snapKind(cur2, a->target->sty, snapT);
+		const int ch = cur2.k == K::S ? strChange(a->target, {a->value}) : 0; // (`s += f(@s)` where f appends to its parameter gives s a new text)
+		if (ch == 3) unsup("an operand that a later operand of the same expression both changes in place and replaces", a->line, a->col);
+		const bool snap = (ch == 1 || laterWrites(a->target, a->value) == 1) && snapKind(cur2, a->target->sty, snapT);
 		if (snap) left.c = tmp();
 		Em res = binary(op, left, rhs, false, effectful(a->value), a->value, nullptr, a->line, a->col, a->target->sty, a->value->sty);
 		if (snap) res.c = "\001 " + snapT + " " + left.c + " = " + cur2.c + "; " + res.c + "; })";
