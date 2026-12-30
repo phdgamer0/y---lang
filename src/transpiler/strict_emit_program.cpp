@@ -1874,8 +1874,7 @@ void Emitter::computeFacts(FuncStmt *f, const std::set<const void *> *assume, rn
 		if (f->captures.empty()) h.table = [&](const std::string &n) -> const rng::Table * { auto it = scopes.front().find(n); return it != scopes.front().end() && it->second.global && !it->second.table.empty() ? &it->second.tab : nullptr; };
 		bool userCode = false, userNoSelf = false; // anything that can run user code or hold an object: a list parameter could then be changed behind the function's back
 		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
-			if (x->sty && (x->sty->k == TK::Class || x->sty->k == TK::ClassObj)) userCode = true;
-			if (x->sty && (x->sty->k == TK::Class || x->sty->k == TK::ClassObj)) userNoSelf = true;
+			if (x->sty && (x->sty->k == TK::Class || x->sty->k == TK::ClassObj) && !(x->res && x->res->kind == Resolved::EnumMember) && !(x->type == ExprType::VAR && x->sty->k == TK::ClassObj)) userCode = userNoSelf = true; // (reading `Mark.GREEN` or the name `Mark` runs nothing)
 			if ((x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL || x->type == ExprType::BINARY || x->type == ExprType::LAMBDA) && x->res && x->res->kind != Resolved::Builtin && x->res->kind != Resolved::BuiltinMethod && x->res->kind != Resolved::ModuleFunction && x->res->kind != Resolved::EnumMember) {
 				userCode = true;
 				if (!(x->type == ExprType::CALL && x->res->kind == Resolved::UserFunction && x->res->decl == f)) userNoSelf = true;

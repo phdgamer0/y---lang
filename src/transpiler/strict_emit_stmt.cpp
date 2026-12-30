@@ -2276,6 +2276,26 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		else if (c->args.size() == 3) { a = c->args[0]; b = c->args[1]; st = c->args[2]; }
 		else unsup("range arguments", f->line, f->col);
 	}
+	// B8: lists and texts indexed by the loop variable itself, proved against the bounds once in front of the loop
+	auto versionLists = [&](const std::string &lo, const std::string &hi, const std::string &ind, std::vector<const void *> &versioned) {
+		if (!proofsOn) return;
+		std::map<std::string, std::string> flagOf;
+		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+			auto it = rf.cand.find(x);
+			if (x->type != ExprType::INDEX || it == rf.cand.end() || it->second.second != name) return;
+			const std::string &ln = it->second.first;
+			if (!flagOf.count(ln)) {
+				VarInfo *lv = find(ln);
+				if (!lv || lv->boxed || lv->dyn || lv->viaRef || lv->refElem || lv->borrowed || lv->eref || lv->isAlias || lv->cpp.empty() || !(lv->k == K::LI || lv->k == K::LF || lv->k == K::LB || lv->k == K::S)) { flagOf[ln] = ""; return; }
+				std::string fl = tmp("fits");
+				out += ind + "const bool " + fl + " = " + lo + " >= 0 && " + hi + " <= (long long)" + lv->cpp + ".size();\n";
+				flagOf[ln] = fl;
+			}
+			if (flagOf[ln].empty()) return;
+			verFlags[x] = flagOf[ln];
+			versioned.push_back(x);
+		});
+	};
 	if (b && vk != K::F) {
 		if (vk != K::I) unsup("range loop variable type", f->line, f->col);
 		Sink sk{"ys::S_RANGE", "", col->line, col->col};
@@ -2309,6 +2329,8 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 				if (!bLit) { // a variable bound: the check can fail at run time
 					out += I + "ys::range_check(" + Ai + ", " + Bi + ", " + (up ? "" : "-") + Si + ", " + std::to_string(col->line) + ", " + std::to_string(col->col) + (col->type == ExprType::RANGE ? "" : ", true") + ");\n";
 				}
+				std::vector<const void *> versioned;
+				if (!st && !inclusive) versionLists(Ai, Bi, I, versioned);
 				push();
 				VarInfo &vi = declare(name, K::I, true, f->line, f->col);
 				vi.bound = 9007199254740992.0;
@@ -2322,6 +2344,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 				loops.push_back({"", false, "", ""});
 				bodyWithRoom(f, room, out, d + 1);
 				loops.pop_back();
+				for (const void *x : versioned) verFlags.erase(x);
 				pop();
 				out += I + "}\n";
 				return;
@@ -2338,25 +2361,8 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		auto *sn = st && st->type == ExprType::NUMBER ? static_cast<NumberExpr *>(st) : nullptr;
 		if (!st || (sn && !sn->isFloat && sn->val > 0)) cond = ii + cmpPos + ib;
 		else cond = "(" + is + " > 0 ? " + ii + cmpPos + ib + " : " + ii + cmpNeg + ib + ")";
-		std::vector<const void *> versioned; // B8: lists indexed by the loop variable itself, proved against the bounds once
-		if (proofsOn && !st && !inclusive && !shadowed && !reassigns(f->body, name)) {
-			std::map<std::string, std::string> flagOf;
-			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
-				auto it = rf.cand.find(x);
-				if (x->type != ExprType::INDEX || it == rf.cand.end() || it->second.second != name) return;
-				const std::string &ln = it->second.first;
-				if (!flagOf.count(ln)) {
-					VarInfo *lv = find(ln);
-					if (!lv || lv->boxed || lv->dyn || lv->viaRef || lv->refElem || lv->borrowed || lv->eref || lv->isAlias || lv->cpp.empty() || !(lv->k == K::LI || lv->k == K::LF || lv->k == K::LB)) { flagOf[ln] = ""; return; }
-					std::string fl = tmp("fits");
-					out += I + "    const bool " + fl + " = " + ia + " >= 0 && " + ib + " <= (long long)" + lv->cpp + ".size();\n";
-					flagOf[ln] = fl;
-				}
-				if (flagOf[ln].empty()) return;
-				verFlags[x] = flagOf[ln];
-				versioned.push_back(x);
-			});
-		}
+		std::vector<const void *> versioned;
+		if (!st && !inclusive && !shadowed && !reassigns(f->body, name)) versionLists(ia, ib, I + "    ", versioned);
 		if (proofsOn) out += I + "    #pragma GCC unroll 4\n"; // 3b: measured -10..-27% instructions on counted loops with a small body, never a loss (docs/longtail.md)
 		out += I + "    for (long long " + ii + " = " + ia + "; " + cond + "; " + ii + " += " + is + ") {\n";
 		push();

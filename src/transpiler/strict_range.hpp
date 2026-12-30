@@ -132,6 +132,7 @@ private:
 	std::set<std::string> unstableList; // names used in a way that could change a list's length (or alias it)
 	std::set<std::string> counters;     // C2
 	std::set<std::string> localLists;   // list names declared exactly once in the function (a `let` or a parameter): no global of that name is meant
+	std::set<std::string> localStrs;    // the same for texts
 	std::map<std::string, Iv> consts;   // names set once to a constant and never changed
 	std::set<std::string> own;          // every name the function declares: none of them means a global
 	const Table *tableOf(Expr *e) const { return H.table && e && e->type == ExprType::VAR && !own.count(static_cast<VarExpr *>(e)->name) ? H.table(static_cast<VarExpr *>(e)->name) : nullptr; }
@@ -205,6 +206,7 @@ private:
 
 	bool stable(const std::string &n) const { return !unstableList.count(n) && !bad.count(n); }
 	bool trusted(const std::string &n) const { return stable(n) && localLists.count(n) > 0; } // a list nothing can resize behind this function's back
+	bool trustedStr(const std::string &n) const { return stable(n) && localStrs.count(n) > 0; } // a text nothing can change behind this function's back
 	static bool isIntT(const SType *t) { return t && t->k == TK::Int; }
 	static bool isCallNamed(Expr *e, const char *n) { return e && e->type == ExprType::CALL && !static_cast<CallExpr *>(e)->callee && static_cast<CallExpr *>(e)->name == n; }
 	static bool isReadOnlyBuiltin(Expr *e) { // built-in functions that only read a list they are given
@@ -313,7 +315,7 @@ private:
 		}
 	}
 	void scan(const std::vector<Stmt *> &body, const std::vector<ParamSpec> &params) {
-		std::map<std::string, int> decls, listDecls;
+		std::map<std::string, int> decls, listDecls, strDecls;
 		std::map<std::string, std::vector<Mod>> mods;
 		std::set<std::string> otherMod;
 		for (const ParamSpec &p : params) { own.insert(p.name); if (p.mode == CopyMode::REF || p.isVariadic || p.isKwargs) { bad.insert(p.name); unstableList.insert(p.name); } }
@@ -376,6 +378,7 @@ private:
 					for (size_t i = 0; i + 1 < open.size(); i++) if (open[i].count(l->name)) bad.insert(l->name);
 					open.back().insert(l->name);
 					if (l->sty && l->sty->k == TK::List) listDecls[l->name]++;
+					if (l->sty && l->sty->k == TK::Str) strDecls[l->name]++;
 					if (isIntT(l->sty)) mods[l->name].push_back(Mod{true, l->value, false});
 					else otherMod.insert(l->name);
 					expr(l->value, nullptr);
@@ -453,9 +456,11 @@ private:
 		stmts(body);
 		auto isParam = [&](const std::string &n) { for (const ParamSpec &p : params) if (p.name == n) return true; return false; };
 		// names stand for variables here. A `let` in an inner block and a global of the same name are two variables under one name: nothing is known about either
-		if (H.isGlobal) for (auto &kv : decls) if (H.isGlobal(kv.first)) { bad.insert(kv.first); listDecls.erase(kv.first); }
+		if (H.isGlobal) for (auto &kv : decls) if (H.isGlobal(kv.first)) { bad.insert(kv.first); listDecls.erase(kv.first); strDecls.erase(kv.first); }
 		for (auto &kv : listDecls) if (kv.second == 1 && decls[kv.first] == 1 && !isParam(kv.first)) localLists.insert(kv.first);
 		for (const ParamSpec &p : params) if (p.sty && p.sty->k == TK::List && !decls.count(p.name) && !userCalls) localLists.insert(p.name);
+		for (auto &kv : strDecls) if (kv.second == 1 && decls[kv.first] == 1 && !isParam(kv.first)) localStrs.insert(kv.first);
+		for (const ParamSpec &p : params) if (p.sty && p.sty->k == TK::Str && !decls.count(p.name) && !userCalls) localStrs.insert(p.name);
 		for (auto &kv : mods) { // constants: declared once, never changed, initialised by a constant
 			const std::string &n = kv.first;
 			if (bad.count(n) || otherMod.count(n) || decls[n] != 1 || kv.second.size() != 1 || !kv.second[0].reset || isParam(n)) continue;
@@ -653,6 +658,8 @@ private:
 				if (ok && record) F.inb.insert(ix);
 				if (!ok && record && trusted(ln) && ix->index->type == ExprType::VAR) F.cand[ix] = {ln, static_cast<VarExpr *>(ix->index)->name};
 			}
+			if (record && ix->base->type == ExprType::VAR && ix->index->type == ExprType::VAR && ix->base->sty && ix->base->sty->k == TK::Str && isIntT(ix->index->sty) && trustedStr(static_cast<VarExpr *>(ix->base)->name))
+				F.cand[ix] = {static_cast<VarExpr *>(ix->base)->name, static_cast<VarExpr *>(ix->index)->name}; // `s[i]`: the loop in front checks the length once
 			if (assume && assume->count(x)) return mk(0, ((W)1 << 31) - 1);
 			return Iv();
 		}

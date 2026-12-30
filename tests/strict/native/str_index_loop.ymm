@@ -1,0 +1,60 @@
+#mode=strict
+~ s[i] in a counted loop: the length is checked once in front; the error, its place and the effects before it stay
+define class Mark: inherits Enum: {
+   #public:
+      let LOW
+      let HIGH
+   #protected:
+   #private:
+}
+define function same(const a: str, const b: str, const n: int) -> int: {
+   let hits := 0
+   for const i in 0..n do: { if a[i] === b[i]: { hits += 1 } }
+   return hits
+}
+define function trace(const a: str, const n: int) -> None: {
+   for const i in 0..n do: { println("at", i, a[i]) }
+}
+define function from_end(const a: str) -> str: {
+   let out := ""
+   for const i in -2..2 do: { out += a[i] }
+   return out
+}
+define function grows(const n: int) -> int: {
+   let s := "abc"
+   let t := 0
+   for const i in 0..n do: { s += "d" t += length(s[i]) }
+   return t
+}
+define function marked(const xs: list[int], const n: int) -> int: {
+   let t := 0
+   for const i in 0..n do: { if Mark.HIGH === Mark.HIGH: { t += xs[i] } }
+   return t
+}
+define function stepped(const a: str, const n: int) -> str: {
+   let out := ""
+   for const i in 0..n..2 do: { out += a[i] }
+   return out
+}
+define function guarded(const a: str, const n: int) -> int: {
+   let t := 0
+   for const i in 0..n do: { if i < length(a): { t += 1 } else: { t += a[i] === "x" } }
+   return t
+}
+define function main() -> None: {
+   println(same("crane", "crate", 5))
+   println(same("", "", 0))
+   try: { println(same("abc", "abcde", 5)) } catch IndexError as e do: { println(e.message) }
+   try: { println(same("abcde", "abc", 5)) } catch IndexError as e do: { println(e.message) }
+   try: { trace("ab", 4) } catch IndexError as e do: { println(e.message) }
+   println(from_end("wxyz"))
+   try: { println(from_end("w")) } catch IndexError as e do: { println(e.message) }
+   println(grows(3))
+   try: { println(grows(9)) } catch IndexError as e do: { println(e.message) }
+   println(marked([1, 2, 3], 3))
+   try: { println(marked([1, 2], 3)) } catch IndexError as e do: { println(e.message) }
+   println(stepped("abcdef", 6))
+   try: { println(stepped("abc", 6)) } catch IndexError as e do: { println(e.message) }
+   println(guarded("ab", 2))
+   try: { println(guarded("ab", 4)) } catch IndexError as e do: { println(e.message) }
+}

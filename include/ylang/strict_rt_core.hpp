@@ -727,6 +727,9 @@ inline char str_ch(const std::string &s, I i, int line, int col) {
 	if (__builtin_expect(i.b != nullptr || (uint64_t)k >= s.size(), 0)) raise_str_index("String index out of range", line, col);
 	return s[(size_t)k];
 }
+struct Fit { bool ok; }; // the loop in front proved `0 <= i < s.size()`: no check
+inline char str_ch(Fit f, const std::string &s, I i, int line, int col) { return f.ok ? s[(size_t)i.v] : str_ch(s, i, line, col); }
+inline std::string str_at1(Fit f, const std::string &s, I i, int line, int col) { std::string r; r.push_back(str_ch(f, s, i, line, col)); return r; }
 inline std::string str_at1(const std::string &s, I i, int line, int col) { // `s[i]` as a string of one byte
 	std::string r;
 	r.push_back(str_ch(s, i, line, col));

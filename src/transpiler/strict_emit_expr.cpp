@@ -1755,7 +1755,10 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 	}
 	if (base.k == K::LO) return Em{"ys::at(" + base.c + ", " + iv + ", " + where + ")", K::O, false, base.ty->args[0]};
 	if (base.k == K::LX) { if (idx.big) unsup("list index that can be a BigInt", ix->line, ix->col); return Em{"((" + cppT(base.ty->args[0]) + ")(" + atR(base.c, iv, where, ix, idx.big) + "))", K::FX, false, base.ty->args[0]}; }
-	if (base.k == K::S) return Em{"ys::str_at1(" + base.c + ", " + asI(idx) + ", " + where + ")", K::S};
+	if (base.k == K::S) {
+		auto vf = verFlags.find(ix); // a counted loop proved the text long enough once, in front of the loop
+		return Em{"ys::str_at1(" + (proofsOn && !idx.big && vf != verFlags.end() ? "ys::Fit{" + vf->second + "}, " : std::string()) + base.c + ", " + asI(idx) + ", " + where + ")", K::S};
+	}
 	if (!isList(base.k)) unsup("indexing this type", ix->line, ix->col);
 	if (const std::string &t = tableOf(base, ix->base); !t.empty()) base.c = t;
 	std::string v = atR(base.c, iv, where, ix, idx.big);
