@@ -1,0 +1,49 @@
+warning[W0044 never-changed]: 'g' is never changed
+ --> x_calls_capture.Y:6:8
+  |
+6 |    let g := define lambda function<<m>>() -> str: { return m[1] + m[2] }
+  |        ^ only read
+  = help: a variable that is only read can be `let const g = ...`; a later write is then an error
+  = suggestion: make it const: `let const g`
+6 ~    let const g := define lambda function<<m>>() -> str: { return m[1] + m[2] }
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> x_calls_capture.Y:12:8
+   |
+12 |    let g := define lambda function<<*>>() -> str: { return m[2] }
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
+   = suggestion: make it const: `let const g`
+12 ~    let const g := define lambda function<<*>>() -> str: { return m[2] }
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> x_calls_capture.Y:19:8
+   |
+19 |    let g := define lambda function<<k>>() -> int: { return k }
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
+   = suggestion: make it const: `let const g`
+19 ~    let const g := define lambda function<<k>>() -> int: { return k }
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> x_calls_capture.Y:25:8
+   |
+25 |    let g := define lambda function<<s>>() -> int: { return s[1] }
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
+   = suggestion: make it const: `let const g`
+25 ~    let const g := define lambda function<<s>>() -> int: { return s[1] }
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> x_calls_capture.Y:31:8
+   |
+31 |    let g := define lambda function<<*>>() -> int: { return s[2] }
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
+   = suggestion: make it const: `let const g`
+31 ~    let const g := define lambda function<<*>>() -> int: { return s[2] }
+
+warning: x_calls_capture.Y (5 warnings)
+abab ba b3 3 4
+Program finished successfully in X seconds with code 0
+rc=0

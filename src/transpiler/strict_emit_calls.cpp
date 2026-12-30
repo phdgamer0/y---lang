@@ -1358,7 +1358,10 @@ bool Emitter::onlyIndexLen(LetStmt *l, bool lit, int *idx, int *len) {
 			if (in && !has && !lit) bad = true;
 		}
 	}, [&](Expr *x) {
-		if (x->type == ExprType::LAMBDA || x->type == ExprType::COMPREHENSION) { if (mentions(x)) bad = true; }
+		if (x->type == ExprType::LAMBDA || x->type == ExprType::COMPREHENSION) {
+			if (mentions(x)) bad = true;
+			if (x->type == ExprType::LAMBDA) for (auto &c : static_cast<LambdaExpr *>(x)->captures) if (c.wildcard || c.name == n) bad = true; // the capture list names it
+		}
 		else if (isM(x)) uses++;
 		else if (x->type == ExprType::INDEX && isM(static_cast<IndexExpr *>(x)->base) && static_cast<IndexExpr *>(x)->index->type != ExprType::SLICE && static_cast<IndexExpr *>(x)->index->type != ExprType::RANGE) {
 			Expr *ie = static_cast<IndexExpr *>(x)->index;

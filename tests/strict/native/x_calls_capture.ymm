@@ -1,0 +1,37 @@
+#mode=strict import Regex
+
+~ a regex match or a sorted copy that a lambda names in its capture list is read by the lambda too: it keeps its list (a capture list is no `m[1]` use)
+define function rx_named(const s: str) -> str: {
+   let const m := Regex.search("(a)(b)", s)
+   let g := define lambda function<<m>>() -> str: { return m[1] + m[2] }
+   return g() + m[0]
+}
+
+define function rx_all(const s: str) -> str: {
+   let const m := Regex.search("(a)(b)", s)
+   let g := define lambda function<<*>>() -> str: { return m[2] }
+   return g() + m[1]
+}
+
+define function rx_other(const s: str) -> str: {
+   let const m := Regex.search("(a)(b)", s)
+   let const k := 3
+   let g := define lambda function<<k>>() -> int: { return k }
+   return m[2] + string(g())
+}
+
+define function nth_named(const xs: list[int]) -> int: {
+   let const s := xs.sorted()
+   let g := define lambda function<<s>>() -> int: { return s[1] }
+   return g() + s[0]
+}
+
+define function nth_all(const xs: list[int]) -> int: {
+   let const s := xs.sorted()
+   let g := define lambda function<<*>>() -> int: { return s[2] }
+   return g() + s[0]
+}
+
+define function main() -> None: {
+   println(rx_named("ab"), rx_all("ab"), rx_other("ab"), nth_named([3, 1, 2]), nth_all([3, 1, 2]))
+}
