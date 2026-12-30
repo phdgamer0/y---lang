@@ -1106,6 +1106,7 @@
 "vfn_call",
 "vfx",
 "vfxf",
+"vhas",
 "vm_index",
 "vm_ord",
 "vm_raise",
