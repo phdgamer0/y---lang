@@ -196,5 +196,17 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 		auto &c = static_cast<ListObject *>(copy.ref.get())->elements;
 		return Value::Bool(!o.empty() && o[0].ref == c[0].ref);
 	});
+	m.fn("Names", {}, "list[str]", "Functions of ymm that a library may call: scopes, set look-up, the text of a big integer, errors, the length of a range.", [](Args &a) {
+		Env e;
+		e.declare("k", Value::Int(1), false, false);
+		e.assign("k", Value::Int(2));
+		ValueSet s;
+		setAdd(s, Value::String("in"));
+		Value range = Value::Range(0, 10, 3, true, false, false, false, false), big = Value::BigInt("36893488147419103232");
+		LangError err = makeError("ValueError", "text", a.line, a.col);
+		auto found = [&](const char *t) { return Value::String(setFind(s, Value::String(t)) == s.end() ? "no" : "yes"); };
+		return Value::List({Value::String(valueToString(e.get("k"), 0, 0)), found("in"), found("out"), Value::String(bigIntToString(static_cast<BigIntObject *>(big.ref.get()))),
+			Value::String(err.type + " " + err.message + (err.code == 0 ? " no code" : "")), Value::String(std::to_string(rangeLength(static_cast<RangeObject *>(range.ref.get()))))});
+	});
 	m.finish();
 }

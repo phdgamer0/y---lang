@@ -27,14 +27,15 @@ What a library author does:
 
 * Define `YLANG_LIBRARY` before the first ymm header, or include the kit's `ymmlib.hpp`, which does it.
 * Compile with `cl` and these options (`yenv` and `libtest.sh` pass them): `/DYLANG_LIBRARY /DNOMINMAX /DWIN32_LEAN_AND_MEAN /utf-8 /bigobj /Zc:__cplusplus`. The library file is `y-<name>.dll`.
+  It must use the C runtime as a DLL (`/MD`, the default of CMake) like ymm: with its own copy (`/MT`, the default of `cl -LD`) its `printf` has another buffer and the lines come out in another order.
   With g++ of MinGW (MSYS2) the table is used in the same way: `-shared -DYLANG_LIBRARY -DNOMINMAX -DWIN32_LEAN_AND_MEAN`.
 * Build the library with the compiler that built ymm (`yenv` brings and updates one compiler for both). A library of the other compiler has other object sizes (cl and MinGW differ in
   `ClassObject`, `InstanceObject`, `FunctionObject` and `Interpreter`: 512/160/440/80 against 472/152/432/72 bytes), and the ABI stamp refuses it with a message that says so.
 * The table holds what inline code of the headers needs from ymm (so `dictSlot`, `setAdd`, big integer arithmetic, `deepCopy`, `lessValue`, `VM::markObject` and the copy flags work) and the functions a library can
   sensibly call: `deepCopy`, `shallowCopy`, `applyCopy`, `defaultOf`, `printValue`, `callNested`, `Interpreter::callFunction`, `builtinClass`, `classIsA`, `errorInstance`, `Value::Fixed`, `Value::FixedFloat`,
-  `Value::Range`, `Value::Instance`, the `BigIntObject` operators, `Env::get` and `Env::set`, and the `conc*` functions for waiting and tasks. The functions that only ymm itself or a native program uses are not declared
+  `Value::Range`, `Value::Instance`, the `BigIntObject` operators, `bigIntToString`, `Env::get`, `Env::set`, `Env::declare` and `Env::assign`, `makeError`, `printWarning` (a program made with `ymm -t` always prints the warning, `catch Warning` does not see it there), `rangeLength`, and the `conc*` functions for waiting and tasks. The functions that only ymm itself or a native program uses are not declared
   for a library at all (the compiler, `concPreempt`, `concTransferOut`, `concFileOp`, the allocator `slab.hpp`, `lib_typed.hpp`, `stdlib_args.hpp`, the constructors of the reference objects): a library that uses one stops at
-  compile time. Every other function that is declared in a header and defined in a `.cpp` of ymm (the `register*` functions of `Interpreter`, `VM::gc_collect`, `setFind`, `valueFitsType`, `fixedArith`, ...) is neither:
+  compile time. Every other function that is declared in a header and defined in a `.cpp` of ymm (the `register*` functions of `Interpreter`, `VM::gc_collect`, `orderedFields`, `valueFitsType`, `fixedArith`, ...) is neither:
   a library that calls one links on Linux and macOS and fails on Windows with an unresolved external. The fix is a new member of the table at its end (`library_host.hpp`, `src/interpreter.cpp`) and an inline forwarder.
 * `tests/strict/libs/run.sh` finds the holes of the first kind by itself: it compiles `tests/strict/libs/hosttable.cpp` (every header for libraries) with `-DYLANG_HOST_TABLE -fkeep-inline-functions` and links it with
   `-shared -Wl,-z,defs`. A name of ymm that is left unresolved is a function or variable that a header needs and the table does not give.

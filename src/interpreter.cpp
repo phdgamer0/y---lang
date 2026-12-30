@@ -63,6 +63,10 @@ extern "C" YLANG_ABI_EXPORT const YlangHost *ylang_host() {
 		[](std::function<void()> &body) { concSpawn(std::move(body)); },
 		concBridgeLock, concBridgeUnlock,
 		concWaitFd, concTaskStack, concStdinBuffered, concThreadId, [](std::string &out) { out = concThreadName(); },
+		printWarning, [](BigIntObject *b, std::string &out) { out = bigIntToString(b); },
+		[](const std::string &type, const std::string &text, int l, int c, LangError &out) { out = makeError(type, text, l, c); },
+		[](Env &e, const std::string &n, Value &v) { e.assign(n, std::move(v)); },
+		[](Env &e, const std::string &n, Value &v, bool locked, bool isConst) { e.declare(n, std::move(v), locked, isConst); }, rangeLength,
 	};
 	return &table;
 }

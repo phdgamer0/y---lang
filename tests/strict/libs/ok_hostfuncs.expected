@@ -7,3 +7,4 @@ true false
 [1, 2, 3] ["a", "b", "c"]
 2 2
 true
+["2", "yes", "no", "36893488147419103232", "ValueError text", "4"]

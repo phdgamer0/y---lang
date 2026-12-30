@@ -25,6 +25,7 @@ struct LangError;
 struct MethodCallExpr;
 struct ModuleInfo;
 struct ParamSpec;
+struct RangeObject;
 struct ShapeCtr;
 struct TaskCtx;
 struct TaskHot;
@@ -106,6 +107,12 @@ struct YlangHost {
 	bool (*concStdinBuffered)();
 	int (*concThreadId)();
 	void (*concThreadName)(std::string &);
+	void (*printWarning)(const LangError &);
+	void (*bigIntToString)(BigIntObject *, std::string &);
+	void (*makeError)(const std::string &, const std::string &, int, int, LangError &);
+	void (*envAssign)(Env &, const std::string &, Value &);
+	void (*envDeclare)(Env &, const std::string &, Value &, bool, bool);
+	long long (*rangeLength)(const RangeObject *);
 };
 
 #if defined(YLANG_LIBRARY) && defined(_WIN32) && !defined(YLANG_HOST_TABLE)
@@ -147,7 +154,7 @@ inline const YlangHost &ylangHost() {
 #define YLANG_SHARED(type, name, init) inline type &name YLANG_HOST_HIDDEN = *ylangHost().name
 #define YLANG_EXTERN_SHARED(type, name) inline type &name YLANG_HOST_HIDDEN = *ylangHost().name // ymm defines it in a .cpp: only a library takes it from the table
 #define YLANG_EXTERN_SHARED_PER_THREAD(type, name) inline type &name YLANG_HOST_HIDDEN = *ylangHost().name()
-#define YLANG_SHARED_PER_THREAD(type, name, init) inline type &name YLANG_HOST_HIDDEN = *ylangHost().name()
+#define YLANG_SHARED_PER_THREAD(type, name, init) inline type &name YLANG_HOST_HIDDEN = *ylangHost().name() // (Visual Studio: YLANG_VM_TLS is empty, so there is one per process, and a thread that a library starts sees the values of the main thread)
 #else
 #define YLANG_SHARED(type, name, init) inline type name init
 #define YLANG_SHARED_PER_THREAD(type, name, init) inline type name init

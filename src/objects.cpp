@@ -1080,12 +1080,6 @@ struct EqGuard {
 };
 } // namespace
 
-ValueSet::const_iterator setFind(const ValueSet &s, const Value &v) {
-	auto it = s.find(v);
-	if (it == s.end() && v.ref && v.type != ValueType::STRING && v.type != ValueType::BIGINT) // an object changed since it was added sits under its old hash; vectors are equal within a tolerance
-		for (it = s.begin(); it != s.end() && !it->strictEquals(v); ++it) {}
-	return it;
-}
 bool Value::strictEquals(const Value &other) const {
 	// two different containers that contain themselves would recurse until the native stack is gone
 	int &eqDepth = g_hot.eqDepth;

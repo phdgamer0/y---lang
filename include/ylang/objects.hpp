@@ -1305,7 +1305,6 @@ struct VectorEqual {
 	}
 };
 inline void setAdd(ValueSet &elems, const Value &v);
-ValueSet::const_iterator setFind(const ValueSet &s, const Value &v); // the element of s that is === v, or s.end()
 // how an object turns into text (its __display__, else __to_string__): installed by the Interpreter, which can run user code
 extern std::function<bool(const Value &, std::string &)> instanceTextHook;
 extern std::function<bool(const Value &, std::string &)> instanceInspectHook; // __inspect__, for repr()
@@ -1706,6 +1705,13 @@ struct FunctionObject : HeapObject {
 		auto d_ = std::move(captured); // `f = lambda<<@f>>`: a circle of the closure and its cell
 	}
 };
+// the element of s that is === v, or s.end()
+inline ValueSet::const_iterator setFind(const ValueSet &s, const Value &v) {
+	auto it = s.find(v);
+	if (it == s.end() && v.ref && v.type != ValueType::STRING && v.type != ValueType::BIGINT) // an object changed since it was added sits under its old hash; vectors are equal within a tolerance
+		for (it = s.begin(); it != s.end() && !it->strictEquals(v); ++it) {}
+	return it;
+}
 inline void setAdd(ValueSet &elems, const Value &v) {
 	// 2026-12-19: a set holds the objects themselves (like a list); `s.add($o)` / `{$o}` copies. Mutating an element changes its hash: the set is then unreliable (Python's rule)
 	ShareInstancesScope share_;
@@ -2335,6 +2341,12 @@ inline size_t ValueHash::operator()(const Value &v) const { return ylangHost().h
 inline Value Value::BigInt(const std::string &digits) { Value v; ylangHost().bigInt(digits, v); return v; }
 inline void Env::set(const string &n, Value v, bool locked, bool isConstVar) { ylangHost().envSet(*this, n, v, locked, isConstVar); }
 inline Value Env::get(const string &n) { Value v; ylangHost().envGet(*this, n, v); return v; }
+inline void Env::assign(const string &n, Value v) { ylangHost().envAssign(*this, n, v); }
+inline void Env::declare(const string &n, Value v, bool locked, bool isConstVar) { ylangHost().envDeclare(*this, n, v, locked, isConstVar); }
+inline void printWarning(const LangError &w) { ylangHost().printWarning(w); }
+inline std::string bigIntToString(BigIntObject *big) { std::string s; ylangHost().bigIntToString(big, s); return s; }
+inline LangError makeError(const string &type, const string &message, int line, int col) { LangError e(type, message, 0, line, col); ylangHost().makeError(type, message, line, col, e); return e; }
+inline long long rangeLength(const RangeObject *r) { return ylangHost().rangeLength(r); }
 inline void Interpreter::init() { ylangHost().initInterpreter(*this); }
 inline void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> to) { ylangHost().resolveImport(*this, lib, sym, to); }
 inline Value Interpreter::Resolve_methods(MethodCallExpr *m) { Value v; ylangHost().resolveMethods(*this, m, v); return v; }

@@ -17,4 +17,5 @@ define function main() -> None: {
    xs.append(KitTest.Pt.at(2))
    println(length(KitTest.Cloned(xs)), KitTest.Cloned(xs)[1].x)
    println(KitTest.SharesObjects(xs))
+   println(KitTest.Names())
 }

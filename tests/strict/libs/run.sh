@@ -41,7 +41,7 @@ mk() {
 	if [ $win = 1 ] && command -v cl > /dev/null; then # the options yenv gives a library on Windows
 		local d
 		d="$(dirname "$out")"; local m; m="$(cygpath -m "$root")"
-		(cd "$d" && cl -nologo -std:c++17 -O1 -EHsc -LD -bigobj -Zc:__cplusplus -utf-8 -w -DYLANG_LIBRARY -DNOMINMAX -DWIN32_LEAN_AND_MEAN "-I$m/include" "-I$m/include/ylang" "-I$m/src" "-I$(cygpath -m "$here")/kittest" "$(cygpath -m "$src")" "-Fe:$(cygpath -m "$out")" "-Fo:$(cygpath -m "$d")/" ${3:-} > "$out.log" 2>&1) || { tail -20 "$out.log"; return 1; }
+		(cd "$d" && cl -nologo -std:c++17 -O1 -EHsc -LD -MD -bigobj -Zc:__cplusplus -utf-8 -w -DYLANG_LIBRARY -DNOMINMAX -DWIN32_LEAN_AND_MEAN "-I$m/include" "-I$m/include/ylang" "-I$m/src" "-I$(cygpath -m "$here")/kittest" "$(cygpath -m "$src")" "-Fe:$(cygpath -m "$out")" "-Fo:$(cygpath -m "$d")/" ${3:-} > "$out.log" 2>&1) || { tail -20 "$out.log"; return 1; }
 	else
 		${CXX:-g++} -std=c++17 -O1 -fPIC $shared $warn ${libflags0:-} $libflags -isystem "$root/include" -isystem "$root/include/ylang" -isystem "$root/src" -I"$here/kittest" "$src" -o "$out"
 	fi
