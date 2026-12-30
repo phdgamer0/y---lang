@@ -178,8 +178,8 @@ Errors a program would get as `TransferError` and the checker can prove from sta
 ## I/O
 
 `input()` and `FileStream` `read_line` on a pipe or a terminal wait for data without blocking the other tasks (POSIX `poll` on the one worker; when no task is ready the
-worker polls its descriptors with the next timer as the timeout). Regular files: see "Concurrency 1.5" (a helper thread does the operation while the task is parked). Sockets: the `Socket` library waits through `concWaitFdFor` (section "Concurrency 1.3"). Not covered: other `FileStream` reads
-on pipes, writes that block on a full pipe, Windows (the call blocks, as before), `--deterministic` (the call blocks: the virtual clock
+worker polls its descriptors with the next timer as the timeout). Regular files: see "Concurrency 1.5" (a helper thread does the operation while the task is parked). Sockets: the `Socket` library waits through `concWaitFdFor` (section "Concurrency 1.3"). On Windows only sockets are waited for (`WSAPoll`): `input()` and files block there, as before. Not covered: other `FileStream` reads
+on pipes, writes that block on a full pipe, `--deterministic` (the call blocks: the virtual clock
 cannot wait for an outside event). The same functions are the hook for libraries: `concWaitFd(fd, forWrite, line, col)` and, with a deadline, `concWaitFdFor(fd, forWrite, timeout, line, col)` in `ylang/conc.hpp`.
 
 ## Compiled files
@@ -317,11 +317,11 @@ spawn detached<<@log>>: { log.send("hi") }      ~ a body with a capture list, li
 
 ### Sockets inside tasks (library hook)
 
-`concWaitFdFor(fd, forWrite, timeoutSeconds, line, col)` and `concCanYield()` (`ylang/conc.hpp`) are the hook for native libraries: inside a task, while another task is alive (VM, POSIX, not
+`concWaitFdFor(fd, forWrite, timeoutSeconds, line, col)` and `concCanYield()` (`ylang/conc.hpp`) are the hook for native libraries: inside a task, while another task is alive (VM or native, a socket on Windows, not
 `--deterministic`) the call parks the task until the descriptor is ready or the time passes (1 ready, 0 timed out) and the other tasks run; a cancel or a `cancel_after` deadline of the task is
-raised from the call (`CancelledError` / `DeadlineError`); outside a task, with no other task, on Windows and under `--deterministic` it returns -1 ("not handled": the library waits by itself, as before).
+raised from the call (`CancelledError` / `DeadlineError`); outside a task, with no other task and under `--deterministic` it returns -1 ("not handled": the library waits by itself, as before).
 The `Socket` library (repository `y-lib-httplib`, `docs/socket.json`) uses it for every waiting call (`accept`, `connect`, `recv`, `read`, `read_line`, `send`, `write`, `wait_readable`, `select`, the TLS
-handshake); `Socket.resolve` and every other lookup run `getaddrinfo` on a helper thread while the task waits on a pipe. Native builds (`ymm -t`) call libraries through the VM bridge; since 1.5 the hook works for a native task too (see "Concurrency 1.5").
+handshake); `Socket.resolve` and every other lookup run `getaddrinfo` on a helper thread while the task waits on a pipe (on Windows a pair of loopback sockets). On Windows the descriptor must be a socket, and `WSAPoll` reports a refused connection only from Windows 10 2004. Native builds (`ymm -t`) call libraries through the VM bridge; since 1.5 the hook works for a native task too (see "Concurrency 1.5").
 `SocketError` (E-code -3300500, a subclass of `IOError`, `ymm explain SocketError`) carries the system's errno in `e.code`.
 
 ### Other changes

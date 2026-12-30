@@ -47,13 +47,23 @@
 #endif
 #ifdef _WIN32
 #include <windows.h>
+using pollfd = WSAPOLLFD; // winsock2.h comes in with ylang/types.hpp (before windows.h)
+using nfds_t = ULONG;
+static int sysPoll(pollfd *f, nfds_t n, int ms) { return WSAPoll(f, n, ms); }
 #else
 #include <sys/mman.h>
 #include <ucontext.h>
 #ifndef MAP_ANONYMOUS
 #define MAP_ANONYMOUS MAP_ANON
 #endif
+static int sysPoll(pollfd *f, nfds_t n, int ms) { return poll(f, n, ms); }
 #endif
+static pollfd ioPollfd(int fd, bool write) { // Windows: a socket (a library passes it as int); the files of the core are never waited for there (concWaitFd)
+	pollfd p{};
+	p.fd = (decltype(p.fd))fd;
+	p.events = (short)(write ? POLLOUT : POLLIN);
+	return p;
+}
 
 bool g_concActive = false;
 
@@ -497,18 +507,17 @@ void makeReady(TaskRec *t, Wake why) {
 	S().pushReady(t);
 }
 
-// wake the tasks whose descriptor is ready; waits at most `timeout` seconds (< 0: for ever, 0: just look). POSIX poll; Windows has no waiting list
+// wake the tasks whose descriptor is ready; waits at most `timeout` seconds (< 0: for ever, 0: just look). poll(2), WSAPoll on Windows (sockets only; before Windows 10 2004 it does not report a refused connect)
 void pollIo(double timeout) {
-#ifndef _WIN32
 	Sched &s = S();
 	if (s.io.empty())
 		return;
 	std::vector<pollfd> fds;
 	fds.reserve(s.io.size());
 	for (auto &w : s.io)
-		fds.push_back({w.fd, (short)(w.write ? POLLOUT : POLLIN), 0});
+		fds.push_back(ioPollfd(w.fd, w.write));
 	int ms = timeout < 0 ? -1 : (int)std::min(timeout * 1000.0 + 0.999, 2e9);
-	if (poll(fds.data(), (nfds_t)fds.size(), ms) <= 0)
+	if (sysPoll(fds.data(), (nfds_t)fds.size(), ms) <= 0)
 		return;
 	std::vector<TaskRec *> woken;
 	for (size_t i = 0; i < fds.size(); i++)
@@ -516,9 +525,6 @@ void pollIo(double timeout) {
 			woken.push_back(s.io[i].t);
 	for (TaskRec *t : woken)
 		makeReady(t, Wake::Woken);
-#else
-	(void)timeout;
-#endif
 }
 
 std::string taskLabel(TaskRec *t) { return "task '" + t->name + "'"; }
@@ -2505,8 +2511,8 @@ void registerConcurrency(Env &env) {
 }
 
 // ---- I/O that yields (docs/concurrency.md "I/O"): the caller is about to do a blocking read or write on `fd`; when other tasks exist this one
-// parks until the descriptor is ready, so they keep running. The blocking call itself then returns at once. Without a second task, in
-// --deterministic mode and on Windows this returns immediately (the call just blocks, as before).
+// parks until the descriptor is ready, so they keep running. The blocking call itself then returns at once. Without a second task and in
+// --deterministic mode this returns immediately (the call just blocks, as before). On Windows concWaitFd always does: the descriptors of the core are no sockets.
 ConcNativeHooks g_concNative{nullptr, nullptr, nullptr, nullptr, nullptr};
 void concBridgeLock() { if (g_concNative.bridge_lock) g_concNative.bridge_lock(); }
 void concBridgeUnlock() { if (g_concNative.bridge_unlock) g_concNative.bridge_unlock(); }
@@ -2533,8 +2539,8 @@ void concWaitFd(int fd, bool forWrite, int line, int col) {
 	Sched &s = S();
 	if (!s.inited || !s.cur || s.det || s.live.size() < 2)
 		return;
-	pollfd p{fd, (short)(forWrite ? POLLOUT : POLLIN), 0};
-	if (poll(&p, 1, 0) != 0)
+	pollfd p = ioPollfd(fd, forWrite);
+	if (sysPoll(&p, 1, 0) != 0)
 		return; // ready now (or an error: the real call reports it)
 	TaskRec *me = s.cur;
 	s.io.push_back({me, fd, forWrite});
@@ -2546,31 +2552,30 @@ void concWaitFd(int fd, bool forWrite, int line, int col) {
 	(void)fd; (void)forWrite; (void)line; (void)col;
 #endif
 }
-// true when concWaitFd / concWaitFdFor would really park the calling task: inside a task, with another task alive, on POSIX, not under --deterministic
+// true when concWaitFd / concWaitFdFor would really park the calling task: inside a task, with another task alive, not under --deterministic
 bool concCanYield() {
-#ifndef _WIN32
 	if (g_concNative.can_yield && g_concNative.can_yield())
 		return true;
 	if (!g_concActive)
 		return false;
 	Sched &s = S();
 	return s.inited && s.cur && !s.det && s.live.size() >= 2;
-#else
-	return false;
-#endif
 }
 // the library hook (docs/library-abi.md "Waiting for a descriptor"): park this task until `fd` is ready or `timeout` seconds pass (< 0: no limit).
 // 1 ready (or in error: the real call reports it), 0 the time ran out, -1 not handled (see concCanYield): the library waits by itself, as before.
 // A cancellation or a deadline of the task is raised from here (CancelledError / DeadlineError), a program-wide deadlock as DeadlockError.
 int concWaitFdFor(int fd, bool forWrite, double timeout, int line, int col) {
-#ifndef _WIN32
+#ifdef _WIN32
+	if (fd < 0) // WSAPoll reports an invalid socket as ready at once: the library waits by itself
+		return -1;
+#endif
 	if (!concCanYield())
 		return -1;
 	if (g_concNative.can_yield && g_concNative.can_yield())
 		return g_concNative.wait_fd(fd, forWrite, timeout, line, col);
 	checkCancel(line);
-	pollfd p{fd, (short)(forWrite ? POLLOUT : POLLIN), 0};
-	if (poll(&p, 1, 0) != 0)
+	pollfd p = ioPollfd(fd, forWrite);
+	if (sysPoll(&p, 1, 0) != 0)
 		return 1;
 	if (timeout == 0)
 		return 0;
@@ -2584,10 +2589,6 @@ int concWaitFdFor(int fd, bool forWrite, double timeout, int line, int col) {
 	if (w != Wake::Woken)
 		throwWake(w, "", line, col);
 	return 1;
-#else
-	(void)fd; (void)forWrite; (void)timeout; (void)line; (void)col;
-	return -1;
-#endif
 }
 // ---- blocking file operations on helper threads (docs/concurrency.md "Concurrency 1.5"): up to 4 threads, started when a job finds none idle, never joined (they sleep on the queue until the process ends)
 #ifndef _WIN32
