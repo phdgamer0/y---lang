@@ -1,0 +1,66 @@
+#mode=strict
+~ `o.__construct__(…)` on a live object: a list, a row or a copy taken before keeps its elements, natively as in the VM (the lists of such a class are filled again in place for the next object).
+define class Grid: {
+   #public:
+      define function __construct__(const n: int) -> object: {
+         let self.n: int = n
+         let self.cells: list[int] = [n, 1, n, 3]
+         let self.rows: list[list[int]] = [[i, n] for i in 0..3]
+         let self.done: list[int] = []
+      }
+      define function mark(const k: int) -> None: { self.done.append(k) self.cells[k] += 100 self.rows[k][0] = -k }
+      define function again(const n: int) -> int: {
+         let const cs := self.cells
+         let const row := self.rows[1]
+         let const every := self.rows
+         self.__construct__(n)
+         self.cells[0] = 7
+         self.rows[1][0] = 8
+         return cs[0] + cs[1] * 10 + row[0] * 100 + row[1] * 1000 + every[1][0] * 10000 + length(cs) * 100000
+      }
+   #protected:
+   #private:
+}
+define class Copy: {
+   #public:
+      define function __construct__(const xs: list[int]) -> object: { let self.xs: list[int] = $xs let self.sum: int = 0 }
+      define function add(const k: int) -> None: { self.xs.append(k) self.sum += k }
+   #protected:
+   #private:
+}
+define function outside() -> None: {
+   let g := Grid(3)
+   let const cs := g.cells
+   let const row := g.rows[2]
+   let const rows := g.rows
+   let const copy := $g
+   g.mark(1)
+   println(cs, row, rows, copy.cells, copy.rows, g.done)
+   g.__construct__(5)
+   g.mark(2)
+   println(cs, row, rows, g.cells, g.rows, g.done, copy.cells, copy.rows)
+   println(g.again(9), g.cells, g.rows, g.done)
+   let c := Copy(cs)
+   c.add(4)
+   let const ys := c.xs
+   c.__construct__([1, 2])
+   c.add(5)
+   println(ys, c.xs, c.sum, cs)
+   c.__construct__(c.xs)
+   c.add(6)
+   println(ys, c.xs, c.sum)
+   c.__construct__(ys)
+   println(ys, c.xs, c.sum)
+}
+define function many() -> int: {
+   let total: int = 0
+   for const i in 0..200 do: {
+      let g := Grid(i % 7)
+      let const held := g.rows
+      g.mark(i % 3)
+      if i % 5 === 0: { g.__construct__(i) }
+      total += held[0][1] + length(g.done) + g.cells[1] + g.rows[2][0]
+   }
+   return total
+}
+define function main() -> None: { outside() println(many()) }
