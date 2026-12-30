@@ -675,16 +675,15 @@ static inline char *tx_put(char *o, std::initializer_list<Tx> l) {
 	}
 	return o;
 }
-// n more characters behind d, which has room for them
-static inline void tx_fill(std::string &d, size_t n, std::initializer_list<Tx> l) {
-	const size_t old = d.size();
-#if defined(__GLIBCXX__) && _GLIBCXX_RELEASE >= 12
+// n more characters behind d, which has room for them (libstdc++ 14 and later: without filling them with zeros first)
+template <class S> static inline auto tx_fill_at(S &d, size_t old, size_t n, std::initializer_list<Tx> l, int) -> decltype(d.__resize_and_overwrite(n, std::declval<size_t (*)(char *, size_t)>())) {
 	d.__resize_and_overwrite(old + n, [&](char *o, size_t) { tx_put(o + old, l); return old + n; });
-#else
+}
+template <class S> static inline void tx_fill_at(S &d, size_t old, size_t n, std::initializer_list<Tx> l, long) {
 	d.resize(old + n);
 	tx_put(&d[old], l);
-#endif
 }
+static inline void tx_fill(std::string &d, size_t n, std::initializer_list<Tx> l) { tx_fill_at(d, d.size(), n, l, 0); }
 void put_i(std::string &d, i64 v) { text_add(d, {v}); }
 std::string text(std::initializer_list<Tx> l) {
 	const size_t n = tx_len(l);
