@@ -1,0 +1,49 @@
+#mode=strict
+~ an error that leaves a task destroys only what the task had: the objects of the others live on (natively they were all destroyed as if the program ended)
+define class R: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: { println("   closing", self.n) }
+   #protected:
+   #private:
+}
+
+define function work(const n: int) -> int: {
+   let const mine: R = R(n)
+   if n > 3: { throw ValueError(f"{mine.n} is too big") }
+   return n
+}
+
+define function held(const r: R) -> int: { return r.n }
+
+define function start(const n: int) -> int: {
+   let const own: R = R(20)
+   let const t: Task[int] = spawn work(n)
+   return t.join() + own.n
+}
+
+define function stop_early(const r: R) -> None: {
+   let const u: Task[int] = spawn held(r)
+   u.cancel()
+   println("cancelled", u.cancelled())
+}
+
+define function main() -> None: {
+   let k: R = R(1)
+   let const t: Task[int] = spawn work(5)
+   try: { println(t.join()) } catch ValueError as e do: { println("caught", e.message) }
+   println("open", k.n)
+   println(start(2))
+   try: { println(start(7)) } catch ValueError as e do: { println("caught", e.message) }
+   println("open", k.n)
+   try: { println(Task.map([1, 2, 9], work)) } catch ValueError as e do: { println("caught", e.message) }
+   println("open", k.n)
+   let const th: Thread[int] = Thread.start(work, 8)
+   try: { println(th.join()) } catch ValueError as e do: { println("caught", e.message) }
+   println("open", k.n)
+   ~ cancelled before it ran: its copy of the argument dies, the original does not
+   k.n = 2
+   stop_early(k)
+   k.n = 3
+   println("end")
+}

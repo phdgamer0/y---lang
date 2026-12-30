@@ -225,8 +225,17 @@ unsigned long long destructSeq = 0;
 void runDestructor(const Value &self) {
 	auto *inst = static_cast<InstanceObject *>(self.ref.get());
 	inst->destructed = true; // before the call: it can never run twice, even if the destructor resurrects the object
-	if (taskCtx().activeVMs.empty())
+	if (taskCtx().activeVMs.empty()) {
+		// what a finished task had captured: a y-- __destruct__ has no VM to run on (docs/concurrency.md), but a C++ library still releases its resource (a socket)
+		if (g_allCtx && &taskCtx() != g_allCtx->front())
+			for (ClassObject *c : inst->klass->mro)
+				if (auto d = c->methods.find("__destruct__"); d != c->methods.end()) {
+					if (d->second.func.type == ValueType::NATIVE_FUNCTION)
+						try { static_cast<NativeFunctionObject *>(d->second.func.ref.get())->func({self}, 0, 0); } catch (...) {}
+					break;
+				}
 		return;
+	}
 	VM *vm = taskCtx().activeVMs.front();
 	g_hot.destructorDepth++;
 	try {

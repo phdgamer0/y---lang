@@ -1640,6 +1640,7 @@ void release_kids(std::vector<KidRel> k) {
 	for (auto &x : k) x.f();
 }
 static void sweep_if_uncaught(const Error &e) {
+	if (small_stack) return; // in a task: its joiner gets the error (a detached one reports it) and the program goes on
 	if (!have_dregs()) return;
 	for (auto *regs : try_regs)
 		for (const char *n : *regs)

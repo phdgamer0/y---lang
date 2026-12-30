@@ -1,0 +1,24 @@
+   closing 5
+caught 5 is too big
+open 1
+   closing 2
+   closing 20
+22
+   closing 7
+   closing 20
+caught 7 is too big
+open 1
+   closing 1
+   closing 2
+   closing 9
+caught 9 is too big
+open 1
+   closing 8
+caught 8 is too big
+open 1
+cancelled true
+   closing 2
+end
+   closing 3
+Program finished successfully in X seconds with code 0
+rc=0
