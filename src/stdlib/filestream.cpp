@@ -274,8 +274,9 @@ std::shared_ptr<FileObject> openFile(const string &path, long long flags, const 
 	fs::path p(path);
 	if ((flags & F_NOFOLLOW) && fs::is_symlink(p, ec))
 		throw IOError("cannot open '" + path + "': it is a symbolic link (PathOption.NO_FOLLOW)", l, c);
-	bool exists = fs::exists(p, ec);
-	if (exists && fs::is_directory(p, ec))
+	const fs::file_status st = fs::status(p, ec); // the disk is asked once
+	const bool exists = fs::exists(st);
+	if (exists && fs::is_directory(st))
 		throw IOError("cannot open '" + path + "': it is a directory", l, c).help("list a directory with FileStream.Path(...).List()");
 	auto taken = [&] { throw IOError("cannot create '" + path + "': it already exists (Direction.EXCLUSIVE)", l, c); };
 	if (exists && (flags & F_EXCLUSIVE))

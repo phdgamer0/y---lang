@@ -1975,9 +1975,16 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			string text;
 			concFileOp(f, [&] {
 				f->stream.clear();
-				std::stringstream buffer;
-				buffer << f->stream.rdbuf();
-				text = buffer.str();
+				size_t n = 0;
+				try {
+					for (size_t want = 8192;; want = n) { // the rest of the file, in steps that double
+						text.resize(n + want);
+						const size_t got = (size_t)f->stream.rdbuf()->sgetn(&text[n], (std::streamsize)want);
+						n += got;
+						if (got < want) break;
+					}
+				} catch (const std::ios_base::failure &) {} // a read error of the disk ends the text, as it did for `<< rdbuf()`
+				text.resize(n);
 			}, m->line, m->col, true);
 			return Value::String(text);
 		}
