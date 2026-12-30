@@ -1,0 +1,19 @@
+#mode=strict import Regex
+define function a15(const s: str) -> str: {
+   let const m := Regex.search("(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)(m)(n)(o)", s)
+   return f"{length(m)} {m[15]} {m[0]} {m[1]}"
+}
+define function a16(const s: str) -> str: {
+   let const m := Regex.search("(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)(m)(n)(o)(p)", s)
+   return f"{length(m)} {m[16]} {m[0]} {m[1]}"
+}
+define function a17(const s: str) -> str: {
+   let const m := Regex.search("(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)(m)(n)(o)(p)(q)", s)
+   return f"{length(m)} {m[17]} {m[0]} {m[1]}"
+}
+define function main() -> None: {
+   println(a15("abcdefghijklmno"), a16("abcdefghijklmnop"), a17("abcdefghijklmnopq"))
+   try: { println(a15("zzz")) } catch Error as e do: { println(e.message) }
+   try: { println(a16("zzz")) } catch Error as e do: { println(e.message) }
+   try: { println(a17("zzz")) } catch Error as e do: { println(e.message) }
+}

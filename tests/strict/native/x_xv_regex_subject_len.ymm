@@ -1,0 +1,9 @@
+#mode=strict import Regex
+define function f(const n: int) -> str: {
+   let const m := Regex.search("(a+)(b)", "x" * n + "aab" + "y" * n)
+   if length(m) === 0: { return "none" }
+   return f"{m[0]}/{m[1]}/{m[2]}/{length(m[0])}"
+}
+define function main() -> None: {
+   for const n in [0, 1, 94, 95, 96, 97, 98, 100, 189, 190, 191, 192, 193, 300] do: { println(n, f(n)) }
+}
