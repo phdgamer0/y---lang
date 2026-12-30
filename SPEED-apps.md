@@ -37,6 +37,14 @@ Native / hand for the heavy case, both sides built with the flags of `ymm -t`, b
 * **Sets.** A loop that leaves a set alone reads it through a view held in local variables, and a tuple of ints hashes with one multiplication and one addition per element (snake -40 %).
 * **Dicts.** `d[k] = d.get(k, 0) + 1` looks the key up once; a deleted key leaves no marker behind, so the snake's body no longer makes look-ups longer (9.3x to 3.7x).
 
+## Text round (31 December, branch speed/x-text)
+
+* A throw of an error object is made in the frame of the thrower (`ys::throw_obj_inl`); sweeper -24 % cycles. A `catch` in the caller needs one frame less to search. bourse gets 2 % more instructions from it (GCC inlines `simulate` differently), measured, not understood.
+* `input()` / `input(prompt)` call `ys::input_line` while no task runs (cavern -4 %).
+* `for i, t in enumerate(objects)` walks the list itself when every change of it is followed by a return or throw (the VM's list of pairs is a snapshot); the variable names the slot when it is not read in or after the change (cavern -15 % instructions).
+* The join of a comprehension is built in `ys::Wr` (pointer, length, room in registers); a function that returns a text gets a twin `<name>__to(ys::Wr &, ...)`; small ints in a made text are written inline. sweeper 1.50x to 1.20-1.27x. Only a join uses the twin; `out += f(x)` does not (the argument can be the text itself).
+* What is left in sweeper: the cells are objects (a pointer chase per cell, 11 % of the cycles on one load), the hand version has a flat array.
+
 ## Did not work
 
 * Storing the unions of tarn directly in the list: no gain, the hand version also uses `std::variant`. The copies were the cost.

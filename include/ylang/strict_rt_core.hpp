@@ -788,7 +788,7 @@ struct Wr {
 	std::string &s;
 	char *p;
 	size_t n = 0, cap;
-	Wr(std::string &str, size_t room) : s(str) { s.resize(room < 32 ? 32 : room); p = s.data(); cap = s.size(); }
+	Wr(std::string &str, size_t room) : s(str) { s.resize(room < 32 ? 32 : room > 65536 ? 65536 : room); p = s.data(); cap = s.size(); } // (room: the most the loop can add, but a filter may drop nearly all of it)
 	__attribute__((always_inline)) void put(const char *q, size_t k) {
 		if (__builtin_expect(n + k > cap, 0)) { WrAt r = wr_grow(s, n, k); p = r.p; cap = r.cap; }
 		if (k == 1) p[n] = q[0]; // (a call of memcpy costs more than the byte: most pieces are one character)
