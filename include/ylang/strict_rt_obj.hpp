@@ -337,6 +337,15 @@ template <class K, class V, class H, class E> struct XNeed<::OrdMap<K, V, H, E>>
 template <class T> inline op<T> xfer(op<T> x) { DMemo m; m.xf = true; m.nohook = x.use_count() <= 1 ? static_cast<const void *>(x.get()) : nullptr; return deep(x, m); } // by value: a temporary is the only holder (moved), a variable is held twice
 template <class T> inline op<T> xfer_cap(op<T> x) { DMemo m; m.xf = true; m.silent = true; m.nohook = x.use_count() <= 1 ? static_cast<const void *>(x.get()) : nullptr; return deep(x, m); }
 template <class T> inline T xfer_cap(const T &x) { DMemo m; m.xf = true; m.silent = true; return deep(x, m); } // a capture of a task body: nothing the closure holds ever runs its destructor
+// a message that nobody else holds (`ch.send((i, rows))` with fresh lists of numbers or texts) goes as it is
+template <class T> inline bool msole(const T &) { return !XNeed<T>::value; }
+template <class S> inline bool msole(const Cp<S> &c) { if constexpr (InPlace<S>::value) return true; else return c.raw()->rc == 1 && msole(*c); }
+template <class S> inline bool msole(const std::vector<S> &v) { if constexpr (XNeed<S>::value) for (const S &e : v) if (!msole(e)) return false; return true; }
+template <class... T> inline OT<T...> xfer(OT<T...> &&x) {
+	if (std::apply([](const auto &...e) { return (msole(e) && ...); }, static_cast<const std::tuple<T...> &>(x))) return std::move(x);
+	DMemo m; m.xf = true;
+	return deep(static_cast<const OT<T...> &>(x), m);
+}
 template <class T> inline T xfer(const T &x) { if constexpr (XNeed<T>::value) { DMemo m; m.xf = true; return deep(x, m); } else return x; }
 template <class T> inline op<T> xjoin(const op<T> &x) { DMemo m; m.xf = true; m.nohook = x.get(); return deep(x, m); } // join(): the result is held by the task alone
 template <class T> inline T xjoin(const T &x) { return xfer(x); }

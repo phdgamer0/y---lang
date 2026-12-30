@@ -232,7 +232,7 @@ K kindOf(TypeP t) {
 				else if (a->k == TK::Dict && a->args.size() == 2 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Str) && (a->args[1]->k == TK::Int || a->args[1]->k == TK::Float || a->args[1]->k == TK::Bool || a->args[1]->k == TK::Str)) lists = true; // 8L: a dict of scalars (a fresh one) next to a list
 				else if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str)) ok = false;
 			}
-			if (lists && ok) return K::TL;
+			if (lists && ok) return !gMsgTuples.empty() && gMsgTuples.count(t->str()) ? K::TO : K::TL;
 		}
 		if (t->flex) return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Float || t->args[0]->k == TK::Bool || t->args[0]->k == TK::Str || (t->args[0]->k == TK::Tuple && (kindOf(t->args[0]) == K::RG || kindOf(t->args[0]) == K::T))) ? K::RG : K::X; // a tuple of any length of scalars: the VM's own tuple held as a ys::V (like a range). // (LT2: the empty tuple `()` is std::tuple<>) a flex tuple is the value of a variadic parameter: only its parameter uses it (variadicList)
 		for (auto *a : t->args)

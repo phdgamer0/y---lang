@@ -1,0 +1,64 @@
+warning[W0003 shadowed-builtin]: 'all' hides the built-in of the same name
+  --> task_map_nested_split.Y:30:8
+   |
+30 |    let all: dict[str, int] = {}
+   |        ^^^
+   = help: rename it; while it exists, calls to the built-in 'all' reach this variable instead
+
+warning[W0049 copied-task-items]: 'items' is deeply copied for Task.map: the tasks get their own copy of every element
+  --> task_map_nested_split.Y:32:28
+   |
+32 |    for const c in Task.map(texts, tally) do: {
+   |                            ^^^^^ list[list[str]]
+   = help: declare it `let const` to share it without a copy
+
+warning[W0049 copied-task-items]: 'items' is deeply copied for Task.map: the tasks get their own copy of every element
+  --> task_map_nested_split.Y:39:21
+   |
+39 |    println(Task.map(rows, total) === plain, Task.map(["x", "yy", "zzz"], define lambda function(const s: str) -> int: { ...
+   |                     ^^^^ list[list[int]]
+   = help: declare it `let const` to share it without a copy
+
+warning[W0049 copied-task-items]: 'items' is deeply copied for Task.map: the tasks get their own copy of every element
+  --> task_map_nested_split.Y:41:21
+   |
+41 |    println(Task.map(none, total))
+   |                     ^^^^ list[list[int]]
+   = help: declare it `let const` to share it without a copy
+
+warning[W0049 copied-task-items]: 'items' is deeply copied for Task.map: the tasks get their own copy of every element
+  --> task_map_nested_split.Y:42:35
+   |
+42 |    try: { println(length(Task.map(rows, check))) } catch ValueError as e do: { println("stopped at", e.message) }
+   |                                   ^^^^ list[list[int]]
+   = help: declare it `let const` to share it without a copy
+
+warning[W0003 shadowed-builtin]: 'sum' hides the built-in of the same name
+  --> task_map_nested_split.Y:43:14
+   |
+43 |    let const sum := Atomic(0)
+   |              ^^^
+   = help: rename it; while it exists, calls to the built-in 'sum' reach this variable instead
+
+warning[W0049 copied-task-items]: 'items' is deeply copied for Task.each: the tasks get their own copy of every element
+  --> task_map_nested_split.Y:44:14
+   |
+44 |    Task.each(rows, define lambda function<<sum>>(const r: list[int]) -> None: { sum.add(r[0]) })
+   |              ^^^^ list[list[int]]
+   = help: declare it `let const` to share it without a copy
+
+warning[W0003 shadowed-builtin]: 'sum' hides the built-in of the same name
+  --> task_map_nested_split.Y:44:44
+   |
+44 |    Task.each(rows, define lambda function<<sum>>(const r: list[int]) -> None: { sum.add(r[0]) })
+   |                                            ^^^
+   = help: rename it; while it exists, calls to the built-in 'sum' reach this variable instead
+
+warning: task_map_nested_split.Y (8 warnings)
+600 134 200 28 137
+true [1, 2, 3]
+[]
+stopped at row 37
+44850
+Program finished successfully in X seconds with code 0
+rc=0

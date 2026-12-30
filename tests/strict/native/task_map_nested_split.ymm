@@ -1,0 +1,46 @@
+#mode=strict
+~ Task.map / Task.each over a list of lists or texts: split over the workers, the result is the one of the plain loop
+define class Count: {
+   #public:
+      define function __construct__(const words: list[str]) -> object: {
+         let self.n: int = length(words)
+         let self.seen: dict[str, int] = {}
+         for const w in words do: { self.seen[w] = self.seen.get(w, 0) + 1 }
+      }
+   #protected:
+   #private:
+}
+define function tally(const words: list[str]) -> Count: { return Count(words) }
+define function total(const row: list[int]) -> int: {
+   let s: int = 0
+   for const _k in 0..200 do: { for const v in row do: { s = (s * 31 + v) % 1000003 } }
+   return s
+}
+define function check(const row: list[int]) -> list[int]: {
+   if row[0] === 37: { throw ValueError(f"row {row[0]}") }
+   return [v * 2 % 1000 for v in row]
+}
+define function main() -> None: {
+   let same: list[str] = ["a", "b", "a"]
+   let texts: list[list[str]] = []
+   for const i in 0..200 do: {
+      if i % 3 === 0: { texts.append(same) }
+      else: { texts.append([string(i), "b", string(i % 5)]) }
+   }
+   let all: dict[str, int] = {}
+   let n: int = 0
+   for const c in Task.map(texts, tally) do: {
+      n += c.n
+      for const k, const v in c.seen.items() do: { all[k] = all.get(k, 0) + v }
+   }
+   println(n, all["a"], all["b"], all["4"], length(all))
+   let rows: list[list[int]] = [[i, i + 1, i % 7] for i in 0..300]
+   let const plain: list[int] = [total(r) for r in rows]
+   println(Task.map(rows, total) === plain, Task.map(["x", "yy", "zzz"], define lambda function(const s: str) -> int: { return length(s) }))
+   let none: list[list[int]] = []
+   println(Task.map(none, total))
+   try: { println(length(Task.map(rows, check))) } catch ValueError as e do: { println("stopped at", e.message) }
+   let const sum := Atomic(0)
+   Task.each(rows, define lambda function<<sum>>(const r: list[int]) -> None: { sum.add(r[0]) })
+   println(sum.load())
+}

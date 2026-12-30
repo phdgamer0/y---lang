@@ -1,0 +1,6 @@
+[8020, 8030, 8032, 8032, 8040] 77.0
+first ["a", "b"] ["a", "b", "c"]
+second 3 a ["a", "b", "c", "d"]
+x b third 3 true
+Program finished successfully in X seconds with code 0
+rc=0

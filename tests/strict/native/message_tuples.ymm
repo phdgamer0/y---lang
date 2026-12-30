@@ -1,0 +1,52 @@
+#mode=strict
+~ tuples with lists that only travel through channels are C++ tuples: every message is a copy, whatever the sender keeps or changes
+define function chunk(const xs: list[str], const from_: int, const n: int) -> list[str]: { return [string(x) for x in xs[from_:from_ + n]] }
+define function feed(const parts: list[list[str]], work: Channel[tuple[int, list[str]]]) -> None: {
+   for const i, const p in enumerate(parts) do: { work.send((i, p)) }
+   work.close()
+}
+define function count(const words: list[str]) -> int: {
+   let n: int = 0
+   for const w in words do: { n += length(w) }
+   return n
+}
+define function worker(work: Channel[tuple[int, list[str]]], done: Channel[tuple[int, list[int], float]]) -> None: {
+   for const item in work do: {
+      let const sizes: list[int] = [length(w) for w in item[1]]
+      done.send((item[0], sizes, count(item[1]) / 2))
+   }
+}
+define function main() -> None: {
+   let const words := [f"w{i * i}" for i in 0..40]
+   let parts := [chunk(words, i * 8, 8) for i in 0..5]
+   let const work := Channel[tuple[int, list[str]]](2)
+   let const done := Channel[tuple[int, list[int], float]](2)
+   let const crew := [spawn worker(work, done) for _i in 0..3]
+   let const feeder := spawn feed(parts, work)
+   let sums: list[int] = [0, 0, 0, 0, 0]
+   let halves := 0.0
+   for const _k in 0..5 do: {
+      let const got := done.recv()
+      sums[got[0]] = got[1].sum() + length(got[1]) * 1000
+      halves += got[2]
+   }
+   feeder.join()
+   for t in crew do: { t.join() }
+   println(sums, halves)
+   ~ the sender goes on with its list
+   let const own := Channel[tuple[str, list[str]]](4)
+   let mine: list[str] = ["a", "b"]
+   own.send(("first", mine))
+   mine.append("c")
+   own.send(("second", mine))
+   own.send((f"third {length(mine)}", ["x", mine[1]]))
+   let name, texts = own.recv()
+   println(name, texts, mine)
+   let const second := own.recv()
+   let copy := second[1]
+   copy.append("d")
+   println(second[0], length(second[1]), second[1][0], copy)
+   let const third := own.recv()
+   for const x in third[1] do: { print(x, "") }
+   println(third[0], third[1] === ["x", "b"])
+}

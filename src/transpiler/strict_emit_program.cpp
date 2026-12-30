@@ -242,6 +242,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		collectClasses(program);
 		sinkInits(program); // (after collectClasses: the kind of a list of objects needs the class names)
 		computeValueClasses(program); // (before any C++ type name is made)
+		computeMessageTuples(program);
 		computeBoxed(program);
 		computeTO(program);
 		computeConstTags(program);
@@ -2130,9 +2131,9 @@ bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &script
 		try {
 			if (!em.run(program, scriptName, cpp)) return false;
 		} catch (const Unsup &u) { // (an object held in place where the emitter has no text for it: the handles are the known way)
-			if (gValCls.empty()) throw;
+			if (gValCls.empty() && gMsgTuples.empty()) throw;
 			if (getenv("YS_VALUES_LOG")) fprintf(stderr, "value classes: refused with objects in place (%s at %d:%d), written with handles\n", u.what.c_str(), u.line, u.col);
-			struct Off { Off() { gNoValues = true; } ~Off() { gNoValues = false; } } off;
+			struct Off { Off() { gNoValues = gNoMsgTuples = true; } ~Off() { gNoValues = gNoMsgTuples = false; } } off;
 			gUsesConc = gUsesMeth = gUsesThreads = false;
 			gOneWorkerWhy.clear();
 			cpp.clear();

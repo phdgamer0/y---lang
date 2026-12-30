@@ -512,12 +512,14 @@ bool Emitter::concStaticEmit(MethodCallExpr *m, Em &out) {
 			pure = pure && (named || (a[i]->type == ExprType::LAMBDA && scalarCaps(static_cast<LambdaExpr *>(a[i]))));
 		}
 	const std::string pr = pure ? ", true" : "";
-	if (mn == "each") { out = Em{std::string(cellIt ? "ys::tk::task_each_g(" : "ys::tk::task_each(") + items.c + ", " + fs[0] + (cellIt ? "" : pr) + ")", K::N, false, m->sty}; return true; }
+	const bool hooks = !dtorClasses.empty() || !copyClasses.empty();
+	const std::string sp = pure && !hooks && cellIt && deepScalarList(it) ? ", true" : ""; // a list of lists or texts: every chunk copies its own elements
+	if (mn == "each") { out = Em{std::string(cellIt ? "ys::tk::task_each_g(" : "ys::tk::task_each(") + items.c + ", " + fs[0] + (cellIt ? sp : pr) + ")", K::N, false, m->sty}; return true; }
 	K rk = kindOf(m->sty);
 	if (mn == "map") {
 		if (cellIt || rk == K::G || rk == K::LO) {
 			if (!(rk == K::LI || rk == K::LF || rk == K::LB || rk == K::G || rk == K::LO) || !xferTypeOk(m->sty)) unsup("Task.map giving a list of this element type", m->line, m->col);
-			out = Em{"ys::tk::task_map_g<" + cppT(m->sty) + ">(" + items.c + ", " + fs[0] + ")", rk, false, m->sty};
+			out = Em{"ys::tk::task_map_g<" + cppT(m->sty) + ">(" + items.c + ", " + fs[0] + sp + ")", rk, false, m->sty};
 			return true;
 		}
 		if (!(rk == K::LI || rk == K::LF || rk == K::LB)) unsup("Task.map giving a list of this element type (native tasks hold flat lists of int, float and bool)", m->line, m->col);

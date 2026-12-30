@@ -372,4 +372,55 @@ void Emitter::computeValueClasses(const std::vector<Stmt *> &program) {
 	if (log) for (CInfo *ci : classOrder) fprintf(stderr, "value class %s: %s\n", ci->name.c_str(), cand.count(ci->name) ? (gValOpt.count(ci->name) ? "yes, with a flag" : "yes") : ("no: " + why[ci->name]).c_str());
 }
 
+// A tuple that holds lists is a value of the VM (K::TL): it can be printed, compared, kept in lists. One that only travels through a channel (`work.send((i, part))`, `for const m in work`,
+// `m[1]`, `let i, part = m`) needs none of that: it is the C++ tuple ys::OT (K::TO) with the lists inside, no copy into VM objects and back, and its tasks may use every core.
+std::set<std::string> gMsgTuples;
+bool gNoMsgTuples = false;
+void Emitter::computeMessageTuples(const std::vector<Stmt *> &program) {
+	gMsgTuples.clear();
+	if (gNoMsgTuples || getenv("YS_NO_MSG_TUPLES")) return;
+	std::set<std::string> cand;
+	std::set<const Expr *> ok; // the expressions of a candidate type in a place that is known
+	auto isChan = [](TypeP t) { return t && t->k == TK::Class && t->name == "channel" && t->args.size() == 1; };
+	auto isMsg = [](TypeP t) { return t && t->k == TK::Tuple && kindOf(t) == K::TL && std::none_of(t->args.begin(), t->args.end(), [](TypeP a) { return a->k == TK::Dict; }); };
+	auto recv = [&](Expr *x) { return x && x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->method == "recv" && static_cast<MethodCallExpr *>(x)->args.empty() && isChan(static_cast<MethodCallExpr *>(x)->object->sty); };
+	std::function<void(TypeP)> away = [&](TypeP t) { // the type stands somewhere else: every tuple it mentions stays the VM's
+		if (!t) return;
+		if (isMsg(t)) cand.erase(t->str());
+		if (isChan(t)) return;
+		for (TypeP a : t->args) away(a);
+		away(t->ret);
+	};
+	std::vector<std::pair<TypeP, const Expr *>> seen; // looked at once every candidate and every known place is known
+	auto type = [&](TypeP t, const Expr *x = nullptr) { if (t) seen.push_back({t, x}); };
+	std::function<void(const std::vector<Stmt *> &)> walk = [&](const std::vector<Stmt *> &b) {
+		visitStmts(b, [&](Stmt *s) {
+			if (s->type == StmtType::FUNC) { auto *f = static_cast<FuncStmt *>(s); for (auto &p : f->params) type(p.sty); type(f->retSty); walk(f->body); }
+			else if (s->type == StmtType::CLASS) for (auto *c : {&static_cast<ClassStmt *>(s)->publicBody, &static_cast<ClassStmt *>(s)->privateBody, &static_cast<ClassStmt *>(s)->protectedBody}) walk(*c);
+			else if (s->type == StmtType::LET) { auto *l = static_cast<LetStmt *>(s); if (l->isConst && isMsg(l->sty) && recv(l->value) && l->name.find('.') == std::string::npos) ok.insert(l->value); else type(l->sty); }
+			else if (s->type == StmtType::MULTI_LET) {
+				auto *l = static_cast<MultiLetStmt *>(s);
+				for (TypeP t : l->stys) type(t);
+				if (l->unpack && !l->values.empty() && l->values[0] && isMsg(l->values[0]->sty) && (recv(l->values[0]) || l->values[0]->type == ExprType::VAR)) ok.insert(l->values[0]);
+			} else if (s->type == StmtType::FOR_EACH) {
+				auto *f = static_cast<ForEachStmt *>(s);
+				const bool one = f->collections.size() == 1 && f->loopVars.size() == 1 && isChan(f->collections[0]->sty) && !f->isConst.empty() && f->isConst[0];
+				if (!one) for (Expr *c : f->collections) if (c && isChan(c->sty)) type(c->sty->args[0]);
+				if (!one) for (TypeP t : f->varStys) type(t);
+				if (f->collections.size() == 1 && f->loopVars.size() == 2 && f->collections[0] && f->collections[0]->type == ExprType::CALL && static_cast<CallExpr *>(f->collections[0])->name == "enumerate") ok.insert(f->collections[0]); // (walked by index, its pairs are never made)
+			}
+		}, [&](Expr *x) {
+			if (x->type == ExprType::LAMBDA) { auto *l = static_cast<LambdaExpr *>(x); for (auto &p : l->params) type(p.sty); type(l->retSty); walk(l->body); return; }
+			if (isChan(x->sty) && isMsg(x->sty->args[0])) cand.insert(x->sty->args[0]->str());
+			if (x->type == ExprType::METHOD_CALL) { auto *m = static_cast<MethodCallExpr *>(x); if (m->method == "send" && m->args.size() == 1 && isChan(m->object->sty) && m->args[0]->type == ExprType::TUPLE) ok.insert(m->args[0]); }
+			if (x->type == ExprType::INDEX) { auto *ix = static_cast<IndexExpr *>(x); if (isMsg(ix->base->sty) && ix->index->type == ExprType::NUMBER && (ix->base->type == ExprType::VAR || recv(ix->base))) ok.insert(ix->base); }
+			type(x->sty, x);
+		});
+	};
+	walk(program);
+	for (auto &m : mods) walk(m.program);
+	for (auto &s : seen) if (!ok.count(s.second)) away(s.first);
+	gMsgTuples = std::move(cand);
+}
+
 } // namespace ysemit

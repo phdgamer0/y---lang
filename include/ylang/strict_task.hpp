@@ -735,19 +735,44 @@ template <class A, class V, class F, class G> A task_fold(const std::vector<V> &
 
 
 // N10: Task.each / map / fold over a list of strings, objects, tuples or nested lists (the VM's plain loop, `eachItems`): the list is copied once as a transfer (a hooked object runs `__copy__` once; nothing
-// is copied when no element needs it), each element goes to the function read-only, every result leaves as a transfer. Not split over workers (the elements are cells / handles that share counts).
+// is copied when no element needs it), each element goes to the function read-only, every result leaves as a transfer. `split`: the elements are lists or texts without objects and nothing in the program
+// has a destructor or a copy hook: then every chunk copies its own elements (reading a list touches no count) and hands over what it made.
 template <class X> inline const X &task_elem(const X &x) { return x; }
 template <class X> inline const X &task_elem(const ys::Cp<X> &x) { return *x; }
 template <class T, class R> inline void task_put(std::vector<ys::Cp<T>> &v, R &&r) { v.push_back(ys::mkcell<T>(ys::xfer(std::forward<R>(r)))); }
 template <class S, class R> inline void task_put(std::vector<S> &v, R &&r) { v.push_back(ys::xfer(std::forward<R>(r))); }
 template <class C> inline C task_items(const C &items) { if constexpr (ys::XNeed<C>::value) return ys::xfer(items); else return items; }
-template <class C, class F> void task_each_g(const C &items0, F f) {
+template <class F, class Body> bool task_split(size_t n, bool split, Body body) { // body(chunk, lo, hi) in a task per chunk; false: not worth it, or one worker
+	const size_t chunks = split ? task_chunks<F>(n, true) : 1;
+	if (chunks == 1) return false;
+	std::vector<ys::Handle> hs;
+	for (size_t c = 0; c < chunks; c++) {
+		const size_t lo = n * c / chunks, hi = n * (c + 1) / chunks;
+		hs.push_back(ys::spawn([body, c, lo, hi]() mutable { body(c, lo, hi); }));
+	}
+	task_join_chunks(hs);
+	return true;
+}
+template <class C, class F> void task_each_g(const C &items0, F f, bool split = false) {
+	if (task_split<F>(items0.size(), split, [&items0, f](size_t, size_t lo, size_t hi) mutable { for (size_t i = lo; i < hi; i++) { const auto x = ys::xfer(task_elem(items0[i])); f(x); ys::chunk_poll(); } })) return;
 	const C items = task_items(items0);
 	for (const auto &x : items) { tick(); f(task_elem(x)); }
 }
-template <class RT, class C, class F> RT task_map_g(const C &items0, F f) {
-	const C items = task_items(items0);
+template <class RT, class C, class F> RT task_map_g(const C &items0, F f, bool split = false) {
+	using Part = std::vector<typename RT::value_type>;
 	RT out;
+	std::vector<Part> parts(split ? (size_t)std::max(1, ys::workers()) : 0);
+	if (task_split<F>(items0.size(), split, [&items0, &parts, f](size_t c, size_t lo, size_t hi) mutable {
+		Part part;
+		part.reserve(hi - lo);
+		for (size_t i = lo; i < hi; i++) { const auto x = ys::xfer(task_elem(items0[i])); task_put(part, f(x)); ys::chunk_poll(); }
+		parts[c] = std::move(part);
+	})) {
+		out.reserve(items0.size());
+		for (Part &p : parts) for (auto &&e : p) static_cast<Part &>(out).push_back(std::move(e));
+		return out;
+	}
+	const C items = task_items(items0);
 	out.reserve(items.size());
 	for (const auto &x : items) { tick(); task_put(static_cast<std::vector<typename RT::value_type> &>(out), f(task_elem(x))); }
 	return out;
