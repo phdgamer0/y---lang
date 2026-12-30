@@ -207,6 +207,7 @@ set(CORE_SOURCES
     src/strict_union_copies.cpp
     src/strict_conc.cpp
     src/strict_rt.cpp
+    src/slab.cpp
     src/strict_rt_files.cpp
     src/strict_rt_methods.cpp
     src/transpiler/strict_emit_types.cpp

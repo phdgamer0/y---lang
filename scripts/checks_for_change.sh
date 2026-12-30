@@ -23,6 +23,7 @@ vm=0 old=0 checker=0 native=0 strict_tests=0 conc=0 ntask=0
 while IFS= read -r f; do
 	case "$f" in
 	src/strict_task_rt.cpp | include/ylang/strict_task.hpp | src/task_rt.cpp | include/ylang/task_rt.hpp | src/ctx_switch_*) native=1 ntask=1 ;; # the native task runtime: the native lane and the runtime's own tests
+	src/slab.cpp | include/ylang/slab.hpp | include/ylang/strict_new.hpp) native=1 ntask=1 ;; # the allocator of native programs
 	tests/native_rt/*) ntask=1 ;;
 	src/strict_rt.cpp | include/ylang/strict_rt.hpp | include/ylang/strict_rt_*.hpp | include/ylang/strict_native_rt.hpp | src/transpiler/strict_emit*.cpp | src/transpiler/strict_emit_internal.hpp | include/ylang/strict_emit.hpp) native=1 ;;
 	src/strict_* | include/ylang/strict_*) checker=1 ;;

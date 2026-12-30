@@ -9,6 +9,7 @@
 // libylang_core.so implements (src/strict_rt.cpp). Generated code includes only this file.
 #include <atomic>
 #include "ylang/stable_sort.hpp"
+#include "ylang/slab.hpp"
 #include <algorithm>
 #include <limits>
 #include <cstdint>
@@ -918,37 +919,6 @@ inline void range_check(i64 a, i64 b, i64 s, int line, int col, bool call = fals
 std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col, bool call = false); // call: from range(...) (its own step message)
 
 
-// Size-class pool for objects (docs/native-optimisation-hunt.md A1): 8-byte classes up to 256 bytes, each with a free list carved from 64 KiB blocks; no malloc header, no
-// rounding to 16. Memory a class gave back stays in its list (never returned to the OS). Every field of an emitted class is aligned to at most 8. A sanitizer build
-// (ASan sees nothing inside a block) and -DYS_NO_SLAB go back to the plain `new`.
-#if defined(YS_NO_SLAB) || defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
-#define YS_SLAB 0
-#elif defined(__has_feature)
-#if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer) || __has_feature(memory_sanitizer)
-#define YS_SLAB 0
-#endif
-#endif
-#ifndef YS_SLAB
-#define YS_SLAB 1
-#endif
-namespace slab {
-constexpr size_t kMax = 256;
-inline YS_TLS void *heads[kMax / 8 + 1]; // per worker: a block freed on another worker joins that worker's list
-__attribute__((noinline, cold)) void *refill(size_t cls); // carves a new block into the list of `cls`, returns the first chunk
-inline void *alloc(size_t n) {
-	size_t c = (n + 7) >> 3;
-	if (__builtin_expect(n > kMax, 0)) return ::operator new(n);
-	void *p = heads[c];
-	if (__builtin_expect(p != nullptr, 1)) { heads[c] = *(void **)p; return p; }
-	return refill(c);
-}
-inline void release(void *p, size_t n) {
-	if (__builtin_expect(n > kMax, 0)) { ::operator delete(p); return; }
-	size_t c = (n + 7) >> 3;
-	*(void **)p = heads[c];
-	heads[c] = p;
-}
-}
 // A shared cell (a string or a list that is an element of a list, a dict value, a boxed variable): an intrusive 64-bit count in front of the value, taken from the slab
 // pool like objects (a string cell is 40 bytes, a std::shared_ptr one was 48 plus the malloc header). Single-threaded like `op`; `==` compares identity.
 template <class T> struct CellBox {

@@ -65,10 +65,18 @@ if [ $explicit -eq 0 ]; then
 	sexe=$out/test_strict_$mode$ext
 	$cxx $flags -Iinclude -Iinclude/ylang -c tests/native_rt/test_strict_tk.cpp -o "$out/stk_test_$mode.o" &&
 		$cxx $flags -Iinclude -Iinclude/ylang -c src/strict_task_rt.cpp -o "$out/stk_rt_$mode.o" &&
-		$cxx $flags "$out/stk_test_$mode.o" "$out/stk_rt_$mode.o" "$out/task_rt_$mode.o" $ctxo -o "$sexe" $libs || { echo "strict test build failed"; exit 1; }
+		$cxx $flags -Iinclude -c src/slab.cpp -o "$out/slab_$mode.o" &&
+		$cxx $flags "$out/slab_$mode.o" "$out/stk_test_$mode.o" "$out/stk_rt_$mode.o" "$out/task_rt_$mode.o" $ctxo -o "$sexe" $libs || { echo "strict test build failed"; exit 1; }
 	for t in $("$sexe" list | tr -d "\r"); do
 		$to "$sexe" "$t"; rc=$?; if [ $rc != 0 ]; then echo "FAILED: strict $t (exit $rc)"; bad=1; fi
 	done
+fi
+# the small-block allocator behind native programs, with threads that free each other's blocks (a sanitizer build tests the lists, not the replaced `operator new`)
+if [ $explicit -eq 0 ] && [ "$mode" != portable ] && [ $win = 0 ]; then
+	short=""; force=""
+	if [ "$mode" != plain ]; then short=short; force="-DYS_SLAB=1 -DYS_SYSTEM_NEW"; fi
+	$cxx $flags $force -Iinclude tests/native_rt/test_slab.cpp src/slab.cpp -o "$out/test_slab_$mode" -pthread || { echo "allocator test build failed"; exit 1; }
+	$to "$out/test_slab_$mode" $short || bad=1
 fi
 [ $bad -eq 0 ] && echo "all native_rt tests passed ($mode)"
 exit $bad

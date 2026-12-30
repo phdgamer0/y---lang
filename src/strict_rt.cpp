@@ -1640,15 +1640,6 @@ double bi_round_f(double d, i64 digits, int line, int col) { // round(x, digits)
 }
 } // namespace ys
 
-namespace ys { namespace slab {
-void *refill(size_t c) { // a 64 KiB block cut into chunks of c * 8 bytes, chained in address order; the first one is handed out
-	size_t sz = c * 8, n = 65536 / sz;
-	char *b = static_cast<char *>(::operator new(n * sz));
-	for (size_t i = 1; i + 1 < n; i++) *(void **)(b + i * sz) = b + (i + 1) * sz;
-	if (n > 1) { *(void **)(b + (n - 1) * sz) = nullptr; heads[c] = b + sz; }
-	return b;
-}
-} }
 namespace ys {
 void ovf_bin2(int op, i64 a, i64 b, const OvfSite *s) { ovf_bin(op, a, b, s->sink, s->name, s->line, s->col); }
 void ovf_bin(int op, i64 a, i64 b, int sink, const char *name, int line, int col) { raise_big(slow_bin(op, mk(a), mk(b), 0, 0).b, sink, name, line, col); }
