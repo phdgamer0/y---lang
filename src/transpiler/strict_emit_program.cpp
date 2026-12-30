@@ -1908,6 +1908,7 @@ void Emitter::computeFacts(FuncStmt *f, const std::set<const void *> *assume, rn
 std::string Emitter::entryGuard(FuncStmt *f, FnInfo &fi, rng::Facts &got) {
 		std::set<long long> highs = {0};
 		rng::maskHighs(f->body, highs);
+		if (highs.size() == 1) return ""; // (without a mask test no range is known to assume)
 		std::vector<std::string> params, fields;
 		std::map<std::string, std::string> fieldC;
 		for (auto &p : f->params) if (p.sty && p.sty->k == TK::Int && !bigT(p.sty) && p.mode != CopyMode::REF && !p.isVariadic && !p.isKwargs) params.push_back(p.name);
@@ -1923,16 +1924,15 @@ std::string Emitter::entryGuard(FuncStmt *f, FnInfo &fi, rng::Facts &got) {
 			});
 		}
 		if (params.empty() && fields.empty()) return "";
-		// only what a loop runs pays for the test and the second copy of the function
-		std::set<const void *> inLoop;
-		auto loopBody = [&](const std::vector<Stmt *> &body) { visitStmts(body, [&](Stmt *st) { inLoop.insert(st); }, [&](Expr *x) { inLoop.insert(x); }); };
-		visitStmts(f->body, [&](Stmt *st) {
-			if (st->type == StmtType::WHILE) loopBody(static_cast<WhileStmt *>(st)->body);
-			else if (st->type == StmtType::DO_WHILE) loopBody(static_cast<DoWhileStmt *>(st)->body);
-			else if (st->type == StmtType::FOR) loopBody(static_cast<ForStmt *>(st)->body);
-			else if (st->type == StmtType::FOR_EACH) loopBody(static_cast<ForEachStmt *>(st)->body);
-		}, [](Expr *) {});
-		auto gain = [&](const rng::Facts &g) { size_t n = 0; for (auto *k : g.inb) n += !rf.inb.count(k) && inLoop.count(k); for (auto *k : g.safe) n += !rf.safe.count(k) && inLoop.count(k); for (auto *k : g.nonneg) n += !rf.nonneg.count(k) && inLoop.count(k); return n; };
+		// A second copy only pays in a function with a loop, when the test frees arithmetic from its overflow checks (`+ - *` that cannot leave 64 bits, `% //` of non-negative numbers, and so
+		// the variables that hold the results become plain ints): list reads alone are not worth it (the loop versioning of the nest planner does the same at a smaller price, and the bigger
+		// code made a recursive search 36 % slower), and in straight-line code the test costs as much as it saves (make and unmake got slower)
+		bool looped = false, recursive = false;
+		visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::WHILE || st->type == StmtType::DO_WHILE || st->type == StmtType::FOR || st->type == StmtType::FOR_EACH) looped = true; },
+			[&](Expr *x) { if ((x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && x->res && x->res->decl == f) recursive = true; });
+		if (!looped || recursive) return "";
+		auto arith = [&](const rng::Facts &g) { size_t n = 0; for (auto *k : g.safe) n += !rf.safe.count(k); for (auto *k : g.nonneg) n += !rf.nonneg.count(k); return n; };
+		auto gain = [&](const rng::Facts &g) { size_t n = arith(g); for (auto *k : g.inb) n += !rf.inb.count(k); return n; };
 		std::map<std::string, long long> len; // the length each field is assumed to have
 		auto run = [&](long long h, const std::vector<std::string> &ps, const std::vector<std::string> &fs, rng::Facts &out) {
 			rng::Entry en;
@@ -1942,9 +1942,9 @@ std::string Emitter::entryGuard(FuncStmt *f, FnInfo &fi, rng::Facts &got) {
 			return gain(out);
 		};
 		long long bestH = -1;
-		size_t best = 0;
-		for (long long h : highs) { rng::Facts g; size_t n = run(h, params, fields, g); if (n > best) { best = n; bestH = h; got = std::move(g); } }
-		if (!best) return "";
+		size_t best = 0, bestArith = 0;
+		for (long long h : highs) { rng::Facts g; size_t n = run(h, params, fields, g); if (arith(g) > 0 && n > best) { best = n; bestArith = arith(g); bestH = h; got = std::move(g); } }
+		if (!bestArith) return "";
 		for (auto &kv : got.need) len[kv.first] = kv.second;
 		for (auto *list : {&params, &fields})  // drop what the proofs do not need
 			for (size_t i = 0; i < list->size();) {

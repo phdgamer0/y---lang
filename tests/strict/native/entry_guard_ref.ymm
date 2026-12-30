@@ -1,0 +1,39 @@
+#mode=strict
+~ A list field is only assumed long enough when nothing the function calls can shrink it: here a callee gets it through `@` and gives the parameter another list.
+let const STEPS: list[int] = [1, -1, 16, -16]
+define function chop(@xs: list[int]) -> None: { xs = [0] * 4 }
+define class Board: {
+   #public:
+      define function __construct__() -> object: {
+         let self.cells: list[int] = [1] * 128
+         let self.log: list[int] = []
+      }
+      define function reset() -> None: { self.cells = [1] * 128 }
+      define function walk_ref(const sq: int) -> int: {
+         let n := 0
+         for const d in STEPS do: {
+            let const s := sq + d
+            if (s && 136) === 0: { n += self.cells[s] }
+            chop(@self.cells)
+         }
+         return n
+      }
+      define function walk_log(const sq: int) -> int: {
+         let n := 0
+         for const d in STEPS do: {
+            let const s := sq + d
+            if (s && 136) === 0: { n += self.cells[s] }
+            self.log.append(s)
+         }
+         return n
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let b := Board()
+   println(b.walk_log(50), length(b.log), length(b.cells))
+   try: { println(b.walk_ref(50)) } catch Error as e do: { println(e.message, length(b.cells)) }
+   b.reset()
+   println(b.walk_log(60), length(b.cells))
+}

@@ -1,7 +1,6 @@
 #mode=strict
-~ A list field is only assumed long enough when nothing the function calls can shrink it: here a callee pops from it, and another one gets it through `@`.
+~ A list field is only assumed long enough when nothing the function calls can shrink it: here a callee pops from it (a call that appends to another list does not matter).
 let const STEPS: list[int] = [1, -1, 16, -16]
-define function chop(@xs: list[int]) -> None: { xs.clear() }
 define class Board: {
    #public:
       define function __construct__() -> object: {
@@ -16,15 +15,6 @@ define class Board: {
             let const s := sq + d
             if (s && 136) === 0: { n += self.cells[s] }
             self.pop_cell()
-         }
-         return n
-      }
-      define function walk_ref(const sq: int) -> int: {
-         let n := 0
-         for const d in STEPS do: {
-            let const s := sq + d
-            if (s && 136) === 0: { n += self.cells[s] }
-            chop(@self.cells)
          }
          return n
       }
@@ -46,8 +36,6 @@ define function main() -> None: {
    try: { println(b.walk_pop(118)) } catch Error as e do: { println(e.message, length(b.cells)) }
    b.reset()
    try: { println(b.walk_pop(2)) } catch Error as e do: { println(e.message, length(b.cells)) }
-   b.reset()
-   try: { println(b.walk_ref(50)) } catch Error as e do: { println(e.message, length(b.cells)) }
    b.reset()
    println(b.walk_log(60), length(b.cells))
 }

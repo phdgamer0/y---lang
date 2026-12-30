@@ -2738,7 +2738,10 @@ bool Emitter::fieldLenStable(const FuncStmt *f, const std::string &name) {
 					if (st->type != StmtType::FOR_EACH) return;
 					auto *fe = static_cast<ForEachStmt *>(st);
 					for (size_t i = 0; i < fe->isRef.size(); i++) if (fe->isRef[i]) for (Expr *c : fe->collections) names(c);
-				}, [&](Expr *x) { if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) names(static_cast<OwnershipExpr *>(x)->expr); });
+				}, [&](Expr *x) {
+					if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) names(static_cast<OwnershipExpr *>(x)->expr);
+					if (x->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(x); for (size_t i = 0; i < c->modes.size() && i < c->args.size(); i++) if (c->modes[i] == CopyMode::REF) names(c->args[i]); } // (`f(@xs)`)
+				});
 			};
 			for (auto &kv : fns) scan(kv.first->body);
 			for (Stmt *st : *progPtr) if (st->type != StmtType::FUNC && st->type != StmtType::CLASS) scan({st});
