@@ -269,14 +269,21 @@ inline YS_TLS int frames_left = 19999; // max_depth minus the calls that are ope
 inline YS_TLS char *stack_floor = nullptr; // the lowest address the program may use (set when the body starts)
 inline YS_TLS bool small_stack = false; // in a task (64 KB)
 // Little stack left? A task has room for a few hundred calls only, and a limit above the default (`--max-depth`, YMM_MAX_DEPTH) can need more stack than the program has (A7)
-__attribute__((always_inline)) inline bool stack_low() {
-#if defined(__GNUC__) && !defined(__MINGW32__) && (defined(__x86_64__) || defined(__aarch64__))
+// (__builtin_frame_address(0) would take a register from every function for a frame pointer)
 #ifdef __x86_64__
-	register char *sp __asm__("rsp");
+#define YS_SP "rsp"
 #else
-	register char *sp __asm__("sp");
+#define YS_SP "sp"
 #endif
-	__asm__("" : "+r"(sp)); // __builtin_frame_address(0) would take a register from every function for a frame pointer
+#if defined(__clang__) && (defined(__x86_64__) || defined(__aarch64__))
+register char *sp_now __asm__(YS_SP); // clang gives a local variable no value of its own here: without optimization it wrote garbage into the stack pointer
+#endif
+__attribute__((always_inline)) inline bool stack_low() {
+#if defined(__clang__) && (defined(__x86_64__) || defined(__aarch64__))
+	return sp_now < stack_floor;
+#elif defined(__GNUC__) && !defined(__MINGW32__) && (defined(__x86_64__) || defined(__aarch64__))
+	register char *sp __asm__(YS_SP);
+	__asm__("" : "+r"(sp));
 	return sp < stack_floor;
 #else
 	return (char *)__builtin_frame_address(0) < stack_floor;
