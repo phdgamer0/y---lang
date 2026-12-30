@@ -20,5 +20,7 @@ opened no_such_file_calls.txt
 76890
 tail
 
+more ["last"] None
+end
 Program finished successfully in X seconds with code 0
 rc=0

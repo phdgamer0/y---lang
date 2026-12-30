@@ -694,6 +694,7 @@ Value handleMethod(XCtx &x) {
 	auto needRead = [&]() {
 		if (!f->canRead)
 			throw PermissionError("file was not opened for reading: " + f->path, g.l, g.c).help("open it with Direction.READ or Direction.READ_WRITE");
+		f->again();
 	};
 	auto needWrite = [&]() {
 		if (!f->canWrite)
@@ -860,7 +861,7 @@ Value fileLines(FileObject *f, int l, int c) {
 	concFileWait(f, l, c);
 	vector<string> raw;
 	concFileOp(f, [&] {
-		f->stream.clear();
+		f->again();
 		string line;
 		while (std::getline(f->stream, line)) {
 			if (!f->binary && !line.empty() && line.back() == '\r')

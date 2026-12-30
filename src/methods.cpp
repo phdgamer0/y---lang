@@ -147,7 +147,7 @@ bool fileOp(const Value &file, const string &method, const Value *args, size_t n
 			throw ArgumentError("read() takes no arguments", line, col);
 		string text;
 		concFileOp(f, [&] {
-			f->stream.clear();
+			f->again();
 			size_t got_n = 0;
 			try {
 				for (size_t want = 8192;; want = got_n) { // the rest of the file, in steps that double
@@ -2026,7 +2026,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				error("read_lines() takes optional boolean", "ArgumentError");
 			vector<string> raw;
 			concFileOp(f, [&] {
-				f->stream.clear();
+				f->again();
 				string line;
 				while (std::getline(f->stream, line)) {
 					if (!f->binary && !line.empty() && line.back() == '\r')
