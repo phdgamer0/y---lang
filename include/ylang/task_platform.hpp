@@ -7,7 +7,8 @@
 //                     handler for stack overflow. Compiled in only with -DYS_WIN_FIBERS (cmake -DYLANG_WIN_FIBERS=ON; the Windows CI job does): untested until CI is green.
 //                     Without it Windows has no native tasks and `ymm -t` refuses spawn / Channel / ... as VM-only; the VM runs concurrency there.
 #pragma once
-#if defined(__linux__) && (defined(__x86_64__) || defined(__aarch64__))
+#if defined(YLANG_NO_NATIVE_TASKS) // left out of the build: cmake -DYLANG_WITH_NATIVE_TASKS=OFF (docs/build-flags.md); the VM runs concurrency
+#elif defined(__linux__) && (defined(__x86_64__) || defined(__aarch64__))
 #define YS_NATIVE_TASKS 1
 #elif defined(__APPLE__)
 #define YS_NATIVE_TASKS 1

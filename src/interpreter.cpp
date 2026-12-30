@@ -1,3 +1,4 @@
+#include "ylang/features.hpp"
 #include "ylang/vm.hpp"
 #include <mutex>
 #include <cstring>
@@ -181,6 +182,7 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 		names.reserve(this->modules.size());
 		for (const auto &kv : this->modules)
 			names.push_back(kv.first);
+		if (std::string out = ylang::leftOutModule(lib); !out.empty()) throw ModuleNotFoundError(out, 0, 0);
 		auto err = ModuleNotFoundError("Unknown module '" + lib + "'", 0, 0);
 		string nearest = closestMatch(lib, names);
 		if (!nearest.empty())

@@ -1,6 +1,7 @@
 #ifndef REPLXX_STATIC
 #define REPLXX_STATIC
 #endif
+#include "ylang/features.hpp"
 #include "capture_check.hpp"
 #include "strict_generic.hpp"
 #include "installed_ymm.hpp"
@@ -1106,6 +1107,7 @@ int main(int argc, char *argv[]) {
 					std::cerr << "note: the tasks of this program run on one worker, because " << gOneWorkerWhy << " (`let const` numbers and strings, Atomic, Mutex, RwLock and Channel can be used on all workers)\n";
 				if (strictReport) std::cerr << "strict-native: " << (nativeStrict ? "yes" : "no: " + nativeWhy) << "\n";
 			}
+#if YLANG_WITH_OLD_BACKEND
 			CppTranspiler transpiler(&chunk);
 			transpiler.isBuiltinModule = [&interp](const std::string &lib) { return interp.modules.count(lib) > 0; };
 			for (const char *prop : {".line", ".col"}) // does the program read an error's position?
@@ -1258,9 +1260,17 @@ int main(int argc, char *argv[]) {
 				}
 				std::cerr << "note: " << where << ": the strict native backend does not take this program (" << why << "); it is built with the older, slower backend\n";
 			}
+#else
+			if (!nativeStrict) {
+				std::cerr << "error: " << ylang::leftOutFeature("old-backend") << (pragma.strict ? " (the strict native backend refuses this program: " + nativeWhy + ")" : "; add `#mode=strict` to the file") << "\n";
+				return 1;
+			}
+#endif
 			std::string cppOut;
 			if (nativeStrict) cppOut = nativeCpp;
+#if YLANG_WITH_OLD_BACKEND
 			else onBigStack([&] { cppOut = transpiler.finalize(p.stem().string()); });
+#endif
 			if (emitOnly) {
 				std::ofstream out(emitPath.empty() ? (p.parent_path() / (p.stem().string() + ".cpp")).string() : emitPath, std::ios::binary);
 				out << cppOut << std::flush;

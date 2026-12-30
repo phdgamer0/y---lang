@@ -1,5 +1,6 @@
 // Stdlib 2 (D176): the modules Process, Hash, Encoding, Csv, Itertools and Collections. Plain functions over str / list / dict / tuple values:
 // the strict checker, the strict native backend (boxed call_mod) and the old native backend reach them the same way as Math or Os.
+#include "ylang/features.hpp"
 #include "ylang/conc.hpp"
 #include "ylang/vm.hpp"
 #include "objects.hpp"
@@ -702,6 +703,7 @@ void Interpreter::registerStdlib2Modules() {
 		};
 	};
 
+#if YLANG_WITH_PROCESS
 	mod("Process", [](const Def &define) {
 		// Process.run(args, input = "", cwd = "", timeout = 0, env = []) -> (out, err, status): a program without a shell, args[0] searched on PATH
 		define("run", [](const vector<Value> &a, int l, int c) {
@@ -950,6 +952,8 @@ void Interpreter::registerStdlib2Modules() {
 			return Value::None();
 		}, "handle:i, ?grace:n");
 	});
+#endif
+#if YLANG_WITH_HASH
 	mod("Hash", [](const Def &define) {
 		define("sha256", [](const vector<Value> &a, int, int) { return Value::String(ylt::Sha256(a[0].asString())); }, "data:s");
 		define("sha1", [](const vector<Value> &a, int, int) { return Value::String(ylt::Sha1(a[0].asString())); }, "data:s");
@@ -993,6 +997,7 @@ void Interpreter::registerStdlib2Modules() {
 			return Value::String(out);
 		}, "text:s");
 	});
+#endif
 	mod("Csv", [](const Def &define) {
 		define("parse", [](const vector<Value> &a, int l, int c) {
 			string sep = a.size() > 1 ? a[1].asString() : ",";

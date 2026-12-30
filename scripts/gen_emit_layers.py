@@ -19,7 +19,9 @@ EXTRA = {
     "vmvals": ["uint8_t"],
     "lstov": ["Lst"],
     # core declares `inline void op_dec(Obj *)` (the destructor of Error calls it) and obj defines it: a program that can hold an Error needs obj, or it links to nothing
-    "obj": ["Error", "catch", "Obj", "omk", "scast", "dcast"],
+    "obj": ["Error", "catch", "Obj", "omk", "scast", "dcast", "op"],
+    # the overloads for tuples and unions of lists / objects (dfmt, tget, ctag, CellFmt) are in dict: strict_headers_check.py found programs that need them
+    "dict": ["variant", "tuple", "tget"],
 }
 # parts whose declared names are common words: only these count
 ONLY = {"ffi": ["ffi_rt"]}
@@ -48,7 +50,7 @@ for part, h in PARTS:
         if m and m.group(1) not in core_ids:
             fn.add(m.group(1))
     names |= {n for n in fn if len(n) > 4 and n not in COMMON}
-    names = {n for n in names if len(n) > 2 or n == "V"}
+    names = {n for n in names if len(n) > 2 or n == "V"} | set(EXTRA.get(part, []))
     if part in ONLY: names = set(ONLY[part])
     names = sorted(n for n in names if n not in ("ys", "std", "if", "for", "while", "switch", "return", "sizeof", "decltype", "template", "operator", "namespace", "static_assert", "noexcept", "alignas", "const", "inline", "static", "extern", "typename", "unsigned", "int", "long", "double", "bool", "void", "char", "auto", "constexpr", "defined", "catch", "new", "delete"))
     out += '{"%s", "%s", {%s}},\n' % (part, h, ", ".join('"%s"' % n for n in names))

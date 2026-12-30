@@ -7,6 +7,7 @@
 // where <key> is the declaration (src/ffi_sig.cpp) and H a 48-bit hash of it. The checker, the VM and the native backend recognise
 // the function by FuncStmt::ffiKey (set in parseStmt); the types of the parameters are the user's own tokens, so the VM checks and
 // converts arguments with the machinery every typed function has.
+#include "ylang/features.hpp"
 #include "ylang/parser.hpp"
 #include "ylang/ffi.hpp"
 #include <string>
@@ -32,6 +33,7 @@ void Parser::expandExtern() {
 	Token ext = tokens[pos];
 	size_t start = pos;
 	advance(); // `extern`
+	if (std::string out = ylang::leftOutFeature("extern"); !out.empty()) throw SyntaxError(out, ext.line, ext.col);
 #if defined(__EMSCRIPTEN__) || defined(YLANG_WASM)
 	throw SyntaxError("`extern` is not available on a WASM target: there is no dynamic library loader (S0055 ffi-unavailable-platform)", ext.line, ext.col)
 		.help("import the function from JavaScript or WASI instead, or run the program with ymm on a desktop platform");

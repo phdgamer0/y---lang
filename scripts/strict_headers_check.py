@@ -12,6 +12,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--ymm", default=R + "/build/release/ymm")
 ap.add_argument("--jobs", type=int, default=3)
 ap.add_argument("--sample", type=int, default=12)
+ap.add_argument("--quick", action="store_true", help="only compile (-fsyntax-only) the program with its parts: finds a missing part, not a different overload; fast enough for every program")
 ap.add_argument("--gen", default=os.environ.get("YMM_BENCH_GEN", ""), help="folder of the generated headers (-I), when a program needs one")
 ap.add_argument("programs", nargs="*")
 a = ap.parse_args()
@@ -61,6 +62,10 @@ def one(p):
     keep = "".join(l + "\n" for l in m.group(1).splitlines() if "strict_rt_methods" in l or "strict_task" in l)
     whole = text.replace(m.group(0), '#include "ylang/strict_rt.hpp"\n#include "ylang/strict_rt_files.hpp"\n' + keep, 1)
     open(f"{tmp}/{name}.whole.cpp", "w").write(whole)
+    if a.quick:
+        r = subprocess.run(["c++"] + FLAGS + ["-fsyntax-only", cpp], capture_output=True, text=True)
+        os.unlink(cpp)
+        return (name, "ok", "") if not r.returncode else (name, "FAIL", "does not compile with its parts: " + "\n".join(l for l in r.stderr.splitlines() if "error" in l)[:400])
     e1 = asm(cpp, f"{tmp}/{name}.s")
     if e1:
         return name, "FAIL", "does not compile with its parts: " + e1
