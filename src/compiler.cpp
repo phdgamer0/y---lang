@@ -205,7 +205,8 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		if (isReplMode && scopeDepth == 0) {
 			emitByte(OpCode::OP_REPL_PRINT, es->line, es->col);
 		} else {
-			emitByte(OpCode::OP_POP, es->line, es->col);
+			// `spawn f(x)` alone, or a function that returns a task: the handle dies here, and the error of a task that failed is raised
+			emitByte(programSpawns && es->expr->type == ExprType::CALL ? OpCode::OP_POP_CHECK : OpCode::OP_POP, es->line, es->col);
 		}
 		break;
 	}
@@ -1475,36 +1476,51 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 // 2026-12-27 ruling: the locals of the try body die before the finally code runs, like on every other scope exit (a `return` keeps its value on the stack).
 int ByteCodeCompiler::emitTryUnwind(int minLoopDepth, int line, int col, bool valueOnTop) {
 	vector<TryCtx> saved = tryStack;
+	vector<ShieldCtx> savedShields = shields;
 	const size_t fullSize = locals.size();
+	const size_t keep = valueOnTop ? 1 : 0; // the return value (a temp local) stays on top
 	size_t live = fullSize; // locals still on the stack at run time
+	auto leaveCleanup = [&](int tries) { // the finally blocks and `catch CancelledError` bodies that are left inside try statement number `tries`
+		int outer = -1;
+		while (!shields.empty() && shields.back().loopDepth >= minLoopDepth && shields.back().tries > tries) {
+			outer = shields.back().slot;
+			shields.pop_back();
+		}
+		if (outer >= 0)
+			emitShieldEnd(outer, line);
+	};
+	auto dropLocals = [&](size_t entry) {
+		if (live - keep <= entry)
+			return;
+		const size_t n = live - keep - entry;
+		if (programSpawns)
+			emitByte(OpCode::OP_BREAK, line, col); // the locals die by an early exit: task handles among them cancel their tasks
+		if (valueOnTop) {
+			for (size_t left = n; left > 0;) {
+				size_t k = std::min(left, (size_t)255);
+				emitByte(OpCode::OP_POP_UNDER, line, col);
+				chunk->write((uint8_t)k, line, col);
+				left -= k;
+			}
+		} else
+			for (size_t k = 0; k < n; k++)
+				emitByte(OpCode::OP_POP, line, col);
+		if (programSpawns)
+			emitByte(OpCode::OP_CONTINUE, line, col);
+		live = entry + keep;
+	};
 	for (size_t i = saved.size(); i-- > 0 && saved[i].loopDepth >= minLoopDepth;) {
 		TryCtx ctx = saved[i];
+		const size_t entry = std::min((size_t)ctx.localsAtEntry, live - keep);
+		leaveCleanup((int)i);
+		if (programSpawns)
+			dropLocals(entry); // while the catches of this try still take the error of a task of its body that failed
 		for (int h = 0; h < ctx.handlers; h++)
 			emitByte(OpCode::OP_TRY_EXIT, line, col);
 		if (!ctx.finallyBody)
 			continue;
 		tryStack.resize(i); // the finally block is outside its own try statement
-		// it sees what the try statement saw: the locals of the try body are gone
-		const size_t keep = valueOnTop ? 1 : 0; // the return value (a temp local) stays on top
-		size_t entry = std::min((size_t)ctx.localsAtEntry, live - keep);
-		if (live - keep > entry) {
-			size_t n = live - keep - entry;
-			if (programSpawns)
-				emitByte(OpCode::OP_BREAK, line, col); // the locals die by an early exit: task handles among them cancel their tasks
-			if (valueOnTop) {
-				for (size_t left = n; left > 0;) {
-					size_t k = std::min(left, (size_t)255);
-					emitByte(OpCode::OP_POP_UNDER, line, col);
-					chunk->write((uint8_t)k, line, col);
-					left -= k;
-				}
-			} else
-				for (size_t k = 0; k < n; k++)
-					emitByte(OpCode::OP_POP, line, col);
-			if (programSpawns)
-				emitByte(OpCode::OP_CONTINUE, line, col);
-			live = entry + keep;
-		}
+		dropLocals(entry); // it sees what the try statement saw: the locals of the try body are gone
 		vector<Local> allLocals = locals;
 		if (live < locals.size()) { // the compiler's list follows the stack: [locals before the try, the temp]
 			Local temp = locals.back();
@@ -1515,18 +1531,41 @@ int ByteCodeCompiler::emitTryUnwind(int minLoopDepth, int line, int col, bool va
 		vector<LoopContext> deeper(loopStack.begin() + ctx.loopDepth, loopStack.end());
 		loopStack.resize(ctx.loopDepth); // a break inside it means the loop around the try statement
 		beginScope();
+		const bool begun = shieldBegin(line);
 		for (auto st : *ctx.finallyBody)
 			compileStmt(st);
+		if (begun)
+			shieldEnd(line, true);
 		endScope(line, col);
 		loopStack.insert(loopStack.end(), deeper.begin(), deeper.end());
 		locals = allLocals;
 	}
+	leaveCleanup(-1);
 	tryStack = std::move(saved);
+	shields = std::move(savedShields);
 	return valueOnTop ? 0 : (int)(fullSize - live);
 }
 
-// `__shield_end()`: a call statement the compiler adds at the end of a `catch CancelledError` body and of every finally block
-void ByteCodeCompiler::compileShieldEnd(int ln) {
+// Cleanup of a cancelled task may wait (src/conc.cpp). In a program that spawns a finally block or a `catch CancelledError` body starts with OP_SHIELD_BEGIN, which fills a hidden
+// local, and OP_SHIELD_END stands behind it and in front of every jump out of it. Without `spawn` it only ends with `__shield_end()`: its functions may still run in a task (Task.map).
+bool ByteCodeCompiler::shieldBegin(int ln) {
+	if (!programSpawns)
+		return false;
+	emitByte(OpCode::OP_SHIELD_BEGIN, ln, 0);
+	addLocal("");
+	shields.push_back({(int)locals.size() - 1, (int)tryStack.size(), (int)loopStack.size()});
+	return true;
+}
+void ByteCodeCompiler::emitShieldEnd(int slot, int ln) {
+	emitByte(OpCode::OP_SHIELD_END, ln, 0);
+	chunk->write((uint8_t)slot, ln, 0);
+}
+void ByteCodeCompiler::shieldEnd(int ln, bool begun) {
+	if (begun) {
+		emitShieldEnd(shields.back().slot, ln);
+		shields.pop_back();
+		return;
+	}
 	vector<CopyMode> modes;
 	auto *call = new CallExpr("__shield_end", {}, modes);
 	call->line = ln;
@@ -1611,10 +1650,12 @@ void ByteCodeCompiler::compileTry(TryStmt *t) {
 				emitByte(OpCode::OP_POP, ln, 0);
 			else
 				addLocal(catchBlock.binding); // the caught error already sits in this slot
+			const bool cancels = std::any_of(catchBlock.types.begin(), catchBlock.types.end(), [](const string &n) { return n == "CancelledError" || n == "DeadlineError"; });
+			const bool begun = cancels && shieldBegin(ln);
 			for (auto st : catchBlock.body)
 				compileStmt(st);
-			if (std::find(catchBlock.types.begin(), catchBlock.types.end(), "CancelledError") != catchBlock.types.end() || std::find(catchBlock.types.begin(), catchBlock.types.end(), "DeadlineError") != catchBlock.types.end())
-				compileShieldEnd(ln); // the handler of a cancellation is done: cancellation is on again (src/conc.cpp)
+			if (cancels)
+				shieldEnd(ln, begun); // the handler of a cancellation is done: cancellation is on again (src/conc.cpp)
 			endScope(ln, 0);
 			done.push_back(emitJump(OpCode::OP_JUMP, ln, 0));
 			patchJump(nextCatchJump);
@@ -1629,9 +1670,10 @@ void ByteCodeCompiler::compileTry(TryStmt *t) {
 		return;
 	auto finallyCode = [&]() {
 		beginScope();
+		const bool begun = shieldBegin(ln); // cleanup of a cancelled task is shielded
 		for (auto st : t->finallyBlock)
 			compileStmt(st);
-		compileShieldEnd(ln); // cleanup of a cancelled task is shielded; this ends the shield (a no-op when nothing was cancelled)
+		shieldEnd(ln, begun);
 		endScope(ln, 0);
 	};
 	emitByte(OpCode::OP_TRY_EXIT, ln, 0);
@@ -2380,7 +2422,8 @@ void ByteCodeCompiler::beginScope() { scopeDepth++; }
 void ByteCodeCompiler::endScope(int line, int col) {
 		scopeDepth--;
 		while (!locals.empty() && locals.back().depth > scopeDepth) {
-			emitByte(OpCode::OP_POP, line, col);
+			const bool last = locals.size() == 1 || locals[locals.size() - 2].depth <= scopeDepth;
+			emitByte(programSpawns && last ? OpCode::OP_POP_CHECK : OpCode::OP_POP, line, col);
 			locals.pop_back();
 		}
 	}

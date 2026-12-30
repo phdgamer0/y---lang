@@ -22,7 +22,15 @@ struct ByteCodeCompiler {
 	vector<TryCtx> tryStack;
 	int emitTryUnwind(int minLoopDepth, int line, int col, bool valueOnTop = false);
 	void compileTry(TryStmt *t);
-	void compileShieldEnd(int line);
+	struct ShieldCtx { // a finally block or a `catch CancelledError` body around the current point, in a program that spawns
+		int slot;      // the hidden local that holds the state before it
+		int tries;     // tryStack.size() and loopStack.size() where it begins
+		int loopDepth;
+	};
+	vector<ShieldCtx> shields;
+	bool shieldBegin(int line);
+	void shieldEnd(int line, bool begun);
+	void emitShieldEnd(int slot, int line);
 	void pushTemp() { addLocal(""); }       // a value an enclosing expression keeps on the stack: keeps local slot numbers right
 	void popTemps(int n) { while (n-- > 0 && !locals.empty()) locals.pop_back(); }
 	void compileCompoundLogical(TokenType op, Expr *value, int line, int col); // `a &= v`; the current value of a is on the stack

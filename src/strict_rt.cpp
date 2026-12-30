@@ -1644,7 +1644,7 @@ static void sweep_if_uncaught(const Error &e) {
 	if (!have_dregs()) return;
 	for (auto *regs : try_regs)
 		for (const char *n : *regs)
-			if (e.is(n)) return;
+			if (!*n || e.is(n)) return; // (an empty name: a __destruct__, DtorRun)
 	run_exit_destructors();
 }
 static void native_exit_destructors() {
@@ -1703,6 +1703,14 @@ void sys_exit(i64 code, int line, int col) {
 }
 // an error inside __destruct__: the VM shows it as a Warning and goes on (vm_ops.cpp runDestructor)
 static YS_TLS std::unique_ptr<Error> gPendErr; // belongs to g_pend, which is per thread too
+const std::vector<const char *> &dtor_tries = *new const std::vector<const char *>{""}; // never destroyed: objects may still be closed while the program ends
+void (*dtor_hook)(bool) = nullptr;
+Error *pend_swap(Error *e) {
+	Error *was = gPendErr.release();
+	gPendErr.reset(e);
+	g_pend = e != nullptr;
+	return was;
+}
 void dtor_failed(const char *cls, const Error &e) {
 	const LangError &l = le(e);
 	LangError w("Warning", std::string("__destruct__ of ") + cls + " failed: " + l.type + ": " + l.message, -7000000, l.line, l.col);

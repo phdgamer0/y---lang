@@ -1138,7 +1138,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 				FuncStmt *df = nullptr;
 				for (FuncStmt *f : ci.methods) if (f->name == "__destruct__") df = f;
 				st += "    ys::Obj *ys_dobj() override { return this; }\n    bool ys_predtor() override { " + std::string(weakFamily.count(ci.name) ? "wk_kill(); " : "") + "ys_run_dtor(); return true; }\n";
-				st += "    void ys_run_dtor() override { if (ddead) return; ddead = true; try { static const std::vector<const char *> _all = {\"Error\"}; ys::TryReg _tr(&_all); " + fns[df].cpp + "(); } catch (ys::Error &_de) { ys::dtor_failed(" + quote(dn(ci.name)) + ", _de); } }\n";
+				st += "    void ys_run_dtor() override { if (ddead) return; ddead = true; ys::DtorRun _run; try { " + fns[df].cpp + "(); } catch (ys::Error &_de) { ys::dtor_failed(" + quote(dn(ci.name)) + ", _de); } }\n";
 				st += "    void ys_dkids(std::vector<ys::op<ys::Obj>> &o) override;\n"; // out of line: the field classes are complete there
 				d += "void " + C + "::ys_dkids(std::vector<ys::op<ys::Obj>> &o) {\n" + dk + "}\n";
 			}

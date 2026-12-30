@@ -11,3 +11,6 @@ struct ConcNativeHooks {
 	void (*bridge_unlock)();
 };
 extern ConcNativeHooks g_concNative;
+// A __destruct__ begins (true) or has ended (false) in the running task (src/vm_ops.cpp, runDestructor): what waits in the scope that dropped the object is put aside, and in a cancelled
+// task the waits of the destructor are not cancelled. Null without tasks
+inline void (*g_concDestructor)(bool) = nullptr;

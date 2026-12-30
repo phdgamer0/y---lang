@@ -1,0 +1,141 @@
+#mode=strict
+~ A cancellation that came during a cleanup is raised by the next operation that may wait, also when that operation would go through at once; an operation that never waits goes on.
+
+~ ---- pending ops
+define function quick_ag(const n: int) -> int: { return n * 2 }
+~ part_ag cancels the task between the two messages: always during the finally block
+define function clean_ag(@begun: Channel[int], @go: Channel[int]) -> None: {
+   try: { sleep(0) } finally do: {
+      begun.send(1)
+      go.recv()
+   }
+}
+define function op_ag(const n: int, @ch: Channel[int], @m: Mutex[int], @a: Atomic[int], @begun: Channel[int], @go: Channel[int]) -> int: {
+   let const child: Task[int] = spawn quick_ag(n)
+   let const second: Task[int] = spawn quick_ag(n + 100)
+   let const early: int = second.join()
+   clean_ag(@begun, @go)
+   try: {
+      switch n: {
+         case 0 then do: { println("   recv", ch.recv()) break }
+         case 1 then do: { ch.send(5) println("   sent") break }
+         case 2 then do: { println("   try_recv", ch.try_recv()) break }
+         case 3 then do: { println("   try_send", ch.try_send(6)) break }
+         case 4 then do: {
+            if n > 0: {
+               let const g := m.lock()
+               println("   locked", g)
+            }
+            break
+         }
+         case 5 then do: { println("   atomic", a.load()) break }
+         case 6 then do: { sleep(0) println("   slept 0") break }
+         case 7 then do: { yield() println("   yielded") break }
+         case 8 then do: { println("   join", child.join()) break }
+         case 9 then do: { println("   join again", second.join(), early) break }
+         case 10 then do: { let const t: Task[int] = spawn quick_ag(3) println("   spawned", t.done()) break }
+         case 11 then do: { println("   len", ch.len()) break }
+         case 14 then do: { println("   call", quick_ag(4)) break }
+         case 15 then do: { println("   done", child.done(), child.cancelled()) break }
+         default do: { println("   nothing") break }
+      }
+      println("   went on", n)
+   } catch CancelledError as e do: { println("   cancelled at", n, e.message) }
+   sleep(0.001)
+   println("   never", n)
+   return n
+}
+define function part_ag() -> None: {
+   let const ch := Channel[int](8)
+   let const m := Mutex[int](7)
+   let const a := Atomic[int](9)
+   let const begun := Channel[int](1)
+   let const go := Channel[int](1)
+   ch.send(1)
+   ch.send(2)
+   for const n in 0..17 do: {
+      let const t: Task[int] = spawn op_ag(n, @ch, @m, @a, @begun, @go)
+      begun.recv()
+      t.cancel()
+      go.send(1)
+      t.join()
+      println(n, t.cancelled())
+   }
+}
+
+~ ---- join finished
+define function quick_ae(const n: int) -> int: { return n * 2 }
+define function bad_ae(const n: int) -> int: {
+   if n > 0: { throw ValueError(f"bad {n}") }
+   return n
+}
+define function settle_ae(const t: Task[int]) -> None: { while not t.done() do: { sleep(0.0005) } }
+define function outer_ae(const n: int) -> int: {
+   let const a: Task[int] = spawn quick_ae(n)
+   settle_ae(a)
+   let k := 0
+   try: { sleep(1.0) } catch CancelledError as e do: {
+      println("   cancelled", n)
+      k = a.join()
+      println("   finished child gave", k, a.cancelled(), a.done())
+   }
+   sleep(0.001)
+   println("never")
+   return k
+}
+define function outer_bad_ae(const n: int) -> int: {
+   let const a: Task[int] = spawn bad_ae(n)
+   settle_ae(a)
+   try: { sleep(1.0) } finally do: {
+      try: { println(a.join()) } catch ValueError as e do: { println("   child failed:", e.message) }
+   }
+   println("never")
+   return n
+}
+define function busy_ae(const n: int) -> int: {
+   let const a: Task[int] = spawn quick_ae(n)
+   settle_ae(a)
+   let i := 0
+   try: { while i < 2000000000 do: { i = i + 1 } } finally do: { println("   child", a.join(), a.cancelled()) }
+   println("never")
+   return i
+}
+define function pending_ae(const n: int, @begun: Channel[int], @go: Channel[int]) -> int: {
+   let const a: Task[int] = spawn quick_ae(n)
+   settle_ae(a)
+   try: { println("   body done") } finally do: {
+      begun.send(1)
+      go.recv()
+      println("   finally done")
+   }
+   try: { println("   never", a.join()) } catch CancelledError as e do: { println("   join raised", a.cancelled(), a.join(), e.message === "") }
+   sleep(0.001)
+   println("never")
+   return n
+}
+define function stop_ae(const name: str, const t: Task[int], const s: float) -> None: {
+   sleep(s)
+   t.cancel()
+   t.join()
+   println(name, t.cancelled())
+}
+define function part_ae() -> None: {
+   stop_ae("outer", spawn outer_ae(1), 0.02)
+   stop_ae("outer_bad", spawn outer_bad_ae(2), 0.02)
+   stop_ae("busy", spawn busy_ae(3), 0.02)
+   let const begun := Channel[int](1)
+   let const go := Channel[int](1)
+   let const t: Task[int] = spawn pending_ae(4, @begun, @go)
+   begun.recv()
+   t.cancel()
+   go.send(1)
+   t.join()
+   println("pending", t.cancelled())
+}
+
+define function main() -> None: {
+   println("-- pending ops")
+   part_ag()
+   println("-- join finished")
+   part_ae()
+}

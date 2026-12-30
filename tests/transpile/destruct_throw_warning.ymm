@@ -1,0 +1,21 @@
+#mode=strict
+~ Two __destruct__ that throw a Warning under `catch Warning`: the first one is caught, whole, and the second one is reported; both run to their throw.
+define class V: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n : int = n  }
+      define function __destruct__() -> None: {
+         println("   closing", self.n)
+         throw Warning(f"careful {self.n}")
+         println("   closed", self.n)
+      }
+   #protected:
+   #private:
+}
+
+define function one() -> int: { let const v: V = V(1) return v.n }
+define function main() -> None: {
+   println(one())
+   try: { println(one()) } catch Warning as w do: { println("W", w.message) }
+   try: { println(one()) } catch ValueError as w do: { println("V", w.message) }
+   println("end")
+}

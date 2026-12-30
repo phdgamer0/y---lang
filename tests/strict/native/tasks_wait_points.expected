@@ -1,0 +1,67 @@
+warning[W0001 unused-variable]: 'e' is never read
+  --> tasks_wait_points.Y:77:48
+   |
+77 |    try: { sleep(1.0) } catch CancelledError as e do: {
+   |                                                ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+77 ~    try: { sleep(1.0) } catch CancelledError as _e do: {
+
+warning: tasks_wait_points.Y (1 warning)
+-- pending ops
+   cancelled at 0 task 'task 1' was cancelled
+0 true
+   cancelled at 1 task 'task 4' was cancelled
+1 true
+   cancelled at 2 task 'task 7' was cancelled
+2 true
+   cancelled at 3 task 'task 10' was cancelled
+3 true
+   cancelled at 4 task 'task 13' was cancelled
+4 true
+   atomic 9
+   went on 5
+5 true
+   cancelled at 6 task 'task 19' was cancelled
+6 true
+   cancelled at 7 task 'task 22' was cancelled
+7 true
+   cancelled at 8 task 'task 25' was cancelled
+8 true
+   cancelled at 9 task 'task 28' was cancelled
+9 true
+   spawned false
+   went on 10
+10 true
+   len 2
+   went on 11
+11 true
+   nothing
+   went on 12
+12 true
+   nothing
+   went on 13
+13 true
+   call 8
+   went on 14
+14 true
+   done true false
+   went on 15
+15 true
+   nothing
+   went on 16
+16 true
+-- join finished
+   cancelled 1
+   finished child gave 2 false true
+outer true
+   child failed: bad 2
+outer_bad true
+   child 6 false
+busy true
+   body done
+   finally done
+   join raised false 8 false
+pending true
+Program finished successfully in X seconds with code 0
+rc=0

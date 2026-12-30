@@ -1,0 +1,201 @@
+#mode=strict
+~ A task that failed and was never joined raises its error where its scope ends: before the next statement, inside the try whose body is the scope, together with the error or the failed
+~ __destruct__ of the scope; also when the scope is left by return, break or continue.
+
+~ ---- scope end plain
+define function fail_v(const n: int) -> int: {
+   if n > 3: { throw ValueError(f"bad {n}") }
+   return n
+}
+define function blocks_v(const n: int) -> int: {
+   if n > 0: {
+      let const _t: Task[int] = spawn fail_v(n)
+      println("   in block")
+   }
+   println("   after the block", n)
+   return n
+}
+define function loops_v(const n: int) -> int: {
+   let r := 0
+   for const i in 0..4 do: {
+      let const _t: Task[int] = spawn fail_v(n + i)
+      sleep(0.002)
+      r = r + 1
+      println("   round", i)
+   }
+   println("   after the loop")
+   return r
+}
+define function whiles_v(const n: int) -> int: {
+   let i := 0
+   while i < 4 do: {
+      let const _t: Task[int] = spawn fail_v(n + i)
+      i = i + 1
+      println("   turn", i)
+   }
+   println("   after while")
+   return i
+}
+define function switches_v(const n: int) -> int: {
+   switch n: {
+      case 9 then do: { let const _t: Task[int] = spawn fail_v(n) println("   case") break }
+      default do: { println("   default") break }
+   }
+   println("   after switch")
+   return n
+}
+define function withs_v(const n: int) -> int: {
+   try: {
+      let const _t: Task[int] = spawn fail_v(n)
+      println("   in try")
+   } catch ValueError as e do: { println("   inner caught", e.message) }
+   println("   after try")
+   return n
+}
+define function part_v() -> None: {
+   try: { println(blocks_v(5)) } catch ValueError as e do: { println("caught", e.message) }
+   try: { println(loops_v(3)) } catch ValueError as e do: { println("caught", e.message) }
+   try: { println(whiles_v(2)) } catch ValueError as e do: { println("caught", e.message) }
+   try: { println(switches_v(9)) } catch ValueError as e do: { println("caught", e.message) }
+   try: { println(withs_v(8)) } catch ValueError as e do: { println("caught", e.message) }
+   println("end")
+}
+
+~ ---- fail and dtor
+define function helper_e(const n: int) -> int: { return n + 1 }
+define function fail_e(const n: int) -> int: {
+   if n > 3: { throw ValueError(f"bad {n}") }
+   return n
+}
+define class FE: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: {
+         println("   closing", self.n, helper_e(self.n))
+      }
+   #protected:
+   #private:
+}
+
+define function one_e() -> int: {
+   let const f: FE = FE(1)
+   let const _t: Task[int] = spawn fail_e(7)
+   sleep(0.002)
+   return f.n
+}
+define function two_e() -> int: {
+   let const _t: Task[int] = spawn fail_e(8)
+   sleep(0.002)
+   let const f: FE = FE(2)
+   return f.n
+}
+define function three_e() -> None: {
+   let const f: FE = FE(3)
+   if f.n === 3: {
+      let const g: FE = FE(4)
+      let const _t: Task[int] = spawn fail_e(9)
+      println("block", f.n + g.n)
+   }
+   println("after the block")
+}
+define function part_e() -> None: {
+   try: { println(one_e()) } catch ValueError as e do: { println("caught", e.message) }
+   try: { println(two_e()) } catch ValueError as e do: { println("caught", e.message) }
+   try: { three_e() } catch ValueError as e do: { println("caught", e.message) }
+   for const i in 0..3 do: {
+      try: {
+         let const f: FE = FE(20 + i)
+         let const _t: Task[int] = spawn fail_e(i * 4)
+         println("in", f.n)
+      } catch ValueError as e do: { println("caught", e.message) }
+   }
+   println("end")
+}
+
+~ ---- two fail
+define function helper_a(const n: int) -> int: { return n + 1 }
+define class BA: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: {
+         println("   closing", self.n, helper_a(self.n))
+         throw RuntimeError(f"no {self.n}")
+      }
+   #protected:
+   #private:
+}
+
+define function part_a() -> None: {
+   try: {
+      let const a: BA = BA(1)
+      let const b: BA = BA(2)
+      println("in", a.n + b.n)
+   } catch Warning as w do: { println("W", w.message) }
+   println("after")
+}
+
+~ ---- leave try
+define function fail_x(const n: int) -> int: {
+   if n > 3: { throw ValueError(f"bad {n}") }
+   return n
+}
+define function by_return_x(const n: int) -> int: {
+   try: {
+      let const _t: Task[int] = spawn fail_x(n)
+      sleep(0.002)
+      return 1
+   } catch ValueError as e do: { println("   caught inside", e.message) }
+   return 2
+}
+define function by_break_x(const n: int) -> int: {
+   let r := 0
+   for const i in 0..4 do: {
+      try: {
+         let const _t: Task[int] = spawn fail_x(n + i)
+         sleep(0.002)
+         r = r + 1
+         if i === 2: { break }
+         if i === 1: { continue }
+      } catch ValueError as e do: { println("   caught inside", i, e.message) }
+      println("   round", i, r)
+   }
+   return r
+}
+define function with_finally_x(const n: int) -> int: {
+   try: {
+      let const _t: Task[int] = spawn fail_x(n)
+      sleep(0.002)
+      return 1
+   } catch ValueError as e do: {
+      println("   caught inside", e.message)
+      return 3
+   } finally do: { println("   finally", n) }
+}
+define function nested_x(const n: int) -> int: {
+   try: {
+      try: {
+         let const _t: Task[int] = spawn fail_x(n)
+         sleep(0.002)
+         return 1
+      } finally do: { println("   inner finally", n) }
+   } catch ValueError as e do: { println("   outer caught", e.message) }
+   return 4
+}
+define function part_x() -> None: {
+   println(by_return_x(5), by_return_x(1))
+   println(by_break_x(0), by_break_x(3))
+   println(with_finally_x(6), with_finally_x(1))
+   println(nested_x(7), nested_x(1))
+   println("end")
+}
+
+define function main() -> None: {
+   println("-- scope end plain")
+   part_v()
+   println("-- fail and dtor")
+   part_e()
+   println("-- two fail")
+   part_a()
+   println("-- leave try")
+   part_x()
+}

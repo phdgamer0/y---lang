@@ -188,6 +188,8 @@ struct TaskHot {
 	int destroyDepth = 0; // instance fields freed past a depth are parked in TaskCtx::destroyBacklog
 	int destructorDepth = 0; // > 0 while a __destruct__ runs: no sweeping of the VM stacks from inside (they may be mid-resize)
 	bool pendingWarning = false; // a destructor failed under a `catch Warning`, or a task failed at a scope exit: VM::raisePendingWarning() throws it
+	bool shielded = false; // the task is cancelled and cleans up (a finally block, a `catch CancelledError` body, a __destruct__): its waits are not cancelled (src/conc.cpp)
+	bool shieldBefore = false; // `shielded` when the try statement was entered whose handler or finally block starts now (OP_SHIELD_BEGIN)
 	int unwinding = 0; // > 0 while the VM drops the stack for an error that a handler takes (a task handle that dies then cancels its task)
 	int warnLine = 0, warnCol = 0; // where the VM is, for a warning raised below it with no position of its own (printWarning)
 	// preemption budget (phase 1 measurement only: counted at loop back-edges when built with -DYLANG_BACKEDGE_BUDGET, never read otherwise)
@@ -1971,7 +1973,7 @@ enum class OpCode : uint8_t {
 	OP_NAND,
 	OP_NOR,
 	OP_NEGATE,
-	OP_INCREMENT,
+	OP_SHIELD_END, // slot: the cleanup is over, unless the local says that it was part of another one
 	OP_DECREMENT,
 	OP_BITWISE_AND,
 	OP_BITWISE_OR,
@@ -2022,13 +2024,13 @@ enum class OpCode : uint8_t {
 	OP_BREAK,
 	OP_CONTINUE,
 	OP_SKIP,
-	OP_OMIT,
+	OP_SHIELD_BEGIN, // in a program that spawns: a finally block or a handler of a cancellation starts (src/conc.cpp, shieldOn); pushes what OP_SHIELD_END needs
 	OP_FOR_ITER,
 	OP_SKIP_ITER,
 	OP_SWITCH_TABLE,
 	// Errors & Systems
 	OP_THROW,
-	OP_ASSERT,
+	OP_POP_CHECK, // POP, the last one of a scope in a program that spawns: a task of that scope that failed and was never joined raises its error here
 	OP_IMPORT,
 	OP_POP,
 	OP_DEBUG_NAME,
@@ -2206,6 +2208,7 @@ struct ExceptionHandler {
 	int stackDepth;
 	int scopeDepth;
 	bool isInsideFinally = false;
+	bool shielded = false; // g_hot.shielded when the try statement was entered
 };
 struct CallFrame {
 	FunctionObject *function;

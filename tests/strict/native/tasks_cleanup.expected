@@ -1,0 +1,117 @@
+-- cancel waits
+   closing 1
+   closed 1
+done true true
+end 2
+   closing 2
+   closed 2
+-- cancel nested
+   inner finally
+   inner finally done
+   closing 2
+   closed 2
+   outer finally
+   outer finally done
+   closing 1
+   closed 1
+done true true
+-- cancel in dtor
+   closing 0
+   closed 0
+done true true
+-- leave cleanup
+   rest 1
+   closing 1
+   closed 1
+done 1 true
+   rest 2
+   closing 2
+   closed 2
+done 2 true
+   cleaned 0
+   rest 3
+   closing 3
+   closed 3
+done 3 true
+   caught lost
+   rest 4
+   closing 4
+   closed 4
+done 4 true
+   closed 5
+   closed 6
+   both closed
+   closing 5
+   closed 5
+done 5 true
+-- cancel during finally
+   work 1
+   finally 1
+   finally done 1
+   rest 1
+work true
+   turn 1
+   turn done 1
+turns true
+   closing 0
+   closed 0
+objects true
+   in 0
+   caught lost 0
+by_error true
+-- join in cleanup
+   child cleaned 1
+   joined 1
+by_join true
+   work 2
+   joining 2
+   child cleaned 2
+   joined 2 true
+in_cleanup true
+   got 6
+late true
+   chain 4
+   work 4
+   joining 4
+   child cleaned 4
+   joined 4 true
+   chain joined 4
+chain true
+   child cleaned 5
+   child done 5
+5
+-- parent at scope end
+   scope ends
+   child cleaned 2
+   after the scope
+done true true
+-- cancel children
+   child cleaned 2
+   closing 1
+   closed 1
+done true true
+-- catch cancel
+   closing 2
+   closed 2
+   caught true
+   handler done
+   goes on 1
+   closing 1
+   closed 1
+done true true
+-- finally and task
+   finally 6
+1
+   finally 7
+caught bad 6
+   round 0 1
+   round 1 3
+   round 2 6
+caught bad 4
+end
+-- in task
+   closing 14 15
+14
+end
+Program finished successfully in X seconds with code 0
+rc=0

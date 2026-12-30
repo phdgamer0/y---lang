@@ -1,0 +1,31 @@
+warning[W0008 unreachable-code]: this code never runs
+ --> destruct_throw_warning.Y:9:10
+  |
+9 |          println("   closed", self.n)
+  |          ^^^^^^^
+  = help: the 'throw' on line 8 always leaves the block first
+
+warning: destruct_throw_warning.Y (1 warning)
+   closing 1
+warning[E0062 Warning]: careful 1
+ --> destruct_throw_warning.Y:8:10
+  |
+8 |          throw Warning(f"careful {self.n}")
+  |          ^^^^^
+
+   closed 1
+1
+   closing 1
+W __destruct__ of V failed: Warning: careful 1
+   closing 1
+warning[E0062 Warning]: careful 1
+ --> destruct_throw_warning.Y:8:10
+  |
+8 |          throw Warning(f"careful {self.n}")
+  |          ^^^^^
+
+   closed 1
+1
+end
+Program finished successfully in X seconds with code 0
+rc=0

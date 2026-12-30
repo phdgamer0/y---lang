@@ -43,9 +43,11 @@ void tick_slow();
 inline void tick() { if (__builtin_expect(--ys::g_budget < 0, 0)) tick_slow(); }
 int run_main(const char *script, void (*body)(), const char *flags);
 void sync();                           // deterministic mode: seeded chance to switch
+void wait_point();                     // the start of an operation that may wait: a cancelled task does not begin it, also where it would not have to wait (then sync())
 uint64_t rnd();                        // the select's random choice (seeded under --deterministic)
-void shield_begin();                   // a CancelledError handler / finally runs: waits are not cancelled (bounded by --cleanup-grace)
+bool shield_begin();                   // cleanup starts (a finally block, a handler of a CancelledError): a cancellation does not cut its waits until --cleanup-grace has passed; true: it is part of another cleanup
 void shield_end();
+bool joiner_cut();                     // the running task is cancelled and does not clean up
 void set_id(long id, const std::string &name);
 long next_task_id();
 std::string &current_name();
@@ -90,6 +92,8 @@ struct TaskBase : RcBase {
 	long id = 0;
 	std::string name;
 	bool joined = false, was_cancelled = false, cancel_requested = false;
+	bool late = false;          // started by a task that was cancelled already (by its cleanup)
+	long by = 0;                // the task that started it
 	bool cur_only = false;      // `current_task()` as a value (N4): a handle that only waits for the task to end (no result, no cancel, never joins its scope)
 	std::shared_ptr<ys::WaitList> cur_wl; // woken when that task ends
 	std::exception_ptr err;     // the task's own failure (a CancelledError is `was_cancelled`, not an error)
@@ -228,8 +232,9 @@ template <class F> void spawn_detached(F f, int = 0, int = 0, int prio = -1, boo
 }
 inline Unit TaskH::join(int line, int col) {
 	TaskBase *b = s_;
+	wait_point();
 	b->settle(line, col);
-	if (b->was_cancelled && ys::cancel_pending()) raise_cancelled(); // the joiner is cancelled too: there is no result to go on with
+	if (b->was_cancelled && joiner_cut()) raise_cancelled(); // the joiner is cancelled too: there is no result to go on with
 	if (b->err) {
 		b->failure_seen = true;
 		error_from(b->err, line, col);
@@ -243,8 +248,9 @@ inline void TaskH::cancel_after(double seconds, int line, int col) {
 }
 template <class R> R Task<R>::join(int line, int col) {
 	TaskBase *b = s_;
+	wait_point();
 	b->settle(line, col);
-	if (b->was_cancelled && ys::cancel_pending()) raise_cancelled(); // the joiner is cancelled too: there is no result to go on with
+	if (b->was_cancelled && joiner_cut()) raise_cancelled(); // the joiner is cancelled too: there is no result to go on with
 	if (b->err) {
 		b->failure_seen = true;
 		error_from(b->err, line, col);
@@ -324,7 +330,7 @@ public:
 	void send(T v, int line = 0, int col = 0) {
 		ChanSt<T> &c = *s_;
 		ys::ObjGuard g_(c.mu);
-		sync();
+		wait_point();
 		Ls1 l_(c);
 		for (;;) {
 			if (c.closed) raise_closed(false, line, col);
@@ -346,7 +352,7 @@ public:
 	bool send_timeout(T v, double seconds, int line, int col) { // false = timed out
 		ChanSt<T> &c = *s_;
 		ys::ObjGuard g_(c.mu);
-		sync();
+		wait_point();
 		Ls1 l_(c);
 		int64_t dl = deadline_ns(seconds);
 		for (;;) {
@@ -424,7 +430,7 @@ public:
 	std::optional<T> recv_or_end(int line = 0, int col = 0) { // `for v in ch`: nullopt when the channel is closed and empty
 		ChanSt<T> &c = *s_;
 		ys::ObjGuard g_(c.mu);
-		sync();
+		wait_point();
 		Ls1 l_(c);
 		for (;;) {
 			if (!c.q.empty()) return take_();
@@ -436,7 +442,7 @@ public:
 	T recv(int line = 0, int col = 0) {
 		ChanSt<T> &c = *s_;
 		ys::ObjGuard g_(c.mu);
-		sync();
+		wait_point();
 		Ls1 l_(c);
 		for (;;) {
 			if (!c.q.empty()) return take_();
@@ -448,7 +454,7 @@ public:
 	bool recv_timeout(T &out, double seconds, int line, int col) { // false = timed out
 		ChanSt<T> &c = *s_;
 		ys::ObjGuard g_(c.mu);
-		sync();
+		wait_point();
 		Ls1 l_(c);
 		int64_t dl = deadline_ns(seconds);
 		for (;;) {
@@ -461,13 +467,13 @@ public:
 	bool try_send(T v, int line = 0, int col = 0) {
 		ChanSt<T> &c = *s_;
 		ys::ObjGuard g_(c.mu);
-		sync();
+		wait_point();
 		return send_locked(v, line, col);
 	}
 	T try_recv(int line = 0, int col = 0) {
 		ChanSt<T> &c = *s_;
 		ys::ObjGuard g_(c.mu);
-		sync();
+		wait_point();
 		if (!c.q.empty()) return take_();
 		if (c.closed) raise_closed(true, line, col);
 		if (auto v = c.claim_select()) { if constexpr (ys::XNeed<T>::value) return ys::xfer(*static_cast<T *>(v.get())); else return *static_cast<T *>(v.get()); }
@@ -552,7 +558,7 @@ public:
 template <class T> class Guard { // `let g = m.lock()`: g refers to the value, the scope's end unlocks
 	Ref<MutexSt<T>> s_;
 public:
-	Guard(const Mutex<T> &m, int line, int col) : s_(m.st()) { sync(); s_->lock(line, col); }
+	Guard(const Mutex<T> &m, int line, int col) : s_(m.st()) { wait_point(); s_->lock(line, col); }
 	Guard(const Guard &) = delete;
 	Guard &operator=(const Guard &) = delete;
 	~Guard() { s_->unlock(); }
@@ -628,7 +634,7 @@ public:
 template <class T> class ReadGuard { // `let r = rw.read()`: r is a const view, the scope's end unlocks
 	Ref<RwSt<T>> s_;
 public:
-	ReadGuard(const RwLock<T> &m, int line, int col) : s_(m.st()) { sync(); s_->acquire(false, line, col); }
+	ReadGuard(const RwLock<T> &m, int line, int col) : s_(m.st()) { wait_point(); s_->acquire(false, line, col); }
 	ReadGuard(const ReadGuard &) = delete;
 	ReadGuard &operator=(const ReadGuard &) = delete;
 	~ReadGuard() { s_->release(false); }
@@ -637,7 +643,7 @@ public:
 template <class T> class WriteGuard {
 	Ref<RwSt<T>> s_;
 public:
-	WriteGuard(const RwLock<T> &m, int line, int col) : s_(m.st()) { sync(); s_->acquire(true, line, col); }
+	WriteGuard(const RwLock<T> &m, int line, int col) : s_(m.st()) { wait_point(); s_->acquire(true, line, col); }
 	WriteGuard(const WriteGuard &) = delete;
 	WriteGuard &operator=(const WriteGuard &) = delete;
 	~WriteGuard() { s_->release(true); }
@@ -653,6 +659,7 @@ template <class T> T write_copy(const RwLock<T> &m, int line, int col) { WriteGu
 // The first failing chunk (in order) raises; the others are cancelled and awaited first (they borrow `items`).
 inline void task_join_chunks(std::vector<ys::Handle> &hs) {
 	std::exception_ptr first;
+	ys::ShieldState old;
 	for (size_t i = 0; i < hs.size(); i++) {
 		try {
 			hs[i].join();
@@ -660,12 +667,12 @@ inline void task_join_chunks(std::vector<ys::Handle> &hs) {
 			if (!first) {
 				first = std::current_exception();
 				for (size_t k = i + 1; k < hs.size(); k++) hs[k].cancel();
-				ys::set_shield(true); // the rest must finish: they read `items` of this frame
+				old = ys::set_shield({true}); // the rest must finish: they read `items` of this frame
 			}
 		}
 	}
 	if (first) {
-		ys::set_shield(false);
+		ys::set_shield(old);
 		std::rethrow_exception(first);
 	}
 }
@@ -785,8 +792,8 @@ template <class A, class C, class F, class G> A task_fold_g(const C &items0, A i
 }
 
 struct Shield { // the body of a `finally` or a `catch CancelledError`: waits are not cancelled in it (bounded by --cleanup-grace)
-	Shield() { shield_begin(); }
-	~Shield() { shield_end(); }
+	const bool was = shield_begin(); // a cleanup inside a cleanup does not end the outer one
+	~Shield() { if (!was) shield_end(); }
 };
 
 } // namespace tk

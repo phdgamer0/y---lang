@@ -168,7 +168,11 @@ struct Task {
 	AState state;
 	std::atomic<bool> cancelled{false}; // read without the scheduler lock by tick_slow / check_cancel
 	bool pooled = true;     // false: the root's own region (not returned to the pool)
-	std::atomic<bool> shield{false}; // waits are not cancelled while set (a CancelledError handler)
+	std::atomic<bool> shield{false}; // waits are not cancelled while set (cleanup): set_shield()
+	std::atomic<int64_t> grace_ns{-1};
+	int64_t grace_end = 0;   // under the scheduler lock
+	bool grace_over = false; // the grace time ran out: the shield does not hold any more (set by the worker of the task)
+	JoinState *awaits = nullptr; // pass_cancel()
 	bool by_cancel = false; // cancel_task() ended the wait: only then park() throws. A task that was woken with what it waited for (a value, a lock) must use it, the cancel takes effect at its next wait
 	bool timed_out = false; // block_on_until: the timer fired before a wake
 	bool io_timed = false;  // wait_fd_for: the IOWAIT also has a timer entry (tkey) that whoever claims the task must remove
@@ -603,6 +607,7 @@ void wl_unlink_o(Task *t, WaitList &wl) { // an ObjLock list (the lock is held)
 	t->owq.store(nullptr, std::memory_order_relaxed);
 }
 
+bool cut(const Task *t) { return t->cancelled.load(std::memory_order_relaxed) && (!t->shield.load(std::memory_order_relaxed) || t->grace_over); } // its waits are over
 // The one who changes a parked task's state from blocked to READY owns its wake-up: a waker, a timer, a cancel and the deadlock search can all try at once, one wins.
 bool claim(Task *t, State &was) {
 	State s = t->state.a.load(std::memory_order_acquire);
@@ -665,7 +670,7 @@ void park(const ObjLocks *ls = nullptr) {
 	if (had || (!mt0 && g_mt && vd > 0)) lock_mu(); // the pool started while this task was parked inside scopes that took no lock: it holds the lock now, the last of them lets it go
 	if (t->by_cancel) {
 		t->by_cancel = false;
-		if (!t->shield) throw Cancelled();
+		if (cut(t)) throw Cancelled();
 	}
 }
 
@@ -732,6 +737,11 @@ void fire_timers() {
 		Task *t = W->dls.begin()->second;
 		W->dls.erase(W->dls.begin());
 		t->has_dl = false;
+		if (t->cancelled.load(std::memory_order_relaxed)) { // not a deadline: the grace time of its cleanup is over
+			t->grace_over = true;
+			wake(t, true);
+			continue;
+		}
 		t->deadline_hit = true;
 		cancel_task(t);
 	}
@@ -996,9 +1006,26 @@ void reap(Task *t) {
 #endif
 }
 
+// The task is cancelled and cleans up: a timer (its deadline timer, of no other use now) ends the grace time. The scheduler lock is held.
+void grace_begin(Task *t) {
+	Sched *h = t->home;
+	if (t->has_dl) h->dls.erase(t->dkey);
+	if (!t->grace_end) t->grace_end = now_ns() + t->grace_ns.load(std::memory_order_relaxed);
+	t->dkey = {t->grace_end, h->timer_seq++};
+	h->dls[t->dkey] = t;
+	t->has_dl = true;
+	if (h != W) nudge(h); // its timer wait must be recomputed
+}
 void cancel_task(Task *t) {
-	t->cancelled.store(true, std::memory_order_seq_cst); // pairs with the seq_cst state store + cancelled load of a task that is about to park (block_on_ols)
-	if (!t->shield) wake(t, true); // a task that is cleaning up keeps its wait
+	const bool first = !t->cancelled.exchange(true, std::memory_order_seq_cst); // pairs with the seq_cst state store + cancelled load of a task that is about to park (block_on_ols)
+	if (!t->shield) wake(t, true);
+	else if (first) { // a task that is cleaning up keeps its wait
+		if (t->grace_ns.load(std::memory_order_relaxed) >= 0) grace_begin(t);
+		if (Task *c = t->awaits ? t->awaits->task : nullptr) {
+			cancel_task(c);
+			if (c->home != W) nudge(c->home);
+		}
+	}
 }
 
 void cancel_all() {
@@ -1382,12 +1409,29 @@ void set_task_prio(Task *t, int p) { // inheritance: the level a task runs at no
 }
 bool cancelled() { return W->cur && W->cur->cancelled.load(std::memory_order_relaxed); }
 void check_cancel() {
-	if (W->cur && W->cur->cancelled.load(std::memory_order_relaxed) && !W->cur->shield) throw Cancelled();
+	if (W->cur && cut(W->cur)) throw Cancelled();
 }
-void set_shield(bool on) {
-	if (W->cur) W->cur->shield = on;
+ShieldState set_shield(const ShieldState &s) {
+	Task *t = W->cur;
+	if (!t) return {};
+	ShieldState old{t->shield.load(std::memory_order_relaxed), t->grace_ns.load(std::memory_order_relaxed)};
+	t->grace_ns.store(s.grace_ns, std::memory_order_relaxed);
+	t->shield.store(s.on, std::memory_order_seq_cst); // first the shield, then the look at `cancelled`; cancel_task() does it the other way round: one of the two sees the other
+	if (!t->cancelled.load(std::memory_order_seq_cst)) return old;
+	Lk lk;
+	old.end_ns = t->grace_end;
+	t->grace_end = s.end_ns;
+	t->grace_over = false;
+	if (s.on && s.grace_ns >= 0) grace_begin(t);
+	else if (t->has_dl) { t->home->dls.erase(t->dkey); t->has_dl = false; }
+	return old;
 }
 bool cancel_pending() { return W->cur && W->cur->cancelled.load(std::memory_order_relaxed); }
+bool cancel_due() { return W->cur && cut(W->cur); }
+void pass_cancel(const Handle *h) {
+	Lk lk;
+	if (W->cur) W->cur->awaits = h ? h->js_ : nullptr;
+}
 Task *current_task_ptr() { return W->cur; }
 void wake_task(Task *t) {
 	Lk lk;
@@ -1495,7 +1539,7 @@ static bool block_ols_core(WaitList &wl, const ObjLocks &ls, bool timed, int64_t
 		wl_push(wl, t);
 		t->state.seq(st);
 	}
-	if (t->cancelled.load(std::memory_order_seq_cst) && !t->shield) {
+	if (t->cancelled.load(std::memory_order_seq_cst) && (!t->shield || t->grace_over)) {
 		State e = st;
 		if (t->state.cas(e, RUNNING)) { // nobody claimed it: leave without parking
 			Lk lk;
@@ -1560,7 +1604,7 @@ void tick_slow() {
 	g_budget = (G.lazy && G.budget > 100000 ? 100000 : G.budget);
 	Task *t = W->cur;
 	if (!t) return;
-	if (t->cancelled.load(std::memory_order_relaxed) && !t->shield) throw Cancelled();
+	if (cut(t)) throw Cancelled();
 	{
 		Lk lk;
 		look_held();
@@ -1884,6 +1928,10 @@ void Handle::join() {
 	check_cancel();
 	Lk lk;
 	while (!js_->done.load(std::memory_order_acquire)) block_on(js_->waiters);
+	result();
+}
+void Handle::result() {
+	Lk lk;
 	js_->observed = true;
 	if (js_->exc) std::rethrow_exception(js_->exc);
 }

@@ -234,6 +234,20 @@ struct PendGuard { // declared first in a function: it dies after the locals, so
 	PendGuard(const PendGuard &) = delete;
 	~PendGuard() noexcept(false) { if (__builtin_expect(g_pend, 0) && std::uncaught_exceptions() == u) pend_raise(); }
 };
+extern const std::vector<const char *> &dtor_tries; // what a __destruct__ catches: every error (so that none of them counts as uncaught), but it is no `catch Warning` for a warning
+extern void (*dtor_hook)(bool); // a program with tasks: a __destruct__ begins (true) or has ended (false); in a cancelled task its waits are not cancelled
+Error *pend_swap(Error *e); // `e` (null: none) becomes the failure that waits (g_pend); gives the one that waited
+struct DtorRun { // around a __destruct__. A failure that waits for the end of the scope that is being left must not surface inside it
+	TryReg tr{&dtor_tries};
+	Error *held = __builtin_expect(g_pend, 0) ? pend_swap(nullptr) : nullptr;
+	void (*const hook)(bool) = dtor_hook;
+	DtorRun() { if (hook) hook(true); }
+	DtorRun(const DtorRun &) = delete;
+	~DtorRun() {
+		if (hook) hook(false);
+		if (__builtin_expect(held != nullptr, 0)) delete pend_swap(held); // only the first one waits
+	}
+};
 int64_t err_code(const char *type); // the default code of a built-in error type
 [[noreturn]] __attribute__((cold)) void raise_recursion(int file = 0); // file: 1,000,000 * the number of the file of the code, see set_files
 [[noreturn]] __attribute__((cold)) void raise_index(int line, int col);			// "List index out of range"

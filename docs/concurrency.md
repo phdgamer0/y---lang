@@ -29,6 +29,8 @@ println(a.join() + b.join())            ~ join waits and returns the result, or 
   entries) and the errors of tasks that failed meanwhile join the scope's error in one `AggregateError`: the scope's own error first, then the tasks in spawn order
   (no task error: the error passes unchanged). `return`, `break` and `continue` that leave a scope with unjoined tasks cancel them, then join them (in a
   program that contains `spawn`; the compiler marks those exits with `OP_BREAK`/`OP_CONTINUE`); a scope that ends normally joins without cancelling. At the end of the program every task still alive is joined.
+  The error is raised where the scope ends, before the next statement (the last pop of a scope is `OP_POP_CHECK` in a program that spawns). For the body of a `try` that is inside the `try`: its own `catch`
+  takes the error, also when the body was left by `return`, `break` or `continue`. A scope always waits for its tasks, also when the task that owns the scope is cancelled meanwhile (it cancels them then).
 * Capture rules: `x` / `$x` the task gets its own deep copy (`__copy__` runs once, in the parent; a value nothing else holds is moved);
   `@const x` shares a `let const` value (hook-free graphs only); `@x` only for `Channel`, `Mutex`, `Atomic`, `Task`; any other `@x` is
   `TransferError`. A task cannot return a reference, a FileStream cannot cross (open the file in the task), a closure with an `@` capture
@@ -75,8 +77,10 @@ who waits for you is `DeadlockError`.
 ## Time, cancellation, errors
 
 `sleep(seconds)`, `yield()`. `t.cancel()` cancels the task and the tasks it started: the task gets `CancelledError` at its next wait or loop
-turn, again at every later wait (sticky). `CancelledError` is not an `Error`: `catch Error` does not see it; `finally` and `catch CancelledError`
-do. While a `finally` or a `catch CancelledError` body runs, waits are not cancelled (cleanup may block), at most 5 s (`--cleanup-grace=S`).
+turn, again at every later wait (sticky). A wait is `sleep`, `yield`, `join`, `send`, `recv`, `try_send`, `try_recv`, `select`, `lock`, `read` or `write`, also when it would go through at once. `CancelledError` is not an `Error`: `catch Error` does not see it; `finally` and `catch CancelledError`
+do. While a `finally` or a `catch CancelledError` body or a `__destruct__` runs, waits are not cancelled (cleanup may block), at most 5 s (`--cleanup-grace=S`), counted from the cancellation or, when that came
+before, from the start of the cleanup; then the wait raises `CancelledError` ("cleanup did not finish within 5 s"). A cancellation that comes during the cleanup is raised at the next wait or loop turn after it.
+A `finally` that leaves by `return`, `break` or an error ends the cleanup too. In the cleanup of a cancelled task `join()` of a task that was cancelled with it gives `None` and the cleanup goes on.
 New errors: `TransferError`, `ClosedError`, `DeadlockError`, `TaskFailedError` (the task's error could not cross), `AggregateError`, `CancelledError`, `DeadlineError`
 (`ymm explain NAME`). Deadlock: a join or lock cycle is raised in the task that would close it; if every task is blocked and no timer is pending,
 `DeadlockError` is raised in the main task listing every blocked task. A pending `sleep` is never a deadlock.
@@ -227,7 +231,8 @@ The captures of a task body are never destroyed by the VM (their `__destruct__` 
 
 Semantics that match the VM (tested by `tests/concurrency/native.sh`, 31 of the 38 programs of `strict_examples/book/ch17`; the other seven are refused at build time, none gives different output):
 scope-exit join (the handle's last reference dies: the task is joined, an unjoined failure is raised there), a scope that ends by an error cancels its tasks first, `return` / `break` / `continue` that leave a block with handles cancel them
-then join (`ys::tk::ScopeMark`), cancellation is sticky and raises `CancelledError` (not an `Error`), `finally` and `catch CancelledError` bodies are shielded for at most `--cleanup-grace` seconds, `DeadlockError` for a quiescent
+then join (`ys::tk::ScopeMark`), cancellation is sticky and raises `CancelledError` (not an `Error`), `finally` and `catch CancelledError` bodies and `__destruct__` are shielded for at most `--cleanup-grace` seconds
+(`ys::set_shield`: the deadline timer of the task ends the grace time), `DeadlockError` for a quiescent
 program (the main task gets the VM's text listing the blocked tasks) and for join and lock cycles, `Channel[T]` timeouts, `TimeoutError`, `ClosedError`, `OverflowError` of `Atomic` add / sub, a task stack of 64 KB (128 KB on macOS arm64, where frames are larger)
 (`--task-stack=`, with a guard page for the first 20000 tasks and a stack-address check in every call inside a task, so a runaway recursion is a catchable `RecursionError`).
 

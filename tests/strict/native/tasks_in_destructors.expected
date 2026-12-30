@@ -1,0 +1,128 @@
+-- try in dtor unwinding
+throwing 1 true
+   inner caught inner 1
+caught 2 tasks failed: [ValueError: outer] [ValueError: bad 5]
+throwing 1 true
+   inner caught inner 1
+caught 55
+after
+-- task in dtor
+   waiting false
+   slow done 10
+10
+   waiting false
+   slow done 20
+caught out
+   waiting false
+   slow done 30
+30
+loop 40 false
+   slow done 50
+   waiting false
+   slow done 40
+   waiting false
+   slow done 41
+after
+-- dtor task fails
+   started false
+warning[E0062 Warning]: __destruct__ of ED failed: ValueError: bad 6
+  --> tasks_in_destructors.Y:80:16
+   |
+80 |    if n > 3: { throw ValueError(f"bad {n}") }
+   |                ^^^^^
+
+6
+after
+   started false
+warning[E0062 Warning]: __destruct__ of ED failed: ValueError: bad 6
+  --> tasks_in_destructors.Y:80:16
+   |
+80 |    if n > 3: { throw ValueError(f"bad {n}") }
+   |                ^^^^^
+
+6
+in 7
+   started false
+W __destruct__ of ED failed: ValueError: bad 7
+end
+-- warning and task
+   closing 1 2
+W __destruct__ of GF failed: RuntimeError: no 1
+middle
+   closing 1 2
+warning[E0062 Warning]: __destruct__ of GF failed: RuntimeError: no 1
+   --> tasks_in_destructors.Y:117:10
+    |
+117 |          throw RuntimeError(f"no {self.n}")
+    |          ^^^^^
+
+1
+end
+-- nested
+   out closing 1 2
+   in closing 1 2
+warning[E0062 Warning]: __destruct__ of InI failed: RuntimeError: in 1
+   --> tasks_in_destructors.Y:142:10
+    |
+142 |          throw RuntimeError(f"in {self.n}")
+    |          ^^^^^
+
+1
+   out2 closing 2
+   in closing 2 3
+warning[E0062 Warning]: __destruct__ of InI failed: RuntimeError: in 2
+   --> tasks_in_destructors.Y:142:10
+    |
+142 |          throw RuntimeError(f"in {self.n}")
+    |          ^^^^^
+
+   out2 goes on 3
+2
+   out3 closing 3
+   in closing 3 4
+   out3 caught __destruct__ of InI failed: RuntimeError: in 3
+   out3 goes on 4
+3
+   out closing 1 2
+   in closing 1 2
+W __destruct__ of OutI failed: Warning: __destruct__ of InI failed: RuntimeError: in 1
+   out2 closing 2
+   in closing 2 3
+W __destruct__ of Out2I failed: Warning: __destruct__ of InI failed: RuntimeError: in 2
+   out3 closing 3
+   in closing 3 4
+   out3 caught __destruct__ of InI failed: RuntimeError: in 3
+   out3 goes on 4
+3
+end
+-- nested plain
+   out closing 1 2
+   in closing 1 2
+warning[E0062 Warning]: __destruct__ of InJ failed: RuntimeError: in 1
+   --> tasks_in_destructors.Y:204:10
+    |
+204 |          throw RuntimeError(f"in {self.n}")
+    |          ^^^^^
+
+1
+   out2 closing 2
+   in closing 2 3
+warning[E0062 Warning]: __destruct__ of InJ failed: RuntimeError: in 2
+   --> tasks_in_destructors.Y:204:10
+    |
+204 |          throw RuntimeError(f"in {self.n}")
+    |          ^^^^^
+
+   out2 goes on 3
+2
+end
+-- dtor fails with task
+warning[E0062 Warning]: __destruct__ of ER failed: AggregateError: 2 tasks failed: [KeyError: own 6] [ValueError: bad 6]
+ --> tasks_in_destructors.Y
+
+6
+in 7
+W __destruct__ of ER failed: AggregateError: 2 tasks failed: [KeyError: own 7] [ValueError: bad 7]
+end
+Program finished successfully in X seconds with code 0
+rc=0

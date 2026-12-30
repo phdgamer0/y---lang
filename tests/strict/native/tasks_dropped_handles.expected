@@ -1,0 +1,53 @@
+-- bare spawn
+   said 1
+   after spawn 1
+1
+   after spawn 2
+   slept 2
+2
+E bad 5
+   said 0
+   round 0
+   said 1
+   round 1
+   said 2
+   round 2
+   after loop
+3
+   cancelled, words 3 4
+   words ["a", "b", "c"]
+4
+-- dropped handles
+   after assign 1
+2
+   after call
+3
+   after clear 0
+4
+   after pop 1
+5
+   after element 2
+6
+   arg false
+   after arg
+8
+   after while
+2
+false
+--
+   after assign 1
+E bad 7
+E bad 7
+   after clear 0
+E bad 7
+   after pop 1
+E bad 7
+   after element 2
+E bad 7
+   arg false
+E bad 7
+E bad 4
+E bad 7
+--
+Program finished successfully in X seconds with code 0
+rc=0

@@ -32,8 +32,9 @@ struct Info { // what the DeadlockError text and CancelledError need to know abo
 	std::atomic<const char *> what{nullptr}; // atomics: a plain channel wait writes them without the scheduler lock
 	std::atomic<int> line{0};
 	std::atomic<bool> blocked{false};
-	bool shielded = false;
-	int64_t shield_deadline = 0;
+	bool shielded = false;    // a finally block, a handler of a CancelledError or a __destruct__ runs
+	bool cancel_seen = false; // the cancellation has been raised in the task at least once
+	std::vector<bool> dtors; // one per __destruct__ that runs: was the task shielded when it began?
 	std::string deadlock_msg;
 	ys::Task *tp = nullptr;
 	std::shared_ptr<ys::WaitList> endwl = std::make_shared<ys::WaitList>(); // joiners of a `current_task()` handle park here
@@ -191,6 +192,13 @@ void after_wake(Info &i, int line, int col) {
 		ys::raise("DeadlockError", m, line, col);
 	}
 }
+[[noreturn]] void wait_cut(const char *what, int line) { // the runtime ended a wait: the task is cancelled, or the time for its cleanup is over
+	Info &i = me();
+	if (!i.shielded) raise_cancelled();
+	i.shielded = false;
+	ys::set_shield({});
+	ys::raise("CancelledError", "cleanup did not finish within " + num(g_grace) + " s: task '" + i.name + "' is blocked in " + what, line, 0);
+}
 bool wait_core(ys::WaitList &wl, bool timed, double secs, const char *what, int line, int col, const ys::ObjLocks *ls = nullptr) {
 	// A wait on a Channel's list (`ls`): the object locks are held and no scheduler lock is needed here, the fields of Info below are only read by others under it when this task is not
 	// running (a deadlock search runs when every worker is idle; the cycle search reads `blocked`, which is atomic). Every other wait takes the scheduler lock for its whole length (a park drops it and takes it again).
@@ -211,31 +219,12 @@ bool wait_core(ys::WaitList &wl, bool timed, double secs, const char *what, int 
 		~Lower() { if (!tg.empty()) { ys::SchedLock l_; for (Info *y : tg) if (infos().count(y) && y->tp && ys::task_prio(y->tp) > ys::task_base_prio(y->tp)) prio_recompute(y); } }
 	} lower{tg};
 	try {
-		if (i.shielded) { // a handler of a CancelledError may block, but only up to --cleanup-grace seconds
-			int64_t now = ys::now_ns();
-			int64_t dl = i.shield_deadline;
-			const int64_t mine = timed ? deadline_ns(secs) : INT64_MAX;
-			dl = std::min(dl, mine);
-			if (dl <= now) {
-				i.blocked = false;
-				if (mine <= i.shield_deadline) return true;
-				i.shielded = false;
-				ys::set_shield(false);
-				ys::raise("CancelledError", "cleanup did not finish within " + num(g_grace) + " s: " + i.name + " is blocked in " + what, line, 0);
-			}
-			to = ls ? ys::block_on_until_ols(wl, *ls, dl) : ys::block_on_until(wl, dl);
-			if (to && mine > i.shield_deadline) {
-				i.blocked = false;
-				i.shielded = false;
-				ys::set_shield(false);
-				ys::raise("CancelledError", "cleanup did not finish within " + num(g_grace) + " s: " + i.name + " is blocked in " + what, line, 0);
-			}
-		} else if (timed) to = ls ? ys::block_on_until_ols(wl, *ls, deadline_ns(secs)) : ys::block_on_until(wl, deadline_ns(secs));
+		if (timed) to = ls ? ys::block_on_until_ols(wl, *ls, deadline_ns(secs)) : ys::block_on_until(wl, deadline_ns(secs));
 		else if (ls) ys::block_on_ols(wl, *ls);
 		else ys::block_on(wl);
 	} catch (const ys::Cancelled &) {
 		i.blocked = false;
-		raise_cancelled();
+		wait_cut(what, line);
 	}
 	after_wake(i, line, col);
 	return to;
@@ -246,6 +235,7 @@ bool wait_core(ys::WaitList &wl, bool timed, double secs, const char *what, int 
 void raise_cancelled() {
 	ys::SchedLock lk_;
 	Info &i = me();
+	i.cancel_seen = true;
 	if (ys::task_deadline_hit(i.tp)) {
 		auto it = g_dl_secs.find(i.id);
 		ys::raise("DeadlineError", "task '" + i.name + "' hit its deadline (cancel_after " + num(it == g_dl_secs.end() ? 0 : it->second) + " s)", 0, 0);
@@ -269,30 +259,46 @@ void sleep_s(double seconds, int line, int col) {
 	wait_core(w, true, seconds, "sleep", line, col);
 }
 void yield_(int line, int col) {
-	try { ys::yield(); } catch (const ys::Cancelled &) { raise_cancelled(); }
+	try { ys::yield(); } catch (const ys::Cancelled &) { wait_cut("cleanup", 0); }
 	(void)line; (void)col;
 }
 void tick_slow() {
-	try { ys::tick_slow(); } catch (const ys::Cancelled &) { raise_cancelled(); }
+	try { ys::tick_slow(); } catch (const ys::Cancelled &) { wait_cut("cleanup", 0); }
 }
 void sync() { ys::sync_point(); }
+void wait_point() {
+	if (ys::cancel_due()) wait_cut("cleanup", 0);
+	ys::sync_point();
+}
 uint64_t rnd() {
 	g_rng ^= g_rng << 13; g_rng ^= g_rng >> 7; g_rng ^= g_rng << 17;
 	return g_rng;
 }
-void shield_begin() {
-	ys::SchedLock lk_;
+bool shield_begin() {
 	Info &i = me();
-	if (!ys::cancel_pending()) return;
+	if (i.shielded) return true;
 	i.shielded = true;
-	i.shield_deadline = ys::now_ns() + (int64_t)(g_grace * 1e9);
-	ys::set_shield(true);
+	ys::set_shield({true, (int64_t)(g_grace * 1e9)});
+	return false;
 }
 void shield_end() {
 	Info &i = me();
-	if (!i.shielded) return;
+	if (!i.shielded) return; // the grace time ran out
 	i.shielded = false;
-	ys::set_shield(false);
+	ys::set_shield({});
+	if (ys::cancel_pending() && !i.cancel_seen) ys::g_budget = 0; // cancelled during the cleanup: raised at the next wait or loop turn
+}
+bool joiner_cut() { return ys::cancel_pending() && !me().shielded; }
+// ys::dtor_hook, and g_concDestructor for the objects of a C++ library: a __destruct__ may wait in a cancelled task, as a finally block may
+static void destructor_run(bool begin) {
+	if (!ys::in_task()) return;
+	Info &i = me();
+	if (begin) i.dtors.push_back(shield_begin());
+	else if (!i.dtors.empty()) {
+		const bool was = i.dtors.back();
+		i.dtors.pop_back();
+		if (!was) shield_end();
+	}
 }
 TaskH current_task_handle() {
 	ys::SchedLock lk_;
@@ -371,13 +377,18 @@ void TaskBase::settle(int line, int col) {
 		m.wait_on = t;
 		m.wait_id = id;
 		m.wait_is_lock = false;
-		struct Clear { Info &m; ~Clear() { m.wait_on = nullptr; m.wait_id = 0; } } clear{m};
+		const bool own = m.shielded && by == m.id && !late; // a cancelled task cleans up: the tasks that it had started are cancelled with it, it does not wait for them to finish their work
+		struct Clear { Info &m; bool own; ~Clear() { m.wait_on = nullptr; m.wait_id = 0; if (own) ys::pass_cancel(nullptr); } } clear{m, own};
+		if (own) {
+			if (ys::cancel_pending()) h.cancel();
+			else ys::pass_cancel(&h);
+		}
 		while (!h.done()) block(h.waiters(), "Task.join", line, col);
 	}
 	if (joined) return; // another joiner of this task ran first and recorded the outcome: it is written once, readers see it through the scheduler lock
 	joined = true;
 	try {
-		h.join();
+		h.result();
 	} catch (const ys::Error &e) {
 		if (e.is("CancelledError")) was_cancelled = true;
 		else err = std::current_exception();
@@ -430,15 +441,23 @@ void TaskBase::scope_end() {
 		if (err && !failure_seen) deliver(this);
 		return;
 	}
-	if (std::uncaught_exceptions() > 0) { // the scope is unwinding on an error: cancel the task, wait for it; its own failure (not its cancellation) joins the scope's error (ScopeMark::unwind)
-		h.cancel();
-		try { settle(0, 0); } catch (...) {}
-		if (err && !failure_seen && scope) { failure_seen = true; scope->errs.emplace_back(id, err); }
-		return;
+	const bool unwinding = std::uncaught_exceptions() > (scope ? scope->unc : 0); // an error left the scope (more than the ones that were already on their way when the scope began: it may be in a __destruct__)
+	if (unwinding || (scope && scope->early)) h.cancel(); // or `return` / `break` / `continue` did: cancel, then join
+	try {
+		settle(0, 0);
+	} catch (...) {
+		if (!joined && ys::cancel_pending()) { // this task was cancelled, and with it the tasks of its scopes; a scope always waits for them (each of them has its own grace time)
+			h.cancel();
+			struct Stay {
+				const ys::ShieldState old = ys::set_shield({true});
+				~Stay() { ys::set_shield(old); }
+			} stay;
+			try { settle(0, 0); } catch (...) { if (!unwinding) throw; }
+		} else if (!unwinding) throw;
 	}
-	if (scope && scope->early) h.cancel(); // `return` / `break` / `continue` left the scope: cancel, then join
-	settle(0, 0);
-	if (err && !failure_seen) deliver(this);
+	if (!err || failure_seen) return;
+	if (!unwinding) deliver(this);
+	else if (scope) { failure_seen = true; scope->errs.emplace_back(id, err); } // its own failure (not its cancellation) joins the scope's error (ScopeMark::unwind)
 }
 void error_from(const std::exception_ptr &e, int, int) {
 	if (!ys::g_mt) std::rethrow_exception(e);
@@ -465,8 +484,11 @@ static int thread_ident(std::string &name) {
 ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner, int prio, bool thread) {
 	long id = owner->id;
 	std::string name = owner->name;
-	int tid = thread ? (int)id : me().thr_id; // a thread's tasks (children included, wherever they run) carry its identity
-	std::string tname = thread ? name : me().thr_name;
+	const Info &m = me();
+	owner->by = m.id;
+	owner->late = ys::cancel_pending();
+	int tid = thread ? (int)id : m.thr_id; // a thread's tasks (children included, wherever they run) carry its identity
+	std::string tname = thread ? name : m.thr_name;
 	auto body = [fn = std::move(fn), id, name, tid, tname]() {
 		set_id(id, name);
 		me().thr_id = tid;
@@ -479,7 +501,7 @@ ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner, int prio, bool 
 }
 
 int Select::wait(int line, int col) {
-	sync();
+	wait_point();
 	const int n = (int)cases_.size();
 	// Every channel of the select is locked (in address order) while the cases are looked at and the chosen one fires; a wait gives all of them back. The select's own wait list is a
 	// scheduler-lock list: a channel's notify() wakes it from under that channel's lock only.
@@ -708,9 +730,9 @@ void RwBase::acquire(bool write, int line, int col) {
 
 // the library hook for a native task (src/conc.cpp, g_concNative): a library called through the VM bridge (Socket, FileStream) parks the task instead of blocking the worker
 static bool native_can_yield() { return !g_det && ys::in_task(); }
-static int native_wait_fd(int fd, bool forWrite, double timeout, int, int) {
+static int native_wait_fd(int fd, bool forWrite, double timeout, int line, int) {
 #ifdef _WIN32
-	(void)fd; (void)forWrite; (void)timeout;
+	(void)fd; (void)forWrite; (void)timeout; (void)line;
 	return -1;
 #else
 	pollfd p{fd, (short)(forWrite ? POLLOUT : POLLIN), 0};
@@ -720,7 +742,7 @@ static int native_wait_fd(int fd, bool forWrite, double timeout, int, int) {
 	try {
 		return ys::wait_fd_for(fd, forWrite ? 4u : 1u, timeout < 0 ? -1 : (int64_t)(std::min(timeout, 4e9) * 1e9)) ? 1 : 0; // the numbers are the epoll ones: 1 in, 4 out
 	} catch (const ys::Cancelled &) {
-		raise_cancelled();
+		wait_cut(forWrite ? "a write" : "a read", line);
 	}
 	return 0;
 #endif
@@ -771,6 +793,8 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 		ys::set_workers(workers < 0 ? 0 : workers);
 		ys::set_thread_init_hook([] { ys::frames_left = (int)ys::max_depth - 1; });
 		ys::set_context_hooks(&kHooks);
+		ys::dtor_hook = destructor_run;
+		g_concDestructor = destructor_run;
 		g_concNative = ConcNativeHooks{native_can_yield, native_wait_fd, native_spawn, [] { if (ys::bridge::g_on) ys::bridge::lock_slow(); }, [] { if (ys::bridge::g_on) ys::bridge::unlock_slow(); }};
 		ys::ffi_rt::thread_ident = thread_ident;
 		ys::set_quiesce_hook(on_quiesce);

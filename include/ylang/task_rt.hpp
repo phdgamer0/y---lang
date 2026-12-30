@@ -161,6 +161,7 @@ public:
 	bool done() const;
 	WaitList &waiters(); // joiners park here until done()
 	void join();   // blocks the calling task; rethrows the task's exception (Cancelled included)
+	void result(); // of a task that is done: rethrows what ended it (no look at a cancellation of the caller)
 	void cancel(); // sets the flag and wakes the task from whatever it waits on
 	void cancel_after(int64_t ns); // a deadline: the task is cancelled when it passes (0 clears it); deadline_hit() tells it from a plain cancel
 	bool deadline_hit() const;
@@ -168,6 +169,7 @@ public:
 private:
 	friend Handle spawn(std::function<void()>, int);
 	friend Handle spawn_thread(std::function<void()>, int);
+	friend void pass_cancel(const Handle *);
 	explicit Handle(JoinState *j) : js_(j) {}
 	JoinState *js_ = nullptr;
 };
@@ -204,9 +206,12 @@ int64_t now_ns();                                // monotonic (virtual under --d
 uint32_t wait_fd(int fd, uint32_t events);
 uint32_t wait_fd_for(int fd, uint32_t events, int64_t timeout_ns); // timeout_ns < 0: no limit; returns 0 when the time ran out
 bool cancelled();                                // flag of the current task
-void check_cancel();                             // throws Cancelled when flagged (not while shielded)
-void set_shield(bool on);                        // the running task: waits are not cancelled while on
+void check_cancel();                             // throws Cancelled when flagged (while shielded only when the grace time is over)
+struct ShieldState { bool on = false; int64_t grace_ns = -1, end_ns = 0; }; // grace_ns < 0: for as long as it takes; end_ns: when the grace time is over (0: it has not begun)
+ShieldState set_shield(const ShieldState &s);    // the running task cleans up: a cancellation does not cut its waits, only the end of the grace time does (counted from the cancellation or, when that came before, from here); gives the state before
 bool cancel_pending();                           // cancelled, shielded or not
+bool cancel_due();                               // cancelled, and not (or no longer) shielded: the next wait throws
+void pass_cancel(const Handle *h);               // the running task cleans up and waits for `h`: a cancellation that comes now goes on to that task (nullptr: no more)
 Task *current_task_ptr();
 bool task_deadline_hit(Task *t);
 // priorities: the level of a task now (after inheritance) and its own; set_task_prio moves it between the run queues

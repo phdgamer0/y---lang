@@ -1,0 +1,74 @@
+#mode=strict
+~ flags: --cleanup-grace=0.05
+~ The grace time of a cleanup counts from the cancellation, or from the start of the cleanup when the cancellation came before; then a wait raises CancelledError. A scope in the cleanup still waits for its task.
+define function hang(const n: int) -> int: {
+   try: { println("work", n) } finally do: {
+      try: { sleep(3.0) } catch CancelledError as e do: { println("cut:", e.message) }
+      println("finally ends", n)
+   }
+   println("after the finally")
+   sleep(0.001)
+   println("never")
+   return n
+}
+define function before(const n: int) -> int: {
+   try: { sleep(3.0) } finally do: {
+      try: { sleep(3.0) } catch CancelledError as e do: { println("cut:", e.message) }
+      println("finally ends", n)
+   }
+   return n
+}
+define function timed(@ch: Channel[int]) -> int: {
+   try: { println("work") } finally do: {
+      try: {
+         let const got: int = ch.recv(timeout: 0.04)
+         println(got)
+      } catch TimeoutError as e do: { println("own timeout:", e.message) }
+      println("finally ends")
+   }
+   sleep(0.001)
+   println("never")
+   return 1
+}
+define function busy(const n: int) -> int: {
+   let k := 0
+   try: { println("work", n) } finally do: {
+      sleep(0.005)
+      try: { while k < 2000000000 do: { k = k + 1 } } catch CancelledError as e do: { println("cut:", e.message) }
+   }
+   sleep(0.001)
+   println("never")
+   return k
+}
+define function child(const n: int) -> int: {
+   try: { sleep(3.0) } finally do: { println("child cleaned", n) }
+   return n
+}
+define function parent(const n: int) -> int: {
+   try: { println("work", n) } finally do: {
+      if n > 0: {
+         let const _t: Task[int] = spawn child(n)
+         println("in the scope")
+      }
+      println("after the scope")
+      try: { sleep(0.5) } catch CancelledError as e do: { println("cut:", e.message) }
+      println("finally ends", n)
+   }
+   sleep(0.001)
+   println("never")
+   return n
+}
+define function stop(const name: str, const t: Task[int]) -> None: {
+   sleep(0.003)
+   t.cancel()
+   t.join()
+   println("--", name, t.cancelled())
+}
+define function main() -> None: {
+   stop("hang", spawn hang(1))
+   stop("before", spawn before(2))
+   let const ch := Channel[int](1)
+   stop("timed", spawn timed(@ch))
+   stop("busy", spawn busy(3))
+   stop("parent", spawn parent(4))
+}

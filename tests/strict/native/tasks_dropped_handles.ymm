@@ -1,0 +1,126 @@
+#mode=strict
+~ A task whose handle is not kept: a bare `spawn f(x)` waits for its task at the end of the statement and raises its error there; a handle that a container gives up, or that a
+~ variable replaces, belongs to the scope still, which raises the error at its end.
+
+~ ---- bare spawn
+define function say_af(const n: int) -> int: {
+   sleep(0.001 * n)
+   println("   said", n)
+   return n
+}
+define function fail_af(const n: int) -> int: {
+   if n > 3: { throw ValueError(f"bad {n}") }
+   return n
+}
+define function bare_af(const n: int) -> int: {
+   spawn say_af(n)
+   println("   after spawn", n)
+   return n
+}
+define function bare_fail_af(const n: int) -> int: {
+   spawn fail_af(n)
+   println("   after spawn", n)
+   sleep(0.002)
+   println("   slept", n)
+   return n
+}
+define function in_loop_af(const n: int) -> int: {
+   for const i in 0..n do: {
+      spawn say_af(i)
+      println("   round", i)
+   }
+   println("   after loop")
+   return n
+}
+define function captured_af(const n: int) -> int: {
+   let const words: list[str] = ["a", "b", "c"]
+   let const t: Task[int] = spawn<<@const words>>: {
+      try: { sleep(1.0) } finally do: {
+         sleep(0.001)
+         println("   words", words)
+      }
+      return length(words)
+   }
+   sleep(0.002)
+   t.cancel()
+   println("   cancelled, words", length(words), n)
+   return n
+}
+define function part_af() -> None: {
+   println(bare_af(1))
+   try: { println(bare_fail_af(2)) } catch ValueError as e do: { println("E", e.message) }
+   try: { println(bare_fail_af(5)) } catch ValueError as e do: { println("E", e.message) }
+   println(in_loop_af(3))
+   println(captured_af(4))
+}
+
+~ ---- dropped handles
+define function fail_ah(const n: int) -> int: {
+   if n > 3: { throw ValueError(f"bad {n}") }
+   return n
+}
+define function make_ah(const n: int) -> Task[int]: { return spawn fail_ah(n) }
+define function by_assign_ah(const n: int) -> int: {
+   let t: Task[int] = spawn fail_ah(n)
+   sleep(0.002)
+   t = spawn fail_ah(1)
+   println("   after assign", t.join())
+   return 2
+}
+define function by_call_ah(const n: int) -> int: {
+   make_ah(n)
+   println("   after call")
+   return 3
+}
+define function by_clear_ah(const n: int) -> int: {
+   let ts: list[Task[int]] = [spawn fail_ah(n), spawn fail_ah(1)]
+   sleep(0.002)
+   ts.clear()
+   println("   after clear", length(ts))
+   return 4
+}
+define function by_pop_ah(const n: int) -> int: {
+   let ts: list[Task[int]] = [spawn fail_ah(1), spawn fail_ah(n)]
+   ts.pop()
+   println("   after pop", length(ts))
+   return 5
+}
+define function by_element_ah(const n: int) -> int: {
+   let ts: list[Task[int]] = [spawn fail_ah(n), spawn fail_ah(1)]
+   sleep(0.002)
+   ts[0] = spawn fail_ah(2)
+   println("   after element", ts[0].join())
+   return 6
+}
+define function by_arg_ah(const n: int) -> int: {
+   println("   arg", (spawn fail_ah(n)).cancelled())
+   println("   after arg")
+   return 8
+}
+define function by_while_ah(const n: int) -> int: {
+   let i := 0
+   while (spawn fail_ah(i)).join() < n do: { i = i + 1 }
+   println("   after while")
+   return i
+}
+define function by_return_ah(const n: int) -> bool: { return (spawn fail_ah(n)).cancelled() }
+define function part_ah() -> None: {
+   for const n in [2, 7] do: {
+      try: { println(by_assign_ah(n)) } catch ValueError as e do: { println("E", e.message) }
+      try: { println(by_call_ah(n)) } catch ValueError as e do: { println("E", e.message) }
+      try: { println(by_clear_ah(n)) } catch ValueError as e do: { println("E", e.message) }
+      try: { println(by_pop_ah(n)) } catch ValueError as e do: { println("E", e.message) }
+      try: { println(by_element_ah(n)) } catch ValueError as e do: { println("E", e.message) }
+      try: { println(by_arg_ah(n)) } catch ValueError as e do: { println("E", e.message) }
+      try: { println(by_while_ah(n)) } catch ValueError as e do: { println("E", e.message) }
+      try: { println(by_return_ah(n)) } catch ValueError as e do: { println("E", e.message) }
+      println("--")
+   }
+}
+
+define function main() -> None: {
+   println("-- bare spawn")
+   part_af()
+   println("-- dropped handles")
+   part_ah()
+}

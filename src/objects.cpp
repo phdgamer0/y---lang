@@ -2043,8 +2043,8 @@ std::string OpCodeToString(OpCode num) {
 		return "OP_NOR";
 	case OpCode::OP_NEGATE:
 		return "OP_NEGATE";
-	case OpCode::OP_INCREMENT:
-		return "OP_INCREMENT";
+	case OpCode::OP_SHIELD_END:
+		return "OP_SHIELD_END";
 	case OpCode::OP_DECREMENT:
 		return "OP_DECREMENT";
 	case OpCode::OP_BITWISE_AND:
@@ -2135,8 +2135,8 @@ std::string OpCodeToString(OpCode num) {
 		return "OP_CONTINUE";
 	case OpCode::OP_SKIP:
 		return "OP_SKIP";
-	case OpCode::OP_OMIT:
-		return "OP_OMIT";
+	case OpCode::OP_SHIELD_BEGIN:
+		return "OP_SHIELD_BEGIN";
 	case OpCode::OP_FOR_ITER:
 		return "OP_FOR_ITER";
 	case OpCode::OP_SKIP_ITER:
@@ -2145,8 +2145,8 @@ std::string OpCodeToString(OpCode num) {
 		return "OP_SWITCH_TABLE";
 	case OpCode::OP_THROW:
 		return "OP_THROW";
-	case OpCode::OP_ASSERT:
-		return "OP_ASSERT";
+	case OpCode::OP_POP_CHECK:
+		return "OP_POP_CHECK";
 	case OpCode::OP_IMPORT:
 		return "OP_IMPORT";
 	case OpCode::OP_POP:

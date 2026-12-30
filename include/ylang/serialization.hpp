@@ -34,7 +34,7 @@ std::vector<Value> loadValues(std::istream &is);
 // after the source hash (bit 0: strict). Both are read.
 // Versions 3 and 4 (concurrency, 2026-12-20; written only by a program that spawns or has closure captures, others stay byte-identical): 3 = 1 and
 // 4 = 2, and every chunk ends with the names of its closure captures (TransferError texts name them) and may hold OP_BREAK / OP_CONTINUE as the
-// early-exit markers of a program that spawns. Versions 1 and 2 files load as before (capture names show as '?').
+// early-exit markers of a program that spawns, and since 2026-12-31 OP_POP_CHECK, OP_SHIELD_BEGIN and OP_SHIELD_END (an older ymm refuses such a file). Versions 1 and 2 files load as before (capture names show as '?').
 constexpr uint32_t YMC_FORMAT_VERSION = 1;
 constexpr uint32_t YMC_FORMAT_VERSION_FLAGS = 2;
 constexpr uint32_t YMC_FORMAT_VERSION_CAPS = 3;

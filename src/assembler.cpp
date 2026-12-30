@@ -60,6 +60,7 @@ size_t operandBytes(const std::vector<uint8_t> &code, size_t i) {
 	case OpCode::OP_SET_LOCAL_POP:
 	case OpCode::OP_SET_VAR:
 	case OpCode::OP_SKIP_ITER:
+	case OpCode::OP_SHIELD_END:
 		return 1;
 	case OpCode::OP_CLASS_FIELD:
 	case OpCode::OP_CONSTANT_LONG:
@@ -895,7 +896,7 @@ static void checkFlow(Chunk *c, int initDepth) {
 		bool rel = false;
 		switch (op) {
 		case OpCode::OP_CONSTANT: case OpCode::OP_CONSTANT_LONG: case OpCode::OP_TRUE: case OpCode::OP_FALSE: case OpCode::OP_BUILD_LIST_CONST:
-		case OpCode::OP_NONE: case OpCode::OP_NOTYPE: case OpCode::OP_GET_VAR: case OpCode::OP_REF_VAR:
+		case OpCode::OP_NONE: case OpCode::OP_NOTYPE: case OpCode::OP_GET_VAR: case OpCode::OP_REF_VAR: case OpCode::OP_SHIELD_BEGIN:
 			pushes = 1;
 			break;
 		case OpCode::OP_GET_LOCAL: case OpCode::OP_REF_LOCAL:
@@ -906,7 +907,7 @@ static void checkFlow(Chunk *c, int initDepth) {
 			pushes = 1;
 			need = 1; // reads the first slot of the frame
 			break;
-		case OpCode::OP_DEFINE_VAR: case OpCode::OP_POP: case OpCode::OP_REPL_PRINT:
+		case OpCode::OP_DEFINE_VAR: case OpCode::OP_POP: case OpCode::OP_POP_CHECK: case OpCode::OP_REPL_PRINT:
 			pops = 1;
 			break;
 		case OpCode::OP_SET_VAR: case OpCode::OP_SET_FLAGS: case OpCode::OP_DEBUG_NAME: case OpCode::OP_CHECK_TYPE:
@@ -919,6 +920,9 @@ static void checkFlow(Chunk *c, int initDepth) {
 			break;
 		case OpCode::OP_SET_LOCAL_POP: case OpCode::OP_ARITH_LOCAL:
 			pops = 1;
+			slotAt = (int)i + 1;
+			break;
+		case OpCode::OP_SHIELD_END:
 			slotAt = (int)i + 1;
 			break;
 		case OpCode::OP_SKIP_ITER:
@@ -1070,7 +1074,7 @@ static void checkFlow(Chunk *c, int initDepth) {
 			break;
 		case OpCode::OP_BREAK: case OpCode::OP_CONTINUE: case OpCode::OP_SKIP: // early-exit marks (programs that spawn): no stack effect, execution goes on
 			break;
-		default: // MULTI_SET, AND, OR, IN, INCREMENT, ..., ASSERT: the compiler never emits them. A new instruction must get a case above: one missing here once let code run past its end
+		default: // MULTI_SET, AND, OR, IN, INCREMENT, ..., OMIT: the compiler never emits them. A new instruction must get a case above: one missing here once let code run past its end
 			bad(i, "instruction " + opToMnemonic(op) + " is not used in compiled files");
 		}
 		if (op == OpCode::OP_JUMP_IF_NOT_LT)

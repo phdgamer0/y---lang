@@ -1,0 +1,280 @@
+#mode=strict
+~ A __destruct__ is a small program of its own: an error that is on its way, a failed task of the scope around it or a warning that waits does not reach into it, and what fails in it stays its own.
+
+~ ---- try in dtor unwinding
+define function fail_b(const n: int) -> int: {
+   if n > 3: { throw ValueError(f"bad {n}") }
+   return n
+}
+define class CB: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: {
+         try: { throw KeyError(f"inner {self.n}") } catch KeyError as e do: { println("   inner caught", e.message) }
+      }
+   #protected:
+   #private:
+}
+
+define function scope_b() -> None: {
+   let const c: CB = CB(1)
+   let const t: Task[int] = spawn fail_b(5)
+   sleep(0.005)
+   println("throwing", c.n, t.done())
+   throw ValueError("outer")
+}
+define function part_b() -> None: {
+   try: { scope_b() } catch AggregateError as e do: { println("caught", e.message) }
+   try: { scope_b() } catch RuntimeError as e do: { println("caught", length(e.message)) }
+   println("after")
+}
+
+~ ---- task in dtor
+define function slow_c(const n: int) -> int: {
+   sleep(0.01)
+   println("   slow done", n)
+   return n
+}
+define class DC: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: {
+         let const t: Task[int] = spawn slow_c(self.n)
+         println("   waiting", t.done())
+      }
+   #protected:
+   #private:
+}
+
+define function by_return_c(const n: int) -> int: {
+   let const d: DC = DC(10)
+   let const t: Task[int] = spawn slow_c(11)
+   if n > 0: { return d.n + (1 if t.done() else 0) }
+   return 0
+}
+define function by_error_c() -> int: {
+   let const d: DC = DC(20)
+   let const t: Task[int] = spawn slow_c(21)
+   if d.n > 0: { throw ValueError("out") }
+   return t.join()
+}
+define function plain_c() -> int: {
+   let const d: DC = DC(30)
+   return d.n
+}
+define function part_c() -> None: {
+   println(by_return_c(1))
+   try: { println(by_error_c()) } catch ValueError as e do: { println("caught", e.message) }
+   println(plain_c())
+   for const i in 0..2 do: {
+      let const d: DC = DC(40 + i)
+      let const t: Task[int] = spawn slow_c(50 + i)
+      if d.n === 41: { break }
+      println("loop", d.n, t.done())
+   }
+   println("after")
+}
+
+~ ---- dtor task fails
+define function fail_d(const n: int) -> int: {
+   if n > 3: { throw ValueError(f"bad {n}") }
+   return n
+}
+define class ED: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: {
+         let const t: Task[int] = spawn fail_d(self.n)
+         println("   started", t.done())
+      }
+   #protected:
+   #private:
+}
+
+define function scope_d() -> int: {
+   let const e: ED = ED(6)
+   return e.n
+}
+define function part_d() -> None: {
+   println(scope_d())
+   println("after")
+   try: { println(scope_d()) } catch ValueError as e do: { println("caught", e.message) }
+   try: { let const e: ED = ED(7) println("in", e.n) } catch Warning as w do: { println("W", w.message) }
+   println("end")
+}
+
+~ ---- warning and task
+define function helper_f(const n: int) -> int: { return n + 1 }
+define function fail_f(const n: int) -> int: {
+   if n > 3: { throw ValueError(f"bad {n}") }
+   return n
+}
+define class GF: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: {
+         println("   closing", self.n, helper_f(self.n))
+         throw RuntimeError(f"no {self.n}")
+      }
+   #protected:
+   #private:
+}
+
+define function scope_f() -> int: {
+   let const g: GF = GF(1)
+   let const _t: Task[int] = spawn fail_f(12)
+   return g.n
+}
+define function part_f() -> None: {
+   try: { println(scope_f()) } catch Warning as w then do: { println("W", w.message) } catch ValueError as e do: { println("E", e.message) }
+   println("middle")
+   try: { println(scope_f()) } catch ValueError as e do: { println("E", e.message) }
+   println("end")
+}
+
+~ ---- nested
+define function helper_i(const n: int) -> int: { return n + 1 }
+define class InI: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n : int = n  }
+      define function __destruct__() -> None: {
+         println("   in closing", self.n, helper_i(self.n))
+         throw RuntimeError(f"in {self.n}")
+      }
+   #protected:
+   #private:
+}
+define class OutI: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n : int = n  }
+      define function __destruct__() -> None: {
+         let const t: InI = InI(self.n)
+         println("   out closing", t.n, helper_i(t.n))
+      }
+   #protected:
+   #private:
+}
+define class Out2I: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n : int = n  }
+      define function __destruct__() -> None: {
+         if self.n > 0: {
+            let const t: InI = InI(self.n)
+            println("   out2 closing", t.n)
+         }
+         println("   out2 goes on", helper_i(self.n))
+      }
+   #protected:
+   #private:
+}
+define class Out3I: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n : int = n  }
+      define function __destruct__() -> None: {
+         try: {
+            let const t: InI = InI(self.n)
+            println("   out3 closing", t.n)
+         } catch Warning as w do: { println("   out3 caught", w.message) }
+         println("   out3 goes on", helper_i(self.n))
+      }
+   #protected:
+   #private:
+}
+
+define function one_i() -> int: { let const o: OutI = OutI(1) return o.n }
+define function two_i() -> int: { let const o: Out2I = Out2I(2) return o.n }
+define function three_i() -> int: { let const o: Out3I = Out3I(3) return o.n }
+define function part_i() -> None: {
+   println(one_i())
+   println(two_i())
+   println(three_i())
+   try: { println(one_i()) } catch Warning as w do: { println("W", w.message) }
+   try: { println(two_i()) } catch Warning as w do: { println("W", w.message) }
+   try: { println(three_i()) } catch Warning as w do: { println("W", w.message) }
+   println("end")
+}
+
+~ ---- nested plain
+define function helper_j(const n: int) -> int: { return n + 1 }
+define class InJ: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n : int = n  }
+      define function __destruct__() -> None: {
+         println("   in closing", self.n, helper_j(self.n))
+         throw RuntimeError(f"in {self.n}")
+      }
+   #protected:
+   #private:
+}
+define class OutJ: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n : int = n  }
+      define function __destruct__() -> None: {
+         let const t: InJ = InJ(self.n)
+         println("   out closing", t.n, helper_j(t.n))
+      }
+   #protected:
+   #private:
+}
+define class Out2J: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n : int = n  }
+      define function __destruct__() -> None: {
+         if self.n > 0: {
+            let const t: InJ = InJ(self.n)
+            println("   out2 closing", t.n)
+         }
+         println("   out2 goes on", helper_j(self.n))
+      }
+   #protected:
+   #private:
+}
+
+define function one_j() -> int: { let const o: OutJ = OutJ(1) return o.n }
+define function two_j() -> int: { let const o: Out2J = Out2J(2) return o.n }
+define function part_j() -> None: {
+   println(one_j())
+   println(two_j())
+   println("end")
+}
+
+~ ---- dtor fails with task
+define function fail_r(const n: int) -> int: {
+   if n > 3: { throw ValueError(f"bad {n}") }
+   return n
+}
+define class ER: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n : int = n  }
+      define function __destruct__() -> None: {
+         let const _t: Task[int] = spawn fail_r(self.n)
+         sleep(0.002)
+         throw KeyError(f"own {self.n}")
+      }
+   #protected:
+   #private:
+}
+
+define function scope_r() -> int: { let const e: ER = ER(6) return e.n }
+define function part_r() -> None: {
+   println(scope_r())
+   try: { let const e: ER = ER(7) println("in", e.n) } catch Warning as w do: { println("W", w.message) }
+   println("end")
+}
+
+define function main() -> None: {
+   println("-- try in dtor unwinding")
+   part_b()
+   println("-- task in dtor")
+   part_c()
+   println("-- dtor task fails")
+   part_d()
+   println("-- warning and task")
+   part_f()
+   println("-- nested")
+   part_i()
+   println("-- nested plain")
+   part_j()
+   println("-- dtor fails with task")
+   part_r()
+}

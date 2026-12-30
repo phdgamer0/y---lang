@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stress runner of the multi-worker native runtime (docs/concurrency-workers.md).
 #   tests/native_rt/stress.sh [plain|tsan|asan] [ROUNDS] [path/to/ymm] [NAME...]
-# Every strict program of strict_examples/book/ch17, tests/concurrency/native and tests/native_rt/bench (reduced sizes) is built with `ymm --emit-cpp` and compiled in the
+# Every strict program of strict_examples/book/ch17, tests/concurrency/native and tests/native_rt/bench (reduced sizes; NAME also from tests/strict/native) is built with `ymm --emit-cpp` and compiled in the
 # given mode (tsan / asan: the program, src/strict_rt.cpp, src/task_rt.cpp and src/strict_task_rt.cpp are all instrumented, the rest of the core comes from libylang_core.so),
 # run once with ONE worker (reference) and ROUNDS times with 2, 3, 4, 8 and the hardware thread count of workers. A run must exit like the reference, must not hang (timeout 120),
 # must not crash or report a sanitizer error, and its output lines (sorted) must be the reference's. Programs whose output depends on the scheduling (priorities, deadlock
@@ -53,7 +53,7 @@ fi
 nw=$(nproc)
 bad=0 ok=0 skipped=0
 for n in $names; do
-	src=""; for d in "$root/strict_examples/book/ch17" "$root/tests/concurrency/native" "$here/bench"; do [ -f "$d/$n.ymm" ] && src="$d/$n.ymm" && break; done
+	src=""; for d in "$root/strict_examples/book/ch17" "$root/tests/concurrency/native" "$here/bench" "$root/tests/strict/native"; do [ -f "$d/$n.ymm" ] && src="$d/$n.ymm" && break; done
 	[ -n "$src" ] || continue
 	case "$src" in */bench/*) small "$src" > "$out/$n.ymm";; *) cp "$src" "$out/$n.ymm";; esac
 	fl="$(sed -n 's/^~ flags: *//p' "$out/$n.ymm" | head -1)"

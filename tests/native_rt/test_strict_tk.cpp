@@ -20,6 +20,7 @@ namespace ys {
 namespace ffi_rt { int (*thread_ident)(std::string &) = nullptr; } // (the program's FFI bookkeeping, src/strict_rt.cpp: the registration only)
 long max_depth = 20000;
 thread_local std::vector<const std::vector<const char *> *> try_regs;
+void (*dtor_hook)(bool) = nullptr;
 void raise(const char *type, const std::string &msg, int, int) { throw Error{mksp<std::string>(std::string(type) + ": " + msg), {}}; }
 bool Error::is(const char *t) const {
 	std::string s = *static_cast<std::string *>(p.get());

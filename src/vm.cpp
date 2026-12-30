@@ -496,7 +496,7 @@ void opStatHit(unsigned op) {
 struct BackedgeReport { // prints how often the budget ran out, to check the counter in the measurement build
 	~BackedgeReport() { fprintf(stderr, "back-edge budget expired %ld times\n", g_hot.backedgeExpiries); }
 } g_backedgeReport;
-#define YLANG_BACKEDGE_TICK() \
+#define YLANG_BACKEDGE_TICK(call) \
 	do { \
 		if (__builtin_expect(--g_hot.backedgeBudget <= 0, 0)) { \
 			g_hot.backedgeBudget = 10000; \
@@ -504,10 +504,10 @@ struct BackedgeReport { // prints how often the budget ran out, to check the cou
 		} \
 	} while (0)
 #else
-#define YLANG_BACKEDGE_TICK() \
+#define YLANG_BACKEDGE_TICK(call) \
 	do { \
 		if (g_concActive && --g_hot.backedgeBudget <= 0) \
-			concPreempt(); \
+			concPreempt(call); \
 	} while (0)
 #endif
 // out of line: the interpreter loop stays as it was for programs that never spawn
@@ -515,6 +515,10 @@ __attribute__((noinline)) static void markEarlyExit(int on, bool alsoPending) {
 	g_hot.earlyExit = on;
 	if (alsoPending)
 		g_hot.pendingWarning = true;
+}
+__attribute__((noinline)) static void raisePendingTasks() { // the error of a task that failed and was never joined, where its scope ends (throws)
+	if (g_concRaisePending)
+		g_concRaisePending();
 }
 __attribute__((noinline)) static void mergeUnwound(LangError &e) {
 	if (g_concMergeUnwound)
@@ -670,7 +674,7 @@ void VM::run(Chunk &chunk) {
 		&&TARGET_OP_IS, &&TARGET_OP_IN, &&TARGET_OP_IS_NOT,
 		&&TARGET_OP_STRICT_EQ, &&TARGET_OP_IS_IN, &&TARGET_OP_IS_NOT_IN,
 		&&TARGET_OP_NXOR, &&TARGET_OP_NAND, &&TARGET_OP_NOR,
-		&&TARGET_OP_NEGATE, &&TARGET_OP_INCREMENT, &&TARGET_OP_DECREMENT,
+		&&TARGET_OP_NEGATE, &&TARGET_OP_SHIELD_END, &&TARGET_OP_DECREMENT,
 		&&TARGET_OP_BITWISE_AND, &&TARGET_OP_BITWISE_OR, &&TARGET_OP_BITWISE_XOR,
 		&&TARGET_OP_BITWISE_NOT, &&TARGET_OP_BITWISE_SHL, &&TARGET_OP_BITWISE_SHR,
 		&&TARGET_OP_PRE_INCREMENT, &&TARGET_OP_PRE_DECREMENT,
@@ -698,11 +702,11 @@ void VM::run(Chunk &chunk) {
 		&&TARGET_OP_JUMP, &&TARGET_OP_JUMP_IF_FALSE, &&TARGET_OP_LOOP,
 		&&TARGET_OP_RETURN, &&TARGET_OP_TO_STREAM, &&TARGET_OP_JUMP_IF_NOT_LT,
 		&&TARGET_OP_BREAK, &&TARGET_OP_CONTINUE, &&TARGET_OP_SKIP,
-		&&TARGET_OP_OMIT, &&TARGET_OP_FOR_ITER, &&TARGET_OP_SKIP_ITER,
+		&&TARGET_OP_SHIELD_BEGIN, &&TARGET_OP_FOR_ITER, &&TARGET_OP_SKIP_ITER,
 		&&TARGET_OP_SWITCH_TABLE,
 
 		// Errors & Systems
-		&&TARGET_OP_THROW, &&TARGET_OP_ASSERT, &&TARGET_OP_IMPORT,
+		&&TARGET_OP_THROW, &&TARGET_OP_POP_CHECK, &&TARGET_OP_IMPORT,
 		&&TARGET_OP_POP, &&TARGET_OP_DEBUG_NAME, &&TARGET_OP_REPL_PRINT, &&TARGET_OP_TRY_ENTER,
 		&&TARGET_OP_TRY_EXIT, &&TARGET_OP_CATCH, &&TARGET_OP_RETHROW,
 		&&TARGET_OP_END_FINALLY, &&TARGET_OP_CHECK_TYPE,
@@ -1162,6 +1166,7 @@ void VM::run(Chunk &chunk) {
 				while ((int)stack.size() > h.stackDepth)
 					stack.pop_back();
 				g_hot.unwinding--;
+				g_hot.shielded = g_hot.shieldBefore = h.shielded; // the cleanup bodies that the error has left are over (the handler of a cancellation gets its own shield below)
 				mergeUnwound(e); // tasks of the dropped scopes that failed: one AggregateError holds the error and theirs
 				if (e.line == 0) left.clear(); // that error happened at the exit of the scope, not where the first one was thrown
 				Value errVal = errorInstance(e); // what `catch ... as name` binds
@@ -2088,7 +2093,7 @@ void VM::run(Chunk &chunk) {
 					DISPATCH();
 				}
 				OP(OP_CALL) : {
-					YLANG_BACKEDGE_TICK(); // a call counts too: a recursion without a loop must not starve the other tasks
+					YLANG_BACKEDGE_TICK(true); // a call counts too: a recursion without a loop must not starve the other tasks
 					if (g_hot.gcAllocCount > 50000 && !g_vmGcOff && taskCtx().activeVMs.size() == 1 && (!g_concGcSafe || g_concGcSafe()) && !isCTLE) {
 						gc_collect();
 					}
@@ -2861,6 +2866,15 @@ void VM::run(Chunk &chunk) {
 							stackLife->kill(stack.size() - 1);
 							stack.pop_back();
 						}
+					}
+					DISPATCH();
+				}
+				OP(OP_POP_CHECK) : {
+					{
+						stackLife->kill(stack.size() - 1);
+						stack.pop_back();
+						if (__builtin_expect(g_hot.pendingWarning, 0))
+							raisePendingTasks();
 					}
 					DISPATCH();
 				}
@@ -3929,7 +3943,7 @@ void VM::run(Chunk &chunk) {
 						uint8_t lo = *ip++;
 						uint16_t offset = (uint16_t)((hi << 8) | lo);
 						ip -= offset;
-						YLANG_BACKEDGE_TICK();
+						YLANG_BACKEDGE_TICK(false);
 						if (g_hot.gcAllocCount > 50000 && !g_vmGcOff && taskCtx().activeVMs.size() == 1 && (!g_concGcSafe || g_concGcSafe()) && !isCTLE) {
 							gc_collect();
 						}
@@ -5415,6 +5429,7 @@ void VM::run(Chunk &chunk) {
 						h.catchAddress = currentOffset + catchOffset;
 						h.finallyAddress =
 							(finallyOffset == 0) ? -1 : currentOffset + finallyOffset;
+						h.shielded = g_hot.shielded;
 						frame->handlerStack.push_back(h);
 					}
 					DISPATCH();
@@ -5424,8 +5439,24 @@ void VM::run(Chunk &chunk) {
 					{
 						if (g_hot.pendingWarning)
 							raisePendingWarning(); // a destructor failed inside this try: its catch is still active
-						if (!frame->handlerStack.empty())
+						if (!frame->handlerStack.empty()) {
+							g_hot.shieldBefore = frame->handlerStack.back().shielded;
 							frame->handlerStack.pop_back();
+						}
+					}
+					DISPATCH();
+				}
+				OP(OP_SHIELD_BEGIN) : {
+					{
+						stack.push_back(Value::Bool(g_hot.shieldBefore));
+						concShield(true);
+					}
+					DISPATCH();
+				}
+				OP(OP_SHIELD_END) : {
+					{
+						if (!stack[frame->basePointer + *ip++].bVal)
+							concShield(false);
 					}
 					DISPATCH();
 				}
@@ -6125,7 +6156,7 @@ void VM::run(Chunk &chunk) {
 						const uint16_t offset = (ip[1] << 8) | ip[2];
 						ip += 3;
 						ip -= offset;
-						YLANG_BACKEDGE_TICK();
+						YLANG_BACKEDGE_TICK(false);
 						if (g_hot.gcAllocCount > 50000 && !g_vmGcOff && taskCtx().activeVMs.size() == 1 && (!g_concGcSafe || g_concGcSafe()) && !isCTLE) {
 							gc_collect();
 						}
@@ -6153,12 +6184,16 @@ void VM::run(Chunk &chunk) {
 #undef QPUSH
 #undef QKILL_TEMP
 #endif
-				OP(OP_MULTI_SET) : OP(OP_AND) : OP(OP_OR) : OP(OP_IN) : OP(OP_INCREMENT) : OP(OP_DECREMENT) : OP(OP_PRE_INCREMENT) : OP(OP_PRE_DECREMENT) : OP(OP_BUILD_FILE) : OP(OP_OMIT) : OP(OP_ASSERT) : OP(OP_BREAK) : OP(OP_CONTINUE) : OP(OP_SKIP) : {
+				OP(OP_MULTI_SET) : OP(OP_AND) : OP(OP_OR) : OP(OP_IN) : OP(OP_DECREMENT) : OP(OP_PRE_INCREMENT) : OP(OP_PRE_DECREMENT) : OP(OP_BUILD_FILE) : OP(OP_BREAK) : OP(OP_CONTINUE) : OP(OP_SKIP) : {
 					// the early-exit marks of a program that spawns (see compiler.cpp BREAK / RETURN) share this cold block with the unimplemented opcodes
 					switch (static_cast<OpCode>(ip[-1])) {
 					case OpCode::OP_BREAK: markEarlyExit(1, false); DISPATCH();
 					case OpCode::OP_SKIP: markEarlyExit(1, true); DISPATCH();
-					case OpCode::OP_CONTINUE: markEarlyExit(0, false); DISPATCH();
+					case OpCode::OP_CONTINUE:
+						markEarlyExit(0, false);
+						if (g_hot.pendingWarning)
+							raisePendingTasks();
+						DISPATCH();
 					default: break;
 					}
 					throw InternalError("Optimized or unimplemented OpCode was executed!", line, col);

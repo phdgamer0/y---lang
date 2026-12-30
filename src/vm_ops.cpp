@@ -1,10 +1,12 @@
 #include "ylang/vm.hpp"
+#include "ylang/conc_hook.hpp"
 #include "ylang/fixed.hpp"
 #include "ylang/diagnostics.hpp"
 #include "readonly_param.hpp"
 #include <cstdlib>
 #include <mutex>
 #include <unordered_map>
+#include <utility>
 #include "ylang/type_test.hpp"
 #include <unistd.h>
 bool g_userHooks = false; // some class has a `__name__` method besides the constructor: it can run without a call in the text, so D159's proof does not hold
@@ -225,6 +227,22 @@ unsigned long long destructSeq = 0;
 void runDestructor(const Value &self) {
 	auto *inst = static_cast<InstanceObject *>(self.ref.get());
 	inst->destructed = true; // before the call: it can never run twice, even if the destructor resurrects the object
+	// What waits for the end of the scope that is being left (errors of its tasks, the warning of another failed destructor, the marks of an early exit or of an unwinding error)
+	// is not this destructor's: seen from inside it would end it halfway, cancel its tasks and be reported as its failure
+	struct Aside {
+		const bool pending = std::exchange(g_hot.pendingWarning, false);
+		const int early = std::exchange(g_hot.earlyExit, 0), unwinding = std::exchange(g_hot.unwinding, 0);
+		std::unique_ptr<LangError> warning = std::move(taskCtx().pendingDestructorWarning);
+		void (*const tasks)(bool) = g_concDestructor;
+		Aside() { if (tasks) tasks(true); }
+		~Aside() {
+			if (tasks) tasks(false);
+			if (warning) taskCtx().pendingDestructorWarning = std::move(warning); // only the first one waits
+			g_hot.pendingWarning = pending || taskCtx().pendingDestructorWarning;
+			g_hot.earlyExit = early;
+			g_hot.unwinding = unwinding;
+		}
+	} aside;
 	if (taskCtx().activeVMs.empty()) {
 		// what a finished task had captured: a y-- __destruct__ has no VM to run on (docs/concurrency.md), but a C++ library still releases its resource (a socket)
 		if (g_allCtx && &taskCtx() != g_allCtx->front())
@@ -240,8 +258,12 @@ void runDestructor(const Value &self) {
 	g_hot.destructorDepth++;
 	try {
 		tryCastDunder(self, "__destruct__", 0, 0, vm->globals, vm->methodResolver, vm->importResolver);
+		if (g_hot.pendingWarning)
+			vm->raisePendingWarning(); // tasks of its own that failed
 	} catch (LangError &e) {
 		try {
+			if (g_concMergeUnwound)
+				g_concMergeUnwound(e);
 			LangError w("Warning", "__destruct__ of " + inst->klass->name + " failed: " + e.type + ": " + e.message, -7000000, e.line, e.col);
 			w.file = e.file;
 			if (warningCaught(w)) { // a `catch Warning` is waiting: the VM raises it at its next safe point (a destructor cannot throw from here)

@@ -23,7 +23,8 @@ void concFinishMain();
 extern bool g_concActive;
 // the loop budget of the running task is used up (a loop turn or a call counted it down to zero): refill it, let timers fire, and give
 // the worker to another ready task; also where a cancelled task gets its CancelledError in a loop that never blocks
-void concPreempt();
+void concShield(bool on); // a finally block or a handler of a cancellation starts / is over
+void concPreempt(bool call);
 // a blocking read or write on `fd` is next: park this task until the descriptor is ready when other tasks exist (POSIX poll; no-op elsewhere)
 void concWaitFd(int fd, bool forWrite, int line, int col);
 // libraries (Socket): wait for a descriptor with a deadline, yielding to other tasks. 1 ready, 0 timed out (timeout in seconds, < 0 none), -1 not handled:

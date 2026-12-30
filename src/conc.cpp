@@ -122,8 +122,11 @@ struct TaskRec {
 	std::unique_ptr<LangError> err;
 	// cancellation
 	bool cancelReq = false;
-	int shield = 0;            // > 0 while a CancelledError is being handled (cleanup may block)
-	double shieldSince = 0;
+	double shieldSince = 0; // when TaskHot::shielded was set: the cleanup of a cancelled task may wait, but not for ever
+	const char *graceOver = nullptr; // the wait that the end of the cleanup grace cut short (park): its CancelledError says so
+	bool graceWait = false;  // the timer of the present wait is the end of the cleanup grace, not a timeout of the program
+	bool scopeWait = false;  // the present wait is a scope that waits for its tasks: the grace time does not cut it
+	bool cancelSeen = false; // the cancellation has been raised in the task at least once
 	std::vector<std::weak_ptr<TaskRec>> children;
 	// waiting
 	std::string waitWhat;
@@ -150,6 +153,9 @@ struct TaskRec {
 	std::vector<Value> pinned;
 	std::vector<std::pair<int, LangError>> scopeErrs; // failures found when a task handle died at a scope exit
 	std::vector<std::pair<int, LangError>> unwoundErrs; // ... while an error unwound that scope: they join that error in an AggregateError (g_concMergeUnwound)
+	struct Held { std::vector<std::pair<int, LangError>> scopeErrs, unwoundErrs; int uncaught; bool shielded; };
+	std::vector<Held> held; // one per __destruct__ that runs: the state of the scope that dropped the object (destructorImpl)
+	int uncaught = 0;       // std::uncaught_exceptions() when the innermost __destruct__ began: only more than that is an error that unwinds the running code
 };
 
 struct ChanRec {
@@ -675,9 +681,19 @@ void prioRecompute(TaskRec *x, int depth = 0) {
 bool aliveTask(TaskRec *y) { return S().live.count(y) > 0; }
 
 // the current task stops until woken (or the timeout, in seconds, passes: timeout < 0 waits for ever)
-Wake park(const char *what, int line, double timeout = -1) {
+// scopeEnd: a scope waits for its own tasks, however long they take
+Wake park(const char *what, int line, double timeout = -1, bool scopeEnd = false) {
 	Sched &s = S();
 	TaskRec *t = s.cur;
+	t->graceWait = false;
+	t->scopeWait = scopeEnd;
+	if (g_hot.shielded && t->cancelReq && !scopeEnd) { // cleanup of a cancelled task may wait, but only up to --cleanup-grace seconds
+		const double left = std::max(0.0, t->shieldSince + s.grace - nowSecs());
+		if (timeout < 0 || timeout > left) {
+			timeout = left;
+			t->graceWait = true;
+		}
+	}
 	t->st = TaskRec::Blocked;
 	t->waitWhat = what;
 	t->waitLine = line;
@@ -700,6 +716,10 @@ Wake park(const char *what, int line, double timeout = -1) {
 		for (TaskRec *y : tg) // this wait is over (woken, timed out, cancelled): what the holders held for it ends
 			if (aliveTask(y) && y->effPrio > y->basePrio)
 				prioRecompute(y);
+	if (t->graceWait && t->wake == Wake::Timeout) {
+		t->wake = Wake::Cancelled;
+		t->graceOver = what;
+	}
 	return t->wake;
 }
 
@@ -740,12 +760,31 @@ void syncPoint() {
 	}
 }
 
+[[noreturn]] void cleanupOver(TaskRec *t, const std::string &what, int l) { // the cleanup grace is used up: cancelled again, now for good
+	g_hot.shielded = false;
+	t->graceOver = nullptr;
+	raise("CancelledError", "cleanup did not finish within " + num(S().grace) + " s: " + taskLabel(t) + " is blocked in " + what, l, 0);
+}
+// what the running task does from here on is cleanup: a cancellation, also one that comes later (cancelTask), does not cut its waits until the grace time is over
+void shieldOn() {
+	if (g_hot.shielded)
+		return;
+	g_hot.shielded = true;
+	if (S().cur->cancelReq)
+		S().cur->shieldSince = nowSecs();
+}
+void shieldOff() {
+	g_hot.shielded = false;
+	if (S().cur->cancelReq && !S().cur->cancelSeen)
+		g_hot.backedgeBudget = 0; // the cancellation came during the cleanup: it is raised at the next wait or loop turn
+}
+bool isCancel(const LangError &e) { return e.type == "CancelledError" || e.type == "DeadlineError"; }
 [[noreturn]] void throwCancelled(int l) {
 	TaskRec *t = S().cur;
-	if (t->shield == 0) {
-		t->shield = 1; // the handler of this CancelledError is shielded: cleanup may block (`__shield_end` ends it)
-		t->shieldSince = nowSecs();
-	}
+	if (t->graceOver)
+		cleanupOver(t, t->graceOver, l);
+	t->cancelSeen = true;
+	shieldOn(); // the objects and scopes that this error leaves, then its handler (mergeUnwoundImpl)
 	if (t->deadlineHit)
 		raise("DeadlineError", "task '" + t->name + "' hit its deadline (cancel_after " + num(t->dlSecs) + " s)", l, 0);
 	raise("CancelledError", "task '" + t->name + "' was cancelled", l, 0);
@@ -754,12 +793,10 @@ void checkCancel(int l) {
 	TaskRec *t = S().cur;
 	if (!t->cancelReq)
 		return;
-	if (t->shield > 0) {
+	if (g_hot.shielded) {
 		if (nowSecs() - t->shieldSince <= S().grace)
 			return;
-		t->shield = 0; // the cleanup grace is used up: cancelled again, now for good
-		t->shieldSince = 0;
-		raise("CancelledError", "cleanup did not finish within " + num(S().grace) + " s: " + taskLabel(t) + " is blocked in " + (t->waitWhat.empty() ? "cleanup" : t->waitWhat), l, 0);
+		cleanupOver(t, t->waitWhat.empty() ? "cleanup" : t->waitWhat, l);
 	}
 	throwCancelled(l);
 }
@@ -777,12 +814,23 @@ void checkCancel(int l) {
 void cancelTask(TaskRec *t) {
 	if (t->st == TaskRec::Done)
 		return;
+	const bool first = !t->cancelReq, blocked = t->st == TaskRec::Blocked;
 	t->cancelReq = true;
 	for (auto &w : t->children)
 		if (auto c = w.lock())
 			cancelTask(c.get());
-	if (t->st == TaskRec::Blocked && t->shield == 0)
-		makeReady(t, Wake::Cancelled);
+	if (!(t == S().cur ? g_hot : t->ctx->saved).shielded) {
+		if (blocked)
+			makeReady(t, Wake::Cancelled);
+	} else if (first) { // it is cleaning up: its wait goes on, but from now on only for the grace time
+		t->shieldSince = nowSecs();
+		const double end = t->shieldSince + S().grace;
+		if (blocked && !t->scopeWait && (!t->hasTimer || t->timerIt->first.first > end)) {
+			dropTimer(t);
+			addTimer(t, end);
+			t->graceWait = true;
+		}
+	}
 }
 
 // ---------------------------------------------------------------- transfer: what may cross a task boundary, and the copy
@@ -1156,12 +1204,12 @@ void taskMain() {
 }
 
 // block until `t` is Done; false: abandoned because the whole program is deadlocked (cur stays unharmed)
-Wake waitDone(TaskRec *t, int line) {
+Wake waitDone(TaskRec *t, int line, bool scopeEnd = false) {
 	TaskRec *me = S().cur;
 	while (t->st != TaskRec::Done) {
 		me->waitOn = t;
 		t->joiners.push_back(me);
-		Wake w = park("Task.join", line);
+		Wake w = park("Task.join", line, -1, scopeEnd);
 		auto &j = t->joiners;
 		j.erase(std::remove(j.begin(), j.end(), me), j.end());
 		if (w != Wake::Woken)
@@ -1246,7 +1294,7 @@ Value joinTask(const TaskP &t, int l, int c) {
 			throwWake(w, "join timed out", l, c);
 	}
 	if (t->cancelledEnd) {
-		if (me->cancelReq)
+		if (me->cancelReq && !g_hot.shielded)
 			throwCancelled(l);
 		return Value::None();
 	}
@@ -1264,14 +1312,15 @@ void scopeExitJoin(const TaskP &t) {
 	if (!s.inited || !s.cur || (t->st == TaskRec::Done && t->taken))
 		return;
 	TaskRec *me = s.cur;
-	bool unwinding = std::uncaught_exceptions() > 0 || g_hot.unwinding > 0;
+	bool unwinding = std::uncaught_exceptions() > me->uncaught || g_hot.unwinding > 0;
 	if (t->st != TaskRec::Done) {
 		if (unwinding || g_hot.earlyExit)
 			cancelTask(t.get()); // a scope that exits by an error, `return` or `break` cancels what still runs in it (design 12.6)
 		JoinGuard g(s.dtorBlocked);
 		Wake w = Wake::Woken;
+		bool stay = false;
 		while (t->st != TaskRec::Done) {
-			w = waitDone(t.get(), 0);
+			w = waitDone(t.get(), 0, stay);
 			if (w == Wake::Deadlock) {
 				if (!unwinding) {
 					me->scopeErrs.emplace_back(t->id, makeError("DeadlockError", me->wakeMsg, 0, 0));
@@ -1279,14 +1328,20 @@ void scopeExitJoin(const TaskP &t) {
 				}
 				return;
 			}
-			// a cancellation of this task does not abandon its children: a scope always waits for them
+			if (w == Wake::Cancelled) { // this task was cancelled, or the grace time of its cleanup is over: a scope still waits for its tasks (each of them has its own grace time)
+				if (me->graceOver)
+					g_hot.shielded = false;
+				me->graceOver = nullptr;
+				cancelTask(t.get());
+				stay = true;
+			}
 		}
 	}
 	if (t->failed && !t->taken && !unwinding) {
 		t->taken = true;
 		me->scopeErrs.emplace_back(t->id, *t->err);
 		g_hot.pendingWarning = true;
-	} else if (t->failed && !t->taken && g_hot.unwinding > 0) { // the handler of the unwinding error will get these too
+	} else if (t->failed && !t->taken && (g_hot.unwinding > 0 || g_hot.destructorDepth > 0)) { // the handler of the unwinding error (or the report of the failed __destruct__) will get these too
 		t->taken = true;
 		me->unwoundErrs.emplace_back(t->id, *t->err);
 	} else
@@ -1342,7 +1397,13 @@ void raisePendingImpl() {
 // an error unwinds scopes whose tasks failed meanwhile: [the error, the task errors in spawn order] (design 12.6); nothing changes without task errors
 void mergeUnwoundImpl(LangError &e) {
 	Sched &s = S();
-	if (!s.inited || !s.cur || s.cur->unwoundErrs.empty())
+	if (!s.inited || !s.cur)
+		return;
+	if (isCancel(e))
+		shieldOn(); // its handler cleans up
+	else if (!g_hot.shielded)
+		shieldOff();
+	if (s.cur->unwoundErrs.empty())
 		return;
 	auto errs = std::move(s.cur->unwoundErrs);
 	s.cur->unwoundErrs.clear();
@@ -1351,6 +1412,33 @@ void mergeUnwoundImpl(LangError &e) {
 	for (auto &x : errs)
 		all.push_back(x.second);
 	e = makeAggregate(all);
+}
+
+// g_concDestructor
+void destructorImpl(bool begin) {
+	Sched &s = S();
+	if (!s.inited || !s.cur)
+		return;
+	TaskRec *me = s.cur;
+	if (begin) {
+		me->held.push_back({std::move(me->scopeErrs), std::move(me->unwoundErrs), me->uncaught, g_hot.shielded});
+		me->scopeErrs.clear();
+		me->unwoundErrs.clear();
+		me->uncaught = std::uncaught_exceptions();
+		shieldOn(); // it may wait in a cancelled task, as a finally block may
+	} else if (me->held.empty()) { // the first task of the program was started inside this destructor
+		me->scopeErrs.clear();
+		me->unwoundErrs.clear();
+		shieldOff();
+	} else {
+		TaskRec::Held h = std::move(me->held.back());
+		me->held.pop_back();
+		me->scopeErrs = std::move(h.scopeErrs);
+		me->unwoundErrs = std::move(h.unwoundErrs);
+		me->uncaught = h.uncaught;
+		if (!h.shielded)
+			shieldOff();
+	}
 }
 
 Value spawnImpl(const std::vector<Value> &a, int l, int c, bool direct, int prio = -1, bool thread = false, bool detached = false) {
@@ -2296,8 +2384,20 @@ void pollTimers() {
 
 // N10: the native runtime copies a VM value (bytes, a vector, a Path, a library object) across a task boundary with the VM's own rules (src/strict_rt.cpp xfer_v)
 Value concTransferOut(const Value &v) { return transferOut(v); }
-void concPreempt() {
+void concShield(bool on) {
+	if (!S().inited)
+		return;
+	if (on)
+		shieldOn();
+	else
+		shieldOff();
+}
+void concPreempt(bool call) {
 	Sched &s = S();
+	if (call && g_hot.backedgeBudget < 0) { // shieldOff: a cancellation waits for the next loop turn
+		g_hot.backedgeBudget = 0;
+		return;
+	}
 	g_hot.backedgeBudget = (int)s.budget;
 	if (!s.inited)
 		return;
@@ -2345,7 +2445,7 @@ void concFinishMain() {
 	for (auto &t : alive) {
 		JoinGuard g(s.dtorBlocked);
 		while (t->st != TaskRec::Done) {
-			Wake w = waitDone(t.get(), 0);
+			Wake w = waitDone(t.get(), 0, true);
 			if (w == Wake::Deadlock) {
 				errs.emplace_back(t->id, makeError("DeadlockError", s.cur->wakeMsg, 0, 0));
 				break;
@@ -2373,6 +2473,7 @@ void registerConcurrency(Env &env) {
 	g_concMarkInstance = markInstance;
 	g_concGcSafe = gcSafe;
 	g_concRaisePending = raisePendingImpl;
+	g_concDestructor = destructorImpl;
 	transferHook = transferHookImpl;
 	env.set("__spawn", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, false); }), false);
 	env.set("__spawn_block", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, true); }), false); // `spawn<<caps>>: {...}`: the closure was written right here
@@ -2421,9 +2522,8 @@ void registerConcurrency(Env &env) {
 		return makeInst(makeTaskHandle(s.live[s.cur], false));
 	}),
 		false);
-	env.set("__shield_end", Value::Native([](const std::vector<Value> &, int, int) -> Value { // the handler of a CancelledError is done: cancellation is on again
-		if (S().inited && S().cur->shield > 0)
-			S().cur->shield = 0;
+	env.set("__shield_end", Value::Native([](const std::vector<Value> &, int, int) -> Value { // the end of a finally block in a program without `spawn` (OP_SHIELD_END in the others)
+		concShield(false);
 		return Value::None();
 	}),
 		false);
