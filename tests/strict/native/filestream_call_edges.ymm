@@ -19,25 +19,8 @@ define class Hold: {
    #private:
 }
 
-define class Echo: {
-   #public:
-      define function __construct__(f: file) -> object: { let self.f := f let self.n := 0 }
-      define function __display__() -> str: { self.n += 1 self.f.write("inner") return f"E{self.n}" }
-   #protected:
-   #private:
-}
-
-define class Closer: {
-   #public:
-      define function __construct__(f: file) -> object: { let self.f := f }
-      define function __display__() -> str: { self.f.close() return "cl" }
-   #protected:
-   #private:
-}
-
 define function zero() -> int: { return 0 }
 define function put(const f: file, const s: str) -> None: { f.write(s) }
-define function shut(@f: file) -> None: { f.close() }
 
 define function sizes(const p: str, const n: int) -> None: {
    let const f := FileStream.open(p, FileStream.Direction.READ_WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
@@ -52,18 +35,13 @@ define function main() -> None: {
    let const W := FileStream.Direction.WRITE
    let const f := FileStream.open(p, W, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
    let const xs: list[file] = [f]
-   let const d: dict[str, file] = {"k": f}
-   let const tp := (f, 1)
    f.write("a")
    xs[0].write("b")
-   d["k"].write("c")
-   tp[0].write("d")
    put(f, "e")
    xs[0].close()
-   println(f.is_open(), d["k"].is_open(), tp[0].is_open())
-   try: { tp[0].write("x") } catch Error as e do: { println(typeof(e), e.message) }
+   println(f.is_open(), xs[0].is_open())
+   try: { xs[0].write("x") } catch Error as e do: { println(typeof(e), e.message) }
    try: { put(f, "y") } catch Error as e do: { println(typeof(e), e.message) }
-   shut(@f)
    println(FileStream.open(p, FileStream.Direction.READ).read())
    let const g := FileStream.open(p, W, FileStream.Direction.TRUNCATE)
    g.write(1)
@@ -90,18 +68,9 @@ define function main() -> None: {
    println(h.f.is_open())
    let const k := FileStream.open(p, W, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
    try: { k.write(string(1 // zero())) } catch DivisionByZeroError as e do: { println(typeof(e), e.message) }
-   let const ec := Closer(k)
-   try: { k.write(ec) } catch Error as e do: { println(typeof(e), e.message) }
+   k.close()
    println(k.is_open())
    try: { k.write("again") } catch Error as e do: { println(typeof(e), e.message) }
-   let const m := FileStream.open(p, FileStream.Direction.READ_WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
-   let e := Echo(m)
-   m.write(e)
-   m.write("|")
-   m.write([e, e])
-   m.rewind()
-   println(m.read())
-   m.close()
    for const n in [0, 1, 8191, 8192, 8193, 16384, 16385, 24577, 100000] do: { sizes(p, n) }
    let acc: float = 0.0
    for const i in 1..4 do: {

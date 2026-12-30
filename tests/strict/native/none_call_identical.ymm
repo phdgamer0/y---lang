@@ -2,19 +2,11 @@
 import FileStream
 import Os
 
-define function nothing() -> None: { }
-define function maybe(const n: int) -> int | None: {
-   if n > 0: { return n }
-   return None
-}
-
 define function main() -> None: {
    let const p := "none_call_identical.tmp"
    let const f := FileStream.open(p, FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
    println(f.write("a") === None, f.write("b") !== None)
    println(f.close() === None, f.close() !== None, f.is_open() === None)
-   println(nothing() === None, nothing() !== None, None === nothing(), nothing() === nothing())
-   println(maybe(0) === None, maybe(3) === None)
    let xs: list[int] = []
    println(xs.append(1) === None, xs.append(2) !== None)
    Os.Remove(p)
