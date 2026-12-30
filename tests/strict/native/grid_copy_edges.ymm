@@ -1,0 +1,49 @@
+#mode=strict
+~ list room and row copies at their borders: an error in the middle of a counted loop, bool and fixed-width rows, rows that hold unions, a copy of a popped list, loops that append to a list nobody has filled yet (also one named like the run time helper)
+define function main() -> None: {
+   let xs: list[int] = []
+   try: {
+      for const i in 0..10 do: { xs.append(100 // (5 - i)) }
+   } catch DivisionByZeroError as e do: { println("div", e.message) }
+   xs.append(1)
+   println(xs)
+   let bs: list[uint8] = []
+   try: {
+      for const i in 0..9 do: { bs.append(uint8(i * 40)) }
+   } catch OverflowError as e do: { println("ovf", e.message) }
+   println(bs, length(bs))
+   let flags: list[bool] = []
+   for const i in 0..9 do: { flags.append(i % 2 === 0) }
+   let const fl: list[list[bool]] = [flags, []]
+   let fc: list[list[bool]] = $fl
+   fc[1].append(true)
+   fc[0][0] = false
+   println(fl, fc)
+   let const g: list[list[uint8]] = [[1, 2], [255]]
+   let c: list[list[uint8]] = $g
+   try: { c[1][0] += uint8(1) } catch OverflowError as _e do: { println("ovf") }
+   c[0].append(uint8(3))
+   println(g, c)
+   let const u: list[list[int | None]] = [[1, None], []]
+   let uc: list[list[int | None]] = $u
+   uc[1].append(3)
+   println(u, uc)
+   let p: list[int] = [1, 2, 3]
+   p.pop()
+   let pc: list[int] = $p
+   for const i in 0..5 do: { pc.append(i) }
+   println(p, pc)
+   let rows: list[list[int]] = []
+   for const i in 0..5 do: {
+      let row: list[int] = []
+      for const j in 0..i do: { row.append(j) }
+      rows.append(row)
+   }
+   let rc: list[list[int]] = $rows
+   rc[4].append(1)
+   rc[0].append(2)
+   println(rows, rc)
+   let vroom: list[int] = []
+   for const i in 0..4 do: { vroom.append(i) }
+   println(vroom)
+}

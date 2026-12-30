@@ -1,0 +1,13 @@
+div Division by zero
+[20, 25, 33, 50, 100, 1]
+ovf uint8(280) does not fit uint8 (0 to 255)
+[0, 40, 80, 120, 160, 200, 240] 7
+[[true, false, true, false, true, false, true, false, true], []] [[false, false, true, false, true, false, true, false, true], [true]]
+ovf
+[[1, 2], [255]] [[1, 2, 3], [255]]
+[[1, None], []] [[1, None], [3]]
+[1, 2] [1, 2, 0, 1, 2, 3, 4]
+[[], [0], [0, 1], [0, 1, 2], [0, 1, 2, 3]] [[2], [0], [0, 1], [0, 1, 2], [0, 1, 2, 3, 1]]
+[0, 1, 2, 3]
+Program finished successfully in X seconds with code 0
+rc=0

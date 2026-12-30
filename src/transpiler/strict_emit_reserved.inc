@@ -1113,6 +1113,7 @@
 "vm_streq",
 "vof",
 "void",
+"vroom",
 "wadd",
 "wait",
 "wait_fd",
