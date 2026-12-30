@@ -1,0 +1,30 @@
+#mode=strict
+~ whole numbers from 2^31 to 2^32-1: Visual Studio types such a literal without a suffix as a 32-bit unsigned long (-3000000004 became 1294967292)
+import Json
+define function twice(const n: int) -> int: { return n * 2 }
+define function opt(const n: int) -> int | str: { if n === 0: { return "none" } return 3000000001 }
+define function main() -> None: {
+   let const a := 3000000000
+   let const b := -3000000000
+   let c := 4294967295
+   c = c + 1
+   let const d: int | str = 3000000002
+   let const e: list[int] = [3000000003, -3000000004, 2147483648, -2147483648, -2147483649]
+   let const f: dict[int, int] = {3000000005: -3000000006}
+   let const g: float = 3000000007.0
+   let const h := 3000000008.0 + 3000000009
+   println(a, b, c, d, e, f, g, h, twice(3000000010), twice(-3000000011), opt(1))
+   println(3000000012, -3000000013, f"{3000000014} {-3000000015}")
+   println(a > 2999999999, b < -2999999999, c === 4294967296, c % 3000000016, c // 3000000017)
+   println((3000000018, -3000000019), {3000000020, -3000000021}, [i for i in 3000000022..3000000024])
+   let u: uint32 = 3000000025
+   u = u + 1
+   let const v: int64 = 3000000026
+   let const w: uint64 = 3000000027
+   println(u, v, w, bigint(3000000028) * 3000000029)
+   let const j: json = Json.parse("[3000000030]")
+   println(j, typeof(3000000031), string(3000000032), abs(-3000000033), min(3000000034, 3000000035))
+   for const i in 3000000036..3000000038 do: { println(i, -i) }
+   println(3000000039 && 4294967295, 3000000040 || 1, 1 << 31, 1 << 32, 0xFFFFFFFF, -0x80000001)
+   println(d is int, 3000000041 / 2, -3000000042 ** 2, 5 - 3000000043)
+}

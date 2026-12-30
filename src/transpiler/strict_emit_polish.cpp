@@ -203,7 +203,10 @@ std::string polishCpp(const std::string &s, const std::set<std::string> &callees
 			if (ok) drop = true;
 		}
 		std::string lit = digits;
-		if (drop) rep[sig[k]] = lit;
+		std::string plain = digits;
+		plain.erase(std::remove(plain.begin(), plain.end(), '\''), plain.end());
+		const bool wide32 = small && plain.size() == 10 && plain >= "2147483648" && plain <= "4294967295"; // cl types such a literal as a 32-bit unsigned long: `-3000000000` would be 1294967296
+		if (drop && !wide32) rep[sig[k]] = lit;
 		else if (uns) rep[sig[k]] = "UINT64_C(" + lit + ")";
 		else rep[sig[k]] = "INT64_C(" + lit + ")";
 	}
