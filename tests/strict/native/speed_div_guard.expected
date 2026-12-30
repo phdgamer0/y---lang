@@ -1,3 +1,11 @@
+warning[W0008 unreachable-code]: this code never runs
+  --> speed_div_guard.ymm:73:36
+   |
+73 |    if abs(w) < 0.001: { return 0.0 println("after") }
+   |                                    ^^^^^^^
+   = help: the 'return' on line 73 always leaves the block first
+
+warning: speed_div_guard.ymm (1 warning)
 0.25 -1.0 -1.0
 1.5 -2.0
 0.5
@@ -12,5 +20,15 @@ tiny
 Division by zero
 ok
 0.2
+Division by zero
+0.2
+Division by zero
+0.5 0.0 0.5 0.0
+Division by zero
+Division by zero
+0.0 1.5
+Division by zero
+Division by zero
+0.25 0.0
 Program finished successfully in X seconds with code 0
 rc=0

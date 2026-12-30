@@ -1,0 +1,38 @@
+#mode=strict
+~ a destructor that changes a set makes every loop of that set type keep its plain look-up; so does a method of another object that is this one
+define class Spy: {
+   #public:
+      define function __construct__() -> object: { let self.s: set[int] = {1} let self.v: int = 0 }
+      define function __destruct__() -> None: { self.s.add(self.v + 50) }
+      define function bump(const i: int) -> None: { self.s.add(i + 1) }
+      define function by_destructor(const n: int) -> int: {
+         let c := 0
+         for const i in 0..n do: {
+            if (i + 50) is in self.s: { c++ }
+            let t := Spy()
+            t.v = i
+            self.s.add(i + 50)
+         }
+         return c * 100 + length(self.s)
+      }
+      define function by_other(const n: int, o: Spy) -> int: {
+         let c := 0
+         for const i in 0..n do: {
+            if i is in self.s: { c++ }
+            o.bump(i)
+         }
+         return c * 100 + length(self.s)
+      }
+      define function plain(const n: int) -> int: {
+         let c := 0
+         for const i in 0..n do: { if i is in self.s: { c++ } }
+         return c
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let sp := Spy()
+   let other := Spy()
+   println(sp.plain(4), sp.by_destructor(6), sp.by_other(6, other), sp.by_other(6, sp))
+}

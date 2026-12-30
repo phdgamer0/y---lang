@@ -104,6 +104,115 @@ define function shadow(const w: int) -> int: {
    return n + param_set(s, w)
 }
 
+~ the borders of the proof: what the loop changes through other names, a destructor, tasks, errors; and what a view must still see right (holes, empty sets, shadowing)
+define function comp_shadow(const n: int, const sets: list[set[int]]) -> int: {
+   let const s: set[int] = {1, 2}
+   let c := 0
+   for const i in 0..n do: {
+      if i is in s: { c++ }
+      c += 100 * length([1 for s in sets if i is in s])
+   }
+   return c
+}
+define function change_between(const n: int) -> int: {
+   let s: set[int] = {1, 2, 3}
+   let c := 0
+   for const i in 0..n do: {
+      for const j in 0..3 do: { if (i + j) is in s: { c++ } }
+      s.add(i + 4)
+   }
+   return c * 100 + length(s)
+}
+define function outer_list_changes() -> int: {
+   let sets: list[set[int]] = [{1, 2}, {3}]
+   let c := 0
+   for const s in sets do: {
+      for const i in 0..4 do: {
+         if i is in s: { c++ }
+         if i === 1: { sets.append({i}) }
+         if i === 2: { sets[0] = {9, i} }
+      }
+      if length(sets) > 6: { break }
+   }
+   return c
+}
+define function holes() -> int: {
+   let s: set[int] = set()
+   for const i in 0..40 do: { s.add(i) }
+   for const i in 0..40 do: { if i % 3 !== 0: { s.remove(i) } }
+   for const i in 100..130 do: { s.add(i) s.discard(i - 100) }
+   let c := 0
+   for const i in 0..140 do: { if i is in s: { c += i } if i is not in s: { c -= 1 } }
+   s.clear()
+   for const i in 0..10 do: { if i is in s: { c += 1000 } }
+   return c
+}
+define function empty_and_negative() -> int: {
+   let const e: set[int] = set()
+   let const t: set[int] = {-1}
+   let c := 0
+   for const i in -2..3 do: { if i is in e: { c++ } if i is not in e: { c += 10 } if i is in t: { c += 100 } }
+   return c
+}
+define function leave_early(const n: int) -> int: {
+   let const s: set[int] = {1, 2}
+   let c := 0
+   for const i in 0..n do: {
+      if i is in s: { c++ }
+      if i === 3: { throw ValueError("x") }
+   }
+   return c
+}
+define function through_methods(const n: int) -> int: {
+   let s: set[int] = {1}
+   let c := 0
+   for const i in 0..n do: {
+      if i is in s: { c++ }
+      s.add_all([i + 1, i + 2])
+      if i === 3: { s.clear() }
+      if i === 5: { s.discard(7) s.pop() }
+   }
+   return c * 100 + length(s)
+}
+define function compound_and_union(const n: int) -> int: {
+   let s: set[int] = {1}
+   let c := 0
+   for const i in 0..n do: {
+      if i is in s: { c++ }
+      if i === 1: { s |= {i + 3} }
+      if i === 3: { let t := s.union({8}) s = t }
+      if i === 5: { let a, b := 0, 0 s, a = {2}, 1 c += a + b }
+   }
+   return c * 100 + length(s)
+}
+define function strs(const n: int) -> int: {
+   let s: set[str] = {"a", "bb"}
+   let c := 0
+   for const i in 0..n do: {
+      let const k := "b" * i
+      if k is in s: { c++ }
+      s.add(k + "b")
+   }
+   return c * 100 + length(s)
+}
+define function tuples(const n: int) -> int: {
+   let s: set[tuple[int, int]] = {(0, 0), (1, 1)}
+   let c := 0
+   for const i in 0..n do: {
+      for const j in 0..n do: {
+         if (i, j) is in s: { c++ }
+         if (i, j) is not in s and i === 2: { s.add((i, j)) }
+      }
+   }
+   return c * 100 + length(s)
+}
+define function recurse(const s: set[int], const d: int) -> int: {
+   let c := 0
+   for const i in 0..3 do: { if i is in s: { c++ } }
+   if d === 0: { return c }
+   return c + recurse(s, d - 1)
+}
+
 define function main() -> None: {
    let b := Board()
    println(b.free_cells(4, 3))
@@ -120,4 +229,8 @@ define function main() -> None: {
    println(swap_local(8))
    println(param_set({0, 2, 4}, 6))
    println(shadow(4))
+   println(comp_shadow(4, [{0}, {1, 2}, {3}]), change_between(6), outer_list_changes(), holes(), empty_and_negative())
+   try: { println(leave_early(6)) } catch ValueError as e do: { println(e.message) }
+   println(leave_early(3), through_methods(8), compound_and_union(8), strs(5))
+   println(tuples(4), recurse({0, 2}, 50))
 }

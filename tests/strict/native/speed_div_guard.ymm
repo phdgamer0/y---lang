@@ -43,6 +43,48 @@ define function by_int(const x: float, const n: int) -> float: {
    if abs(n) < 1: { return 0.0 }
    return x / n
 }
+let const outer: float = 5.0
+define function outer_shadow(const x: float) -> float: {
+   if abs(outer) < 0.001: { return 0.0 }
+   let const outer := 0.0
+   return x / outer
+}
+define function nested_shadow(const x: float, const k: int) -> float: {
+   if abs(outer) < 0.001: { return 0.0 }
+   if k > 0: {
+      let const outer := 0.0
+      return x / outer
+   }
+   return x / outer
+}
+define function inner_return(const x: float, const w: float, const c: bool) -> float: {
+   if abs(w) < 0.001: { if c: { return 0.0 } }
+   return x / w
+}
+define function zero_literal(const x: float, const w: float) -> float: {
+   if abs(w) < 0.0: { return 0.0 }
+   return x / w
+}
+define function zero_literal_le(const x: float, const w: float) -> float: {
+   if abs(w) <= 0.0: { return 0.0 }
+   return x / w
+}
+define function exit_not_last(const x: float, const w: float) -> float: {
+   if abs(w) < 0.001: { return 0.0 println("after") }
+   return x / w
+}
+define function loop_break(const x: float, const w: float) -> float: {
+   let r := 0.0
+   for const i in 0..2 do: {
+      if abs(w) < 0.5: { break }
+      r += x / w
+   }
+   return r + x / w
+}
+define function wrong_var(const x: float, const w: float, const v: float) -> float: {
+   if abs(v) < 0.001: { return 0.0 }
+   return x / w
+}
 define function main() -> None: {
    println(guarded(1.0, 4.0), guarded(1.0, 0.0), guarded(1.0, 0.0000001))
    println(guarded_abs(3.0, 2.0), guarded_abs(3.0, 0.1))
@@ -55,4 +97,14 @@ define function main() -> None: {
    try: { println(other_block(1.0, 0.0, true)) } catch Error as e do: { println(e.message) }
    try: { println(else_branch(1.0, 0.0)) } catch Error as e do: { println(e.message) }
    println(else_branch(1.0, 5.0))
+   try: { println(outer_shadow(1.0)) } catch Error as e do: { println(e.message) }
+   println(nested_shadow(1.0, 0))
+   try: { println(nested_shadow(1.0, 1)) } catch Error as e do: { println(e.message) }
+   println(inner_return(1.0, 2.0, true), inner_return(1.0, 0.0, true), zero_literal(1.0, 2.0), zero_literal_le(1.0, 0.0))
+   try: { println(inner_return(1.0, 0.0, false)) } catch Error as e do: { println(e.message) }
+   try: { println(zero_literal(1.0, 0.0)) } catch Error as e do: { println(e.message) }
+   println(exit_not_last(1.0, 0.0), loop_break(1.0, 2.0))
+   try: { println(loop_break(1.0, 0.0)) } catch Error as e do: { println(e.message) }
+   try: { println(wrong_var(1.0, 0.0, 1.0)) } catch Error as e do: { println(e.message) }
+   println(wrong_var(1.0, 4.0, 1.0), wrong_var(1.0, 4.0, 0.0))
 }

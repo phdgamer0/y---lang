@@ -3061,7 +3061,7 @@ void Emitter::markGuardedDivs(FuncStmt *f) {
 		else if (s->type == StmtType::FUNC || s->type == StmtType::CLASS) bail = true;
 	}, [&](Expr *x) { if (x->type == ExprType::LAMBDA || x->type == ExprType::COMPREHENSION) bail = true; });
 	if (bail || consts.empty()) return;
-	auto guard = [&](Stmt *s) -> std::string { // the name w of such a guard, else ""
+	auto guard = [&](Stmt *s, const std::set<std::string> &vis) -> std::string { // the name w of such a guard, else ""; vis: the const names declared before it in scope (else it reads an outer or global w)
 		if (s->type != StmtType::IF) return "";
 		auto *i = static_cast<IfStmt *>(s);
 		if (!i->elifs.empty() || !i->elseBody.empty() || i->body.empty() || i->condition->type != ExprType::BINARY) return "";
@@ -3074,27 +3074,30 @@ void Emitter::markGuardedDivs(FuncStmt *f) {
 		const auto &as = c->left->type == ExprType::CALL ? static_cast<CallExpr *>(c->left)->args : static_cast<MethodCallExpr *>(c->left)->args;
 		if (as.size() != 1 || as[0]->type != ExprType::VAR) return "";
 		const std::string &w = static_cast<VarExpr *>(as[0])->name;
-		if (!consts.count(w) || declared[w] != 1) return "";
+		if (!vis.count(w) || declared[w] != 1) return "";
 		const StmtType last = i->body.back()->type;
 		return last == StmtType::RETURN || last == StmtType::SKIP || last == StmtType::CONTINUE || last == StmtType::BREAK || last == StmtType::THROW ? w : "";
 	};
-	std::function<void(const std::vector<Stmt *> &)> block = [&](const std::vector<Stmt *> &ss) {
+	std::function<void(const std::vector<Stmt *> &, std::set<std::string>)> block = [&](const std::vector<Stmt *> &ss, std::set<std::string> vis) {
 		std::set<std::string> safe; // the guards so far in this block
 		for (Stmt *s : ss) {
 			if (!safe.empty()) visitStmt(s, [](Stmt *) {}, [&](Expr *x) {
 				if (x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->op == TokenType::SLASH && static_cast<BinExpr *>(x)->right->type == ExprType::VAR && safe.count(static_cast<VarExpr *>(static_cast<BinExpr *>(x)->right)->name)) divSafe.insert(static_cast<BinExpr *>(x)->right);
 			});
-			const std::string w = guard(s);
+			const std::string w = guard(s, vis);
 			if (!w.empty()) safe.insert(w);
 			switch (s->type) {
-			case StmtType::IF: { auto *i = static_cast<IfStmt *>(s); block(i->body); for (auto &e : i->elifs) block(e.second); block(i->elseBody); break; }
-			case StmtType::FOR_EACH: block(static_cast<ForEachStmt *>(s)->body); break;
-			case StmtType::WHILE: block(static_cast<WhileStmt *>(s)->body); break;
+			case StmtType::IF: { auto *i = static_cast<IfStmt *>(s); block(i->body, vis); for (auto &e : i->elifs) block(e.second, vis); block(i->elseBody, vis); break; }
+			case StmtType::FOR_EACH: block(static_cast<ForEachStmt *>(s)->body, vis); break;
+			case StmtType::WHILE: block(static_cast<WhileStmt *>(s)->body, vis); break;
+			case StmtType::LET: if (static_cast<LetStmt *>(s)->isConst) vis.insert(static_cast<LetStmt *>(s)->name); break;
 			default: break;
 			}
 		}
 	};
-	block(f->body);
+	std::set<std::string> constParams;
+	for (auto &p : f->params) if (p.isConst) constParams.insert(p.name);
+	block(f->body, constParams);
 }
 
 Expr *Emitter::tempRoot(Expr *x) {
