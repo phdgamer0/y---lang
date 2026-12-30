@@ -2,13 +2,15 @@
 // (ys::Dict, ys::Set). Compact insertion-ordered layout (as CPython's dict): a dense vector of entries in insertion order plus an open-addressing
 // index (linear probing, 32-bit slots, Fibonacci-hashed so identity hashes do not cluster). Iteration is in insertion order, so a given
 // sequence of operations gives the same order everywhere with no rehash or bucket-count bookkeeping. An erase leaves a hole in the entry vector
-// (compacted when the table is rebuilt by an insert), so erase never moves another entry. The standard library only (MSVC safe).
+// (compacted when the table is rebuilt by an insert), so erase never moves another entry. The standard library only.
 #pragma once
+#include "msvc_compat.hpp" // the GCC builtins used below
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
 #include <iterator>
+#include <new>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
@@ -187,24 +189,36 @@ template <class T, class KeyOf, class Hash, class Eq> class OrdTable {
 	}
 	template <class P> const_iterator find_hashed(std::size_t h, P pred) const { std::size_t f = locate_hashed(h, pred); return const_iterator(this, f == npos ? nodes_.size() : f); }
 	template <class P> iterator find_hashed(std::size_t h, P pred) { std::size_t f = locate_hashed(h, pred); return iterator(this, f == npos ? nodes_.size() : f); }
-	// the table's pointers in a struct of their own: a loop that never changes the table keeps them in registers (the compiler cannot see that a call in the loop leaves the table alone)
-	struct View {
-		const Node *nodes; std::size_t n; const std::uint32_t *idx; std::size_t mask; unsigned shift; Hash hash; Eq eq;
-		template <class K> bool has(const K &k) const {
-			const std::size_t h = hash(k);
-			if (!idx) {
-				for (std::size_t j = 0; j < n; j++)
-					if (nodes[j].h == h && nodes[j].live && eq(KeyOf()(nodes[j].v), k)) return true;
-				return false;
-			}
-			for (std::size_t i = (std::size_t)(((std::uint64_t)h * 0x9E3779B97F4A7C15ull) >> shift);; i = (i + 1) & mask) {
-				const std::uint32_t s = idx[i];
-				if (s == EMPTY) return false;
-				if (s != DEL && nodes[s].h == h && eq(KeyOf()(nodes[s].v), k)) return true;
-			}
+	// Look-ups of a loop that never changes the table: one byte per place of the hash says "no key hashes here", so most look-ups of a missing key end after one load.
+	// The bytes are made once as many look-ups as pay for them went by; until then every place says "maybe".
+	class View {
+		struct Places { const std::uint8_t *at; std::uint64_t shift; }; // (returned in registers: the view itself stays in registers too)
+		static constexpr std::uint8_t all[2] = {1, 1};
+		const OrdTable *t_;
+		Places p_;
+		std::size_t left_; // look-ups before the bytes are made; 0: they are made
+		static std::size_t place(std::size_t h, std::uint64_t shift) { return (std::size_t)(((std::uint64_t)h * 0x9E3779B97F4A7C15ull) >> shift); }
+		static __attribute__((noinline)) Places made(const OrdTable *t) {
+			unsigned bits = 6;
+			while (((std::size_t)1 << bits) < t->nodes_.size() * 16) bits++;
+			auto *at = new (std::nothrow) std::uint8_t[(std::size_t)1 << bits]();
+			if (!at) return {all, 63};
+			for (auto &x : t->nodes_) at[place(x.h, 64 - bits)] = 1; // (a deleted entry only costs a look-up)
+			return {at, 64 - bits};
+		}
+
+	  public:
+		explicit View(const OrdTable *t) : t_(t), p_{all, 63}, left_(t->nodes_.size() <= 65536 ? t->nodes_.size() + 32 : npos) {}
+		View(const View &) = delete;
+		~View() { if (p_.shift != 63) delete[] p_.at; }
+		template <class K> __attribute__((always_inline)) bool has(const K &k) {
+			const std::size_t h = t_->hash_(k);
+			if (__builtin_expect(!p_.at[place(h, p_.shift)], 1)) return false;
+			if (left_ && !--left_) p_ = made(t_);
+			return t_->locate(k, h) != npos;
 		}
 	};
-	View view() const { return View{nodes_.data(), nodes_.size(), idx_.empty() ? nullptr : idx_.data(), idx_.size() - 1, shift_, hash_, eq_}; }
+	View view() const { return View(this); }
 	template <class K> std::size_t count(const K &k) const { return locate(k, hash_(k)) != npos; }
 	template <class K> bool contains(const K &k) const { return locate(k, hash_(k)) != npos; }
 	template <class K> std::size_t erase(const K &k) {

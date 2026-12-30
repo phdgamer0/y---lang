@@ -3034,7 +3034,7 @@ bool Emitter::objMoves(Expr *obj, const Eff &e, bool dry) {
 }
 
 // A loop that reads a set with `x is in S` and, as far as the compiler can prove, never changes S (no store to its place, no change in place of a set of its type by the
-// body, the calls, the hooks or the loop header) holds the table of S in locals (OrdTable::View). Not proved: the lookups stay as they were.
+// body, the calls, the hooks or the loop header) looks S up through OrdTable::View. Not proved: the lookups stay as they were.
 std::vector<std::string> Emitter::setViews(ForEachStmt *f, std::string &pre) {
 	std::vector<std::string> mine;
 	if (!proofsOn || gSpawnTicks || !cur || !cur->f || compParts.count(f)) return mine;
@@ -3085,7 +3085,7 @@ std::vector<std::string> Emitter::setViews(ForEachStmt *f, std::string &pre) {
 		const std::string text = ex(place).c;
 		if (lookupViews.count(text)) continue; // an outer loop holds it
 		const std::string v = tmp("view");
-		pre += ind(0) + "    const auto " + v + " = " + text + ".view();\n";
+		pre += ind(0) + "    auto " + v + " = " + text + ".view();\n";
 		lookupViews[text] = v;
 		mine.push_back(text);
 	}
