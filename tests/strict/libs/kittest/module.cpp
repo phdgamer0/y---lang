@@ -1,5 +1,9 @@
 // test library for ymmlib.hpp: plain functions, a value, a resource class, an object made by a function
 #include "ymmlib.hpp"
+#ifndef _WIN32
+#include <conc.hpp>
+#include <unistd.h>
+#endif
 using namespace ymmlib;
 static int live = 0;
 struct Buf {
@@ -48,7 +52,27 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 		++live;
 		return bp->make(b);
 	});
-	// (added to the kit's own test library: lists of library objects, both ways)
+	// (added to the kit's own test library: a release that waits, lists of library objects, both ways)
+	Class &L = m.cls("Link", "A connection that waits a little when it is closed.");
+	L.resource([](void *p) {
+		int *fd = static_cast<int *>(p);
+#ifndef _WIN32
+		concWaitFdFor(fd[0], false, 0.01, 0, 0);
+		::close(fd[0]);
+		::close(fd[1]);
+#endif
+		delete[] fd;
+		--live;
+	});
+	L.ctor({}, "Opens one.", [](Args &) -> void * {
+		int *fd = new int[2]();
+#ifndef _WIN32
+		if (pipe(fd)) throw RuntimeError("KitTest.Link: no pipe", 0, 0);
+#endif
+		++live;
+		return fd;
+	});
+	L.method("answer", {}, "int", "Always 42.", [](Args &) { return Value::Int(42); });
 	m.fn("Ramps", {{"n", "int"}}, "list[Buffer]", "Buffers of 1, 2, ... n samples.", [bp](Args &a) {
 		std::vector<Value> out;
 		for (long long i = 1; i <= a.i(0); i++) {

@@ -518,6 +518,14 @@ struct FileObject : HeapObject {
 		stream.open(path, mode | std::ios::in | std::ios::out | std::ios::trunc);
 		isOpen = stream.is_open();
 	}
+	// before a read: it goes on where the last one stopped, also after the end of the file (another handle may have written more since)
+	void again() {
+		stream.clear();
+#ifdef _LIBCPP_VERSION // its buffer reads through a FILE, which remembers the end of the file until a seek
+		if (stream.rdbuf()->in_avail() <= 0)
+			stream.rdbuf()->pubseekoff(0, std::ios::cur);
+#endif
+	}
 	// RAII: the handle closes when its last reference dies, Close() is optional
 	~FileObject() override {
 		if (isOpen)

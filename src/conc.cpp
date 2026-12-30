@@ -1057,17 +1057,17 @@ std::shared_ptr<SyncObject> makeTaskHandle(const TaskP &t, bool owner, ClassObje
 
 void finishTask(TaskRec *t) {
 	Sched &s = S();
-	t->st = TaskRec::Done;
 	if (t->hasDl) {
 		s.dls.erase(t->dlIt);
 		t->hasDl = false;
 	}
+	t->fn = Value(); // before the task counts as done: the release of a library object that it captured may wait (a connection that says goodbye)
+	t->args.clear();
+	t->st = TaskRec::Done;
 	for (TaskRec *j : t->joiners)
 		if (j->waitOn == t)
 			makeReady(j, Wake::Woken);
 	t->joiners.clear();
-	t->fn = Value();
-	t->args.clear();
 	t->globals.reset();
 	t->methodResolver = nullptr;
 	t->importResolver = nullptr;
@@ -1086,11 +1086,6 @@ void finishTask(TaskRec *t) {
 }
 
 void taskBody(TaskRec *t) {
-	if (t->cancelReq) { // cancelled before it ever ran
-		t->cancelledEnd = true;
-		t->err.reset(new LangError(makeError("CancelledError", "task '" + t->name + "' was cancelled before it started", t->line, 0)));
-		return;
-	}
 	try {
 		VM vm(S().taskSlots);
 		vm.taskRoot = true;
@@ -1099,6 +1094,12 @@ void taskBody(TaskRec *t) {
 		vm.methodResolver = t->methodResolver;
 		vm.importResolver = t->importResolver;
 		vm.moduleDir = t->moduleDir;
+		if (t->cancelReq) { // cancelled before it ever ran
+			t->cancelledEnd = true;
+			t->err.reset(new LangError(makeError("CancelledError", "task '" + t->name + "' was cancelled before it started", t->line, 0)));
+			t->args.clear(); // its copies of the arguments die here, where a __destruct__ has a VM to run on
+			return;
+		}
 		Chunk ch;
 		auto pushConst = [&](const Value &v) {
 			int i = ch.addConstant(v);

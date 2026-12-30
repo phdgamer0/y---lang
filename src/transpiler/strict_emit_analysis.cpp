@@ -2810,13 +2810,21 @@ bool Emitter::lastInLine(Expr *arg) {
 	}
 
 // cl runs the elements of `T{f(a), g(b)}` last to first when T has a constructor and one of them takes a class by value (VS 2022 and VS 2026, with every option; an aggregate and an
-// initializer_list keep the order)
+// initializer_list keep the order). The order can only be seen when one element acts (a call, an operation that can raise) and another one is not a constant.
 bool Emitter::bindInTurn(const std::vector<Expr *> &xs) {
 #ifndef _MSC_VER
 		static const bool cl = getenv("YS_CL_ORDER") != nullptr; // (tests of the cl form on other systems)
 		if (!cl) return false;
 #endif
-		return xs.size() > 1 && std::any_of(xs.begin(), xs.end(), [](Expr *x) { return x->type != ExprType::VAR && x->type != ExprType::NUMBER && x->type != ExprType::STRING && x->type != ExprType::BOOL; });
+		size_t seen = 0;
+		bool acts = false;
+		for (Expr *x : xs) {
+			if (x->type == ExprType::NUMBER || x->type == ExprType::STRING || x->type == ExprType::BOOL) continue;
+			seen++;
+			while (x->type == ExprType::GET) x = static_cast<GetExpr *>(x)->object; // `c.label`, `self.pos.x`: only read
+			acts = acts || x->type != ExprType::VAR;
+		}
+		return acts && seen > 1;
 	}
 
 int Emitter::laterWrites(Expr *reader, Expr *writer) {
