@@ -1,0 +1,32 @@
+warning[W0044 never-changed]: 'xs' is never changed
+  --> dict_slots.Y:23:8
+   |
+23 |    let xs: list[int] = [1, 2]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const xs`
+23 ~    let const xs: list[int] = [1, 2]
+
+warning: dict_slots.Y (1 warning)
+{"the" : 3, "cat" : 1, "and" : 2, "dog" : 1, "bird" : 1, "with" : 1, "a" : 1, "very" : 1, "long" : 1, "word" : 1, "abcdefghijklmnopqrstuvwxyz" : 2}
+{0 : "0-011-0-01122-0-011-0-01122", 1 : "1-112-1-11223-1-112-1-11223", 2 : "2-213-2-21324-2-213-2-21324", 3 : "3-314-3-31425-3-314-3-31425", 4 : "4-415-4-41526", 5 : "5-516-5-51627", 6 : "6-617-6-61728", 7 : "7-718-7-71829", 8 : "8-819-8-819", 9 : "9-920-9-920", 10 : "10-1021-10-1021", 11 : "start-none-start-none", 12 : "start-none-start-none"}
+Cannot put bigint() into dict()[string(), int()] as a value {"a" : 9223372036854775807, "b" : 1}
+Cannot put bigint() into dict()[string(), int()] as a value {"a" : 9223372036854775807, "b" : 1}
+Cannot put bigint() into dict()[string(), int()] as a value {"a" : 9223372036854775807, "b" : 1}
+Key not found: zz {"a" : 9223372036854775807, "b" : 1}
+List index out of range {"a" : 9223372036854775807, "b" : 1}
+List index out of range {"a" : 9223372036854775807, "b" : 1}
+Key not found: zz {"a" : 9223372036854775807, "b" : 1}
+{"k" : "a text that is longer than sixteen.", "x" : "a text that is longer than sixteen"}
+{"k" : "a text that is longer than sixteen.zzzzzzzzzzzzzzzzzzzz", "x" : "a text that is longer than sixteen", "a tex0" : "a text that is longer than sixteen.", "a tex1" : "a text that is longer than sixteen.z", "a tex2" : "a text that is longer than sixteen.zz", "a tex3" : "a text that is longer than sixteen.zzz", "a tex4" : "a text that is longer than sixteen.zzzz", "a tex5" : "a text that is longer than sixteen.zzzzz", "a tex6" : "a text that is longer than sixteen.zzzzzz", "a tex7" : "a text that is longer than sixteen.zzzzzzz", "a tex8" : "a text that is longer than sixteen.zzzzzzzz", "a tex9" : "a text that is longer than sixteen.zzzzzzzzz", "a tex10" : "a text that is longer than sixteen.zzzzzzzzzz", "a tex11" : "a text that is longer than sixteen.zzzzzzzzzzz", "a tex12" : "a text that is longer than sixteen.zzzzzzzzzzzz", "a tex13" : "a text that is longer than sixteen.zzzzzzzzzzzzz", "a tex14" : "a text that is longer than sixteen.zzzzzzzzzzzzzz", "a tex15" : "a text that is longer than sixteen.zzzzzzzzzzzzzzz", "a tex16" : "a text that is longer than sixteen.zzzzzzzzzzzzzzzz", "a tex17" : "a text that is longer than sixteen.zzzzzzzzzzzzzzzzz", "a tex18" : "a text that is longer than sixteen.zzzzzzzzzzzzzzzzzz", "a tex19" : "a text that is longer than sixteen.zzzzzzzzzzzzzzzzzzz"}
+42 w wwwwwwwww
+ww a text that is longer than sixteena text that is longer than sixteen
+a text that is longer than sixteena text that is longer than sixteena text that is longer than sixteena text that is longer than sixteen
+{"h" : 1.0, "e" : 1.0, "l" : 4.0, "o" : 2.0, " " : 1.0, "w" : 1.0, "r" : 1.0, "d" : 1.0}
+{0 : false, 1 : false, 2 : true}
+{"a" : 5, "b" : 2, "r" : 2, "c" : 1, "d" : 1}
+{"a" : 30, "b" : 11, "r" : 13, "c" : 5, "d" : 7}
+Key not found: ? {"a" : 30, "b" : 11, "r" : 14, "c" : 5, "d" : 7}
+{0 : 404, 1 : 408, 2 : 412, 3 : 416, 4 : 420, 5 : 424, 6 : 213, 7 : 215, 8 : 217, 9 : 219, 10 : 221, 11 : 223, 12 : 225, 13 : 227, 14 : 229, 15 : 231, 16 : 317}
+Program finished successfully in X seconds with code 0
+rc=0

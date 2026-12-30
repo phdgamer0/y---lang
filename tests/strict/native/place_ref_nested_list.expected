@@ -1,0 +1,9 @@
+error[E0031 IndexError]: List index out of range
+ --> place_ref_nested_list.Y:4:18  in main()
+  |
+4 |    let r : int = @v[1][4]
+  |                  ^
+  = note: IndexError (code -3080000): an index is out of range
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

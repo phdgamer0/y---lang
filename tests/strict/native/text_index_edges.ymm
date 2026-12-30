@@ -1,0 +1,13 @@
+#mode=strict
+~ joins over nothing, and string indexes from the end and past it
+define function main() -> None: {
+   let const none: list[str] = []
+   println("[" + [x + "!" for x in none].join(",") + "]", [f"{x}{x}" for x in none].join("|") === "")
+   let const s := "native"
+   println(s[0], s[-1], s[5], s[-6], [s[i] for i in -6..6].join(""))
+   for const i in [6, -7, 9223372036854775807, -9223372036854775807] do: {
+      try: { println(s[i]) } catch IndexError as e do: { println(e.message, e.line, e.col) }
+      try: { println(s[i] === "a", f"<{s[i]}>") } catch IndexError as e do: { println(e.message, e.line, e.col) }
+   }
+   println(s[2:99], s[-3:], s[:2] + "|", s[4:2] + "|", s[-99:3], s[99:] + "|", s[1..4], s[1...4])
+}

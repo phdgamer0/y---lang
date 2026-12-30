@@ -1,0 +1,10 @@
+#mode=strict
+define function g(@s: float, k: int) -> None: { s = s + k }
+define function main() -> None: {
+   let l : list[float] = [1.0]
+   println("a", 2)
+   g(@l[0], 3)
+   println(l)
+   g(@l[3],
+      4)
+}

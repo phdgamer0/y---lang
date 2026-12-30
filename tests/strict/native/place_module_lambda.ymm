@@ -1,0 +1,3 @@
+#mode=strict
+import "mod_deep.ymm"
+define function main() -> None: { let xs := [1, 2] println(mod_deep.apply(define lambda function<<xs>>(k: int) -> int: { return xs[k] }, 7)) }

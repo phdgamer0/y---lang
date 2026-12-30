@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let v : list[list[int]] = [[1, 2], [3]]
+   let r : int = @v[1][4]
+   r = 7
+   println(v)
+}

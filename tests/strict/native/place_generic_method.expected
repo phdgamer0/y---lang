@@ -1,0 +1,21 @@
+warning[W0025 unused-import]: 'pick' is imported but never used
+ --> place_generic_method.Y:2:13
+  |
+2 | import Box, pick, div from "mod_gen.Y"
+  |             ^^^^
+  = help: remove the import, or use the name
+
+warning: place_generic_method.Y (1 warning)
+15   68
+7   24
+error[E0031 IndexError]: List index out of range
+ --> mod_gen.Y:7:24  in get()
+  |
+7 |          return self.xs[i]
+  |                        ^
+  = note: IndexError (code -3080000): an index is out of range
+  = called from:
+      main() at place_generic_method.Y:7:13
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

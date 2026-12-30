@@ -1,0 +1,42 @@
+#mode=strict
+define function put(@s: str) -> str: { s += "+" return s }
+define function set(@s: str) -> str: { s = "set" return s }
+define function up(@n: int) -> int: { n += 100 return n }
+define function upf(@x: float) -> float: { x += 0.5 return x }
+define function main() -> None: {
+   let a := "a"
+   a += put(@a)
+   println(a)
+   let b := "b"
+   b += put(@b) + b
+   println(b)
+   let c := "c"
+   c += set(@c) + c
+   println(c)
+   let d := "d"
+   d += f"{set(@d)}{d}"
+   println(d)
+   let e := "e"
+   e = e + put(@e) + e
+   println(e)
+   let n := 1
+   n += up(@n)
+   println(n)
+   n += up(@n) + n
+   println(n)
+   n = n + up(@n) + n
+   println(n)
+   n -= up(@n) * n
+   println(n)
+   let x := 1.0
+   x += upf(@x)
+   println(x)
+   x *= upf(@x) + x
+   println(x)
+   let v: list[int] = [1, 2]
+   v[0] += up(@v[0])
+   println(v)
+   let w: list[str] = ["w"]
+   w[0] += put(@w[0])
+   println(w)
+}

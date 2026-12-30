@@ -1,0 +1,8 @@
+#mode=strict
+import Box, pick, div from "mod_gen.ymm"
+define function main() -> None: {
+   try: { println(div(1, 0)) } catch DivisionByZeroError as e do: { println(e.line, " ", e.col) }
+   let b: Box[int] = Box[int](4)
+   try: { println(b.get(3)) } catch IndexError as e do: { println(e.line, " ", e.col) }
+   println(b.get(3))
+}

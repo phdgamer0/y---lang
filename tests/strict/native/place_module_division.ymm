@@ -1,0 +1,5 @@
+#mode=strict
+import div from "mod_gen.ymm"
+define function main() -> None: {
+   println(div(1, 0))
+}

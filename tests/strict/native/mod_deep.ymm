@@ -1,0 +1,18 @@
+#mode=strict
+
+
+define function down(const n: int) -> int: { return down(n + 1) + 1 }
+define function other(const n: int) -> int: { return down(n) }
+define function apply(const f: function[(int) -> int], const n: int) -> int: { return f(n) }
+define function bad(const xs: list[int], const i: int) -> int: {
+
+   return xs[i]
+}
+define class Box: {
+   #public:
+      define function __construct__(const v: int) -> object: { let self.v: int = v }
+      define function get(const xs: list[int]) -> int: { return xs[self.v] }
+      define function chain(const n: int) -> int: { return self.chain(n + 1) + 1 }
+   #protected:
+   #private:
+}

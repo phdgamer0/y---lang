@@ -1,0 +1,30 @@
+#mode=strict
+define class P: {
+   #public:
+      define function __construct__(name: str) -> object: { let self.name: str = name + "" let self.n: int = 0 }
+      define function rename(const s: str) -> str: { self.name = s + "" self.n++ return s + "" }
+      define function grow() -> str: { self.name += "!" self.n += 10 return self.name + "" }
+      define function bad() -> str: { self.name += "?" throw ValueError("bad " + self.name) }
+      define function selfish() -> None: { self.name += self.grow() println(self.name) self.name += f"{self.name}{self.grow()}{self.name}" println(self.name) }
+   #protected:
+   #private:
+}
+define function bump(@d: dict[str, int]) -> int: { for const i in 0..20 do: { d[f"k{i}"] = i } return length(d) }
+define function main() -> None: {
+   let p := P("one")
+   println(p.rename("two"))
+   println(f"{p.n} {p.grow()} {p.n}")
+   p.name += p.grow()
+   println(p.name)
+   p.name += p.grow() + p.name
+   println(p.name)
+   p.name = "x"
+   p.selfish()
+   let v: list[str] = ["first element of the list", "b"]
+
+   let d: dict[str, int] = {"a": 1}
+   println(f"{d["a"]} {bump(@d)} {d["a"]} {length(d)}")
+   let keep := "keep"
+   try: { keep += f"{keep} {p.bad()}" } catch ValueError as e do: { println("caught", e.message, keep, p.name) }
+   try: { p.name += f"{p.name} {p.bad()}" } catch ValueError as e do: { println("caught", e.message, p.name) }
+}

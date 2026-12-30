@@ -1,0 +1,11 @@
+error[E0031 IndexError]: pop from an empty Deque
+  --> /tmp/ymm-std-14616669268911629696/deque.Y:30:46  in pop_front()
+   |
+30 |          if length(self.back) === self.bh: { throw IndexError("pop from an empty Deque") }
+   |                                              ^^^^^
+   = note: IndexError (code -3080000): an index is out of range
+   = called from:
+       main() at place_std_module.Y:5:13
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

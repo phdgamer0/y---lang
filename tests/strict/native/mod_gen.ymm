@@ -1,0 +1,15 @@
+#mode=strict
+#module
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.xs: list[T] = [x] }
+      define function get(const i: int) -> T: {
+         return self.xs[i]
+      }
+   #protected:
+   #private:
+}
+define function pick[T](const xs: list[T], const i: int) -> T: {
+   return xs[i]
+}
+define function div(const a: int, const b: int) -> int: { return a // b }

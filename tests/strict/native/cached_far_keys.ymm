@@ -1,0 +1,17 @@
+#mode=strict
+~ a cached function with one int parameter: keys below 0 and far above the small table, and a result that looks like the table's mark
+let calls: int = 0
+define cached function odd(const n: int) -> int: {
+   calls += 1
+   if n === 7: { return -1540483477 }
+   return n * 3 - 1
+}
+define cached function flag(const n: int) -> bool: { calls += 1 return n % 3 === 0 }
+define function main() -> None: {
+   for const _round in 0..3 do: {
+      let line: list[int] = []
+      for const n in [0, 1, 7, -1, -5, 4095, 4096, 4097, 100000, -3074457345618258602, 3074457345618258602] do: { line.append(odd(n)) }
+      println(line, calls)
+      println([flag(n) for n in [-3, -2, 0, 4095, 4096, 9999]], calls)
+   }
+}

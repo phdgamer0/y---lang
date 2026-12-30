@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let v : dict[str, int] = {"a": 1}
+   let r : int = @v["b"]
+   r = 7
+   v["q"] = 4
+   println(v)
+}

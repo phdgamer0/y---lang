@@ -1,0 +1,23 @@
+warning[W0003 shadowed-builtin]: 'set' hides the built-in of the same name
+ --> compound_ref_calls.Y:3:17
+  |
+3 | define function set(@s: str) -> str: { s = "set" return s }
+  |                 ^^^
+  = help: rename it; while it exists, calls to the built-in 'set' reach this variable instead
+
+warning: compound_ref_calls.Y (1 warning)
+aa+
+bb+b+
+csetset
+dsetset
+ee+e+
+102
+506
+1718
+-3303406
+2.5
+15.0
+[102, 2]
+["ww+"]
+Program finished successfully in X seconds with code 0
+rc=0

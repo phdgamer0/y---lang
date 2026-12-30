@@ -1,0 +1,26 @@
+warning[W0025 unused-import]: 'div' is imported but never used
+ --> place_generic_function.Y:2:19
+  |
+2 | import Box, pick, div from "mod_gen.Y"
+  |                   ^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'Box' is imported but never used
+ --> place_generic_function.Y:2:8
+  |
+2 | import Box, pick, div from "mod_gen.Y"
+  |        ^^^
+  = help: remove the import, or use the name
+
+warning: place_generic_function.Y (2 warnings)
+error[E0031 IndexError]: List index out of range
+  --> mod_gen.Y:13:13  in pick()
+   |
+13 |    return xs[i]
+   |             ^
+   = note: IndexError (code -3080000): an index is out of range
+   = called from:
+       main() at place_generic_function.Y:4:12
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

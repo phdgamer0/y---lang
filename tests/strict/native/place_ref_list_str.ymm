@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let v : list[str] = ["a"]
+   let r : str = @v[3]
+   r = "x"
+   println(v)
+}

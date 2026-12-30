@@ -1,0 +1,86 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> fixed_from_growing.Y:3:20
+  |
+3 | define function up(n: int) -> uint64: { return uint64(n + 1) }
+  |                    ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+3 ~ define function up(const n: int) -> uint64: { return uint64(n + 1) }
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> fixed_from_growing.Y:4:20
+  |
+4 | define function dn(n: int) -> uint64: { return uint64(n - 1) }
+  |                    ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+4 ~ define function dn(const n: int) -> uint64: { return uint64(n - 1) }
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> fixed_from_growing.Y:5:23
+  |
+5 | define function small(n: int) -> int8: { return int8(n * 3) }
+  |                       ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+5 ~ define function small(const n: int) -> int8: { return int8(n * 3) }
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> fixed_from_growing.Y:6:20
+  |
+6 | define function fl(n: int) -> float32: { return float32(n * 1000000007) }
+  |                    ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+6 ~ define function fl(const n: int) -> float32: { return float32(n * 1000000007) }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> fixed_from_growing.Y:7:22
+  |
+7 | define function wide(b: bigint) -> uint64: { return uint64(b * 2) }
+  |                      ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+7 ~ define function wide(const b: bigint) -> uint64: { return uint64(b * 2) }
+
+warning[W0044 never-changed]: 'what' is never changed
+ --> fixed_from_growing.Y:8:22
+  |
+8 | define function show(what: str, f: function[() -> str]) -> None: {
+  |                      ^^^^ only read
+  = help: write `const what` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const what`
+8 ~ define function show(const what: str, f: function[() -> str]) -> None: {
+
+warning[W0044 never-changed]: 'f' is never changed
+ --> fixed_from_growing.Y:8:33
+  |
+8 | define function show(what: str, f: function[() -> str]) -> None: {
+  |                                 ^ only read
+  = help: write `const f` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const f`
+8 ~ define function show(what: str, const f: function[() -> str]) -> None: {
+
+warning: fixed_from_growing.Y (7 warnings)
+0   9223372036854775807   9223372036854775808   18446744073709551615   2654435769
+15755400384260043839
+up max   9223372036854775808
+up -1   0
+up -2   instance   uint64(-1) does not fit uint64 (0 to 18446744073709551615)
+dn 0   instance   uint64(-1) does not fit uint64 (0 to 18446744073709551615)
+dn min   instance   uint64(-9223372036854775809) does not fit uint64 (0 to 18446744073709551615)
+small 42   126
+small 43   instance   int8(129) does not fit int8 (-128 to 127)
+small big   instance   int8(27670116110564327421) does not fit int8 (-128 to 127)
+fl 5   5000000000.0
+fl big   9.223372e+27
+wide 5   10
+wide fit   18446744073709551614
+wide over   instance   uint64(18446744073709551616) does not fit uint64 (0 to 18446744073709551615)
+lit over   instance   uint64(18446744073709551616) does not fit uint64 (0 to 18446744073709551615)
+lit u32   instance   uint32(9223372036854775808) does not fit uint32 (0 to 4294967295)
+lit i64   instance   int64(9223372036854775808) does not fit int64 (-9223372036854775808 to 9223372036854775807)
+lit f32   1.8446744e+19
+lit f64   1.8446744073709552e+19
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,4 @@
+#mode=strict
+import "mod_deep.ymm"
+define function loop(const n: int) -> int: { return mod_deep.apply(define lambda function(k: int) -> int: { return loop(k + 1) }, n) }
+define function main() -> None: { println(loop(0)) }

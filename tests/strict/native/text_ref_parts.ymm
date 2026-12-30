@@ -1,0 +1,21 @@
+#mode=strict
+define function put(@s: str) -> str: { s += "+" return s }
+define function main() -> None: {
+   let s := "s"
+   println(f"{s} {put(@s)} {s} {put(@s)}")
+   println(s + put(@s) + s + put(@s))
+   println("<" + s + ">" + put(@s) + "<" + s + ">")
+   s += f"{s}{put(@s)}{s}"
+   println(s)
+   s += s + put(@s) + s
+   println(s)
+   let xs: list[str] = ["a", "b"]
+   xs[0] += f"{xs[0]}{put(@xs[0])}{xs[0]}"
+   println(xs)
+   println(f"{xs[1]}{put(@xs[1])}{xs[1]}", xs[1] + put(@xs[1]) + xs[1])
+   for @x in xs do: { x += f"{x}{length(x)}" }
+   println(xs)
+   let c := $xs
+   c[0] += "changed"
+   println(xs, c)
+}

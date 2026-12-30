@@ -1,0 +1,52 @@
+warning[W0044 never-changed]: 'name' is never changed
+ --> text_effects_order.Y:5:37
+  |
+5 |       define function __construct__(name: str) -> object: { let self.name: str = name + "" let self.n: int = 0 }
+  |                                     ^^^^ only read
+  = help: write `const name` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const name`
+5 ~       define function __construct__(const name: str) -> object: { let self.name: str = name + "" let self.n: int = 0 }
+
+warning[W0044 never-changed]: 's' is never changed
+  --> text_effects_order.Y:17:8
+   |
+17 |    let s := "s"
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+17 ~    let const s := "s"
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> text_effects_order.Y:18:8
+   |
+18 |    let v: list[str] = ["first element of the list", "b"]
+   |        ^ only read
+   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v`
+18 ~    let const v: list[str] = ["first element of the list", "b"]
+
+warning[W0037 useless-fstring]: this f-string has no `{...}` field
+  --> text_effects_order.Y:38:12
+   |
+38 |    println(f"", f"{1}", f"{s}", f"{"lit"}", "q" + "r" + "s", "a" + f"{1}{2}" + "b")
+   |            ^
+   = help: the `f` prefix does nothing here; remove it, or add the value you meant to insert: f"total: {n}"
+   = suggestion: remove the `f` prefix
+38 ~    println("", f"{1}", f"{s}", f"{"lit"}", "q" + "r" + "s", "a" + f"{1}{2}" + "b")
+
+warning: text_effects_order.Y (4 warnings)
+one-two-two
+1 two! 11
+1 21 1 21
+363 0:;1:0:;0:;;2:0:;1:0:;0:;;0:;1:0:;0:;;;3
+abababxab
+abababxababababxababababxab
+caught bad two!? keep two!?
+caught bad two!?? two!??
+two!??two!??two!??!two!??!
+List index out of range
+List index out of range 363
+0/00/0|1/11/1|2/42/4|3/93/9|4/164/16|5/255/25 0/0,0/0.1/1,1/1.2/4,2/4.3/9,3/9.4/16,4/16.5/25,5/25. 01234567891011
+ 1 s lit qrs a12b
+Program finished successfully in X seconds with code 0
+rc=0

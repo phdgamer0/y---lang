@@ -1,0 +1,21 @@
+warning[W0044 never-changed]: 'k' is never changed
+ --> place_ref_argument.Y:2:30
+  |
+2 | define function g(@s: float, k: int) -> None: { s = s + k }
+  |                              ^ only read
+  = help: write `const k` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const k`
+2 ~ define function g(@s: float, const k: int) -> None: { s = s + k }
+
+warning: place_ref_argument.Y (1 warning)
+a 2
+[4.0]
+error[E0031 IndexError]: List index out of range
+ --> place_ref_argument.Y:8:4  in main()
+  |
+8 |    g(@l[3],
+  |    ^
+  = note: IndexError (code -3080000): an index is out of range
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

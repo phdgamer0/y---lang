@@ -1,0 +1,56 @@
+#mode=strict
+define class C: {
+   #public:
+      define function __construct__() -> object: { let self.d: dict[str, int] = {} let self.t: dict[int, str] = {} let self.f: dict[str, float] = {} }
+      define function count(const w: str) -> None: { self.d[w] = self.d.get(w, 0) + 1 }
+      define function add(const k: int, const x: str) -> None: { self.t[k] = self.t.get(k, "") + x }
+      define function add2(const k: int, const x: str) -> None: { self.t[k] = self.t.get(k, "start") + x + self.t.get(k, "none") }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let c := C()
+   for const w in "the cat and the dog and the bird with a very long word abcdefghijklmnopqrstuvwxyz abcdefghijklmnopqrstuvwxyz".split(" ") do: { c.count(w) }
+   println(c.d)
+   for const i in 0..30 do: { c.add(i % 11, string(i)) c.add2(i % 13, "-") }
+   println(c.t)
+   let d: dict[str, int] = {"a": 9223372036854775806, "b": 1}
+   d["a"] += 1
+   try: { d["a"] += 1 } catch TypeError as e do: { println(e.message, d) }
+   try: { d["a"] = d.get("a", 0) + 1 } catch TypeError as e do: { println(e.message, d) }
+   try: { d["new"] = d.get("new", 9223372036854775807) + 1 } catch TypeError as e do: { println(e.message, d) }
+   try: { d["zz"] += 1 } catch KeyError as e do: { println(e.message, d) }
+   let xs: list[int] = [1, 2]
+   try: { d["b"] += xs[7] } catch IndexError as e do: { println(e.message, d) }
+   try: { d["c"] = d.get("c", 5) + xs[7] } catch IndexError as e do: { println(e.message, d) }
+   try: { d["zz"] += xs[7] } catch Error as e do: { println(e.message, d) }
+   let m: dict[str, str] = {"k": "k", "x": "a text that is longer than sixteen"}
+   m[m["k"]] = m["x"] + "."
+   println(m)
+   for const i in 0..20 do: { m[m["k"][0..5] + string(i)] = m["k"] m["k"] += "z" }
+   println(m)
+   let w := "w"
+   for const i in 0..20 do: { m[w] = w w += "w" }
+   println(length(m), m["w"], m["wwwwwwwww"])
+   for const k, _v in m do: { m[k] = m.get(k, "") + m[k] }
+   println(m["w"], m["x"])
+   m["x"] += m["x"]
+   println(m["x"])
+   let g: dict[str, float] = {}
+   for const ch in "hello world" do: { g[ch] = g.get(ch, 0.5) * 2.0 }
+   println(g)
+   let b: dict[int, bool] = {}
+   for const i in 0..5 do: { b[i % 3] = not b.get(i % 3, false) }
+   println(b)
+   let s := "abracadabra"
+   let n: dict[str, int] = {}
+   for const i in 0..length(s) do: { n[s[i]] = n.get(s[i], 0) + 1 }
+   println(n)
+   for const i in 0..length(s) do: { n[s[i]] += i }
+   println(n)
+   try: { n["r"] += 1 n["?"] += 1 } catch KeyError as e do: { println(e.message, n) }
+   let e2: dict[int, int] = {}
+   let i := 0
+   while i < 40 do: { e2[i % 17] = e2.get(i % 17, i) + e2.get((i + 1) % 17, 100) i++ }
+   println(e2)
+}

@@ -1,0 +1,6 @@
+#mode=strict
+import Deque from Collections
+define function main() -> None: {
+   let q: Deque[int] = Deque[int]()
+   println(q.pop_front())
+}

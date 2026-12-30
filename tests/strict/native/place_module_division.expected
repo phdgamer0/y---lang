@@ -1,0 +1,11 @@
+error[E0050 DivisionByZeroError]: Division by zero
+  --> mod_gen.Y:15:68  in div()
+   |
+15 | define function div(const a: int, const b: int) -> int: { return a // b }
+   |                                                                    ^^
+   = note: DivisionByZeroError (code -3400100): a number was divided by zero
+   = called from:
+       main() at place_module_division.Y:4:12
+
+Program crashed: error code -3400100, process exit status 1
+rc=1

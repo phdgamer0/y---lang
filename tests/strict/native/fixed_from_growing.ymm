@@ -1,0 +1,36 @@
+#mode=strict
+~ conversions of ints that may grow into fixed-width kinds: values, limits and errors
+define function up(n: int) -> uint64: { return uint64(n + 1) }
+define function dn(n: int) -> uint64: { return uint64(n - 1) }
+define function small(n: int) -> int8: { return int8(n * 3) }
+define function fl(n: int) -> float32: { return float32(n * 1000000007) }
+define function wide(b: bigint) -> uint64: { return uint64(b * 2) }
+define function show(what: str, f: function[() -> str]) -> None: {
+	try: {
+		println(what, " ", f())
+	} catch Error as e do: {
+		println(what, " ", typeof(e), " ", e.message)
+	}
+}
+define function main() -> None: {
+	println(uint64(0), " ", uint64(9223372036854775807), " ", uint64(9223372036854775808), " ", uint64(18446744073709551615), " ", uint64(0x9E3779B9))
+	println(uint64(11400714819323198485).wrapping_mul(uint64(3)))
+	show("up max", define lambda function() -> str: { return string(up(9223372036854775807)) })
+	show("up -1", define lambda function() -> str: { return string(up(-1)) })
+	show("up -2", define lambda function() -> str: { return string(up(-2)) })
+	show("dn 0", define lambda function() -> str: { return string(dn(0)) })
+	show("dn min", define lambda function() -> str: { return string(dn(-9223372036854775807 - 1)) })
+	show("small 42", define lambda function() -> str: { return string(small(42)) })
+	show("small 43", define lambda function() -> str: { return string(small(43)) })
+	show("small big", define lambda function() -> str: { return string(small(9223372036854775807)) })
+	show("fl 5", define lambda function() -> str: { return string(fl(5)) })
+	show("fl big", define lambda function() -> str: { return string(fl(9223372036854775807)) })
+	show("wide 5", define lambda function() -> str: { return string(wide(5)) })
+	show("wide fit", define lambda function() -> str: { return string(wide(9223372036854775807)) })
+	show("wide over", define lambda function() -> str: { return string(wide(9223372036854775808)) })
+	show("lit over", define lambda function() -> str: { return string(uint64(18446744073709551616)) })
+	show("lit u32", define lambda function() -> str: { return string(uint32(9223372036854775808)) })
+	show("lit i64", define lambda function() -> str: { return string(int64(9223372036854775808)) })
+	show("lit f32", define lambda function() -> str: { return string(float32(18446744073709551615)) })
+	show("lit f64", define lambda function() -> str: { return string(float64(18446744073709551615)) })
+}

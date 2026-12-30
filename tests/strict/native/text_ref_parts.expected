@@ -1,0 +1,11 @@
+s s+ s+ s++
+s++s+++s+++s++++
+<s++++>s+++++<s+++++>
+s+++++s+++++s++++++s++++++
+s+++++s+++++s++++++s++++++s+++++s+++++s++++++s++++++s+++++s+++++s++++++s+++++++s+++++s+++++s++++++s+++++++
+["aaa+a+", "b"]
+bb+b+ b+b++b++
+["aaa+a+aaa+a+6", "b++b++3"]
+["aaa+a+aaa+a+6", "b++b++3"] ["aaa+a+aaa+a+6changed", "b++b++3"]
+Program finished successfully in X seconds with code 0
+rc=0

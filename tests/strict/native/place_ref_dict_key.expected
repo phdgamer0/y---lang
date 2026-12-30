@@ -1,0 +1,9 @@
+error[E0032 KeyError]: Cannot take a reference to a missing dictionary key
+ --> place_ref_dict_key.Y:4:18  in main()
+  |
+4 |    let r : int = @v["b"]
+  |                  ^
+  = note: KeyError (code -3090000): a key is not in the dictionary
+
+Program crashed: error code -3090000, process exit status 1
+rc=1

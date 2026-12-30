@@ -1,0 +1,34 @@
+#mode=strict
+~ a grid loop whose body calls functions and methods that store nothing; one of them runs off the grid
+let const SIZE: int = 5
+define function weight(const a: int, const b: int) -> int: { return a * b + 1 }
+define function past(const r: int) -> int: { return r + (1 if r < SIZE - 1 else 3) }
+define class Field: {
+   #public:
+      define function __construct__() -> object: { let self.rows: list[list[int]] = [[r * 7 + c for c in 0..SIZE] for r in 0..SIZE] let self.k: int = 2 }
+      define function near(const v: int) -> bool: { return v % self.k === 0 }
+      define function total() -> int: {
+         let sum := 0
+         for const r in 0..SIZE do: {
+            for const c in 0..SIZE do: {
+               if self.near(self.rows[r][c]): { sum += weight(self.rows[r][c], c) }
+               if c > 0: { sum -= self.rows[r][c - 1] }
+            }
+         }
+         return sum
+      }
+      define function below() -> int: {
+         let sum := 0
+         for const r in 0..SIZE do: {
+            for const c in 0..SIZE do: { sum += self.rows[past(r)][c] println(r, c, sum) }
+         }
+         return sum
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const f := Field()
+   println(f.total())
+   try: { println(f.below()) } catch IndexError as e do: { println(e.message, e.line) }
+}

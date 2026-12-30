@@ -1,0 +1,30 @@
+warning[W0044 never-changed]: 'name' is never changed
+ --> text_effects_fields.Y:4:37
+  |
+4 |       define function __construct__(name: str) -> object: { let self.name: str = name + "" let self.n: int = 0 }
+  |                                     ^^^^ only read
+  = help: write `const name` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const name`
+4 ~       define function __construct__(const name: str) -> object: { let self.name: str = name + "" let self.n: int = 0 }
+
+warning[W0001 unused-variable]: 'v' is never read
+  --> text_effects_fields.Y:23:8
+   |
+23 |    let v: list[str] = ["first element of the list", "b"]
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_v`
+23 ~    let _v: list[str] = ["first element of the list", "b"]
+
+warning: text_effects_fields.Y (2 warnings)
+two
+1 two! 11
+two!two!!
+two!two!!two!two!!!two!two!!!
+xx!
+xx!xx!xx!!xx!!
+1 21 1 21
+caught bad xx!xx!xx!!xx!!? keep xx!xx!xx!!xx!!?
+caught bad xx!xx!xx!!xx!!?? xx!xx!xx!!xx!!??
+Program finished successfully in X seconds with code 0
+rc=0

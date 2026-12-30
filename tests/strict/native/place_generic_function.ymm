@@ -1,0 +1,5 @@
+#mode=strict
+import Box, pick, div from "mod_gen.ymm"
+define function main() -> None: {
+   println(pick[int]([1, 2], 3))
+}

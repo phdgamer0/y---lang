@@ -1,0 +1,27 @@
+#mode=strict
+define function f(const x: int, const s: str, const d: float, const b: bool) -> None: {
+   println(f"[{x}] [{s}] [{d}] [{b}]")
+   println(f"[{x:>8}] [{x:<8}] [{x:^8}] [{x:=8}] [{x:08}] [{x:8d}] [{x:3}] [{x:*>9}] [{x:0<9}] [{x:<09}]")
+   println(f"[{s:>8}] [{s:<8}] [{s:^8}] [{s:8}] [{s:*^9}] [{s:s}] [{s:=7}] [{s:.2}] [{s:>6.2}]")
+   println(f"[{d:.3f}] [{d:10.2f}] [{d:<10.1f}] [{d:010.2f}] [{d:^12.4f}] [{d:=12.1f}] [{d:f}] [{d:12}] [{d:012}] [{d:.0f}] [{d:*=9.2f}]")
+   println(f"[{b:>7}] [{b:<7}] [{b:7}] [{x:.2f}] [{x:9.1f}] [{x:x}] [{x:,}] [{x:+}] [{d:e}] [{d:.4g}] [{d:%}] [{d:,.2f}] [{d:+.2f}]")
+   println("a" + s + "b" + s + string(x) + "c" + string(d))
+   println(s + s, s + "x", "x" + s, "" + s, s + "")
+}
+define function main() -> None: {
+   f(0, "", 0.0, true)
+   f(-5, "abc", -0.0, false)
+   f(123456789, "a longer text than sixteen bytes", 3.14159, true)
+   f(-9223372036854775807 - 1, "é", -1234567.891, false)
+   f(9223372036854775807, "tab\tnl", 1e300, true)
+   f(99, "12345678", 0.5, true)
+   f(100, "1234567", 1.5, true)
+   f(9999, "xy", 2.5, false)
+   f(10000, "xyz", 1e-7, false)
+   let const inf := float("inf")
+   f(-1, "i", inf, true)
+   f(-10, "j", -inf, true)
+   f(1, "k", inf - inf, true)
+   let n := 1
+   for const i in 0..19 do: { println(f"{n}|{-n}|{n:>20}|{n - 1}") n *= 10 }
+}

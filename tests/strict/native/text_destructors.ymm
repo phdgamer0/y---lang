@@ -1,0 +1,24 @@
+#mode=strict
+~ destructors: the objects of a part die with the part
+define class D: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n println("make", n) }
+      define function __destruct__() -> None: { println("drop", self.n) }
+      define function text() -> str: { return f"<{self.n}>" }
+      define function num() -> int: { return self.n * 2 }
+   #protected:
+   #private:
+}
+define function mk(const n: int) -> D: { return D(n) }
+define function main() -> None: {
+   println(f"{mk(1).text()} {mk(2).text()}")
+   println(f"{mk(3).num()} {mk(4).num():>5} {mk(5).text():>8}")
+   println(mk(6).text() + "," + mk(7).text() + string(mk(8).num()))
+   let s := "s"
+   s += mk(9).text() + mk(10).text()
+   println(s)
+   s += f"{mk(11).num()}{mk(12).num()}"
+   println(s)
+   println([mk(i).text() for i in 20..23].join("-"))
+   println("end")
+}

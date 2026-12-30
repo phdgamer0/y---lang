@@ -1,0 +1,39 @@
+#mode=strict
+~ what a later part of a text changes
+define class P: {
+   #public:
+      define function __construct__(name: str) -> object: { let self.name: str = name + "" let self.n: int = 0 }
+      define function rename(const s: str) -> str: { self.name = s + "" self.n++ return s }
+      define function grow() -> str: { self.name += "!" self.n += 10 return self.name }
+      define function bad() -> str: { self.name += "?" throw ValueError("bad " + self.name) }
+   #protected:
+   #private:
+}
+define function bump(@d: dict[str, int]) -> int: { for const i in 0..20 do: { d[f"k{i}"] = i } return length(d) }
+define function main() -> None: {
+   let p := P("one")
+   println(f"{p.name}-{p.rename("two")}-{p.name}")
+   println(f"{p.n} {p.grow()} {p.n}")
+   let s := "s"
+   let v: list[str] = ["first element of the list", "b"]
+   let d: dict[str, int] = {"a": 1}
+   println(f"{d["a"]} {bump(@d)} {d["a"]} {length(d)}")
+   let out := ""
+   for const i in 0..5 do: { out += f"{i}:{out}{out};" }
+   println(length(out), out[0..40])
+   let t := "ab"
+   t += t + t + "x" + t
+   println(t)
+   t += f"{t}{t}"
+   println(t)
+   let keep := "keep"
+   try: { keep += f"{keep} {p.bad()}" } catch ValueError as e do: { println("caught", e.message, keep, p.name) }
+   try: { p.name += f"{p.name} {p.bad()}" } catch ValueError as e do: { println("caught", e.message, p.name) }
+   p.name += f"{p.name}{p.grow()}{p.name}"
+   println(p.name)
+   try: { println("x" + v[99] + "y") } catch IndexError as e do: { println(e.message) }
+   try: { out = f"{v[0]}{v[-99]}" } catch IndexError as e do: { println(e.message, length(out)) }
+   let xs: list[str] = [f"{i}/{i * i}" for i in 0..6]
+   println([f"{x}{x}" for x in xs].join("|"), [x + "," + x + "." for x in xs].join(""), [string(i) for i in 0..12].join(""))
+   println(f"", f"{1}", f"{s}", f"{"lit"}", "q" + "r" + "s", "a" + f"{1}{2}" + "b")
+}

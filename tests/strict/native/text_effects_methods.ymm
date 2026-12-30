@@ -1,0 +1,42 @@
+#mode=strict
+~ order of effects in texts: parts that print, raise, or change a field that an earlier part named
+define class Log: {
+   #public:
+      define function __construct__() -> object: { let self.s: str = "start" + "" let self.k: int = 0 let self.d: dict[str, int] = {} }
+      define function say(const x: str) -> str: { println("say", x) self.k++ return x + "" }
+      define function tick() -> int: { self.k += 1 self.s = f"s{self.k}" return self.k }
+      define function put(const x: str) -> int: { self.d[x] = self.d.get(x, 0) + 1 return length(self.d) }
+      define function all() -> str: { return f"{self.s}/{self.tick()}/{self.s}/{self.tick()}/{self.s}" }
+      define function sum() -> str: { return self.s + string(self.tick()) + self.s + "," + string(self.tick()) + self.s }
+      define function mix() -> str: { return f"{self.k:>4}{self.s:>6}{self.tick():<4}{self.s:^7}|{self.d}" }
+   #protected:
+   #private:
+}
+define function boom(const n: int) -> str: { if n > 2: { throw ValueError(f"boom {n}") } return string(n) }
+define function main() -> None: {
+   let g := Log()
+   println(f"{g.say("a")} {g.say("b")} {g.k}")
+   println(g.say("c") + g.say("d") + string(g.k) + g.s)
+   println(g.all())
+   println(g.sum())
+   println(g.mix())
+   println(f"{g.put("x")} {g.put("y")} {g.put("x")} {g.d}")
+   let s := ""
+   for const i in 0..5 do: {
+      try: { s += f"{i}{boom(i)}." s += "ok" + boom(i) + ";" } catch ValueError as e do: { s += "[" + e.message + "]" }
+   }
+   println(s)
+   let big := 9223372036854775807
+   println(f"{big}" + string(big) + f"{0 - big - 1}")
+   let xs: list[float] = [0.1, 1.0, -2.5, 1e21, 1.5e-9]
+   println([f"{x:.3f}|{x}|{x:10.1f}" for x in xs].join(" "))
+   println([f"{i:03}" + "-" + f"{i * i:<6}" + "|" for i in 8..12].join(""))
+   let name := "n"
+   let t := name + "=" + name + "," + name * 3 + "." + name.uppered() + name.padded_left(4) + string(length(name))
+   println(t)
+   println(("a" + name) + ("b" + (name + "c")) + (name + "d"))
+   let flag := true
+   println("f" + string(flag) + string(1.5) + f"{flag}{1.5}{flag if name === "n" else false}")
+   println((f"{name}" if flag else "no") + "x" + ("y" if not flag else name))
+   println("" + "" + name + "", length(f"" + ""))
+}

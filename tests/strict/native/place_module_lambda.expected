@@ -1,0 +1,12 @@
+error[E0031 IndexError]: List index out of range
+ --> place_module_lambda.Y:3:131
+  |
+3 | ... -> None: { let xs := [1, 2] println(mod_deep.apply(define lambda function<<xs>>(k: int) -> int: { return xs[k] }, 7)) }
+  |                                                                                                                ^
+  = note: IndexError (code -3080000): an index is out of range
+  = called from:
+      apply() at mod_deep.Y:6:87
+      main() at place_module_lambda.Y:3:68
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

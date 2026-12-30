@@ -1,0 +1,81 @@
+warning[W0003 shadowed-builtin]: 'all' hides the built-in of the same name
+ --> text_effects_methods.Y:9:23
+  |
+9 |       define function all() -> str: { return f"{self.s}/{self.tick()}/{self.s}/{self.tick()}/{self.s}" }
+  |                       ^^^
+  = help: rename it; while it exists, calls to the built-in 'all' reach this variable instead
+
+warning[W0003 shadowed-builtin]: 'sum' hides the built-in of the same name
+  --> text_effects_methods.Y:10:23
+   |
+10 |       define function sum() -> str: { return self.s + string(self.tick()) + self.s + "," + string(self.tick()) + self.s ...
+   |                       ^^^
+   = help: rename it; while it exists, calls to the built-in 'sum' reach this variable instead
+
+warning[W0044 never-changed]: 'big' is never changed
+  --> text_effects_methods.Y:29:8
+   |
+29 |    let big := 9223372036854775807
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const big`
+29 ~    let const big := 9223372036854775807
+
+warning[W0044 never-changed]: 'name' is never changed
+  --> text_effects_methods.Y:34:8
+   |
+34 |    let name := "n"
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const name = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const name`
+34 ~    let const name := "n"
+
+warning[W0044 never-changed]: 't' is never changed
+  --> text_effects_methods.Y:35:8
+   |
+35 |    let t := name + "=" + name + "," + name * 3 + "." + name.uppered() + name.padded_left(4) + string(length(name))
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+35 ~    let const t := name + "=" + name + "," + name * 3 + "." + name.uppered() + name.padded_left(4) + string(length(name))
+
+warning[W0044 never-changed]: 'flag' is never changed
+  --> text_effects_methods.Y:38:8
+   |
+38 |    let flag := true
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const flag = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const flag`
+38 ~    let const flag := true
+
+warning[W0037 useless-fstring]: this f-string has no `{...}` field
+  --> text_effects_methods.Y:41:40
+   |
+41 |    println("" + "" + name + "", length(f"" + ""))
+   |                                        ^
+   = help: the `f` prefix does nothing here; remove it, or add the value you meant to insert: f"total: {n}"
+   = suggestion: remove the `f` prefix
+41 ~    println("" + "" + name + "", length("" + ""))
+
+warning: text_effects_methods.Y (7 warnings)
+say a
+say b
+a b 2
+say c
+say d
+cd4start
+start/5/s5/6/s6
+s67s7,8s8
+   8    s89     s9   |{:}
+1 2 2 {"x" : 2, "y" : 1}
+00.ok0;11.ok1;22.ok2;[boom 3][boom 4]
+92233720368547758079223372036854775807-9223372036854775808
+0.100|0.1|       0.1 1.000|1.0|       1.0 -2.500|-2.5|      -2.5 1000000000000000000000.000|1e+21|1000000000000000000000.0 0.000|1.5e-09|       0.0
+008-64    |009-81    |010-100   |011-121   |
+n=n,nnn.N   n1
+anbncnd
+ftrue1.5true1.5true
+nxn
+n 0
+Program finished successfully in X seconds with code 0
+rc=0
