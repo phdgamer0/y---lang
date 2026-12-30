@@ -89,6 +89,7 @@
 "YS_IO_POLL",
 "YS_NATIVE_TASKS",
 "YS_RC_MARKER",
+"YS_SP",
 "YS_TLS",
 "a_piece",
 "acquire",
