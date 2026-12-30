@@ -1,0 +1,104 @@
+#mode=strict
+~ s[i] in a counted loop where the length proof must NOT apply: the text or the bound changes, the loop variable is rebound, the start is negative
+define function t01_f(const n: int) -> int: {
+   let s := "  abcdef"
+   let t := 0
+   for const i in 0..n do: { t += length(s[i]) s.trim() }
+   return t
+}
+define function t04_f(const n: int) -> int: {
+   let s := "abcdef"
+   let t := 0
+   for const i in 0..n do: { if i === 1: { s = "xy" } t += length(s[i]) }
+   return t
+}
+define function t11_f(const s: str, const n: int, const m: int) -> int: {
+   let t := 0
+   for const i in 0..n do: { for const i in 0..m do: { t += length(s[i]) } t += length(s[i]) }
+   return t
+}
+define function t11_g(const s: str, const n: int, const m: int) -> int: {
+   let t := 0
+   for const i in 0..n do: { for const i in 0..m..2 do: { t += length(s[i]) } t += length(s[i]) }
+   return t
+}
+define function t11_h(const s: str, const n: int, const m: int) -> int: {
+   let t := 0
+   for const i in 0..n do: { for const i in 0...m do: { t += length(s[i]) } t += length(s[i]) }
+   return t
+}
+define function t13_f(const s: str) -> int: {
+   let n := 6
+   let t := 0
+   for const i in 0..n do: { n -= 1 t += length(s[i]) }
+   return t
+}
+define function t13_g(const s: str) -> int: {
+   let n := 2
+   let t := 0
+   for const i in 0..n do: { n += 5 t += length(s[i]) }
+   return t
+}
+define function t14_f(const s: str, const lo: int, const hi: int) -> str: {
+   let out := ""
+   for const i in lo..hi do: { out += s[i] }
+   return out
+}
+define function t14_g(const s: str, const hi: int) -> str: {
+   let out := ""
+   for const i in -2..hi do: { out += s[i] }
+   return out
+}
+define function t14_h(const s: str, const hi: int) -> str: {
+   let out := ""
+   for const i in 0..hi do: { out += s[i] }
+   return out
+}
+define function t22_f(const words: list[str], const n: int) -> int: {
+   let t := 0
+   for const s in words do: { for const i in 0..n do: { t += length(s[i]) } }
+   return t
+}
+define function t22_g(const words: list[str], const n: int) -> int: {
+   let t := 0
+   let const s := "abcdefgh"
+   for const i in 0..2 do: { t += length(s[i]) }
+   for const s in words do: { for const i in 0..n do: { t += length(s[i]) } }
+   return t
+}
+define function t09_f(const s: str, const n: int) -> str: {
+   let out := ""
+   for i in 0..n do: { out += s[i] i += 1 }
+   return out
+}
+define function main() -> None: {
+   try: { println(t01_f(5)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t01_f(3)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t04_f(6)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t04_f(2)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t11_f("abcd", 4, 2)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t11_f("abcd", 2, 4)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t11_f("abcd", 2, 5)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t11_g("abcd", 4, 8)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t11_g("abcd", 2, 8)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t11_h("abcd", 2, 3)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t11_h("abcd", 2, 4)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t13_f("abcdefg")) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t13_f("abc")) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t13_g("abcdefg")) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t14_f("abcd", -1, 3)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t14_f("abcd", -5, 3)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t14_f("abcd", 3, 1)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t14_f("abcd", 0, 4)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t14_f("", 0, 0)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t14_g("abcd", 2)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t14_g("a", 2)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t14_h("abcd", 5)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t14_h("abcd", -1)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t14_h("", 1)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t22_f(["abc", "abcd"], 3)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t22_f(["abcd", "ab"], 3)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t22_g(["abcd", "ab"], 3)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t09_f("abcdef", 3)) } catch IndexError as e do: { println("IE", e.message) }
+   try: { println(t09_f("abcdef", 6)) } catch IndexError as e do: { println("IE", e.message) }
+}
