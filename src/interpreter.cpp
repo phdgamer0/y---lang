@@ -1,5 +1,6 @@
 #include "ylang/features.hpp"
 #include "ylang/vm.hpp"
+#include "ylang/conc.hpp"
 #include <map>
 #include <mutex>
 #include <cstring>
@@ -9,7 +10,33 @@
 #include "ylang/diagnostics.hpp"
 #include "installed_ymm.hpp"
 
-Interpreter::Interpreter() {
+// what a library on Windows takes from this program (library_host.hpp)
+extern "C" YLANG_ABI_EXPORT const YlangHost *ylang_host() {
+	static const YlangHost table = {
+		sizeof(YlangHost), [] { return &g_hot; }, [] { return &g_taskCtx; }, &g_classEpoch, &g_vmMt, &g_vmGcOff, &anyModuleLoaded, &g_envShape, &builtinEnv, &currentLoadingModule, &loadedModules, &g_maxCallDepth,
+		deadRefTarget, throwDeadReference, registerDestructible, destroyInstance, taskCtxInit, normalizeVectorElements,
+		[](const Value &v, int l, int c, std::string &out) { out = valueToString(v, l, c); },
+		[](DeclaredRefObject &r, const Value &v, int l, int c) { r.DeclaredRefObject::checkStore(v, l, c); },
+		[](const Value &v) { return v.isTruthy(); },
+		[](const Value &a, const Value &b) { return a.strictEquals(b); },
+		[](const Value &v) { return ValueHash()(v); },
+		[](const std::string &digits, Value &out) { out = Value::BigInt(digits); },
+		[](Env &e, const std::string &n, Value &v, bool locked, bool isConst) { e.set(n, std::move(v), locked, isConst); },
+		[](Env &e, const std::string &n, Value &out) { out = e.get(n); },
+		[](Interpreter &i) { i.init(); },
+		[](Interpreter &i, const std::string &lib, const std::vector<std::string> &names, const std::shared_ptr<Env> &to) { i.resolveImport(lib, names, to); },
+		[](Interpreter &i, MethodCallExpr *m, Value &out) { out = i.Resolve_methods(m); },
+		[](VM &vm, Chunk &c) { vm.run(c); },
+		concWaitFdFor, concCanYield, concOffload,
+		[](std::function<void()> &body) { concSpawn(std::move(body)); },
+		concBridgeLock, concBridgeUnlock,
+	};
+	return &table;
+}
+
+Interpreter::Interpreter() { init(); }
+
+void Interpreter::init() {
 		enableColors();
 		env = std::make_shared<Env>();
 		env->set("None", Value::None(), true);
@@ -230,7 +257,8 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 				std::to_string(theirs->sizeofClassObject) + "/" + std::to_string(theirs->sizeofInstanceObject) + "/" + std::to_string(theirs->sizeofFunctionObject) +
 				") but this ymm is ABI " + std::to_string(mine.version) + " (" + std::to_string(mine.sizeofValue) + "/" + std::to_string(mine.sizeofClassObject) + "/" +
 				std::to_string(mine.sizeofInstanceObject) + "/" + std::to_string(mine.sizeofFunctionObject) + ")", 0, 0)
-				.help("rebuild it with the current headers (`yenv install " + lib + "`, or the library's own build)");
+				.help(theirs->version == mine.version ? "the same ABI number but other object sizes: the library was built by another compiler (it must be the one that built ymm) or with other headers; rebuild it (`yenv install " + lib + "`, or the library's own build)"
+													  : "rebuild it with the current headers (`yenv install " + lib + "`, or the library's own build)");
 	}
 
 	typedef void (*LoadModuleFunc)(std::shared_ptr<Env>, const std::vector<std::string> &);
