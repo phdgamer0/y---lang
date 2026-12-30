@@ -2324,6 +2324,7 @@ inline bool __y_list_functional(const std::string &method, const Value &list, co
             ch.write(OpCode::OP_RETURN, 0, 0);
             for (const Value &elem : elements) {
                 one[0] = __y_fresh_const(elem); // the VM passes the element as a chunk constant: a container is deep-copied (freshConstant), the binder then shallow-copies
+                if (elem.type == ValueType::INSTANCE && (list.isConst || list.frozen)) one[0].frozen = true; // an object of a const list stays const in the callback (ruling of 30 Dec 2026)
                 { __YLease lease; lease.vm->run(ch); }
                 if (kind == 1) { out.push_back(ret); continue; }
                 bool matches = ret.isTruthy();

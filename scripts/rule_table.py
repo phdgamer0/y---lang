@@ -522,7 +522,33 @@ def rule_union():
                         yield cell("union parameter", place, f"{U}, {m} {how}", fill(decl), body + f"out({fill(call)})", exp)
 
 
-RULES = {f.__name__[5:]: f for f in (rule_store, rule_const, rule_const_deep, rule_copy, rule_hook, rule_dtor, rule_is, rule_overflow, rule_order, rule_dead, rule_keys, rule_union)}
+# ---------------------------------------------------------------- rules of 30 Dec 2026: unpacking copies texts and lists, an inferred list of ints is one, callbacks over a const list may not change its objects
+def rule_dec30():
+    rule_dec30.prelude = ("define class Bx: {\n#public:\ndefine function __construct__(n: int) -> object: { let self.n: int = n }\ndefine function bump() -> int: { self.n = 8 return self.n }\n#protected:\n#private:\n}\n"
+                          "define function touch(b: Bx) -> int: { b.n = 8 return b.n }")
+    L = "let xs: list[list[int]] = [[1], [2]]\n"
+    S = "let ss: list[str] = [\"ab\", \"cd\"]\n"
+    # place: (what stands before, the statement that gives a and b)
+    for place, how in {"let": "let a, b = SRC", "assignment": "let a: T = I\nlet b: T = I\na, b = SRC"}.items():
+        for src, pre in {"a variable": "", "a slice": "[0:2]"}.items():
+            of = lambda n, T, I: how.replace("T", T).replace("I", I).replace("SRC", n + pre)
+            yield cell("unpacking copies", place, f"list of {src}, changed", "", L + of("xs", "list[int]", "[0]") + "\na.append(5)\nout(a, b, xs)", "[1, 5] [2] [[1], [2]]")
+            yield cell("unpacking copies", place, f"list of {src}, source changed", "", L + of("xs", "list[int]", "[0]") + "\nxs[1].append(5)\nout(a, b, xs)", "[1] [2] [[1], [2, 5]]")
+            yield cell("unpacking copies", place, f"text of {src}, changed", "", S + of("ss", "str", "\"\"") + "\na.append(\"x\")\nout(a, b, ss)", "abx cd [\"ab\", \"cd\"]")
+    top = "9223372036854775807"
+    for place, stmt in {"compound": "h[0] += 1", "plain": "h[0] = h[0] + 1", "append": "h.append(h[0] + 1)", "times": "h[0] *= 2"}.items():
+        for how, mk in {"inferred": f"let h := [{top}, 1]", "declared": f"let h: list[int] = [{top}, 1]"}.items():
+            yield cell("list of ints", place, how, "", f"{mk}\n{stmt}\nout(h[0])", None, ("TypeError",), "S")
+            yield cell("list of ints", place, how + " (control)", "", f"{mk}\n{stmt.replace('h[0]', 'h[1]')}\nout(length(h) > 1)", "true", None, "S")
+    F = {"map": "out(ps.map(FN))", "filter": "out(length(ps.filter(PRED)))", "each": "ps.each(DO)\nout(1)"}
+    for place, stmt in F.items():
+        for how, act in {"field store": "p.n = 8", "method": "p.bump()"}.items():
+            fill = lambda t: t.replace("FN", "define lambda function(p: Bx) -> int: { " + act + " return 1 }").replace("PRED", "define lambda function(p: Bx) -> bool: { " + act + " return true }").replace("DO", "define lambda function(p: Bx) -> None: { " + act + " }")
+            yield cell("const list in callbacks", place, how, "", "let const ps: list[Bx] = [Bx(1)]\n" + fill(stmt), None, ("ConstError",))
+            yield cell("const list in callbacks", place, how + " (control)", "", "let ps: list[Bx] = [Bx(1)]\n" + fill(stmt), "[1]" if place == "map" else "1")
+
+
+RULES = {f.__name__[5:]: f for f in (rule_store, rule_const, rule_const_deep, rule_copy, rule_hook, rule_dtor, rule_is, rule_overflow, rule_order, rule_dead, rule_keys, rule_union, rule_dec30)}
 
 # ================================================================ running
 def source(cells, prelude, strict):

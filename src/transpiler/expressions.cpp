@@ -659,7 +659,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				capInit += (ci ? ", " : "");
 				capInit += val;
 				std::string idx = "__cap[" + std::to_string(ci) + "]";
-				capBind += c.mode == CopyMode::REF ? "        __y_bind_refparam(current_env, " + cppStr(c.name) + ", " + idx + ", false, false);\n"
+				capBind += c.mode == CopyMode::REF ? "        __y_bind_refparam(current_env, " + cppStr(c.name) + ", " + idx + ", false, " + "__y_ref_const(" + idx + ")" + ");\n"
 															  : "        current_env->set(" + cppStr(c.name) + ", " + idx + ", false, false);\n";
 				ci++;
 			}

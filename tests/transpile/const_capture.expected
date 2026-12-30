@@ -1,0 +1,10 @@
+comprehension Cannot change property 'x' of a const object
+slice Cannot change property 'x' of a const object
+second name Cannot change property 'x' of a const object
+map Cannot change property 'x' of a const object
+fold Cannot change property 'x' of a const object
+const view of a variable ran
+not const ran
+1 2 3 {"k" : [1]} 7 2 3
+Program finished successfully in X seconds with code 0
+rc=0
