@@ -103,3 +103,15 @@ the refusal was in a module, fixed).
 * tarn speed is not within 1.2x: every element of a `list[Obj | int | ...]` is a heap cell (`ys::Cp<variant>`), so each push mallocs and each read copies
   the variant (strings included); `random(n)` calls the Random library object, which goes through the VM bridge. A flat list of variants would change
   the sharing rule of lists (`[t]` shares t), which is the owner's.
+
+## Recursion depth: native against the VM
+
+Native programs raise `RecursionError` at the VM's call depth (20,000 levels) for functions, methods, constructors, operators with a hook and `__copy__`. Known differences, all accepted:
+
+* A call whose arguments are all constants is worked out by the VM at compile time and not counted there; native counts it. The same holds for `__plus_eq__`, a function given by name to a
+  built-in method, and field initialisers: native raises one level earlier.
+* Recursion that runs through the callback of a built-in (`xs.map(f)` where `f` maps again) stops on the VM after 500 nested runs with the text "500 nested native-to-VM calls"; native goes on to
+  20,000 levels.
+* The report of an uncaught `RecursionError` names the file but no line in native programs.
+
+`YMM_TEST_DEPTH=N` (N of at least 2) sets a small limit in both, for tests: `YMM_TEST_DEPTH=5 python3 scripts/transpile_check.py --ymm build/release/ymm --strict FILES`.
