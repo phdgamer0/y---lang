@@ -318,18 +318,21 @@ inline void leaf_check(int file = 0) { if (__builtin_expect(frames_left <= 0, 0)
 // ---------------------------------------------------------------------------------------------------- ints with growth
 // Every int expression that can leave 64 bits is evaluated as an I: v is the value, b (non-null) a boxed BigInt that
 // does not fit 64 bits. A store into a typed int calls to_int, which raises the VM's TypeError for a boxed value.
+// A bigint that fits 64 bits needs no box: b is small_big and v is the value. Only to_bg makes one; the runtime reads b as a box only where big_boxed says so.
 struct Big;
 struct I {
 	i64 v;
 	Big *b;
 };
+static Big *const small_big = reinterpret_cast<Big *>(1);
+inline bool big_boxed(I x) { return (uintptr_t)x.b > 1; }
 inline I mk(i64 v) { return I{v, nullptr}; }
 i64 exit_code(I x, int line, int col); // the status of `exit(<checked int>)`: a value beyond 64 bits is the VM's ValueError
 inline double fneg(double x) { return -x; } // IEEE negation: -(0.0) is -0.0, as in the VM
 I slow_clone(I a);
 I big_lit(const char *dec); // an integer literal that does not fit 64 bits
 I to_bg(I x); // a value entering a `bigint` parameter or result: a small int becomes a (small) BigInt, as the VM's coercion does
-inline I clone(I a) { return a.b ? slow_clone(a) : a; }
+inline I clone(I a) { return (uintptr_t)a.b > 1 ? slow_clone(a) : a; }
 enum Op { ADD, SUB, MUL, FDIV, MOD, SHL, SHR, POW, BAND, BOR, BXOR, DIV };
 I slow_bin(int op, I a, I b, int line, int col);	// the VM's operator on boxed values; consumes the Big of a and b
 I slow_neg(I a);
@@ -340,7 +343,8 @@ double slow_tof(I a);
 std::string slow_str(I a);
 bool slow_truthy(I a);
 void big_free(Big *b);
-inline bool is_big(I x) { if (__builtin_expect(x.b == nullptr, 1)) return false; big_free(x.b); return true; } // `x is bigint`
+inline void big_drop(Big *b) { if ((uintptr_t)b > 1) big_free(b); } // (the tag of a small bigint has nothing to free)
+inline bool is_big(I x) { if (__builtin_expect(x.b == nullptr, 1)) return false; big_drop(x.b); return true; } // `x is bigint`
 // a temporary that holds an I while the rest of an expression is evaluated: freed if that raises; converting it to an I (the argument of the operation that
 // consumes it) hands the box over
 struct IT {
@@ -349,9 +353,9 @@ struct IT {
 	IT(const IT &) = delete;
 	IT &operator=(const IT &) = delete;
 	operator I() { I r = i; i.b = nullptr; return r; }
-	~IT() { if (i.b) big_free(i.b); }
+	~IT() { if (i.b) big_drop(i.b); }
 };
-inline void drop(I x) { if (x.b) big_free(x.b); } // evaluated and thrown away
+inline void drop(I x) { if (x.b) big_drop(x.b); } // evaluated and thrown away
 // where an int is stored: decides the TypeError text
 enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE, S_FIELD, S_OTYPED, S_OPARAM, S_ORETURN, S_OFIELD, S_DVALS, S_DVALI, S_LOCKREF, S_SKIP, S_COMP, S_DEOPT }; // S_DVAL*: a value stored in a dict with str / int keys; S_O*: the target is `int | None`
 [[noreturn]] __attribute__((cold)) void raise_big(Big *box, int sink, const char *name, int line, int col);
@@ -366,7 +370,7 @@ inline void assign_locked(I &var, I nv, int line, int col) {
 	if (var.b == nullptr) {
 		if (__builtin_expect(nv.b != nullptr, 0)) raise_big(nv.b, S_LOCKED, "", line, col);
 	} else
-		big_free(var.b);
+		big_drop(var.b);
 	var = nv;
 }
 // the owner of the I a variable holds: frees its BigInt box at the end of the scope
@@ -375,8 +379,8 @@ struct IOwn : I {
 	IOwn(I x) : I{x.v, x.b} {}
 	IOwn(const IOwn &) = delete;
 	IOwn &operator=(const IOwn &) = delete;
-	IOwn &operator=(I x) { if (b) big_free(b); v = x.v; b = x.b; return *this; }
-	~IOwn() { if (b) big_free(b); }
+	IOwn &operator=(I x) { if (b) big_drop(b); v = x.v; b = x.b; return *this; }
+	~IOwn() { if (b) big_drop(b); }
 };
 inline i64 to_int(I x, int sink, const char *name, int line, int col) {
 	if (__builtin_expect(x.b != nullptr, 0)) raise_big(x.b, sink, name, line, col);
@@ -389,17 +393,17 @@ inline i64 &iref(I &s, const char *name, int line, int col) {
 }
 inline I add(I a, I b) {
 	i64 r;
-	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && !__builtin_add_overflow(a.v, b.v, &r), 1)) return I{r, nullptr};
+	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) <= 1 && !__builtin_add_overflow(a.v, b.v, &r), 1)) return I{r, nullptr};
 	return slow_bin(ADD, a, b, 0, 0);
 }
 inline I sub(I a, I b) {
 	i64 r;
-	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && !__builtin_sub_overflow(a.v, b.v, &r), 1)) return I{r, nullptr};
+	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) <= 1 && !__builtin_sub_overflow(a.v, b.v, &r), 1)) return I{r, nullptr};
 	return slow_bin(SUB, a, b, 0, 0);
 }
 inline I mul(I a, I b) {
 	i64 r;
-	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && !__builtin_mul_overflow(a.v, b.v, &r), 1)) return I{r, nullptr};
+	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) <= 1 && !__builtin_mul_overflow(a.v, b.v, &r), 1)) return I{r, nullptr};
 	return slow_bin(MUL, a, b, 0, 0);
 }
 // native-int fast path of an int expression of native operands (docs/longtail.md, native speed 2): the result in 64 bits; `o` is set when the exact result is not one
@@ -444,18 +448,18 @@ inline i64 fdivo(i64 a, i64 b, bool &o) {
 	return (r != 0 && ((r ^ b) < 0)) ? q - 1 : q;
 }
 inline I neg(I a) {
-	if (__builtin_expect(a.b == nullptr && a.v != INT64_MIN, 1)) return I{-a.v, nullptr};
+	if (__builtin_expect((uintptr_t)a.b <= 1 && a.v != INT64_MIN, 1)) return I{-a.v, nullptr};
 	return slow_neg(a);
 }
 inline I fdiv(I a, I b, int line, int col) { // `//` floors
-	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && b.v != 0 && b.v != -1, 1)) {
+	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) <= 1 && b.v != 0 && b.v != -1, 1)) {
 		i64 q = a.v / b.v, r = a.v - q * b.v;
 		return I{(r != 0 && ((r ^ b.v) < 0)) ? q - 1 : q, nullptr};
 	}
 	return slow_bin(FDIV, a, b, line, col);
 }
 inline I mod(I a, I b, int line, int col) {
-	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && b.v != 0 && b.v != -1, 1)) {
+	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) <= 1 && b.v != 0 && b.v != -1, 1)) {
 		i64 r = a.v % b.v;
 		return I{(r != 0 && ((r ^ b.v) < 0)) ? r + b.v : r, nullptr};
 	}
@@ -569,10 +573,10 @@ inline I bit_xor(I a, I b) { if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b
 inline I bit_not(I a) { if (__builtin_expect(a.b == nullptr, 1)) return I{~a.v, nullptr}; return slow_bnot(a); }
 inline I iabs(I a) { if (__builtin_expect(a.b == nullptr && a.v != INT64_MIN, 1)) return I{a.v < 0 ? -a.v : a.v, nullptr}; return slow_abs(a); }
 I ipow(I a, i64 e, int line, int col); // `a ** e`, e a literal >= 0
-inline bool lt(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v < b.v : slow_cmp(0, a, b); }
-inline bool le(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v <= b.v : slow_cmp(1, a, b); }
-inline bool gt(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v > b.v : slow_cmp(2, a, b); }
-inline bool ge(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v >= b.v : slow_cmp(3, a, b); }
+inline bool lt(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) <= 1, 1) ? a.v < b.v : slow_cmp(0, a, b); }
+inline bool le(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) <= 1, 1) ? a.v <= b.v : slow_cmp(1, a, b); }
+inline bool gt(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) <= 1, 1) ? a.v > b.v : slow_cmp(2, a, b); }
+inline bool ge(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) <= 1, 1) ? a.v >= b.v : slow_cmp(3, a, b); }
 // max(a, b, ..) / min(a, b, ..) of ints, floats or strings: the VM's rule: the first of equals stays, a value replaces the best only when it is greater (less) than it, so a
 // `nan` wins only in first place. Braces at the call (`ys::Ext<true, double, 2>{{a, b}}.get()`) evaluate the arguments left to right
 template <bool Max, class T, size_t N> struct Ext {
@@ -595,15 +599,15 @@ template <bool Max, size_t N> struct Ext<Max, I, N> { // ints that can be a BigI
 			I x = v[i];
 			const bool take = __builtin_expect(((uintptr_t)b.b | (uintptr_t)x.b) == 0, 1) ? (Max ? b.v < x.v : x.v < b.v) : (Max ? slow_cmp(0, clone(b), clone(x)) : slow_cmp(0, clone(x), clone(b)));
 			if (take) std::swap(b, x);
-			if (__builtin_expect(x.b != nullptr, 0)) big_free(x.b);
+			if (__builtin_expect(x.b != nullptr, 0)) big_drop(x.b);
 		}
 		return b;
 	}
 };
-inline bool ieq(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v == b.v : slow_cmp(4, a, b); }
+inline bool ieq(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) <= 1, 1) ? a.v == b.v : slow_cmp(4, a, b); }
 inline bool ine(I a, I b) { return !ieq(a, b); }
-inline bool itruthy(I a) { return a.b ? slow_truthy(a) : a.v != 0; }
-inline double tof(I a) { return __builtin_expect(a.b == nullptr, 1) ? (double)a.v : slow_tof(a); }
+inline bool itruthy(I a) { return (uintptr_t)a.b > 1 ? slow_truthy(a) : a.v != 0; }
+inline double tof(I a) { return __builtin_expect((uintptr_t)a.b <= 1, 1) ? (double)a.v : slow_tof(a); }
 // int against float: beyond 2**53 the VM compares exactly
 bool cmp_if_slow(int op, I a, double b);
 inline bool cmp_if(int op, I a, double b) {
@@ -834,10 +838,10 @@ inline size_t at_idx(i64 i, size_t n, int line, int col) { // list index (negati
 }
 size_t at_idx_big(I i, size_t n, int line, int col);
 inline size_t at_ix(I i, size_t n, int line, int col) { return __builtin_expect(i.b == nullptr, 1) ? at_idx(i.v, n, line, col) : at_idx_big(i, n, line, col); } // the call to the library only for a BigInt
-inline i64 ix_of(I i) { if (i.b) { big_free(i.b); return INT64_MAX; } return i.v; } // a BigInt index is outside every list
+inline i64 ix_of(I i) { if (i.b) { big_drop(i.b); return INT64_MAX; } return i.v; } // a BigInt index is outside every list
 // `xs[i]++`: the VM's text for a bad index is "List index out of bounds"
 inline void inc_check(size_t n, i64 i, int line, int col) { if (i < 0) i += (i64)n; if ((uint64_t)i >= (uint64_t)n) raise("IndexError", "List index out of bounds", line, col); }
-inline void inc_check(size_t n, I i, int line, int col) { if (i.b) { big_free(i.b); raise("TypeError", "List indices must be integers", line, col); } inc_check(n, i.v, line, col); }
+inline void inc_check(size_t n, I i, int line, int col) { if (i.b) { big_drop(i.b); raise("TypeError", "List indices must be integers", line, col); } inc_check(n, i.v, line, col); }
 // `f(*xs)`: the VM refuses more than 255 spread arguments
 template <class V> inline V &&spread_check(V &&v, int line, int col) {
 	if (__builtin_expect(v.size() > 255, 0)) raise("TooManyArgumentsError", "Too many arguments in a call with '*' / '**' (" + std::to_string(v.size()) + "; the limit is 255)", line, col);
@@ -961,7 +965,7 @@ template <class T> inline T &at_w(std::vector<T> &v, i64 i, int line, int col) {
 	}
 	return v[(size_t)i];
 }
-template <class T> inline T &at_w(std::vector<T> &v, I i, int line, int col) { if (i.b) { big_free(i.b); raise_index_w(line, col); } return at_w(v, i.v, line, col); }
+template <class T> inline T &at_w(std::vector<T> &v, I i, int line, int col) { if (i.b) { big_drop(i.b); raise_index_w(line, col); } return at_w(v, i.v, line, col); }
 // `xs[i] = v` with a v that left 64 bits: the VM looks at the index first (l, c), then at the value. L: a list, a stack_array, a span
 template <class L, class N> [[noreturn]] __attribute__((noinline, cold)) void raise_put(L &&v, N i, Big *b, int l, int c, int line, int col) {
 	IOwn held(I{0, b});

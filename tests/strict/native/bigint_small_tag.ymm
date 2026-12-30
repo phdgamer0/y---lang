@@ -1,0 +1,37 @@
+#mode=strict
+~ a bigint that fits 64 bits has no box: every way it can be read, copied, stored and combined
+define function dbl(const n: bigint) -> bigint: { return n + n }
+define function keep(const n: int) -> bigint: { return n }
+define function sq(const n: bigint) -> int: { return int(n * n) }
+define class Holder: { #public: let self.v: bigint = bigint(0) #protected: #private: }
+define function main() -> None: {
+   let a: bigint = bigint(7)
+   let const b := a
+   a += bigint(3)
+   println(a, b, typeof(a), typeof(b), a === 10, a < b, a >= b, a == b, a !== b)
+   let xs: list[bigint] = [bigint(1), bigint(-2), bigint(9223372036854775807), bigint(-9223372036854775807) - bigint(1)]
+   let const ys := [$xs[0]]
+   xs[0] += bigint(5)
+   println(xs, ys, abs(xs[1]), -xs[1])
+   println(dbl(bigint(4611686018427387904)), dbl(bigint(4611686018427387903)), keep(5), typeof(keep(5)), dbl(keep(-9223372036854775807)))
+   println(float(bigint(5)), string(bigint(-12)), f"{bigint(33)}", bigint(6) / bigint(4), bigint(6) // bigint(4), bigint(-6) % bigint(4), bigint(1) << 62, bigint(1) << 63, bigint(256) >> 4, bigint(12) && bigint(10), bigint(12) || bigint(3), bigint(12) ^^ bigint(5))
+   println(bigint(2) ** 62, bigint(2) ** 63, bigint(-2) ** 63, bigint(3) ** 0, bool(bigint(0)), bool(bigint(3)), bigint(5) is bigint, 5 is bigint)
+   let h := Holder()
+   h.v = bigint(8)
+   let const h2 := h
+   h.v += bigint(1)
+   println(h.v, h2.v)
+   try: { println(sq(bigint(3037000500))) } catch Error as e do: { println(e.message) }
+   try: { println(sq(bigint(3037000499))) } catch Error as e do: { println(e.message) }
+   try: { let const i: int = int(bigint(5)) println(i, [1, 2, 3][int(bigint(1))], int(bigint(1) << 63)) } catch Error as e do: { println(e.message) }
+   try: { println(bigint(1) // bigint(0)) } catch Error as e do: { println(e.message) }
+   try: { println(bigint(1) % bigint(0)) } catch Error as e do: { println(e.message) }
+   let const u: int | bigint = bigint(4)
+   println(u, typeof(u), u + 1, u is bigint)
+   let d: dict[str, bigint] = {}
+   d["k"] = bigint(3)
+   d["k"] *= bigint(5)
+   println(d, d["k"] === 15)
+   let const big := 9223372036854775807
+   println(bigint(big) + 1, bigint(big) * 2, bigint(-big) - 2, bigint(big) - bigint(big), typeof(bigint(big) - bigint(big)))
+}

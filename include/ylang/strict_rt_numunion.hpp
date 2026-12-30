@@ -18,8 +18,8 @@ struct Num {
 	Num(const Num &o) : isF(o.isF), i(clone(o.i)), f(o.f) {}
 	Num(Num &&o) noexcept : isF(o.isF), i(o.i), f(o.f) { o.i = I{0, nullptr}; }
 	Num &operator=(const Num &o) { if (this != &o) { Num t(o); std::swap(isF, t.isF); std::swap(i, t.i); std::swap(f, t.f); } return *this; }
-	Num &operator=(Num &&o) noexcept { if (this != &o) { if (i.b) big_free(i.b); isF = o.isF; i = o.i; f = o.f; o.i = I{0, nullptr}; } return *this; }
-	~Num() { if (i.b) big_free(i.b); }
+	Num &operator=(Num &&o) noexcept { if (this != &o) { if (i.b) big_drop(i.b); isF = o.isF; i = o.i; f = o.f; o.i = I{0, nullptr}; } return *this; }
+	~Num() { if (i.b) big_drop(i.b); }
 };
 // 8M: the int of a Num cell as an owning int (IOwn adds no member to I): a typed bigint reference into a list[bigint | int]
 inline IOwn &num_iown(Num &n) { if (n.isF) raise("TypeError", "internal: a float where an int was expected", 0, 0); return static_cast<IOwn &>(n.i); }

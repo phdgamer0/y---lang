@@ -48,7 +48,7 @@ template <class T, size_t N> inline T &at_w(SA<T, N> &v, i64 i, int line, int co
 	}
 	return v[(size_t)i];
 }
-template <class T, size_t N> inline T &at_w(SA<T, N> &v, I i, int line, int col) { if (i.b) { big_free(i.b); raise_index_w(line, col); } return at_w(v, i.v, line, col); }
+template <class T, size_t N> inline T &at_w(SA<T, N> &v, I i, int line, int col) { if (i.b) { big_drop(i.b); raise_index_w(line, col); } return at_w(v, i.v, line, col); }
 // span[T]: a view of a list or a stack_array, only ever a parameter; the checker keeps the viewed list from being resized while the call runs
 template <class T> struct Span {
 	T *p = nullptr;
@@ -74,7 +74,7 @@ template <class T> inline T &at_w(const Span<T> &v, i64 i, int line, int col) {
 	}
 	return v.p[(size_t)i];
 }
-template <class T> inline T &at_w(const Span<T> &v, I i, int line, int col) { if (i.b) { big_free(i.b); raise_index_w(line, col); } return at_w(v, i.v, line, col); }
+template <class T> inline T &at_w(const Span<T> &v, I i, int line, int col) { if (i.b) { big_drop(i.b); raise_index_w(line, col); } return at_w(v, i.v, line, col); }
 
 // bitset[N]: a std::bitset<N> with the list-like operations the emitted code uses (D187). The VM runs it as Collections.NativeBitSet: bit 0 is the rightmost digit when printed,
 // negative indexes count from the end, the errors and their texts are the library class's.
@@ -111,7 +111,7 @@ template <size_t N> inline size_t bs_idx(i64 i, int line, int col) {
 	}
 	return (size_t)i;
 }
-template <size_t N> inline size_t bs_idx(I i, int line, int col) { if (i.b) { big_free(i.b); raise_bitset_index(line, col); } return bs_idx<N>(i.v, line, col); }
+template <size_t N> inline size_t bs_idx(I i, int line, int col) { if (i.b) { big_drop(i.b); raise_bitset_index(line, col); } return bs_idx<N>(i.v, line, col); }
 template <size_t N, class Ix> inline bool at(const BS<N> &v, Ix i, int line, int col) { return v.b[bs_idx<N>(i, line, col)]; }
 template <size_t N, class Ix> inline bool at(BS<N> &&v, Ix i, int line, int col) { return v.b[bs_idx<N>(i, line, col)]; }
 template <size_t N> inline bool atu(const BS<N> &v, i64 i) { return v.b[(size_t)i]; }
