@@ -205,6 +205,8 @@ struct VarInfo {
 	bool dyn = false;	 // an inferred int whose initialiser can leave 64 bits: held as a ys::I, assigned with the VM's locked-variable rule
 	std::string table; // D240: a global `let const` list of numbers: the C++ name of the fixed array with the same elements,
 	rng::Table tab;    // and what is known about them
+	bool litc = false; // a global `let const` int written as a number (`lval`)
+	long long lval = 0;
 	std::string constLit; // `let const xs = [plain constants]` (local): the C++ initialiser, hoisted into a function-local static where `x is in xs` tests it (D154)
 	bool aliasOk = false; // declared by a plain `let` or a by-value / reference parameter: a `let r = @x` may alias it (S16)
 	bool viaRef = false; // a reference parameter or a `let r := @x`: a failed store says "...locked variable via reference" (S16)

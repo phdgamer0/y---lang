@@ -1,0 +1,89 @@
+#mode=strict
+~ a fold over a list of enum members: no overflow check only where the length of the list and the member values prove the result fits; otherwise the VM's TypeError
+define class Mark: inherits Enum: {
+   #public:
+      let GREY
+      let YELLOW
+      let GREEN
+   #protected:
+   #private:
+}
+define class Big: inherits Enum: {
+   #public:
+      let SMALL = 3
+      let HUGE = 4000000000000000000
+      let NEG = -5
+   #protected:
+   #private:
+}
+let const WORD: int = 5
+let const LONG: int = 9
+let const MORE: int = 41
+
+define function fold5() -> int: {
+   let marks: list[Mark] = [Mark.GREEN] * WORD
+   marks[1] = Mark.GREY
+   let code := 0
+   for const m in marks do: { code = code * 3 + m }
+   return code
+}
+define function fold_long() -> int: {
+   let marks: list[Mark] = [Mark.GREEN] * LONG
+   let code := 0
+   for const m in marks do: { code = code * 3 + m }
+   return code
+}
+define function fold_grown() -> int: {
+   let marks: list[Mark] = [Mark.GREEN] * WORD
+   for const _i in 0..3 do: { marks.extend(marks) }
+   let code := 0
+   for const m in marks do: { code = code * 3 + m }
+   return code
+}
+define function fold_big() -> int: {
+   let marks: list[Big] = [Big.HUGE] * 3
+   let code := 0
+   for const m in marks do: { code = code * 3 + m }
+   return code
+}
+define function fold_neg(const n: int) -> int: {
+   let marks: list[Big] = [Big.NEG] * n
+   let code := 0
+   for const m in marks do: { code = code * 7 + m }
+   return code
+}
+define function fold_more() -> int: {
+   let marks: list[Mark] = [Mark.GREEN] * MORE
+   let code := 0
+   for const m in marks do: { code = code * 3 + m }
+   return code
+}
+define function fold_range() -> int: {
+   let code := 1
+   for const i in 0..WORD do: { code = code * 3 + i }
+   return code
+}
+define function fold_passed(const marks: list[Mark]) -> int: {
+   let code := 0
+   for const m in marks do: { code = code * 3 + m }
+   return code
+}
+define function shrink() -> int: {
+   let marks: list[Mark] = [Mark.GREEN] * 30
+   marks.pop()
+   let code := 0
+   for const m in marks do: { code = code * 3 + m }
+   return code
+}
+define function main() -> None: {
+   println(fold5(), fold_range())
+   for const f in [fold_long, fold_grown, fold_big, fold_more, shrink] do: {
+      try: { println(f()) } catch Error as e do: { println(e.message) }
+   }
+   for const n in [3, 20, 22, 40] do: {
+      try: { println(fold_neg(n)) } catch Error as e do: { println(e.message) }
+   }
+   for const n in [12, 20, 41] do: {
+      try: { println(fold_passed([Mark.GREEN] * n)) } catch Error as e do: { println(e.message) }
+   }
+}

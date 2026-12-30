@@ -50,6 +50,8 @@ struct Hooks {
 	std::function<const Table *(const Resolved *call)> result; // what the int result of a function of the program lies in, null: not known
 	std::function<bool(const std::string &name, size_t pos)> refParam; // a function / method of this name has a `@x` parameter at pos
 	std::function<bool(const std::string &name)> isGlobal; // the program has a global variable of this name
+	std::function<bool(const std::string &name, long long &v)> intConst; // the global `let const` int of this name is the literal v
+	std::function<bool(const std::string &enumName, long long &lo, long long &hi)> enumRange; // every member of the enum is an int in [lo, hi]
 };
 
 // `while x > 1 do: { x = x >> 1 n++ }` (or `x > 0`, `x // 2`, the two statements in any order): n grows by the number of bits
@@ -582,8 +584,18 @@ private:
 		if (it != e.v.end()) return it->second;
 		auto c = consts.find(n);
 		if (c != consts.end() && !bad.count(n)) return c->second;
+		long long g;
+		if (H.intConst && !own.count(n) && H.intConst(n, g)) return mk(g, g); // (a name the function declares itself is not the global)
 		return Iv();
 	}
+	// an Enum (its members are ints): the value is one of the members, whatever the expression
+	bool enumR(const SType *t, Iv &out) const {
+		long long lo, hi;
+		if (!t || t->k != TK::Enum || !H.enumRange || !H.enumRange(t->name, lo, hi)) return false;
+		out = mk(lo, hi);
+		return true;
+	}
+	bool intLike(const SType *t) const { Iv x; return isIntT(t) || enumR(t, x); }
 	Iv resultIv(Expr *x) const {
 		const Table *t = isIntT(x->sty) && x->res && H.result ? H.result(x->res) : nullptr;
 		return t ? mk(t->lo, t->hi) : Iv();
@@ -614,6 +626,11 @@ private:
 		return r;
 	}
 	Iv ev(Expr *x, Env &e) {
+		const Iv r = ev1(x, e);
+		Iv en;
+		return x && enumR(x->sty, en) ? en : r;
+	}
+	Iv ev1(Expr *x, Env &e) {
 		if (!x) return Iv();
 		switch (x->type) {
 		case ExprType::NUMBER: { Iv r; if (cx(x, r)) return r; return Iv(); }
@@ -635,7 +652,7 @@ private:
 			}
 			Iv l = ev(b->left, e), r = ev(b->right, e);
 			if (b->unary) return b->op == TokenType::MINUS && isIntT(b->sty) && isIntT(b->right->sty) ? clip(mk(-r.hi, -r.lo)) : Iv(); // `-x`: the emitter keeps its own code for it
-			if (b->bar || !isIntT(b->sty) || !isIntT(b->left->sty) || !isIntT(b->right->sty)) return Iv();
+			if (b->bar || !isIntT(b->sty) || !intLike(b->left->sty) || !intLike(b->right->sty)) return Iv();
 			bool safe, nn;
 			Iv res = binop(b->op, l, r, safe, nn);
 			if (b->op == TokenType::PLUS || b->op == TokenType::MINUS || b->op == TokenType::STAR || b->op == TokenType::MOD || b->op == TokenType::FLOOR_DIV || b->op == TokenType::BITWISE_SHL || b->op == TokenType::BITWISE_SHR) note(b, safe, nn);
@@ -1090,6 +1107,22 @@ private:
 		record = rec;
 		return pre;
 	}
+	// a loop of at most T <= 8 turns: the state after 0, 1, .. T turns, joined (exact where the fixpoint would widen: `code = code * 3 + m` over five marks stays below 3**5)
+	int unrollLeft = 2000; // passes over loop bodies this function may spend on it
+	bool unrollable(W T) const { return T <= 8 && T <= unrollLeft; }
+	Env unroll(const Env &entry, const std::function<Env(const Env &)> &iterate, const std::string &lv, int T) {
+		bool rec = record;
+		record = false;
+		Env pre = entry, head = entry;
+		for (int k = 0; k < T && !head.dead; k++) {
+			unrollLeft--;
+			head = iterate(head);
+			if (!lv.empty()) { head.v.erase(lv); head.below.erase(lv); }
+			pre = joinE(pre, head);
+		}
+		record = rec;
+		return pre;
+	}
 	// while-like loop: `cond` (may be null), body, C-style `steps`
 	void loopGeneric(Env &e, Expr *cond, const std::vector<Stmt *> &body, const std::vector<Stmt *> *steps, void *) {
 		std::set<std::string> m;
@@ -1172,6 +1205,11 @@ private:
 			T = MAXLEN;
 			for (Expr *c : f->collections) if (!c->sty || !(c->sty->k == TK::List || c->sty->k == TK::Str || c->sty->k == TK::Set || c->sty->k == TK::Dict || c->sty->k == TK::Tuple || c->sty->k == TK::Bytes)) T = INF;
 			if (known < T) T = known;
+			Expr *c0 = f->collections.size() == 1 ? f->collections[0] : nullptr; // a list nothing can resize: its length now is its length in every turn
+			if (c0 && c0->type == ExprType::VAR && c0->sty && c0->sty->k == TK::List && trusted(static_cast<VarExpr *>(c0)->name)) {
+				auto it = e.len.find(static_cast<VarExpr *>(c0)->name);
+				if (it != e.len.end() && it->second.hi < T) T = it->second.hi < 0 ? 0 : it->second.hi;
+			}
 		}
 		auto withVar = [&](Env h) {
 			for (auto &n : f->loopVars) { h.v.erase(n); h.below.erase(n); h.len.erase(n); }
@@ -1189,9 +1227,13 @@ private:
 		};
 		loopDepth++;
 		mults.push_back(T);
-		Env pre = fixpoint(e, pass, m, isRange || ints ? var : std::string());
+		const std::string lvName = isRange || ints ? var : std::string();
+		Env pre;
+		const bool unrolled = unrollable(T);
+		if (unrolled) pre = unroll(e, pass, lvName, (int)T);
+		else pre = fixpoint(e, pass, m, lvName);
 		loopDepth--;
-		tripRefine(pre, e, f->body, T, pass, m);
+		if (!unrolled) tripRefine(pre, e, f->body, T, pass, m);
 		pass(pre); // the recorded pass
 		mults.pop_back();
 		Env out = pre;
