@@ -1,0 +1,79 @@
+warning[W0004 redeclared-variable]: 'g' is declared again in the same scope
+ --> let_twice_top_level.Y:3:11
+  |
+3 | let const g = 2
+  |           ^
+  = help: the second `let` replaces the first; assign with `g = ...` instead, or use another name
+
+warning[W0004 redeclared-variable]: 's' is declared again in the same scope
+ --> let_twice_top_level.Y:5:11
+  |
+5 | let const s = "text"
+  |           ^
+  = help: the second `let` replaces the first; assign with `s = ...` instead, or use another name
+
+warning[W0004 redeclared-variable]: 'xs' is declared again in the same scope
+ --> let_twice_top_level.Y:7:11
+  |
+7 | let const xs = [1, 2]
+  |           ^^
+  = help: the second `let` replaces the first; assign with `xs = ...` instead, or use another name
+
+warning[W0004 redeclared-variable]: 'k' is declared again in the same scope
+ --> let_twice_top_level.Y:9:5
+  |
+9 | let k = "free"
+  |     ^
+  = help: the second `let` replaces the first; assign with `k = ...` instead, or use another name
+
+warning[W0004 redeclared-variable]: 'c' is declared again in the same scope
+  --> let_twice_top_level.Y:11:5
+   |
+11 | let c = 5
+   |     ^
+   = help: the second `let` replaces the first; assign with `c = ...` instead, or use another name
+
+warning[W0004 redeclared-variable]: 'r' is declared again in the same scope
+  --> let_twice_top_level.Y:14:5
+   |
+14 | let r = 3
+   |     ^
+   = help: the second `let` replaces the first; assign with `r = ...` instead, or use another name
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> let_twice_top_level.Y:14:5
+   |
+14 | let r = 3
+   |     ^ only read
+   = help: a variable that is only read can be `let const r = ...`; a later write is then an error
+   = suggestion: make it const: `let const r`
+14 ~ let const r = 3
+
+warning[W0039 const-reassignment]: 'c' is const and cannot be assigned
+  --> let_twice_top_level.Y:17:4
+   |
+17 |    c = 6
+   |    ^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'g' is const and cannot be assigned
+  --> let_twice_top_level.Y:20:11
+   |
+20 |    try: { g = 9 } catch ConstError as e do: { println("const:", e.message) }
+   |           ^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0004 redeclared-variable]: 'h' is declared again in the same scope
+  --> let_twice_top_level.Y:22:14
+   |
+22 |    let const h = 2
+   |              ^
+   = help: the second `let` replaces the first; assign with `h = ...` instead, or use another name
+
+warning: let_twice_top_level.Y (10 warnings)
+2 text [1, 2] free 5 10 3
+6 7
+const: Cannot assign to const variable 'g'
+2
+Program finished successfully in X seconds with code 0
+rc=0

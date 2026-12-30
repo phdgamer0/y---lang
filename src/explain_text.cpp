@@ -2677,7 +2677,7 @@ Write the type as `Class | None`, give the field an initial value of None (or an
 field (`let weak self.name`, not `let weak obj.name`). Only fields can be weak: a list or dict element cannot.
 )TXT"},
 		{"copied-task-items", R"TXT(Task.each, Task.map and Task.fold run their function on helper tasks. A task owns its data, so the
-list, set or dict given as `items` is deep-copied once for the helpers, unless it is a `let const` value, which they
+list given as `items` is deep-copied once for the helpers, unless it is a `let const` value, which they
 share. A list of numbers or strings is cheap to copy; a list of lists or of objects is copied element by element.
 The warning appears only in strict files, only when the elements are not plain numbers, strings or booleans.
 
@@ -3635,8 +3635,8 @@ becomes
     define type Num = has __plus__ and __minus__
 )TXT"},
 		{"never-changed", R"TXT(A variable, parameter, loop variable or `as` binding that the program only reads. Marking it
-`const` states that, and the compiler then refuses any later write (a ConstError otherwise
-found only when the line runs). This is the counterpart of Rust's unused `mut`.
+`const` states that, and a later write is then an error: the checker of a strict file refuses it, in
+other files it is a ConstError when the line runs. This is the counterpart of Rust's unused `mut`.
 
 Example:
     define function main(): {

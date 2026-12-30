@@ -200,7 +200,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				auto num = static_cast<NumberExpr *>(let->value);
 				if (num->isFloat) {
 					declConst("double", cppVar, emitNative(num, false));
-					output += "    current_env->set(\"" + let->name + "\", Value::Float(" + cppVar + "), true, true);\n";
+					output += "    current_env->declare(\"" + let->name + "\", Value::Float(" + cppVar + "), true, true);\n";
 					constScopes.back()[let->name] = {cppVar, ConstType::FLOAT, true};
 				} else {
 					std::string rawVal = !num->raw.empty() ? num->raw : to_string((long long)num->val);
@@ -212,11 +212,11 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 					}
 					if (!isBig) {
 						declConst("long long", cppVar, rawVal + "LL");
-						output += "    current_env->set(\"" + let->name + "\", Value::Int(" + cppVar + "), true, true);\n";
+						output += "    current_env->declare(\"" + let->name + "\", Value::Int(" + cppVar + "), true, true);\n";
 						constScopes.back()[let->name] = {cppVar, ConstType::INT, true};
 					} else {
 						declConst("Value", cppVar, "Value::BigInt(\"" + rawVal + "\")");
-						output += "    current_env->set(\"" + let->name + "\", " + cppVar + ", true, true);\n";
+						output += "    current_env->declare(\"" + let->name + "\", " + cppVar + ", true, true);\n";
 						constScopes.back()[let->name] = {cppVar, ConstType::VALUE, false};
 					}
 				}
@@ -224,17 +224,17 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				auto b = static_cast<BoolExpr *>(let->value);
 				std::string bStr = b->value ? "true" : "false";
 				declConst("bool", cppVar, bStr);
-				output += "    current_env->set(\"" + let->name + "\", Value::Bool(" + cppVar + "), true, true);\n";
+				output += "    current_env->declare(\"" + let->name + "\", Value::Bool(" + cppVar + "), true, true);\n";
 				constScopes.back()[let->name] = {cppVar, ConstType::BOOL, true};
 			} else if (fits && let->value->type == ExprType::STRING) {
 				auto str = static_cast<StringExpr *>(let->value);
 				declConst("std::string", cppVar, cppStr(str->val));
-				output += "    current_env->set(\"" + let->name + "\", Value::String(" + cppVar + "), true, true);\n";
+				output += "    current_env->declare(\"" + let->name + "\", Value::String(" + cppVar + "), true, true);\n";
 				constScopes.back()[let->name] = {cppVar, ConstType::STRING, false};
 			} else {
 				std::string valStr = letValue(let->value, transpileExpr(let->value));
 				declConst("Value", cppVar, constChecked(let->spec, valStr, let->name, let->line, let->col));
-				output += "    current_env->set(\"" + let->name + "\", " + cppVar + ", true, true);\n";
+				output += "    current_env->declare(\"" + let->name + "\", " + cppVar + ", true, true);\n";
 				constScopes.back()[let->name] = {cppVar, ConstType::VALUE, false};
 			}
 		} else {
@@ -264,7 +264,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				output += "    { Value _tv = " + (have ? "__y_val(" + val + ")" : std::string("Value::NoType()")) + "; ";
 				if (have)
 					output += "enforceType(_tv, " + specRef(let->spec->str()) + ", " + cppStr("'" + let->name + "'") + ", " + std::to_string(let->line) + ", " + std::to_string(let->col) + "); ";
-				output += "current_env->set(" + cppStr(let->name) + ", _tv, " + (lock ? "true" : "false") + ", false); }\n";
+				output += "current_env->declare(" + cppStr(let->name) + ", _tv, " + (lock ? "true" : "false") + ", false); }\n";
 				shadowWithEnv(let->name);
 				setSpec(let->name, SpecInfo{let->spec->str(), "", let->isLocked});
 				break;
@@ -285,7 +285,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			for (auto &n : ml->names) { shadowWithEnv(n); bindPlain(n); }
 			output += "    { auto _un = __y_unpack(__y_val(" + transpileExpr(ml->values[0]) + "), " + std::to_string(ml->names.size()) + ", " + std::to_string(ml->line) + ", " + std::to_string(ml->col) + ");\n";
 			for (size_t i = 0; i < ml->names.size(); i++)
-				output += "    current_env->set(" + cppStr(ml->names[i]) + ", _un[" + std::to_string(i) + "], " + (ml->isLocked ? "true" : "false") + ", false);\n";
+				output += "    current_env->declare(" + cppStr(ml->names[i]) + ", _un[" + std::to_string(i) + "], " + (ml->isLocked ? "true" : "false") + ", false);\n";
 			output += "    }\n";
 			break;
 		}
@@ -303,7 +303,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 					auto num = static_cast<NumberExpr *>(val);
 					if (num->isFloat) {
 						declConst("double", cppVar, emitNative(num, false));
-						output += "    current_env->set(\"" + name + "\", Value::Float(" + cppVar + "), true, true);\n";
+						output += "    current_env->declare(\"" + name + "\", Value::Float(" + cppVar + "), true, true);\n";
 						constScopes.back()[name] = {cppVar, ConstType::FLOAT, true};
 					} else {
 						std::string rawVal = !num->raw.empty() ? num->raw : to_string((long long)num->val);
@@ -315,11 +315,11 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 						}
 						if (!isBig) {
 							declConst("long long", cppVar, rawVal + "LL");
-							output += "    current_env->set(\"" + name + "\", Value::Int(" + cppVar + "), true, true);\n";
+							output += "    current_env->declare(\"" + name + "\", Value::Int(" + cppVar + "), true, true);\n";
 							constScopes.back()[name] = {cppVar, ConstType::INT, true};
 						} else {
 							declConst("Value", cppVar, "Value::BigInt(\"" + rawVal + "\")");
-							output += "    current_env->set(\"" + name + "\", " + cppVar + ", true, true);\n";
+							output += "    current_env->declare(\"" + name + "\", " + cppVar + ", true, true);\n";
 							constScopes.back()[name] = {cppVar, ConstType::VALUE, false};
 						}
 					}
@@ -327,17 +327,17 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 					auto b = static_cast<BoolExpr *>(val);
 					std::string bStr = b->value ? "true" : "false";
 					declConst("bool", cppVar, bStr);
-					output += "    current_env->set(\"" + name + "\", Value::Bool(" + cppVar + "), true, true);\n";
+					output += "    current_env->declare(\"" + name + "\", Value::Bool(" + cppVar + "), true, true);\n";
 					constScopes.back()[name] = {cppVar, ConstType::BOOL, true};
 				} else if (fits && val->type == ExprType::STRING) {
 					auto str = static_cast<StringExpr *>(val);
 					declConst("std::string", cppVar, cppStr(str->val));
-					output += "    current_env->set(\"" + name + "\", Value::String(" + cppVar + "), true, true);\n";
+					output += "    current_env->declare(\"" + name + "\", Value::String(" + cppVar + "), true, true);\n";
 					constScopes.back()[name] = {cppVar, ConstType::STRING, false};
 				} else {
 					std::string valStr = transpileExpr(val);
 					declConst("Value", cppVar, constChecked(csp, valStr, name, ml->line, ml->col));
-					output += "    current_env->set(\"" + name + "\", " + cppVar + ", true, true);\n";
+					output += "    current_env->declare(\"" + name + "\", " + cppVar + ", true, true);\n";
 					constScopes.back()[name] = {cppVar, ConstType::VALUE, false};
 				}
 			} else if (i < ml->specs.size() && ml->specs[i] && !ml->unpack) { // `let a, b: int = 1, 2`: each typed name is checked like a single typed let
@@ -367,13 +367,13 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				output += "    { Value _tv = " + (have ? "__y_val(" + valCode + ")" : std::string("Value::NoType()")) + "; ";
 				if (have)
 					output += "enforceType(_tv, " + specRef(sp->str()) + ", " + cppStr("'" + name + "'") + ", " + std::to_string(ml->line) + ", " + std::to_string(ml->col) + "); ";
-				output += "current_env->set(" + cppStr(name) + ", _tv, " + (lock ? "true" : "false") + ", false); }\n";
+				output += "current_env->declare(" + cppStr(name) + ", _tv, " + (lock ? "true" : "false") + ", false); }\n";
 				bindPlain(name);
 				setSpec(name, SpecInfo{sp->str(), "", false});
 			} else {
 				bindPlain(name);
 				std::string valStr = val ? "__y_val(" + letValue(val, transpileExpr(val)) + ")" : "Value::NoType()";
-				output += "    current_env->set(\"" + name + "\", " + valStr + ", " +
+				output += "    current_env->declare(\"" + name + "\", " + valStr + ", " +
 							 (isLocked ? "true" : "false") + ", " +
 							 (isConst ? "true" : "false") + ");\n";
 			}
@@ -1575,7 +1575,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				output += (i ? ", " : "") + cppStr(imp->symbols[i]);
 			output += "}, " + std::to_string(s->line) + ", " + std::to_string(s->col) + ");\n";
 		}
-		output += "    y_transpile_interp->resolveImport(" + cppStr(imp->libName) + ", {";
+		output += (imp->symbols.empty() ? "    y_transpile_interp->resolveImport(" : "    importNames(transpiled_vm.importResolver, ") + cppStr(imp->libName) + ", {";
 		for (size_t i = 0; i < imp->symbols.size(); i++)
 			output += (i ? ", " : "") + cppStr(imp->symbols[i]);
 		output += "}, y_transpile_globals);\n";

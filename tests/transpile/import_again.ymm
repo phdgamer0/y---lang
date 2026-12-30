@@ -1,0 +1,12 @@
+~ the same import twice, in every order, is harmless
+import Sqrt from Math
+import Sqrt from Math
+import * from Math
+import * from Math
+import Abs, Sqrt from Math
+import * from Random
+import * from Types
+import Types
+define function main(): {
+   println(Sqrt(9), Abs(-2), PI > 3.0)
+}

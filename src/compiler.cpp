@@ -292,7 +292,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			}
 			if (isCompileOnly && interp) {
 				if (interp->modules.find(imp->libName) != interp->modules.end()) {
-					interp->modules[imp->libName](interp->env, imp->symbols);
+					importNames([&](const std::string &lib, const std::vector<std::string> &names, const std::shared_ptr<Env> &env) { interp->modules[lib](env, names); }, imp->libName, imp->symbols, interp->env);
 				} else {
 					// If we can't statically find the module, just register the symbols so they don't throw NameError.
 					for (const auto &sym : imp->symbols) {

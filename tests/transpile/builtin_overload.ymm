@@ -1,0 +1,10 @@
+~ a top-level function named like a built-in is an overload of it: calls that do not fit reach the built-in
+define function max(const a: str) -> str: { return a + "!" }
+define function print(const a, const b, const c): { println("three:", a, b, c) }
+define function length(const a: int) -> int: { return a * 10 }
+define function main(): {
+   println(max("x"), max(3, 9), max([4, 8]))
+   print(1, 2, 3)
+   print("one")
+   println(length(4), length("four"), length([1, 2]))
+}

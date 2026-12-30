@@ -1455,6 +1455,20 @@ void Env::set(const string &n, Value v, bool locked, bool isConstVar) {
 		vars[n] = Var{v, target, isConstVar, locked, 0, (unsigned)vars.size() + 1};
 	}
 
+void Env::declare(const string &n, Value v, bool locked, bool isConstVar) {
+		auto it = vars.find(n);
+		if (it == vars.end())
+			return set(n, std::move(v), locked, isConstVar);
+		Var &old = it->second; // stays at its address: the VM's global cache points at it
+		old.alias = nullptr;
+		old.isConst = old.isLocked = false;
+		if (locked && v.ref)
+			v.ref->typeLocked = true;
+		set(n, std::move(v), locked, isConstVar);
+		old.isConst = old.value.isConst = isConstVar;
+		old.isLocked = old.value.isLocked = locked;
+	}
+
 Value Env::get(const string &n) {
 		Var &var = lookup(n);
 		Value val;

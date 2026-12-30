@@ -172,6 +172,8 @@ void rewriteStdImports(std::vector<Token> &t) {
 	std::vector<Token> out;
 	out.reserve(t.size());
 	for (size_t i = 0; i < t.size();) {
+		if (t[i].type == TokenType::IMPORT && i + 1 < t.size() && t[i + 1].value == "Types" && (i + 2 >= t.size() || (t[i + 2].type != TokenType::FROM && t[i + 2].type != TokenType::COMMA)))
+			need.insert("Types.Number"); // `import Types` that nothing uses: there is no module at run time, so the import has to go
 		if (t[i].type == TokenType::IMPORT) { // import a, B, c from Module
 			size_t k = i + 1;
 			std::vector<size_t> names;
@@ -193,7 +195,7 @@ void rewriteStdImports(std::vector<Token> &t) {
 						if (mod == e.module) need.insert(mod + "." + e.name);
 				if (names.size() == keep.size() && !star) { // nothing of ours: copy as is
 					for (size_t j = i; j <= k + 1; j++) out.push_back(t[j]);
-				} else if (!keep.empty() || star) {
+				} else if (!keep.empty() || (star && mod != "Types")) { // (Types has nothing at run time)
 					out.push_back(t[i]);
 					bool first = true;
 					if (star) {

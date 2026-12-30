@@ -1,5 +1,6 @@
 #include "ylang/features.hpp"
 #include "ylang/vm.hpp"
+#include <map>
 #include <mutex>
 #include <cstring>
 #include "ylang/diagnostics.hpp"
@@ -141,6 +142,24 @@ void Interpreter::bindLibrary(void (*load)(std::shared_ptr<Env>, const std::vect
 				else missing.push_back(n);
 	}
 	if (!missing.empty()) load(target, missing); // a library that keeps a name out of its namespace
+}
+
+void importNames(const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &load, const std::string &lib, const std::vector<std::string> &symbols, const std::shared_ptr<Env> &globals) {
+	// what each set of globals has from which library: "Math", "Math.Sqrt", "Math.*". A table, not a field of VM or Env (libraries know their layout);
+	// the weak_ptr keeps the address from being used again, so a new module never finds the names of a dead one.
+	thread_local std::map<std::weak_ptr<Env>, std::unordered_set<std::string>, std::owner_less<std::weak_ptr<Env>>> done;
+	auto &names = done[globals];
+	if (names.insert(lib).second)
+		load(lib, symbols, globals);
+	else { // the library again: only what is not there yet
+		auto again = std::make_shared<Env>();
+		load(lib, symbols, again);
+		for (auto &kv : again->vars)
+			if (!globals->exists(kv.first) || !(names.count(lib + "." + kv.first) || names.count(lib + ".*")))
+				globals->set(kv.first, kv.second.value, kv.second.isLocked, kv.second.isConst);
+	}
+	for (auto &sym : symbols)
+		names.insert(lib + "." + sym);
 }
 
 void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> targetEnv) {

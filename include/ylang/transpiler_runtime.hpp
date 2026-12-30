@@ -690,7 +690,7 @@ inline Value __y_var_flag(const std::shared_ptr<Env>& env, const std::string& na
 }
 // `let r = @x`: a reference that is const (it points at a const place) makes a const binding
 inline void __y_let(const std::shared_ptr<Env>& env, const char *name, const Value &v, bool locked, bool isConst) {
-    env->set(name, v, locked, isConst || (v.type == ValueType::REFERENCE && v.isConst));
+    env->declare(name, v, locked, isConst || (v.type == ValueType::REFERENCE && v.isConst));
     if (v.type == ValueType::REFERENCE) __y_lookup(env, name).alias = nullptr; // read through the reference object, which can die
 }
 

@@ -1,0 +1,24 @@
+~ a second `let` of a top-level name replaces the first: value, const and type lock
+let const g = 1
+let const g = 2
+let const s = 1
+let const s = "text"
+let const xs = [1]
+let const xs = [1, 2]
+let k := 1
+let k = "free"
+let const c = 1
+let c = 5
+let base = 10
+let r = @base
+let r = 3
+define function main(): {
+   println(g, s, xs, k, c, base, r)
+   c = 6
+   k = 7
+   println(c, k)
+   try: { g = 9 } catch ConstError as e do: { println("const:", e.message) }
+   let const h = 1
+   let const h = 2
+   println(h)
+}

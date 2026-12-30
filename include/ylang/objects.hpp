@@ -1387,6 +1387,7 @@ struct Env {
 	}
 	bool existsLocal(const string &n) { return vars.find(n) != vars.end(); }
 	void set(const string &n, Value v, bool locked, bool isConstVar = false);
+	void declare(const string &n, Value v, bool locked, bool isConstVar); // a `let`: one that repeats a name replaces the first, whatever that one was
 	Value get(const string &n);
 	unsigned seqOf(const string &n) { auto it = vars.find(n); return it != vars.end() ? it->second.seq : (unsigned)vars.size() + 1; }
 	void setAlias(const string &n, Value *target, bool locked = false, bool isConstVar = false) {
@@ -2254,6 +2255,9 @@ struct Interpreter {
 	Value eval(Expr *e);
 };
 // ---------------- JIT ----------------
+
+// `import a, b from Lib` / `import * from Lib` into the globals of a file; the same names again are harmless
+void importNames(const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &load, const std::string &lib, const std::vector<std::string> &symbols, const std::shared_ptr<Env> &globals);
 
 // ------------ BYTECODE VM ------------
 struct CTLEAbort : public std::exception {};

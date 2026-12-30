@@ -1,0 +1,27 @@
+warning[W0003 shadowed-builtin]: 'max' hides the built-in of the same name
+ --> builtin_overload.Y:2:17
+  |
+2 | define function max(const a: str) -> str: { return a + "!" }
+  |                 ^^^
+  = help: rename it; while it exists, calls to 'max' that fit its parameters reach this function, only the others reach the built-in
+
+warning[W0003 shadowed-builtin]: 'print' hides the built-in of the same name
+ --> builtin_overload.Y:3:17
+  |
+3 | define function print(const a, const b, const c): { println("three:", a, b, c) }
+  |                 ^^^^^
+  = help: rename it; while it exists, calls to 'print' that fit its parameters reach this function, only the others reach the built-in
+
+warning[W0003 shadowed-builtin]: 'length' hides the built-in of the same name
+ --> builtin_overload.Y:4:17
+  |
+4 | define function length(const a: int) -> int: { return a * 10 }
+  |                 ^^^^^^
+  = help: rename it; while it exists, calls to 'length' that fit its parameters reach this function, only the others reach the built-in
+
+warning: builtin_overload.Y (3 warnings)
+x! 9 8
+three: 1 2 3
+one40 4 2
+Program finished successfully in X seconds with code 0
+rc=0
