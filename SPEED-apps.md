@@ -1,49 +1,55 @@
-# Speed of the strict native backend on the apps (branch speed/apps-2)
+# Speed of the strict native backend on the apps
 
-Instruction ratios native / hand, `scripts/app_bench.py --runs 2` (base b7a89d1d, 29 Dec).
+The goal is 1.2x of handwritten C++ for every app in `apps/`. Each app has a hand version (`apps/<name>/hand/`) that prints the same output.
 
-| app | before | after | round that moved it |
-|---|---:|---:|---|
-| wordle | 8.84x | 3.66x | 1 |
-| ydb | 8.56x | 2.87x | 3 |
-| cavern | 2.71x | 1.89x | 2 |
-| bourse | 3.42x | 2.74x | 4 |
-| twenty48 | 8.44x | 8.44x | none |
-| snake | 5.42x | 5.42x | none |
-| logmill | 4.95x | 4.95x | none |
-| ledger | 4.70x | 4.70x | none |
-| tarn | 3.77x | 3.78x | none |
-| sweeper | 3.20x | 3.20x | none |
-| glimmer | 3.18x | 3.18x | none |
-| chess | 2.35x | 2.35x | none |
-| sudoku | 1.51x | 1.51x | none |
-| calc | 0.83x | 0.83x | none |
+Cycles of the heavy case, native / hand, best of three runs on a quiet machine. "Same flags": both sides built with the flags of `ymm -t`. "Plain -O3": the hand version built with `-O3` only.
 
-## Done
+| app | instructions, 29 Dec | instructions, 30 Dec | cycles, 30 Dec | cycles against plain `-O3` | what is left |
+|---|---|---|---|---|---|
+| bourse | 2.74x | 2.20x | 0.46x | 0.45x | nothing (the hand version uses a slower ordered map) |
+| sudoku | 1.51x | 1.41x | 0.84x | 0.85x | nothing |
+| calc | 0.83x | 0.80x | 1.03x | 1.03x | nothing |
+| cavern | 1.89x | 1.56x | 1.30x | 1.42x | the text of the screen |
+| topview | not measured | 1.08x | 1.44x | 1.46x | 15 % is opening, reading and closing 15,000 files through the VM library; the rest is flat |
+| chess | 2.35x | 1.63x | 1.51x | 1.44x | `attacked` (30 %): the squares are not known to be inside the board |
+| wordle | 3.66x | 1.63x | 1.55x | 1.48x | bounds checks on strings in counted loops |
+| sweeper | 3.20x | 1.45x | 1.65x | 1.87x | the text of the board (40 %) |
+| ydb | 2.87x | 1.62x | 1.67x | 1.30x | `round`, `typeof` and file writes through the VM |
+| ledger | 4.70x | 1.84x | 1.71x | 1.63x | flat profile, no single cause |
+| glimmer | 3.18x | 1.59x | 1.82x | 1.73x | `Tree::hit` (47 %): reference counts of the nodes on the way down |
+| logmill | 4.95x | 2.44x | 1.91x | 1.79x | PCRE2 itself, and the pieces of a line that are copied |
+| tarn | 3.78x | 2.50x | 2.50x | 1.93x | values are copied two or three times on their way between two places |
+| snake | 5.42x | 2.49x | 3.65x | 3.59x | searching a set of points (the hand version keeps a byte per square) |
+| twenty48 | 8.44x | 4.52x | 5.28x | 5.26x | five blocks of memory per 4 x 4 board (the hand version keeps the board in one) |
 
-1. A local `dict[str, scalar]` that only `d[s[i]] = v` and `d.get(s[i], dflt)` touch is a table of bytes (`ys::ChDict`). The analysis (`chDictLocals`) and the emitter must agree: any other use of such a dict is `unsup`.
-2. A non-const loop variable over a list of objects is the slot of the list when the body never rebinds it and the existing stability proof holds (`loopElemStable`).
-3. `let x := y` (list, y const) followed by an `if` that assigns x on some path: y is copied only on the other paths (`sinkInits`, a tree rewrite before the analyses).
-4. `sum([int comprehension])` that built a plain vector uses the methods layer, not the VM bridge.
+## What moved the numbers on 30 December
+
+* **Compiler flags.** GCC stops inlining when a program has grown by 40 % (`inline-unit-growth`); that limit was hit 959 times in glimmer. `ymm -t` now passes `--param=early-inlining-insns=60 --param=inline-unit-growth=100`: about 9 % fewer cycles over the 15 apps, up to 23 % (tarn). With `-flto=auto` GCC compiles the parts of a program side by side, so big programs also build faster (ydb 18.2 s to 13.3 s). The binaries grow (ydb 1.05 MB to 1.8 MB).
+* **Memory.** An allocator for blocks up to 512 bytes (`ys::slab`) sits behind `operator new` of a native program on Linux.
+* **Texts.** f-strings and `a + b + c` are built in one pass; `split` builds the list itself; `s.split(sep)[k]` makes only that piece; a loop over texts or tuples holds the element instead of copying it.
+* **Loops.** Every `enumerate(xs)` walks the list by index; lists filled by loops make room once; a loop names its row as long as the body does not change it; loops over a grid may call functions that store nothing and still lose their bounds checks.
+* **Numbers.** Big integers up to 128 bits are plain numbers and no VM values (ledger 2.5x to 1.8x). Constant tables are fixed arrays. Value ranges know shifts, masks, `min`, `max`, `abs` and the results of small functions.
+* **Dicts.** `d[k] = d.get(k, 0) + 1` looks the key up once; a deleted key leaves no marker behind, so the snake's body no longer makes look-ups longer (9.3x to 3.7x).
 
 ## Did not work
 
-- A faster CallMemo hit path (`find_slow`, noinline): under 1% on twenty48.
-- Hand-inlining the IT arithmetic in the twenty48 heuristic: 3.7% fewer instructions, not worth the emitter work.
-- A view alias for ydb `partners` instead of the lazy copy: const tagging of the elements changes meaning; dropped.
-- sum of a float comprehension through the methods layer: the VM's sum of an empty comprehension is the int 0, a plain double sum gives 0.0. Left on the bridge.
+* Reading the stack pointer instead of the frame address, or leaving the stack protector out: no difference.
+* Cheap call frames without a depth count in the leaf functions: at most 15 % on glimmer, 4 % on ydb, nothing elsewhere; not worth a second counting rule.
+* `-O2`, `-fno-plt`, `max-inline-insns-auto=30`, growth limits of 200 and 400: no gain or a loss.
+* A faster hit path of the call memo, and hand-inlined arithmetic in the twenty48 heuristic: under 4 %.
+* A view instead of the copy of `partners` in ydb: it changes which elements carry the const mark.
 
-## What is in the way (measured)
+## What is in the way
 
-- twenty48: `list[list[int]]` copies are 9 allocations per Grid, memoised `log2i` is 21%, malloc/free 15%. Needs flat 2D arrays or value types.
-- snake: `__drop_food` builds up to 1M `Point` objects (55%, vector dtor 28%). Needs unboxed value objects (SPEED-objects step 5).
-- wordle: `score` 48%; a stack array for the `[x]*N` local list gave 15% in a hand experiment. Rest is the `$self.words` copy and malloc.
-- tarn: `ys::Cp<variant>` list elements.
-- logmill, ledger: flat profiles (malloc, bigint through the VM bridge, regex, strings).
-- glimmer: Vec allocation and refcounts. chess: `attacked` copies with IT adds. sudoku: Frame, checked `ys::at`.
+* **twenty48**: a grid is `list[list[int]]`, so every board is five blocks of memory; the hand version uses one fixed array. Needs grids stored as one block, where it can be proved that no row is shared and changed (approved, not started).
+* **snake**: 92 % of the time is the search for a free cell in a set of points. The hand version marks cells in a byte grid: another data structure, not another compiler.
+* **tarn**: storing the unions directly in the list was measured by hand and gains nothing on its own; the hand version also uses `std::variant`. What costs are the copies: `let b = stack.pop()` copies the value out of its cell, `stack.append(stack[i])` makes two copies. Moving them instead of copying already saves 20 % of the cycles.
+* **logmill**: PCRE2 does the matching; the hand version has a scanner written for this one format.
+* **glimmer**: `Hit | None` is returned through memory, divisions keep their zero check. **chess**: `attacked`, a third of the time. **sweeper**: 40 % is the text of the board.
 
-## After the review
+## Traps found on the way
 
-* The table of bytes takes a key of any shape that is one character (`d[w[j]]` with `w` a list element, a call's result, a dict's value): the first version refused such programs natively.
-* The delayed copy (`let x := y`, then an `if`) is only made for a list of numbers, or when x is only assigned, measured and looped over with `for const`: for a const list of lists or objects
-  the rewrite hid the `let` that marks the elements const, and a write through the result reached the caller's list (the VM raises ConstError).
+* The limit for inlining depends on the whole program: a change in one function can slow down another. Compare all apps, not only the one worked on.
+* `-fno-lto` next to `-flto=auto` breaks the link; GCC's parallel link writes a makefile and fails for a program name with a line break (`ymm -t` leaves it out then).
+* `std::string(1, c)` and `std::string("x", 1)` are calls into the library; building a one-letter text in place is several times faster.
+* Two different variables in the `return` statements of a function lose the return slot: the list is copied.
