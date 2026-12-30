@@ -1325,11 +1325,13 @@ const TypedLib typedLibs[] = {
 } // namespace
 
 Em Emitter::libCall(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col) {
-	if (owner == "System" && name == "Exit" && !dtorClasses.empty()) { // the VM destroys the survivors before it leaves (its own registry is empty here): the native sweep first, after the status check
-		if (args.size() > 1 || (args.size() == 1 && !(args[0]->type == ExprType::NUMBER && !static_cast<NumberExpr *>(args[0])->isFloat && static_cast<NumberExpr *>(args[0])->val >= 0 && static_cast<NumberExpr *>(args[0])->val <= 255))) unsup("System.Exit with a status that is not a literal 0..255 in a file with destructors", line, col);
-		Em r = libCall0(owner, name, args, sty, line, col);
-		r.c = "(ys::run_exit_destructors(), " + r.c + ")";
-		return r;
+	if (owner == "System" && name == "Exit" && args.size() <= 1) { // as `exit()`: the survivors are destroyed, what is written goes out, the other workers are left where they are
+		const std::string at = std::to_string(line) + ", " + std::to_string(col);
+		if (args.empty()) return Em{"ys::sys_exit(0, " + at + ")", K::N};
+		Em v = ex(args[0]);
+		if (v.k == K::I && v.big && safeInt(args[0])) { v.c = "(" + v.c + ").v"; v.big = false; }
+		if (v.k == K::I && !v.big) return Em{"ys::sys_exit(" + v.c + ", " + at + ")", K::N};
+		if (!dtorClasses.empty()) unsup("System.Exit with a status of this type in a program with destructors", line, col);
 	}
 	return libCall0(owner, name, args, sty, line, col);
 }

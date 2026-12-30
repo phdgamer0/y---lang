@@ -1659,6 +1659,10 @@ void exit_program(i64 code, int line, int col) {
 	fflush(nullptr);
 	_exit((int)code);
 }
+void sys_exit(i64 code, int line, int col) {
+	if (code < 0 || code > 255) raise("ValueError", "System.Exit() status must be between 0 and 255, got " + std::to_string(code), line, col);
+	exit_program(code, line, col);
+}
 // an error inside __destruct__: the VM shows it as a Warning and goes on (vm_ops.cpp runDestructor)
 static YS_TLS std::unique_ptr<Error> gPendErr; // belongs to g_pend, which is per thread too
 void dtor_failed(const char *cls, const Error &e) {

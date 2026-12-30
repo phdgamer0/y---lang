@@ -2097,7 +2097,11 @@ Em Emitter::binExpr(BinExpr *b) {
 		if ((verSafe.count(key) || verDiv.count(key)) && quiet(b)) // D235: part of an index the plan has an interval for: every operand is inside its list, no order can be seen
 			return Em{divs && !factNonneg(key) ? std::string(bop == TokenType::MOD ? "ys::modp(" : "ys::fdivp(") + L.c + ", " + R.c + ")" : "(" + L.c + (bop == TokenType::PLUS ? " + " : bop == TokenType::MINUS ? " - " : bop == TokenType::STAR ? " * " : bop == TokenType::MOD ? " % " : " / ") + R.c + ")", K::I};
 		if (shift && !calls && !(raises(b->left) && raises(b->right)) && factSafe(key)) return Em{"(" + L.c + (bop == TokenType::BITWISE_SHL ? " << " : " >> ") + R.c + ")", K::I}; // the count is 0..62, nothing is shifted out
-		if ((!calls || (verCalc.count(key) && !otherCalls(b, true))) && !(raises(b->left) && raises(b->right)) && ((arith && factSafe(key)) || (divs && factNonneg(key))))
+		auto still = [](Expr *e) { // no order to keep: a name, a number, the length of a named list
+			if (e->type == ExprType::CALL && !static_cast<CallExpr *>(e)->callee && static_cast<CallExpr *>(e)->name == "length" && e->res && e->res->kind == Resolved::Builtin && static_cast<CallExpr *>(e)->args.size() == 1) e = static_cast<CallExpr *>(e)->args[0];
+			return e->type == ExprType::VAR || e->type == ExprType::NUMBER;
+		};
+		if (((still(b->left) && still(b->right)) || ((!calls || !otherCalls(b, true)) && !(raises(b->left) && raises(b->right)))) && ((arith && factSafe(key)) || (divs && factNonneg(key))))
 			return Em{"(" + L.c + (bop == TokenType::PLUS ? " + " : bop == TokenType::MINUS ? " - " : bop == TokenType::STAR ? " * " : bop == TokenType::MOD ? " % " : " / ") + R.c + ")", K::I};
 		if (calls && ((arith && factSafe(key)) || (divs && factNonneg(key)))) return provenSteps(bop, L.c, R.c); // `f(a) - f(b)`
 	}

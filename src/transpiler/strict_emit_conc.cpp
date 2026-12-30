@@ -25,7 +25,9 @@ std::string Emitter::sharedStateOf(const std::vector<Stmt *> &program0) {
 	std::set<std::string> funcNames, written, writtenFields;
 	std::vector<const std::vector<Stmt *> *> tops{&program0};
 	for (auto &m : mods) tops.push_back(&m.program);
-	auto addFunc = [&](FuncStmt *f) { named.push_back({f->name, &f->params, &f->body, nullptr, f->isCached}); };
+	taskExit = taskFfi = taskLib = false;
+	std::set<std::string> externs;
+	auto addFunc = [&](FuncStmt *f) { named.push_back({f->name, &f->params, &f->body, nullptr, f->isCached}); if (!f->ffiKey.empty()) externs.insert(f->name); };
 	for (auto *top : tops)
 		for (Stmt *st : *top) {
 			if (st->type == StmtType::FUNC) { addFunc(static_cast<FuncStmt *>(st)); funcNames.insert(static_cast<FuncStmt *>(st)->name); }
@@ -105,6 +107,9 @@ std::string Emitter::sharedStateOf(const std::vector<Stmt *> &program0) {
 		todo.pop_back();
 		if (!seen.insert({c.body, c.once}).second) continue;
 		if (c.cached) return c.name.empty() ? std::string("a cached function runs in a task") : "the cached function '" + c.name + "' runs in a task";
+		if (externs.count(c.name)) taskFfi = true;
+		auto foreign = [&](TypeP t) { return t && t->k == TK::Class && !classes.count(t->name) && kindOf(t) != K::HD && !(t->name.size() > 4 && t->name.find('.') == std::string::npos && t->name.compare(t->name.size() - 5, 5, "Error") == 0); }; // an object of a library, a file
+		for (auto &p : *c.params) if (foreign(p.sty)) taskLib = true;
 		std::set<std::string> own;
 		bool wild = false;
 		for (auto &p : *c.params) own.insert(p.name);
@@ -115,12 +120,15 @@ std::string Emitter::sharedStateOf(const std::vector<Stmt *> &program0) {
 			if (s->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(s)->loopVars) own.insert(n);
 		}, [&](Expr *x) {
 			if (!why.empty()) return;
+			if (foreign(x->sty)) taskLib = true;
 			if (x->type == ExprType::CALL) {
 				const std::string &n = static_cast<CallExpr *>(x)->name;
+				if (n == "exit") taskExit = true;
 				rootName(n);
 				if (classes.count(n)) for (FuncStmt *f : effectiveCtors(&classes[n])) todo.push_back({f->name, &f->params, &f->body, nullptr, false});
 			} else if (x->type == ExprType::METHOD_CALL) {
 				rootName(static_cast<MethodCallExpr *>(x)->method);
+				if (static_cast<MethodCallExpr *>(x)->method == "Exit") taskExit = true;
 			} else if (x->type == ExprType::LAMBDA) asRoot(x, c.once || !c.lam);
 			else if (x->type == ExprType::GET) {
 				auto *g = static_cast<GetExpr *>(x);

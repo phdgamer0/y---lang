@@ -260,6 +260,7 @@ inline std::string tuple_fix(std::string s, int64_t n) {
 }
  // runs on a big stack; prints an uncaught error like the VM; returns the exit status
 void flush();
+[[noreturn]] void sys_exit(i64 code, int line, int col); // `System.Exit(n)`
 [[noreturn]] void exit_program(i64 code, int line, int col); // `exit(n)`: output flushed, no finally block runs (the VM's exit)
 
 // ---------------------------------------------------------------------------------------------------- frames
@@ -1344,11 +1345,9 @@ template <class T> struct Take {
 	bool mine;
 	Take(const T &x) : p(&x), mine(false) {}
 	Take(T &&x) : p(&x), mine(true) {}
+	operator T() const { if (mine && sole(*p)) return std::move(const_cast<T &>(*p)); return deep(*p); }
 };
-template <class T> inline T deep(const Take<T> &t) {
-	if (t.mine && sole(*t.p)) return std::move(const_cast<T &>(*t.p));
-	return deep(*t.p);
-}
+template <class T> inline T deep(const Take<T> &t) { return t; }
 // the VM's `*` copies the elements; `extend`, `+` and slices share them
 template <class T> inline T cellcopy(const T &x) { return x; }
 template <class T> inline ys::Cp<T> cellcopy(const ys::Cp<T> &p) { DMemo m; m.objs = false; return ys::mkcell<T>(deep(*p, m)); }

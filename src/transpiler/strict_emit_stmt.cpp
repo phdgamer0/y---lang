@@ -1417,7 +1417,7 @@ Em Emitter::compound(AssignStmt *a, const Em &cur2) {
 			bool divs = op == TokenType::MOD || op == TokenType::FLOOR_DIV;
 			bool calls = false;
 			visit(a->value, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL) calls = true; });
-			if ((!calls || (verCalc.count(a) && !otherCalls(a->value, true))) && ((arith && factSafe(a)) || (divs && factNonneg(a))))
+			if ((!calls || !otherCalls(a->value, true)) && ((arith && factSafe(a)) || (divs && factNonneg(a))))
 				return Em{"(" + cur2.c + (op == TokenType::PLUS ? " + " : op == TokenType::MINUS ? " - " : op == TokenType::STAR ? " * " : op == TokenType::MOD ? " % " : " / ") + rhs.c + ")", K::I};
 			if (calls && ((arith && factSafe(a)) || (divs && factNonneg(a)))) return provenSteps(op, cur2.c, rhs.c);
 		}

@@ -394,7 +394,7 @@ static bool usesAny(const std::string &cpp, const std::set<std::string> &bad, bo
 }
 
 bool mtUnsafeCode(const std::string &cpp) {
-	static const std::set<std::string> bad = {"exit_program"}; // Dict / Set / Memo / ErrObj hold no VM state, DReg / CReg / gc_* / run_exit_destructors are per worker registries
+	static const std::set<std::string> bad = {"exit_program", "sys_exit"}; // Dict / Set / Memo / ErrObj hold no VM state, DReg / CReg / gc_* / run_exit_destructors are per worker registries
 	return usesAny(cpp, bad, false);
 }
 

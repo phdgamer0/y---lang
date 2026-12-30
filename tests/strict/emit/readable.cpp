@@ -97,15 +97,8 @@ static __attribute__((hot)) int64_t a_function_with_a_long_head(const std::vecto
     const std::vector<ys::Cp<std::vector<int64_t>>> &second_list, int64_t n) {
     ys::leaf_check();
     return [&]() __attribute__((always_inline)) {
-        int64_t operand = (int64_t)(first_list).size();
-        int64_t operand_2 = (int64_t)(second_list).size();
-        int64_t operand_3 = n;
-        bool _ovf = false;
-        int64_t lhs = ys::addo(operand, operand_2, _ovf);
-        return __builtin_expect(_ovf, 0) ? ([=]() __attribute__((noinline, cold)) {
-            return ys::to_int(ys::add(ys::add(ys::mk(operand), ys::mk(operand_2)), ys::mk(operand_3)), ys::S_RETURN,
-                "a_function_with_a_long_head", 17, 4);
-        })() : (ys::addk<ys::S_RETURN, 17, 4>(lhs, operand_3, "a_function_with_a_long_head"));
+        int64_t operand = ((int64_t)(first_list).size()) + ((int64_t)(second_list).size());
+        return ys::addk<ys::S_RETURN, 17, 4>(operand, n, "a_function_with_a_long_head");
     }();
 }
 

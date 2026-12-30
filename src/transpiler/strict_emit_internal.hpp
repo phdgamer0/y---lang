@@ -874,6 +874,7 @@ public:
 	// D214: why the tasks of this program must share one worker ("" when they need not): ordinary values have plain reference counts and no locks, so a value that two tasks can
 	// reach without a copy (a global, a static field, what a handler closure captured, a cached function's results) is only safe on several workers when nobody can change or count it
 	std::string sharedStateOf(const std::vector<Stmt *> &program0);
+	bool taskExit = false, taskFfi = false, taskLib = false; // sharedStateOf: code that tasks can reach ends the program, calls C, holds an object of a library
 	void topStmt(Stmt *s);
 	// S25: a call in a top-level initialiser of the main file. The VM runs the top level in order: what the call reaches (by name: every function of that name,
 	// every constructor of a class, every magic method) must already be defined, and every global it names must already be declared (otherwise the VM raises

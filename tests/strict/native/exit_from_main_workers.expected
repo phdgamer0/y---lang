@@ -1,0 +1,25 @@
+warning[W0003 shadowed-builtin]: 'abs' hides the built-in of the same name
+ --> exit_from_main_workers.Y:5:20
+  |
+5 |    define function abs(x: int32) -> int32
+  |                    ^^^
+  = help: rename it; while it exists, calls to the built-in 'abs' reach this variable instead
+
+warning[W0035 infinite-loop]: this loop never ends
+  --> exit_from_main_workers.Y:15:4
+   |
+15 |    while true do: {
+   |    ^^^^^
+   = help: the condition is always true and the body has no break, return or throw; add a way out
+
+warning[W0003 shadowed-builtin]: 'sum' hides the built-in of the same name
+  --> exit_from_main_workers.Y:24:8
+   |
+24 |    let sum: int = 0
+   |        ^^^
+   = help: rename it; while it exists, calls to the built-in 'sum' reach this variable instead
+
+warning: exit_from_main_workers.Y (3 warnings)
+7634958 5
+leaving
+rc=3

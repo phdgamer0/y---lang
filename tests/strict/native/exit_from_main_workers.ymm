@@ -1,0 +1,35 @@
+#mode=strict
+~ `exit` and a C call in the main program only: the tasks may use every core, the program ends at once with its status
+import System
+extern "c" | "libc.so.6": {
+   define function abs(x: int32) -> int32
+}
+define function work(const n: int) -> int: {
+   let s: int = 0
+   for const i in 0..n do: { s = (s * 31 + i) % 1000003 }
+   return s
+}
+define function crew(const jobs: Channel[int], const done: Channel[int]) -> None: { for const n in jobs do: { done.send(work(n)) } }
+define function forever(const never: Channel[int]) -> None: {
+   let n: int = 0
+   while true do: {
+      n = work(1000)
+      if n < 0: { never.send(n) }
+   }
+}
+define function main() -> None: {
+   let const jobs := Channel[int](4)
+   let const done := Channel[int](4)
+   let const team := [spawn crew(jobs, done) for _i in 0..4]
+   let sum: int = 0
+   let const feeder := spawn<<jobs>>: { for const i in 0..20 do: { jobs.send(20000 + i) } jobs.close() }
+   for const _i in 0..20 do: { sum += done.recv() }
+   feeder.join()
+   for t in team do: { t.join() }
+   println(sum, int(abs(int32(-5))))
+   let const _l := spawn forever(done)
+   sleep(0.01)
+   println("leaving")
+   System.Exit(3)
+   println("never")
+}

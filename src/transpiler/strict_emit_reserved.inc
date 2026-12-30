@@ -978,6 +978,7 @@
 "switch",
 "sync",
 "sync_point",
+"sys_exit",
 "tag",
 "take_",
 "take_back",

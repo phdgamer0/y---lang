@@ -543,6 +543,10 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		o << top;
 		if (hasMain) o << mainCall(mainF, script + ".ymm");
 		gOneWorkerWhy = gUsesConc ? sharedStateOf(program0) : "";
+		// `exit()` in the main program only, nothing with a destructor and no open file in a task: the other workers have nothing to finish. C called by the main program only: it stays on its thread
+		const bool ownTasks = !libTasks && !gUsesThreads;
+		const bool exitOk = ownTasks && !taskExit && !taskLib && dtorClasses.empty(), ffiOk = ownTasks && !taskFfi;
+		if (gUsesConc && getenv("YS_WORKERS_NOTE")) fprintf(stderr, "ys: one worker because of: %s%s%s%s%s%s\n", gOneWorkerWhy.c_str(), gXferVm ? " [VM values cross tasks]" : "", taskExit ? " [a task may exit]" : "", taskFfi ? " [a task may call C]" : "", taskLib ? " [a task holds a library object]" : "", dtorClasses.empty() ? "" : " [destructors]");
 		std::string files; // see fileNames
 		if (fileNames.size() > 1) {
 			files = "// a line number over 1,000,000 is a line of an imported file: 1,000,000 * its place in this list + the line\nstatic const char *const file_names[] = {";
@@ -550,7 +554,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 			files += "};\n";
 		}
 		const std::string start = "}\n\003" + files + "int main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; " + (files.empty() ? "" : "ys::set_files(file_names); ");
-		if (gUsesConc) o << start << "return ys::tk::run_main(" << quote(script + ".ymm") << ", prog::y_top, " << quote(gTaskFlags + (mtUnsafeCode(o.str()) || gXferVm || !gOneWorkerWhy.empty() ? " mt-unsafe" : "") + (mtBridgeCode(o.str()) ? " mt-bridge" : "") + (usesFfi(o.str()) ? " ffi" : "") + (dtorClasses.empty() ? "" : " dtors") + (gUsesThreads ? " threads" : "")) << "); }\n";
+		if (gUsesConc) o << start << "return ys::tk::run_main(" << quote(script + ".ymm") << ", prog::y_top, " << quote(gTaskFlags + ((mtUnsafeCode(o.str()) && !exitOk) || gXferVm || !gOneWorkerWhy.empty() ? " mt-unsafe" : "") + (mtBridgeCode(o.str()) ? " mt-bridge" : "") + (usesFfi(o.str()) && !ffiOk ? " ffi" : "") + (dtorClasses.empty() ? "" : " dtors") + (gUsesThreads ? " threads" : "")) << "); }\n";
 		else o << start << "return ys::run_main(" << quote(script + ".ymm") << ", prog::y_top); }\n";
 		cpp = o.str();
 		return true;
