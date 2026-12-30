@@ -1382,6 +1382,9 @@ bool Emitter::rxLet(LetStmt *l, std::string &out) {
 	if (getenv("YMM_STRICT_BOXED_LIB") || getenv("YS_NO_PROOFS") || !l->isConst || !l->value || !cur || !cur->f || l->name.compare(0, 5, "self.") == 0 || l->asNarrow || !rxLib(l->value, "search", args, rs) || args.size() != 2) return false;
 	if (!l->sty || l->sty->k != TK::List) return false;
 	if (!onlyIndexLen(l, true, nullptr, nullptr)) return false;
+	bool recursive = false; // the half-KB frame of an RxM would end a task's 64 KB stack (RecursionError) at a depth where the VM still runs
+	visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *x) { if ((x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && x->res && x->res->decl == cur->f) recursive = true; });
+	if (recursive) return false;
 	const std::string &n = l->name;
 	int impure = 0, read = 0;
 	bool run = false;
