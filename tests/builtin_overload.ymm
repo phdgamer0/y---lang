@@ -2,7 +2,11 @@
 define function max(const a: str) -> str: { return a + "!" }
 define function print(const a, const b, const c): { println("three:", a, b, c) }
 define function length(const a: int) -> int: { return a * 10 }
+define function swap(@a, @b): { let const t = $a a = b b = t }
 define function main(): {
+   let l = [1, 2]
+   swap(l[0], l[1])
+   println(l)
    println(max("x"), max(3, 9), max([4, 8]))
    print(1, 2, 3)
    print("one")

@@ -19,7 +19,15 @@ warning[W0003 shadowed-builtin]: 'length' hides the built-in of the same name
   |                 ^^^^^^
   = help: rename it; while it exists, calls to 'length' that fit its parameters reach this function, only the others reach the built-in
 
-warning: builtin_overload.Y (3 warnings)
+warning[W0003 shadowed-builtin]: 'swap' hides the built-in of the same name
+ --> builtin_overload.Y:5:17
+  |
+5 | define function swap(@a, @b): { let const t = $a a = b b = t }
+  |                 ^^^^
+  = help: rename it; while it exists, calls to 'swap' that fit its parameters reach this function, only the others reach the built-in
+
+warning: builtin_overload.Y (4 warnings)
+[2, 1]
 x! 9 8
 three: 1 2 3
 one40 4 2

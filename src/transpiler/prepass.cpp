@@ -772,12 +772,17 @@ void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 	{ // a function whose name is also assigned, bound by a parameter or a `let` somewhere is called through the name (late binding), not directly
 		std::set<std::string> bound;
 		collectBoundNames(program, bound);
-		static const Interpreter builtins; // one named like a built-in is an overload of it: a call that does not fit reaches the built-in
-		for (auto &kv : builtins.env->vars)
-			bound.insert(kv.first);
-		for (Stmt *s : program)
-			if (s && s->type == StmtType::FUNC && bound.count(static_cast<FuncStmt *>(s)->name) && static_cast<FuncStmt *>(s)->name != "main")
-				reassignedFuncs.insert(static_cast<FuncStmt *>(s)->name);
+		static const Interpreter builtins;
+		for (Stmt *s : program) {
+			if (!s || s->type != StmtType::FUNC || static_cast<FuncStmt *>(s)->name == "main")
+				continue;
+			auto *f = static_cast<FuncStmt *>(s);
+			// one named like a built-in is an overload of it: a call that does not fit reaches the built-in
+			// shortcut: not with an `@` parameter (`swap(l[0], l[1])` binds by reference only in a direct call); such a call that does not fit raises
+			const bool overload = builtins.env->vars.count(f->name) && std::none_of(f->params.begin(), f->params.end(), [](const ParamSpec &q) { return q.mode == CopyMode::REF; });
+			if (bound.count(f->name) || overload)
+				reassignedFuncs.insert(f->name);
+		}
 	}
 	for (Stmt *s : program) {
 		if (!s || s->type != StmtType::FUNC)
