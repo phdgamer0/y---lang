@@ -1,0 +1,64 @@
+#mode=strict
+~ a function that returns a text, called as the element of a join of a comprehension, puts its text into the join's writer: the result, errors, recursion, overrides and try keep their meaning
+define class Cell: {
+   #public:
+      define function __construct__(s: int) -> object: { let self.state : int = s }
+      define function glyph(const reveal: bool) -> str: {
+         if self.state === 1: { return "F" }
+         if self.state === 0: { if reveal: { return "*" } return "#" }
+         return "." if self.state === 2 else string(self.state)
+      }
+      define function boom(const n: int) -> str: { return f"ab{10 // n}" }
+      define function safe(const n: int) -> str: {
+         try: { return string(10 // n) } catch DivisionByZeroError as _e do: { return "inf" }
+      }
+   #protected:
+   #private:
+}
+define class Shape: {
+   #public:
+      define function __construct__() -> object: { }
+      define function name() -> str: { return "shape" }
+   #protected:
+   #private:
+}
+define class Square: inherits Shape: {
+   #public:
+      define function __construct__() -> object: { super().__construct__() }
+      define function name() -> str: { return "square" }
+   #protected:
+   #private:
+}
+define function tag(const i: int) -> str: { return "<" + string(i) + ">" }
+define function pad(const i: int, const w: int = 3) -> str: { return f"{i:>{w}}" }
+define function depth(const n: int) -> str: {
+   if n === 0: { return "0" }
+   return string(n) + ":" + depth(n - 1)
+}
+define function nested(const n: int) -> str: { return [tag(i) for i in 0..n].join("") }
+define function sub_empty(const n: int) -> str: {
+   if n > 2: { return "" }
+   return "x"
+}
+define function main() -> None: {
+   let cells: list[Cell] = []
+   for s in [1, 0, 2, 5, 9, 12] do: { let c: Cell = Cell(s) cells.append(c) }
+   println([c.glyph(false) for c in cells].join(" "))
+   println([c.glyph(true) for c in cells].join(""))
+   println([tag(i) for i in 0..5].join(","))
+   println([pad(i) for i in 0..4].join("|"), [pad(i, 5) for i in 0..3].join("|"))
+   println([depth(i) for i in 0..4].join(" "))
+   println([nested(i) for i in 0..4].join(" "))
+   println([sub_empty(i) for i in 0..5].join("-"))
+   println([c.safe(c.state - 1) for c in cells].join(" "))
+   try: { println([c.boom(c.state - 5) for c in cells].join(" ")) } catch DivisionByZeroError as e do: { println("caught", e.message) }
+   println([c.boom(c.state + 1) for c in cells].join(" "))
+   let shapes: list[Shape] = []
+   let const a: Shape = Shape()
+   let const b: Square = Square()
+   shapes.append(a)
+   shapes.append(b)
+   println([sh.name() for sh in shapes].join("/"))
+   let const long: str = [tag(i) for i in 0..200].join("")
+   println(length(long))
+}

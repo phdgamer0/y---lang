@@ -508,6 +508,9 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		for (CInfo *ci : classOrder) emitClass(*ci, fwd, structs, classDefs); // after the globals are declared: a method reads them
 		for (FuncStmt *f : funcs) emitFunc(fns[f]);
 		for (size_t vi_ = 0; vi_ < pendingVariants.size(); vi_++) emitFunc(fns[pendingVariants[vi_]]);
+		toMode = true;
+		for (size_t ti = 0; ti < toWanted.size(); ti++) emitFunc0(*toWanted[ti]); // (one asks for another while it is emitted)
+		toMode = false;
 		for (size_t i = 0; i < pendingExact.size(); i++) emitExact(pendingExact[i]);
 		for (auto &m : mods) defs += "static void ymod_" + std::to_string(m.id) + "() {\n    static bool _done = false;\n    if (_done) return;\n    _done = true;\n" + m.body + "}\n";
 		std::ostringstream o;
@@ -1037,6 +1040,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			st += std::string("    ") + (fi.isVirtual ? "virtual " : "") + (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy) + (fi.retFld ? " &" : "")) + " " + fi.cpp + "(" + csParams(fi, true) + ");\n";
 			if (fi.cellTwin) st += "    ys::Cp<" + cppK(fi.ret, fi.retTy) + "> " + fi.cpp + "__cell(" + csParams(fi, true) + ");\n"; // generics v5.1: the twins of a method
 			if (fi.refTwin) st += "    " + cppK(fi.ret, fi.retTy) + " &" + fi.cpp + "__ref(" + csParams(fi, true) + ");\n";
+			if (toEligible(fi)) st += "    void " + fi.cpp + "__to(ys::Wr &" + (csParams(fi, true).empty() ? std::string() : ", " + csParams(fi, true)) + ");\n"; // speed/text 5: defined when a join uses it
 			if (fi.retFld && fi.isVirtual) unsup("a method returning a reference that is overridden", f->line, f->col);
 		}
 		if (ci.fam) { // every method is virtual in a family; a class that does not define the winner of the MRO forwards to it (C++ needs one final overrider)

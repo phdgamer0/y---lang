@@ -1,0 +1,14 @@
+F # . 5 9 12
+F*.5912
+<0>,<1>,<2>,<3>,<4>
+  0|  1|  2|  3     0|    1|    2
+0 1:0 2:1:0 3:2:1:0
+ <0> <0><1> <0><1><2>
+x-x-x--
+inf -10 10 2 1 0
+caught Division by zero
+ab5 ab10 ab3 ab1 ab1 ab0
+shape/square
+890
+Program finished successfully in X seconds with code 0
+rc=0

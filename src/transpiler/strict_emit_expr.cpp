@@ -281,6 +281,16 @@ std::string Emitter::strAppend(const std::string &place, const std::string &text
 	return it->second.p.empty() ? "(void)0" : "ys::text_add(" + place + ", {" + pieceList(it->second) + "})";
 }
 
+// `w += text` for the writer ys::Wr of a join: a literal, the pieces of a made text, or any other text
+std::string Emitter::wrAppend(const std::string &w, const std::string &text) {
+	std::string q;
+	size_t n;
+	if (asStrLit(text, q, n)) return w + ".put(" + q + ", " + std::to_string(n) + ")";
+	auto it = textOf.find(text);
+	if (it == textOf.end()) return w + ".put(" + text + ")";
+	return it->second.p.empty() ? "(void)0" : w + ".add({" + pieceList(it->second) + "})";
+}
+
 // the format specs that are a width, a fill, an alignment or the decimals of a float: the rules of applyFormatSpec (stdlib/builtins.cpp), read here instead of at run time
 bool Emitter::formatted(CallExpr *c, const Em &v, Piece &p) {
 	if (c->args[1]->type != ExprType::STRING || !(v.k == K::I || v.k == K::F || v.k == K::S || v.k == K::B)) return false;

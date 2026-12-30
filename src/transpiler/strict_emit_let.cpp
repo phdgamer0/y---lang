@@ -188,7 +188,12 @@ void Emitter::emitFunc0(FnInfo &fi) {
 		std::string sig;
 		// GCC treats a function that only `main` calls as run-once and then optimises its loops for size (a constant `%` stays an idiv: 2.5x on a matrix product)
 		const char *hotAttr = "__attribute__((hot)) ";
-		if (fi.cls && cellMode) sig = std::string(hotAttr) + "ys::Cp<" + cppK(fi.ret, fi.retTy) + "> " + CN(fi.cls->name) + "::" + fi.cpp + "__cell(" + csParams(fi, false) + ")"; // generics v5.1: the cell twin of a method
+		if (toMode) { // the writer comes first; the same prologue, the same checks, the same body: only a return puts its text into the writer instead of giving it back
+			const std::string ps = "ys::Wr &ys_wr_" + (csParams(fi, false).empty() ? std::string() : ", " + csParams(fi, false));
+			if (fi.cls) sig = std::string(hotAttr) + "void " + CN(fi.cls->name) + "::" + fi.cpp + "__to(" + ps + ")";
+			else { sig = std::string("static ") + hotAttr + "void " + fi.cpp + "__to(" + (fi.params.empty() ? "ys::Wr &ys_wr_" : "ys::Wr &ys_wr_, " + fi.params) + ")"; protos += sig + ";\n"; }
+		}
+		else if (fi.cls && cellMode) sig = std::string(hotAttr) + "ys::Cp<" + cppK(fi.ret, fi.retTy) + "> " + CN(fi.cls->name) + "::" + fi.cpp + "__cell(" + csParams(fi, false) + ")"; // generics v5.1: the cell twin of a method
 		else if (fi.cls && refMode) sig = std::string(hotAttr) + cppK(fi.ret, fi.retTy) + " & " + CN(fi.cls->name) + "::" + fi.cpp + "__ref(" + csParams(fi, false) + ")"; // generics v5.1: the reference twin of a method
 		else if (fi.cls) sig = std::string(hotAttr) + (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy) + (fi.retFld ? " &" : "")) + " " + CN(fi.cls->name) + "::" + fi.cpp + "(" + csParams(fi, false) + ")";
 		else {
@@ -212,7 +217,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 		auto rit = recInfo.find(f);
 		bool plainParams = true;
 		for (auto &p : f->params) { K pk = kindOf(p.sty); if (!((pk == K::I && !bigT(p.sty)) || pk == K::F || pk == K::B) || p.mode == CopyMode::REF || p.isVariadic || p.isKwargs) plainParams = false; }
-		if (proofsOn && rit != recInfo.end() && plainParams && !f->isCached && !fi.cls && !fi.leaf && !pendOn && prologue.empty() && !slotMode && !cellMode && !fi.retRef && fi.retElem < 0 && fi.ret != K::P) {
+		if (proofsOn && rit != recInfo.end() && plainParams && !f->isCached && !fi.cls && !fi.leaf && !pendOn && prologue.empty() && !slotMode && !cellMode && !toMode && !fi.retRef && fi.retElem < 0 && fi.ret != K::P) {
 			// B4 (docs/longtail.md "Native speed 3b proofs"): the depth below this call is at most p0 - lo + 1 frames, so one test at the entry decides:
 			// room enough: the clone without a frame runs the whole recursion, else the checked version raises at the VM's depth
 			std::string un = fi.cpp + "_u", ub = body;
@@ -232,7 +237,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 		}
 		if (guardMode) { guardInner = inner; cur = nullptr; fnConsts = nullptr; capBox.clear(); return; } // the copy that runs after the entry test: its text goes to the caller
 		if (deoptMode) { deoptInner = inner; cur = nullptr; fnConsts = nullptr; capBox.clear(); return; } // sp13: the fast copy of the function being emitted: its text goes to the caller, nothing is defined
-		if (proofsOn && !f->isCached && prologue.empty() && !slotMode && !cellMode && !refMode && !pendOn && !fi.isCtor && !fi.wide && !fi.retFld && !fi.retRef && fi.retElem < 0 && rit == recInfo.end() && !getenv("YS_NO_DEOPT") &&
+		if (proofsOn && !f->isCached && prologue.empty() && !slotMode && !cellMode && !refMode && !toMode && !pendOn && !fi.isCtor && !fi.wide && !fi.retFld && !fi.retRef && fi.retElem < 0 && rit == recInfo.end() && !getenv("YS_NO_DEOPT") &&
 			(fi.ret == K::I || fi.ret == K::F || fi.ret == K::B || fi.ret == K::N) && !bigT(f->retSty) && deoptPure(f)) {
 			const size_t nProtos = protos.size(), nDefs = defs.size(), nScopes = scopes.size(), nLoops = loops.size(), nBlk = blkPos.size(), nSm = smStack.size();
 			FnInfo *keep = cur;
@@ -251,7 +256,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 			}
 			deoptInner.clear();
 		}
-		if (proofsOn && !deoptMode && !f->isCached && prologue.empty() && !slotMode && !cellMode && !refMode && !pendOn && !fi.isCtor && !fi.wide && !fi.retFld && !fi.retRef && fi.retElem < 0 && rit == recInfo.end() && !getenv("YS_NO_DEOPT") && !bigT(f->retSty)) {
+		if (proofsOn && !deoptMode && !f->isCached && prologue.empty() && !slotMode && !cellMode && !refMode && !toMode && !pendOn && !fi.isCtor && !fi.wide && !fi.retFld && !fi.retRef && fi.retElem < 0 && rit == recInfo.end() && !getenv("YS_NO_DEOPT") && !bigT(f->retSty)) {
 			rng::Facts g;
 			const std::string cond = entryGuard(f, fi, g);
 			if (!cond.empty()) {

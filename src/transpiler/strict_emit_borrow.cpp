@@ -196,4 +196,35 @@ bool Emitter::loopLeaves(ForEachStmt *f, Expr *col, bool &refOk) {
 	return true;
 }
 
+// speed/text 5: a function or method that gives back a text, with nothing that can run after its value is built (no try, no closure, no destructor), has a twin
+// `<name>__to(ys::Wr &, ...)` that puts the text where a join of a comprehension builds its own text. The body is the same: only a return differs.
+bool Emitter::toEligible(const FnInfo &fi) {
+	FuncStmt *f = fi.f;
+	if (!f || fi.ret != K::S || !fi.retTy || fi.retTy->k != TK::Str || fi.isCtor || fi.isVirtual || fi.wide || fi.cellTwin || fi.refTwin || fi.retRef || fi.retGlob || fi.retFld || fi.retFldElem || fi.retElem >= 0) return false;
+	if (f->isCached || !f->ffiKey.empty() || f->hasCaptures || !f->captures.empty() || !f->defaultRetArgs.empty() || f->returnsRef || !dtorClasses.empty() || usesLibs || getenv("YS_NO_TWIN")) return false;
+	if (fi.cls && (gValCls.count(fi.cls->name) || fi.cls->fam)) return false;
+	bool plain = true;
+	visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::TRY || st->type == StmtType::FUNC || st->type == StmtType::CLASS) plain = false; }, [&](Expr *x) { if (x->type == ExprType::LAMBDA) plain = false; });
+	return plain;
+}
+
+// `x` is a call of a function that has such a twin: the text of the call with the twin's name and the writer `w` in front of the arguments, else ""
+std::string Emitter::wrTwin(Expr *x, const std::string &text, const std::string &w) {
+	if ((x->type != ExprType::CALL && x->type != ExprType::METHOD_CALL) || !x->res || !x->res->decl || (x->res->kind != Resolved::Method && x->res->kind != Resolved::UserFunction && x->res->kind != Resolved::ImportedFunction)) return "";
+	auto it = fns.find(x->res->decl);
+	if (it == fns.end() || !toEligible(it->second) || text.empty() || text.back() != ')') return "";
+	FnInfo &fi = it->second;
+	size_t q = std::string::npos;
+	int depth = 0;
+	for (size_t i = text.size(); i-- > 0;) {
+		if (text[i] == ')') depth++;
+		else if (text[i] == '(' && --depth == 0) { q = i; break; }
+	}
+	if (q == std::string::npos || q < fi.cpp.size() || text.compare(q - fi.cpp.size(), fi.cpp.size(), fi.cpp) != 0) return "";
+	const std::string head = text.substr(0, q - fi.cpp.size());
+	if (fi.cls ? !(head.size() > 1 && (head.compare(head.size() - 2, 2, "->") == 0 || head.back() == '.')) : !head.empty()) return "";
+	if (toSeen.insert(&fi).second) toWanted.push_back(&fi);
+	return head + fi.cpp + "__to(" + w + (text[q + 1] == ')' ? "" : ", ") + text.substr(q + 1);
+}
+
 } // namespace ysemit

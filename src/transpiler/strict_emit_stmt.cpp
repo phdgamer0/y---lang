@@ -253,6 +253,23 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			else cellE = "ys::mkc<" + cppK(cur->ret, cur->retTy) + ">(" + convE(rv, cur->ret, sk, cur->retTy) + ")";
 			emitJump('r', I, out, cellE, s->line, s->col);
 		}
+		else if (toMode) { // the text goes into the writer of the join; a return in the middle of the function leaves it as before
+			std::function<void(Expr *, const std::string &)> give = [&](Expr *e, const std::string &II) { // `a if c else b` gives one side: no text is made for the other
+				if (e->type == ExprType::TERNARY) {
+					auto *t = static_cast<TernaryExpr *>(e);
+					out += II + "if (" + condOf(t->condition) + ") {\n";
+					give(t->trueBranch, II + "    ");
+					out += II + "}\n";
+					give(t->falseBranch, II);
+					return;
+				}
+				const std::string v = convE(e, cur->ret, sk, cur->retTy);
+				std::string q;
+				size_t n;
+				emitJump('r', II, out, asStrLit(v, q, n) ? "ys_wr_.put(" + q + ", " + std::to_string(n) + ")" : "ys::wr_ret(ys_wr_, " + v + ")", s->line, s->col);
+			};
+			give(r->value, I);
+		}
 		else {
 			if (Expr *tc = (cur->cellTwin || cur->refTwin) ? twinCallOf(r->value, false) : nullptr) twinOk.insert(tc); // the value version of a twin: a copy is what its callers of the value version take
 			emitJump('r', I, out, (cur->ret == K::O || cur->ret == K::U) ? ctagIf(r->value, convE(r->value, cur->ret, sk, cur->retTy)) : ctagCont(r->value, convE(r->value, cur->ret, sk, cur->retTy)), s->line, s->col);
