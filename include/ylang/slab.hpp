@@ -2,6 +2,9 @@
 // Objects and shared cells use it inline (ys::slab::alloc with a constant size); on Linux strict_new.hpp puts it behind the program's `operator new`
 // as well, so strings and lists use it too. The cold half (src/slab.cpp) moves surplus lists between threads in O(1), and gives pages back to the system.
 #pragma once
+#ifdef YLANG_HOST_TABLE
+#error "not for libraries: the allocator of native programs"
+#endif
 #include "msvc_compat.hpp" // the GCC builtins used below
 #include <cstddef>
 #include <cstdint>

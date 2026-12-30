@@ -2,6 +2,9 @@
 // The VM's library functions (src/stdlib/*.cpp) and the native strict backend call the same code here, so both give
 // the same results and the same error texts. No VM types: this header is included by native programs.
 #pragma once
+#ifdef YLANG_HOST_TABLE
+#error "not for libraries: the entry points of the built-in libraries, for ymm and native programs"
+#endif
 #include <cmath>
 #include <ctime>
 #include <functional>
