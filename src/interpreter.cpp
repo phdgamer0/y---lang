@@ -210,10 +210,22 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 	const std::vector<std::string> searchPaths = staticModules().empty() ? libraryPaths(lib) : std::vector<std::string>();
 
 	void *handle = nullptr;
-	std::string loadedPath;
+	std::string loadedPath, whyNot; // whyNot (Windows): the system's reason for the first library file that exists but did not load
 	for (const auto &path : searchPaths) {
 #ifdef _WIN32
-		handle = (void *)LoadLibraryA(path.c_str());
+		// the absolute path with LOAD_WITH_ALTERED_SEARCH_PATH: the DLLs that lie next to the library are found, whatever the current folder is
+		std::error_code ec;
+		const std::filesystem::path full = std::filesystem::absolute(std::filesystem::u8path(path), ec);
+		handle = (void *)LoadLibraryExW(full.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+		if (!handle && whyNot.empty() && std::filesystem::exists(full, ec)) {
+			const DWORD code = GetLastError();
+			wchar_t *msg = nullptr;
+			FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, code, 0, (LPWSTR)&msg, 0, nullptr);
+			std::string text = msg ? std::filesystem::path(msg).u8string() : "error " + std::to_string(code);
+			if (msg) LocalFree(msg);
+			while (!text.empty() && (text.back() == '\n' || text.back() == '\r' || text.back() == ' ')) text.pop_back();
+			whyNot = "the library '" + lib + "' (" + path + ") exists but cannot be loaded: " + text + " (error " + std::to_string(code) + ")";
+		}
 #else
 		handle = dlopen(path.c_str(), RTLD_LAZY);
 #endif
@@ -222,6 +234,8 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 			break;
 		}
 	}
+	if (!handle && !whyNot.empty())
+		throw ImportError(whyNot, 0, 0).help("the usual cause is another DLL that it needs and that is not found next to it or in the PATH; the library must also be built for the same kind of ymm (64 bit, same compiler)");
 
 	if (!handle) {
 		std::vector<string> names;
