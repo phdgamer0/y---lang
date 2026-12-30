@@ -257,7 +257,7 @@ const XTable &extNumberTable() {
 		{"round", XF(return roundTo(x);)},
 		{"sqrt", XF(x.argc(0, 0); double v = x.self.asFloat(); if (v < 0) x.fail<MathError>(x.recv() + " of a negative number: " + valueToString(x.self)); return Value::Float(std::sqrt(v));)},
 		{"pow", XF(return powM(x);)},
-		{"gcd", XF(x.argc(1, 1); long long a = reqInt(x), b = reqIntArg(x, 0, "n"); return Value::Int(gcdLL(a, b));)},
+		{"gcd", XF(x.argc(1, 1); long long a = reqInt(x), b = reqIntArg(x, 0, "n"), g = gcdLL(a, b); return g < 0 ? numSub(Value::Int(0), Value::Int(g)) : Value::Int(g);)},
 		{"lcm", XF(x.argc(1, 1); long long a = reqInt(x), b = reqIntArg(x, 0, "n"); if (!a || !b) return Value::Int(0); long long g = gcdLL(a, b); Value r = numMul(Value::Int(a / g), Value::Int(b));
 			return r.asFloat() < 0 ? numSub(Value::Int(0), r) : r;)},
 		{"factorial", XF(x.argc(0, 0); long long n = reqInt(x); if (n < 0) x.fail<ValueError>(x.recv() + " needs n >= 0, got " + std::to_string(n)); if (n > 20000) x.fail<ValueError>(x.recv() + " needs n <= 20000, got " + std::to_string(n)); return numFactorial(n);)},

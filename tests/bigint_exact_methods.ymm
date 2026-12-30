@@ -6,6 +6,8 @@ define function main(): {
    println((9007199254740993).clamp(0, 9007199254740992), (9007199254740993).is_between(0, 9007199254740992))
    println(clamp(9007199254740993, 0, 9007199254740992))
    println((-4611686018427387904).lcm(3), (4).lcm(6))
+   let const low = -9223372036854775807 - 1
+   println(low.gcd(low), low.gcd(0), low.gcd(6), (6).gcd(low), low.lcm(low), low.lcm(6))
    println((10 ** 40) // (10 ** 21 + 7), (10 ** 40) % (10 ** 21 + 7), -(10 ** 40) // (10 ** 21 + 7), -(10 ** 40) % (10 ** 21 + 7))
    let big = 123456789012345678901234567890123
    println(times(big, 0.1) === float(big) * 0.1, times(big, 0.1) === big * 0.1, times(0.1, -big))

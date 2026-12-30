@@ -17,31 +17,31 @@ warning[W0044 never-changed]: 'b' is never changed
 2 ~ define function times(a, const b): { return a * b }
 
 warning[W0044 never-changed]: 'bad' is never changed
-  --> bigint_exact_methods.Y:14:8
+  --> bigint_exact_methods.Y:16:8
    |
-14 |    for bad in ["12\0abc", "1.5\0"] do: {
+16 |    for bad in ["12\0abc", "1.5\0"] do: {
    |        ^^^ only read
    = help: write `for const bad in ...`
    = suggestion: make it const: `for const`
-14 ~    for const bad in ["12\0abc", "1.5\0"] do: {
+16 ~    for const bad in ["12\0abc", "1.5\0"] do: {
 
 warning[W0001 unused-variable]: 'e' is never read
-  --> bigint_exact_methods.Y:15:58
+  --> bigint_exact_methods.Y:17:58
    |
-15 |       try: { println(bad.to_int()) } catch ValueError as e do: { println("ValueError") }
+17 |       try: { println(bad.to_int()) } catch ValueError as e do: { println("ValueError") }
    |                                                          ^
    = help: remove it, or start its name with '_' if it is unused on purpose
    = suggestion: mark it as unused on purpose: `_e`
-15 ~       try: { println(bad.to_int()) } catch ValueError as _e do: { println("ValueError") }
+17 ~       try: { println(bad.to_int()) } catch ValueError as _e do: { println("ValueError") }
 
 warning[W0001 unused-variable]: 'e' is never read
-  --> bigint_exact_methods.Y:16:60
+  --> bigint_exact_methods.Y:18:60
    |
-16 |       try: { println(bad.to_float()) } catch ValueError as e do: { println("ValueError") }
+18 |       try: { println(bad.to_float()) } catch ValueError as e do: { println("ValueError") }
    |                                                            ^
    = help: remove it, or start its name with '_' if it is unused on purpose
    = suggestion: mark it as unused on purpose: `_e`
-16 ~       try: { println(bad.to_float()) } catch ValueError as _e do: { println("ValueError") }
+18 ~       try: { println(bad.to_float()) } catch ValueError as _e do: { println("ValueError") }
 
 warning: bigint_exact_methods.Y (5 warnings)
 1 1000000000000000000000000000000 -1000000000000000000000000000000
@@ -49,6 +49,7 @@ warning: bigint_exact_methods.Y (5 warnings)
 9007199254740992 false
 9007199254740992
 13835058055282163712 12
+9223372036854775808 9223372036854775808 2 2 9223372036854775808 27670116110564327424
 9999999999999999999 930000000000000000007 -10000000000000000000 70000000000000000000
 true true -1.234567890123457e+31
 inf -inf 0.0

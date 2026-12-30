@@ -11,9 +11,9 @@ static Value deref(Value v) {
 
 // ---------------- shared helpers ----------------
 bool isNum(const Value &v) { return v.type == ValueType::INT || v.type == ValueType::FLOAT || v.type == ValueType::BIGINT; }
-long long gcdLL(long long a, long long b) {
-	a = a < 0 ? -a : a;
-	b = b < 0 ? -b : b;
+long long gcdLL(long long a, long long b) { // negative when a or b is the smallest number: its absolute value is no long long
+	a = a < 0 && a != LLONG_MIN ? -a : a;
+	b = b < 0 && b != LLONG_MIN ? -b : b;
 	while (b) {
 		long long t = a % b;
 		a = b;
