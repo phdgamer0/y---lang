@@ -361,8 +361,8 @@ double slow_tof(I a);
 std::string slow_str(I a);
 bool slow_truthy(I a);
 void big_free(Big *b);
-inline void big_drop(Big *b) { if ((uintptr_t)b > 1) big_free(b); } // (the tag of a small bigint has nothing to free)
-inline bool is_big(I x) { if (__builtin_expect(x.b == nullptr, 1)) return false; big_drop(x.b); return true; } // `x is bigint`
+inline void big_drop(Big *b) { if ((uintptr_t)b > 1) big_free(b); } // (the tag of a small bigint has nothing to free; big_free itself accepts it too: only the places that free small bigints all the time skip the call)
+inline bool is_big(I x) { if (__builtin_expect(x.b == nullptr, 1)) return false; big_free(x.b); return true; } // `x is bigint`
 // a temporary that holds an I while the rest of an expression is evaluated: freed if that raises; converting it to an I (the argument of the operation that
 // consumes it) hands the box over
 struct IT {
@@ -388,7 +388,7 @@ inline void assign_locked(I &var, I nv, int line, int col) {
 	if (var.b == nullptr) {
 		if (__builtin_expect(nv.b != nullptr, 0)) raise_big(nv.b, S_LOCKED, "", line, col);
 	} else
-		big_drop(var.b);
+		big_free(var.b);
 	var = nv;
 }
 // the owner of the I a variable holds: frees its BigInt box at the end of the scope
@@ -617,7 +617,7 @@ template <bool Max, size_t N> struct Ext<Max, I, N> { // ints that can be a BigI
 			I x = v[i];
 			const bool take = __builtin_expect(((uintptr_t)b.b | (uintptr_t)x.b) == 0, 1) ? (Max ? b.v < x.v : x.v < b.v) : (Max ? slow_cmp(0, clone(b), clone(x)) : slow_cmp(0, clone(x), clone(b)));
 			if (take) std::swap(b, x);
-			if (__builtin_expect(x.b != nullptr, 0)) big_drop(x.b);
+			if (__builtin_expect(x.b != nullptr, 0)) big_free(x.b);
 		}
 		return b;
 	}
@@ -857,10 +857,10 @@ inline size_t at_idx(i64 i, size_t n, int line, int col) { // list index (negati
 }
 size_t at_idx_big(I i, size_t n, int line, int col);
 inline size_t at_ix(I i, size_t n, int line, int col) { return __builtin_expect(i.b == nullptr, 1) ? at_idx(i.v, n, line, col) : at_idx_big(i, n, line, col); } // the call to the library only for a BigInt
-inline i64 ix_of(I i) { if (i.b) { big_drop(i.b); return INT64_MAX; } return i.v; } // a BigInt index is outside every list
+inline i64 ix_of(I i) { if (i.b) { big_free(i.b); return INT64_MAX; } return i.v; } // a BigInt index is outside every list
 // `xs[i]++`: the VM's text for a bad index is "List index out of bounds"
 inline void inc_check(size_t n, i64 i, int line, int col) { if (i < 0) i += (i64)n; if ((uint64_t)i >= (uint64_t)n) raise("IndexError", "List index out of bounds", line, col); }
-inline void inc_check(size_t n, I i, int line, int col) { if (i.b) { big_drop(i.b); raise("TypeError", "List indices must be integers", line, col); } inc_check(n, i.v, line, col); }
+inline void inc_check(size_t n, I i, int line, int col) { if (i.b) { big_free(i.b); raise("TypeError", "List indices must be integers", line, col); } inc_check(n, i.v, line, col); }
 // `f(*xs)`: the VM refuses more than 255 spread arguments
 template <class V> inline V &&spread_check(V &&v, int line, int col) {
 	if (__builtin_expect(v.size() > 255, 0)) raise("TooManyArgumentsError", "Too many arguments in a call with '*' / '**' (" + std::to_string(v.size()) + "; the limit is 255)", line, col);
@@ -984,7 +984,7 @@ template <class T> inline T &at_w(std::vector<T> &v, i64 i, int line, int col) {
 	}
 	return v[(size_t)i];
 }
-template <class T> inline T &at_w(std::vector<T> &v, I i, int line, int col) { if (i.b) { big_drop(i.b); raise_index_w(line, col); } return at_w(v, i.v, line, col); }
+template <class T> inline T &at_w(std::vector<T> &v, I i, int line, int col) { if (i.b) { big_free(i.b); raise_index_w(line, col); } return at_w(v, i.v, line, col); }
 // `xs[i] = v` with a v that left 64 bits: the VM looks at the index first (l, c), then at the value. L: a list, a stack_array, a span
 template <class L, class N> [[noreturn]] __attribute__((noinline, cold)) void raise_put(L &&v, N i, Big *b, int l, int c, int line, int col) {
 	IOwn held(I{0, b});
