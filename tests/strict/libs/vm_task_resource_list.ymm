@@ -1,0 +1,14 @@
+#mode=strict
+~ library objects in a list that a task captured are released when the task ends (natively a const list of library objects is refused)
+import KitTest
+
+define function captured() -> int: {
+   let const links: list[KitTest.Link] = [KitTest.Link(), KitTest.Link()]
+   let const t: Task[int] = spawn<<links>>: { sleep(0.004) return length(links) + links[0].answer() }
+   return t.join()
+}
+
+define function main() -> None: {
+   println(captured())
+   println("live", KitTest.Live())
+}

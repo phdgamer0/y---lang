@@ -23,8 +23,7 @@ define function start() -> int: {
 define function captured() -> int: {
    let const b := KitTest.Buffer(4)
    let const link := KitTest.Link()
-   let const links: list[KitTest.Link] = [KitTest.Link(), KitTest.Link()]
-   let const t: Task[int] = spawn<<b, link, links>>: { sleep(0.004) return b.size() + link.answer() + length(links) }
+   let const t: Task[int] = spawn<<b, link>>: { sleep(0.004) return b.size() + link.answer() }
    return t.join()
 }
 
