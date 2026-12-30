@@ -484,7 +484,9 @@ std::string dn(const std::string &s) {
 std::string quote(const std::string &s) {
 	std::string r = "\"";
 	char buf[8];
+	size_t start = 0;
 	for (unsigned char c : s) {
+		if (r.size() - start > 16000) { r += "\" \""; start = r.size(); } // before MSVC 14.51 one string of more than 16,380 bytes is an error (C2026)
 		if (c == '"' || c == '\\') { r += '\\'; r += (char)c; }
 		else if (c == '\n') r += "\\n";
 		else if (c == '\r') r += "\\r";

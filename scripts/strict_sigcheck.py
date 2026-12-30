@@ -27,7 +27,7 @@ LAM = {"bool": "define lambda function(x: int) -> bool: { return x > 1 }", "othe
 
 def rows():
     src = open(os.path.join(ROOT, "src", "strict_sigs.cpp")).read()
-    body = src[src.index('R"ROWS(') + 7: src.index(')ROWS"')]
+    body = "".join(re.findall(r'R"ROWS\((.*?)\)ROWS"', src, re.S))
     for line in body.split("\n"):
         if line and not line.startswith("#"):
             yield line

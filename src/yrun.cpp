@@ -98,6 +98,11 @@ static int runArgv(const std::vector<std::string> &args, bool quiet) {
 	return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
 #endif
 }
+// The CMake this build was configured with: an older one on PATH cannot open its files (Visual Studio 2026 needs CMake 4.2).
+static std::string cmakeProgram() {
+	std::error_code ec;
+	return std::filesystem::exists(YLANG_CMAKE, ec) ? YLANG_CMAKE : "cmake";
+}
 // like runArgv, but returns what the program wrote to stdout and stderr (merged); status -1 when it could not be started
 static std::string runArgvCapture(const std::vector<std::string> &args, int &status) {
 	std::string out;
@@ -1318,7 +1323,7 @@ int main(int argc, char *argv[]) {
 				}
 				std::cout.flush();
 				const std::filesystem::path src = YLANG_SOURCE_DIR;
-				std::vector<std::string> cmd = {"cmake", "-DAPP_CPP=" + std::filesystem::absolute(outCpp).string(), "-DAPP_OUT=" + std::filesystem::absolute(outBinPath).string(), "-DYLANG_DIR=" + src.string(),
+				std::vector<std::string> cmd = {cmakeProgram(), "-DAPP_CPP=" + std::filesystem::absolute(outCpp).string(), "-DAPP_OUT=" + std::filesystem::absolute(outBinPath).string(), "-DYLANG_DIR=" + src.string(),
 					"-DYENV_DIR=" + yenvDir(), "-DCACHE=" + std::string(YLANG_BUILD_DIR) + "/static", "-P", (src / "cmake" / "static_app.cmake").string()};
 				if (runArgv(cmd, false) != 0) return 1;
 				std::cout << "Successfully built native executable: " << outBinPath.string() << "\n";
@@ -1387,7 +1392,7 @@ int main(int argc, char *argv[]) {
 			std::ofstream(runDir / "transpiled.cpp", std::ios::binary) << cppOut;
 			std::cout << "Successfully transpiled C++ code to " << outCpp.string() << "\n";
 			std::cout << "Compiling with CMake (linking y-- core)...\n";
-			std::vector<std::string> cmd = {"cmake", "--build", buildDir.string(), "--target", "transpiled_bin"};
+			std::vector<std::string> cmd = {cmakeProgram(), "--build", buildDir.string(), "--target", "transpiled_bin", "--config", "Release"}; // --config: a Visual Studio project builds Debug by default; ignored by the others
 			if (runArgv(cmd, true) != 0) {
 				std::cerr << "C++ compilation of the transpiled code failed (run `" << joinArgs(cmd) << "` to see errors)\n";
 				return 1;

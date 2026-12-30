@@ -122,8 +122,8 @@ jobs:
 
   yenv:
     name: yenv on ${{ matrix.os }}
-    # installs y---lang from main, so it only reflects this repo's changes once they are merged
-    timeout-minutes: 30
+    # what a user does: yenv builds the pushed branch with the compiler and the default options of the system (Windows: a Visual Studio project)
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -146,17 +146,20 @@ jobs:
         run: |
           cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
           cmake --build build --config Release --parallel 4
-      - name: yenv install ymm (real user flow, pulls y---lang main)
-        if: runner.os != 'Windows'
+      - name: yenv install ymm (real user flow, pulls the pushed branch of y---lang; a pull request gets main)
+        env:
+          REF: ${{ github.event_name == 'pull_request' && 'main' || github.ref_name }}
         run: |
-          ./build/yenv install ymm
+          YENV="$PWD/build/yenv"; [ "$RUNNER_OS" != Windows ] || YENV="$PWD/build/Release/yenv.exe"
+          echo "YENV=$YENV" >> "$GITHUB_ENV"
+          "$YENV" install ymm --branch "$REF"
           ls -la ~/.yenv/bin
-          test -x ~/.yenv/bin/ymm || test -x ~/.yenv/bin/y_lang_new
-      - name: yenv init + build + run
-        if: runner.os != 'Windows'
+          test -x ~/.yenv/bin/ymm
+      - name: yenv init + run + run native
         run: |
           export PATH="$HOME/.yenv/bin:$PATH"
           mkdir proj && cd proj
-          ../build/yenv init demo
+          "$YENV" init demo
           cd demo
-          ../../build/yenv run
+          "$YENV" run
+          "$YENV" run native

@@ -54,7 +54,7 @@ jobs:
     # scripts/portable_cpp_check.py is the Linux proxy), but nobody has run cl on it yet, so this job does not fail the workflow.
     # Its log lists what cl still rejects; drop continue-on-error (and flip YMM_NO_TRANSPILE / STRICT_NATIVE in the job above) once it is green.
     name: ymm native on windows-msvc (preview)
-    runs-on: windows-latest
+    runs-on: windows-2022 # Visual Studio 2022, still on many machines: it refuses what the newest cl of the job above takes (C2026, a string over 16,380 bytes)
     timeout-minutes: 90
     defaults:
       run:
@@ -94,7 +94,7 @@ jobs:
         run: |
           cp -r tests/strict/native natrun && cd natrun
           ok=0; bad=0
-          for f in $(ls ../tests/strict/native/*.ymm | awk 'NR % 20 == 1'); do
+          for f in $(ls ../tests/strict/native/*.ymm | awk 'NR % 20 == 1') ../tests/strict/native/long_text.ymm; do
             n=$(basename $f .ymm); [ -f "../tests/strict/native/$n.expected" ] || continue
             grep -q "Program finished" "$n.expected" || continue # an expected-error test
             # .expected is the VM's stdout+stderr plus its "Program finished" and rc= lines: compare without those two

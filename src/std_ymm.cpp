@@ -12,9 +12,18 @@ struct StdSrc {
 	const char *file;
 	const char *text;
 };
-const StdSrc kStdYmm[] = {
+// file name -> text; a long file is several rows (CMakeLists.txt says why)
+const std::map<std::string, std::string> &stdFiles() {
+	static const std::map<std::string, std::string> files = [] {
+		const StdSrc rows[] = {
 #include "std_ymm_data.inc"
-    {nullptr, nullptr}};
+		    {nullptr, nullptr}};
+		std::map<std::string, std::string> m;
+		for (const StdSrc *r = rows; r->file; r++) m[r->file] += r->text;
+		return m;
+	}();
+	return files;
+}
 
 struct Export {
 	const char *module, *name, *file;
@@ -85,27 +94,26 @@ bool isStdModule(const std::string &mod) {
 
 std::string stdYmmFile(const std::string &file) {
 	namespace fs = std::filesystem;
-	const char *text = nullptr;
-	for (const StdSrc *s = kStdYmm; s->file; s++)
-		if (file == s->file) text = s->text;
-	if (!text) return "";
+	const auto found = stdFiles().find(file);
+	if (found == stdFiles().end()) return "";
+	const std::string &text = found->second;
 	unsigned long long h = 1469598103934665603ULL; // the cache folder is named after the content, so an older ymm never reads a newer module
-	for (const StdSrc *s = kStdYmm; s->file; s++)
-		for (const char *p = s->text; *p; p++) h = (h ^ (unsigned char)*p) * 1099511628211ULL;
+	for (const auto &f : stdFiles())
+		for (const char c : f.second) h = (h ^ (unsigned char)c) * 1099511628211ULL;
 	std::error_code ec;
 	fs::path dir = fs::temp_directory_path(ec) / ("ymm-std-" + std::to_string(h));
 	fs::path target = dir / file;
-	auto holds = [](const fs::path &p, const char *want) { // the folder is in a shared temp directory: only a file with exactly this text is used
+	auto holds = [](const fs::path &p, const std::string &want) { // the folder is in a shared temp directory: only a file with exactly this text is used
 		std::ifstream in(p, std::ios::binary);
 		return in && std::string(std::istreambuf_iterator<char>(in), {}) == want;
 	};
 	if (holds(target, text)) return target.string();
 	fs::create_directories(dir, ec);
-	for (const StdSrc *s = kStdYmm; s->file; s++) { // every module is written: nativebitset.ymm imports bitset.ymm by its file name
-		const std::string b = s->text;
-		fs::path tgt = dir / s->file;
-		if (holds(tgt, s->text)) continue;
-		fs::path part = dir / (std::string(s->file) + ".part" + std::to_string((unsigned long long)(size_t)&b));
+	for (const auto &f : stdFiles()) { // every module is written: nativebitset.ymm imports bitset.ymm by its file name
+		const std::string b = f.second;
+		fs::path tgt = dir / f.first;
+		if (holds(tgt, b)) continue;
+		fs::path part = dir / (f.first + ".part" + std::to_string((unsigned long long)(size_t)&b));
 		{
 			std::ofstream out(part, std::ios::binary);
 			out << b;
@@ -120,10 +128,9 @@ std::string stdYmmFile(const std::string &file) {
 static std::string stdYmmRenamed(const std::string &file, const std::map<std::string, std::string> &names) {
 	namespace fs = std::filesystem;
 	const std::string base = stdYmmFile(file);
-	std::string text, out, tag;
-	for (const StdSrc *s = kStdYmm; s->file; s++)
-		if (file == s->file) text = s->text;
 	if (base.empty() || names.empty()) return base;
+	const std::string &text = stdFiles().at(file);
+	std::string out, tag;
 	auto word = [](char c) { return isalnum((unsigned char)c) || c == '_'; };
 	for (size_t i = 0; i < text.size();) {
 		size_t j = i + 1;

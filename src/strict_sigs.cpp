@@ -616,6 +616,7 @@ TypeP strictSubst(TypeP p, const Bindings &b, TypeP self) {
 // scope: empty = global function, `@Mod` = module function, otherwise a receiver pattern.
 // `seq[T]` is a list or a tuple. Types: int float bool str bigint None range any num sized iter[T] seq[T] self
 // list[T] set[T] dict[K,V] tuple[A,B] function[(A) -> R] and unions `A | B`; T K V U W are variables.
+// Several strings side by side: before MSVC 14.51 (Visual Studio 2022) one of more than 16,380 bytes is an error (C2026).
 static const char *kRows = R"ROWS(
 # ---- global functions
 # concurrency (VM only, docs/concurrency.md): handles are opaque classes, the element types of Channel[T] / Task / Mutex / Atomic are erased to any
@@ -905,6 +906,7 @@ list[T].reverse(mutate: bool = true, fn: function[(T) -> U]) -> list[U]
 !list[T].MaxHeapPush(value: T) -> self
 !list[T].MinHeapPush(value: T) -> self
 
+)ROWS" R"ROWS(
 # ---- strings
 str.capitalize(mutate: bool? = true) -> str
 str.casefold(mutate: bool? = true) -> str
@@ -1230,6 +1232,7 @@ range.step() -> int | float
 range.reverse() -> range
 range.reverse(mutate: bool = true) -> range
 
+)ROWS" R"ROWS(
 # ---- module Math (see strict_sigs.cpp for what is not covered)
 @Math.Abs(x: int) -> int
 @Math.Abs(x: float) -> float
@@ -1444,6 +1447,7 @@ serial.close() -> None
 @Collections.most_common(counts: dict[T, int], n: int?) -> list[tuple[T, int]]
 @Collections.bisect_left(items: list[T], value: T) -> int
 @Collections.bisect_right(items: list[T], value: T) -> int
+)ROWS" R"ROWS(
 # ---- module FileStream and the file handle it returns
 @FileStream.open(path: str | path, *flags: int) -> file
 @FileStream.safe_open(path: str | path) -> file | None

@@ -3,7 +3,9 @@
 // a C++ string literal with the same bytes as s
 std::string cppStr(const std::string &s) {
 	std::string out = "\"";
+	size_t start = 0;
 	for (unsigned char c : s) {
+		if (out.size() - start > 16000) out += "\" \"", start = out.size(); // before MSVC 14.51 one string of more than 16,380 bytes is an error (C2026)
 		if (c == '"' || c == '\\')
 			out += '\\', out += (char)c;
 		else if (c == '\n')

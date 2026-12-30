@@ -1,7 +1,7 @@
 #pragma once
 // Force-included (/FI) for every MSVC translation unit, also the generated C++ of `ymm -t`: gives cl the GCC builtins
-// the sources use, so GCC and Clang keep the code exactly as it is.
-#if defined(_MSC_VER) && !defined(__clang__)
+// the sources use, so GCC and Clang keep the code exactly as it is. Empty for C: a Visual Studio project forces it on yyjson.c as well.
+#if defined(__cplusplus) && defined(_MSC_VER) && !defined(__clang__)
 #include <intrin.h>
 #include <type_traits>
 #include <iso646.h> // `and`, `or`, `not` are keywords only with /permissive-

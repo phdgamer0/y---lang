@@ -491,8 +491,9 @@ void Interpreter::registerIoModules() {
 		define("ReadKey", [](const vector<Value> &/*args*/, int l, int c) {
 			int ch = 0;
 #ifdef _WIN32
-			// Windows has native getch() in <conio.h>
-			ch = _getch();
+			DWORD mode;
+			if (GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), &mode)) ch = _getch(); // a key of the console, without echo
+			else ch = getchar(); // a pipe or a file: _getch() would wait for the console
 #else
          struct termios oldt, newt;
          tcgetattr(STDIN_FILENO, &oldt);
@@ -501,11 +502,11 @@ void Interpreter::registerIoModules() {
          tcsetattr(STDIN_FILENO, TCSANOW, &newt);
          ch = getchar();
          tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
+#endif
          if (ch == EOF) {
             clearerr(stdin); // a terminal can give more keys after Ctrl+D
             throw EOFError("input ended: no more keys to read", l, c);
          }
-#endif
 			return Value::String(string(1, (char)ch));
 		}, "");
 		// D172: System.stdin / stdout / stderr, objects like a FileStream handle: stdout and stderr write(text), write_line(text) and flush(); stdin has

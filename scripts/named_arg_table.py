@@ -5,10 +5,9 @@ usage: scripts/named_arg_table.py > the table part of docs/named-arguments.md"""
 import re, sys, os
 here = os.path.dirname(os.path.abspath(__file__))
 s = open(os.path.join(here, '..', 'src', 'strict_sigs.cpp')).read()
-i = s.index('R"ROWS(') + 7
-j = s.index(')ROWS"', i)
+rows = ''.join(re.findall(r'R"ROWS\((.*?)\)ROWS"', s, re.S))
 groups = {}
-for l in s[i:j].split('\n'):
+for l in rows.split('\n'):
     if not l or l.startswith('#'):
         continue
     m = re.match(r'(!?)([^(]*?)\.(\w+)\((.*)\) -> (.*)$', l)
