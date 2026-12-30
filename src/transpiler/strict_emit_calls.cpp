@@ -669,6 +669,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 					if (q != i && mentions && effectful(bound[q])) safe = false;
 				}
 				if (safe) ar.keep = true; else ar.cp = true;
+				if (safe && fi.isCtor && takesOver(fd, p) && diesInReturn(x)) ar.e.c = "std::move(" + ar.e.c + ")";
 			} else if (i < fi.cref.size() && fi.cref[i] && x->type == ExprType::LIST && plainConstLit(x) && ar.e.k == ar.want && !ar.e.big && !ar.e.c.empty() && ar.e.c[0] != '\001' && !getenv("YS_NO_PROOFS")) {
 				// D149: a literal list of constants for a parameter the callee only reads (`const &`): built once per call site, not per call
 				ar.e.c = hoistStatic(ar.e.c);
@@ -1886,6 +1887,7 @@ Em Emitter::callExpr(CallExpr *c) {
 		}
 		if (n == "abs" && c->args.size() == 1) {
 			Em v = ex(c->args[0]);
+			if (proofsOn && v.k == K::I && !v.big && factSafe(c)) return Em{"(int64_t)std::llabs(" + v.c + ")", K::I};
 			if (v.k == K::I || v.k == K::B) return Em{"ys::iabs(" + asIntLike(v) + ")", K::I, true};
 			if (v.k == K::F) return Em{"std::fabs(" + v.c + ")", K::F};
 		}

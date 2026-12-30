@@ -1,0 +1,9 @@
+#mode=strict
+define function f(const a: list[int]) -> int: { let s := 0 for const x in a do: { s = (s + abs(x % 1000 - 500)) % 100000 } return s }
+define function main() -> None: {
+   println(f([1, -5, 9223372036854775807]), abs(-3), abs(length("abc") - 5))
+   let m: int = -9223372036854775807
+   println(abs(m))
+   m -= 1
+   try: { println(abs(m)) } catch Error as e do: { println(e.message) }
+}

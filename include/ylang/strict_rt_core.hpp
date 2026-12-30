@@ -1333,6 +1333,22 @@ template <class T> inline ys::Cp<T> deep(const ys::Cp<T> &p, DMemo &m) {
 template <class S> inline std::vector<S> deep(const std::vector<S> &v, DMemo &m) { std::vector<S> r; r.reserve(v.size()); for (const S &e : v) r.push_back(deep(e, m)); return r; }
 template <class... T> inline std::variant<T...> deep(const std::variant<T...> &u, DMemo &m) { return std::visit([&](const auto &x) { return std::variant<T...>(std::in_place_type<std::decay_t<decltype(x)>>, deep(x, m)); }, u); } // a union with a list member: the list is copied (LT8B)
 template <class T> inline T deep(const T &x) { DMemo m; return deep(x, m); }
+// the parameter of a constructor that only does `let self.x = $p`: a list nobody needs after the call (a temporary, a local that dies) becomes the field when none of its rows has another owner
+template <class T> inline bool sole(const T &) { return true; }
+template <class S> inline bool sole(const std::vector<Cp<S>> &v) {
+	if constexpr (!InPlace<S>::value) for (const Cp<S> &c : v) if (c.raw()->rc != 1 || !sole(*c)) return false;
+	return true;
+}
+template <class T> struct Take {
+	const T *p;
+	bool mine;
+	Take(const T &x) : p(&x), mine(false) {}
+	Take(T &&x) : p(&x), mine(true) {}
+};
+template <class T> inline T deep(const Take<T> &t) {
+	if (t.mine && sole(*t.p)) return std::move(const_cast<T &>(*t.p));
+	return deep(*t.p);
+}
 // the VM's `*` copies the elements; `extend`, `+` and slices share them
 template <class T> inline T cellcopy(const T &x) { return x; }
 template <class T> inline ys::Cp<T> cellcopy(const ys::Cp<T> &p) { DMemo m; m.objs = false; return ys::mkcell<T>(deep(*p, m)); }

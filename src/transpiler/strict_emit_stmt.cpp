@@ -131,6 +131,7 @@ void Emitter::stmt0(Stmt *s, std::string &out, int d) {
 		case StmtType::MULTI_ASSIGN: multiAssign(static_cast<MultiAssignStmt *>(s), out, d); return;
 		case StmtType::RETURN: {
 			auto *r = static_cast<ReturnStmt *>(s);
+			retNow = r->value;
 			retLit = r->value && r->value->type == ExprType::LIST ? r->value : nullptr;
 			if (r->value && r->value->type == ExprType::BINARY && (static_cast<BinExpr *>(r->value)->op == TokenType::AND || static_cast<BinExpr *>(r->value)->op == TokenType::OR)) andOrCopy.insert(r->value);
 			if (!r->value) { emitJump('r', I, out, "", s->line, s->col); return; }
@@ -1418,6 +1419,7 @@ Em Emitter::compound(AssignStmt *a, const Em &cur2) {
 			visit(a->value, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL) calls = true; });
 			if ((!calls || (verCalc.count(a) && !otherCalls(a->value, true))) && ((arith && factSafe(a)) || (divs && factNonneg(a))))
 				return Em{"(" + cur2.c + (op == TokenType::PLUS ? " + " : op == TokenType::MINUS ? " - " : op == TokenType::STAR ? " * " : op == TokenType::MOD ? " % " : " / ") + rhs.c + ")", K::I};
+			if (calls && ((arith && factSafe(a)) || (divs && factNonneg(a)))) return provenSteps(op, cur2.c, rhs.c);
 		}
 		if (verCalc.count(a) && cur2.k == K::FX && rhs.k == K::FX && op != TokenType::FLOOR_DIV && !otherCalls(a->value, true)) return fxExact(op, cur2, rhs);
 		std::string snapT; // `target op= call()`: the VM read the target before the call stored a new value into it
@@ -1460,6 +1462,52 @@ bool Emitter::deadLocal(Expr *v, Stmt *at) {
 	bool shared = false;
 	visitStmts(body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == n && !safe.count(x)) shared = true; if (x->type == ExprType::LAMBDA) shared = true; });
 	return !shared;
+}
+
+bool Emitter::takesOver(const FuncStmt *f, const ParamSpec &p) {
+	if (p.mode != CopyMode::SHALLOW || p.isVariadic || p.isKwargs || !p.sty || !(kindOf(p.sty) == K::LI || kindOf(p.sty) == K::LF || kindOf(p.sty) == K::LB || (kindOf(p.sty) == K::G && deepScalarList(p.sty)))) return false;
+	bool direct = false, lam = false;
+	for (Stmt *s : f->body) {
+		if (s->type != StmtType::LET) continue;
+		auto *l = static_cast<LetStmt *>(s);
+		if (l->name.compare(0, 5, "self.") != 0 || !l->value || l->value->type != ExprType::OWNERSHIP || !l->sty || cppT(l->sty) != cppT(p.sty)) continue;
+		auto *o = static_cast<OwnershipExpr *>(l->value);
+		if (o->mode == CopyMode::DEEP && o->expr->type == ExprType::VAR && static_cast<VarExpr *>(o->expr)->name == p.name) direct = true;
+	}
+	int uses = 0;
+	visitStmts(f->body, [&](Stmt *s) { if (s->type == StmtType::FUNC) lam = true; }, [&](Expr *e) {
+		if (e->type == ExprType::LAMBDA) lam = true;
+		if (e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == p.name) uses++;
+	});
+	return direct && uses == 1 && !lam;
+}
+
+bool Emitter::diesInReturn(Expr *x) {
+	if (!retNow || retNow->type != ExprType::CALL || !cur || !cur->f || !fins.empty()) return false;
+	bool arg = false;
+	for (Expr *a : static_cast<const CallExpr *>(retNow)->args) {
+		if (a == x) arg = true;
+		else if (!a->sty || (a->sty->k != TK::Int && a->sty->k != TK::Float && a->sty->k != TK::Bool)) return false; // (another list could name the same rows)
+	}
+	if (!arg || !localArg(x, kindOf(x->sty))) return false;
+	const std::string &n = static_cast<VarExpr *>(x)->name;
+	const VarInfo *vi = find(n);
+	if (vi->borrowed || !vi->held.empty() || refNames.count(n)) return false;
+	int decls = 0, uses = 0;
+	bool bad = false;
+	visitStmts(cur->f->body, [&](Stmt *s) {
+		if (s->type == StmtType::TRY || s->type == StmtType::FUNC) bad = true; // a handler could still read it
+		if (s->type == StmtType::LET && static_cast<LetStmt *>(s)->name == n) {
+			const Expr *v = static_cast<LetStmt *>(s)->value;
+			decls++;
+			if (!v || (v->type != ExprType::LIST && v->type != ExprType::COMPREHENSION && v->type != ExprType::CALL)) bad = true;
+		}
+		if (s->type == StmtType::FOR_EACH) for (auto &v : static_cast<ForEachStmt *>(s)->loopVars) if (v == n) bad = true;
+		if (s->type == StmtType::MULTI_LET) for (auto &v : static_cast<MultiLetStmt *>(s)->names) if (v == n) bad = true;
+	}, [&](Expr *e) { if (e->type == ExprType::LAMBDA) bad = true; });
+	for (auto &p : cur->f->params) if (p.name == n) bad = true;
+	visit(const_cast<Expr *>(retNow), [&](Expr *e) { if (e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == n) uses++; });
+	return decls == 1 && uses == 1 && !bad;
 }
 
 // `out.rows.append(row)` as the last use of a local `row` that was declared in the same block: nothing can tell the list's copy from the variable the VM shares

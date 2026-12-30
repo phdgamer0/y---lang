@@ -1,0 +1,89 @@
+#mode=strict
+~ `let self.x = $p` with a list nobody needs after the call: the field may take the list itself, never one whose rows are held elsewhere
+define class Grid: {
+   #public:
+      define function __construct__(const cells: list[list[int]], const score: int = 0) -> object: {
+         let self.cells: list[list[int]] = $cells
+         let self.score: int = score
+      }
+      define function moved(const by: int) -> Grid: {
+         let out: list[list[int]] = []
+         for const row in self.cells do: { out.append([(v + by) % 1000 for v in row]) }
+         return Grid(out, self.score + length(out))
+      }
+   #protected:
+   #private:
+}
+define class Line: {
+   #public:
+      define function __construct__(xs: list[int], const names: list[str]) -> object: { let self.xs: list[int] = $xs let self.names: list[str] = $names }
+   #protected:
+   #private:
+}
+define class Pair: {
+   #public:
+      define function __construct__(const a: list[list[int]], const b: list[list[int]]) -> object: { let self.a: list[list[int]] = $a let self.b: list[list[int]] = $b }
+   #protected:
+   #private:
+}
+let keep: list[list[int]] = []
+define function shared_rows() -> Grid: {
+   let row: list[int] = [1, 2]
+   let out: list[list[int]] = [row, row]
+   return Grid(out)
+}
+define function kept_rows() -> Grid: {
+   let out: list[list[int]] = [[1], [2]]
+   for r in out do: { keep.append(r) }
+   keep.append(out[0])
+   return Grid(out, 7)
+}
+define function twice() -> Pair: {
+   let out: list[list[int]] = [[1], [2]]
+   let const also := out
+   return Pair(out, also)
+}
+define function same() -> Pair: {
+   let out: list[list[int]] = [[1], [2]]
+   return Pair(out, out)
+}
+define function loud(const n: int) -> int: {
+   if n > 1: { throw ValueError("no") }
+   return n
+}
+define function caught() -> int: {
+   let out: list[list[int]] = [[1], [2]]
+   try: { return Grid(out, loud(length(out))).score } catch ValueError as _e do: { return length(out) + length(out[0]) }
+}
+define function line() -> Line: {
+   let xs: list[int] = [3, 4]
+   return Line(xs, ["a", "b"])
+}
+define function make(const n: int) -> list[list[int]]: { return [[(i * j) % 1000 for i in 0..n] for j in 0..n] }
+define function main() -> None: {
+   let const g := Grid(make(3))
+   let h := g.moved(1).moved(10)
+   h.cells[0][0] = 99
+   println(g.cells, h.cells, h.score)
+   let s := shared_rows()
+   s.cells[0].append(5)
+   println(s.cells)
+   let k := kept_rows()
+   k.cells[0][0] = 50
+   k.cells[1].append(60)
+   println(k.cells, keep)
+   let p := twice()
+   p.a[0][0] = 8
+   let q := same()
+   q.b[1][0] = 9
+   println(p.a, p.b, q.a, q.b)
+   println(caught())
+   let l := line()
+   l.xs.append(5)
+   l.names.append("c")
+   println(l.xs, l.names)
+   let const base := make(2)
+   let d := Grid(base)
+   d.cells[1][1] = 77
+   println(base, d.cells, Grid([[1, 2], [3]]).cells)
+}

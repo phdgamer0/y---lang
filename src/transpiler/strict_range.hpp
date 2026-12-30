@@ -571,6 +571,7 @@ private:
 				}
 				if (c->name == "abs" && c->args.size() == 1) {
 					const Iv o = of(c->args[0]);
+					note(x, o.lo > MINI, o.lo >= 0);
 					return o.lo >= 0 ? o : o.hi <= 0 ? mk(-o.hi, -o.lo) : mk(0, -o.lo > o.hi ? -o.lo : o.hi); // (2**63 for the smallest int)
 				}
 			}

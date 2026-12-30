@@ -2099,6 +2099,7 @@ Em Emitter::binExpr(BinExpr *b) {
 		if (shift && !calls && !(raises(b->left) && raises(b->right)) && factSafe(key)) return Em{"(" + L.c + (bop == TokenType::BITWISE_SHL ? " << " : " >> ") + R.c + ")", K::I}; // the count is 0..62, nothing is shifted out
 		if ((!calls || (verCalc.count(key) && !otherCalls(b, true))) && !(raises(b->left) && raises(b->right)) && ((arith && factSafe(key)) || (divs && factNonneg(key))))
 			return Em{"(" + L.c + (bop == TokenType::PLUS ? " + " : bop == TokenType::MINUS ? " - " : bop == TokenType::STAR ? " * " : bop == TokenType::MOD ? " % " : " / ") + R.c + ")", K::I};
+		if (calls && ((arith && factSafe(key)) || (divs && factNonneg(key)))) return provenSteps(bop, L.c, R.c); // `f(a) - f(b)`
 	}
 	if (verCalc.count(b) && L.k == K::FX && R.k == K::FX && !otherCalls(b, true) && !(raises(b->left) && raises(b->right))) return fxExact(bop, L, R);
 	std::string held; // a list, dict or set on the left that the right operand can replace: the operator reads the old one, with what was changed in place
@@ -2126,6 +2127,11 @@ Em Emitter::binExpr(BinExpr *b) {
 // ------------------------------------------------------------------------------------------------ fixed-width numbers
 // Operators on int8 .. uint64, float32, float64. The checker has made both operands one kind (a literal that fits took the other operand's kind), except ordering, which is exact across kinds.
 // D236: the operation of a proven loop: the result fits the type, the operands of `% //` are not negative
+// proven to fit, but an operand calls: the left one is read, then the right one, as the VM does
+Em Emitter::provenSteps(TokenType op, const std::string &l, const std::string &r) {
+	const std::string a = tmp(), b = tmp();
+	return Em{"\001 int64_t " + a + " = " + l + "; int64_t " + b + " = " + r + "; (" + a + (op == TokenType::PLUS ? " + " : op == TokenType::MINUS ? " - " : op == TokenType::STAR ? " * " : op == TokenType::MOD ? " % " : " / ") + b + "); })", K::I};
+}
 Em Emitter::fxExact(TokenType op, const Em &L, const Em &R) {
 	TypeP t = op == TokenType::FLOOR_DIV ? tFixed("int64") : L.ty;
 	return Em{"(" + cppT(t) + ")(" + L.c + (op == TokenType::PLUS ? " + " : op == TokenType::MINUS ? " - " : op == TokenType::STAR ? " * " : op == TokenType::MOD ? " % " : " / ") + R.c + ")", K::FX, false, t};

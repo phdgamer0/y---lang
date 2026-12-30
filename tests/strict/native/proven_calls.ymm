@@ -1,0 +1,34 @@
+#mode=strict
+~ `f(a) - f(b)` with results that the compiler has bounds for: the calls still run left to right, each value is read when the VM reads it
+let log: list[str] = []
+define function bits(const v: int) -> int: {
+   let n := 0
+   let x := v
+   while x > 1 do: { x = x >> 1 n++ }
+   return n
+}
+define cached function bits_c(const v: int) -> int: {
+   let n := 0
+   let x := v
+   while x > 1 do: { x = x >> 1 n++ }
+   return n
+}
+define function low(const s: str, const x: int) -> int: { log.append(s) return x && 127 }
+define function bump(@k: int) -> int: { k += 5 return k && 63 }
+define function bad(const x: int) -> int: { if x > 2: { throw ValueError(f"bad {x}") } return x && 15 }
+define function big(const x: int) -> int: { return x }
+define function main() -> None: {
+   let s := 0.0
+   for const i in 0..50 do: { s -= abs(bits(i) - bits(i + 3)) s -= abs(bits_c(i) - bits_c(i + 9)) }
+   println(s, bits(1024) * bits(7) - bits_c(99) // (bits(40) + 1), bits(1000) % (bits(3) + 2))
+   println(low("a", 300) - low("b", 77) * low("c", 5) + low("d", 1), log)
+   let k := 3
+   let t := 4
+   t += bump(@k)
+   println(t, k, k - bump(@k), k)
+   t -= low("e", 9)
+   t *= low("f", 3)
+   println(t, log)
+   try: { println(bad(1) - bad(3) - bad(4)) } catch ValueError as e do: { println(e.message) }
+   try: { let const o := big(-9223372036854775807) - big(5) println(o) } catch Error as e do: { println(e.message) }
+}

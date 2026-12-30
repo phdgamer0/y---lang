@@ -939,6 +939,9 @@ public:
 	void variadicGuard(FuncStmt *f, const std::string &name, TypeP lt);
 	std::string paramDecl(const ParamSpec &p, const std::set<std::string> &mut, int line, int col);
 
+	static bool takesOver(const FuncStmt *f, const ParamSpec &p); // a constructor's list parameter whose one use is `let self.x = $p`
+	bool diesInReturn(Expr *x); // a local list whose last use is this argument of `return C(xs, ...)`
+	const Expr *retNow = nullptr; // the value of the `return` being written
 	static bool deepScalarList(TypeP t) { // list[str], list[list[int]], ...: shared cells without objects
 		if (!t || t->k != TK::List || t->args.size() != 1) return false;
 		TypeP e = t->args[0];
@@ -1120,6 +1123,7 @@ public:
 	bool exactMode = false; // emitting the `__x` copy of a helper
 	std::vector<FuncStmt *> pendingExact; // the helpers that need one
 	void emitExact(FuncStmt *f);
+	Em provenSteps(TokenType op, const std::string &l, const std::string &r);
 	Em fxExact(TokenType op, const Em &L, const Em &R);
 	bool otherCalls(Expr *e, bool pure); // does e call anything but the exact copy of a helper (pure: and but the built-ins of an int expression)?
 	// ---- LT3 vectors
