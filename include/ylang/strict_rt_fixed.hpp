@@ -194,6 +194,9 @@ int64_t as_fx_bits(const V &v);
 double as_fx_d(const V &v);
 template <class T> inline V to_v(T x) { if constexpr (std::is_same_v<T, Ptr>) return vfx(FW_PTR, (int64_t)x.v); else if constexpr (isf<T>) return vfxf(kd<T>::v, (double)x); else return vfx(kd<T>::v, (int64_t)(uint64_t)(y_u128)(y_i128)x); }
 template <class T> inline T from_v(const V &v) { if constexpr (std::is_same_v<T, Ptr>) return Ptr((uintptr_t)as_fx_bits(v)); else if constexpr (isf<T>) return (T)as_fx_d(v); else return (T)as_fx_bits(v); }
+// `uint64(x)` of an int that may have grown: a value beyond 64 bits is converted (or refused) by the VM
+template <class T> __attribute__((noinline, cold)) inline T from_big(I x, int l, int c) { return from_v<T>(call_func(fwName(kd<T>::v), {V::of(x)}, l, c)); }
+template <class T> inline T from_i(I x, int l, int c) { return __builtin_expect(x.b != nullptr, 0) ? from_big<T>(x, l, c) : ctor<T, long long>(x.v, l, c); }
 } // namespace fx
 #define YS_FX_PRINT(T) inline std::string fmt_x(T v) { return fx::fmt<T>(v); } inline std::string dfmt(T v) { return fx::fmt<T>(v); } inline bool tv(T v) { return v != 0; }
 inline std::string fmt_x(fx::Ptr v) { return fx::fmt_ptr(v); }

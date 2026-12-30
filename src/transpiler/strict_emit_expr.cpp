@@ -2166,7 +2166,15 @@ Em Emitter::fxCall(CallExpr *c, uint8_t k) {
 	if (c->args.empty()) return Em{"((" + T + ")0)", K::FX, false, rt};
 	if (c->args.size() != 1) unsup("fixed-width constructor with several arguments", c->line, c->col);
 	Em v = ex(c->args[0]);
-	if (v.big) return Em{"ys::fx::from_v<" + T + ">(ys::call_func(\"" + fwName(k) + "\", {ys::V::of(" + v.c + ")}, " + where + "))", K::FX, false, rt}; // a bigint: converted by the VM
+	if (v.big) {
+		if (k == FW_U64 && c->args[0]->type == ExprType::NUMBER) { // a literal above the int range that a uint64 holds: a constant
+			const std::string &raw = static_cast<NumberExpr *>(c->args[0])->raw;
+			errno = 0;
+			unsigned long long u = strtoull(raw.c_str(), nullptr, 10);
+			if (errno == 0 && raw.find_first_not_of("0123456789") == std::string::npos) return Em{"((" + T + ")" + std::to_string(u) + "ULL)", K::FX, false, rt};
+		}
+		return Em{"ys::fx::from_i<" + T + ">(" + v.c + ", " + where + ")", K::FX, false, rt};
+	}
 	if (v.k == K::FX) {
 		if (cppT(v.ty) == T) return Em{v.c, K::FX, false, rt};
 		return Em{"ys::fx::ctor<" + T + ", " + cppT(v.ty) + ">(" + v.c + ", " + where + ")", K::FX, false, rt};

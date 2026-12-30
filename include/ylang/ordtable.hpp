@@ -21,7 +21,7 @@ template <class T, class KeyOf, class Hash, class Eq> class OrdTable {
 		std::size_t h;
 		bool live;
 	};
-	static constexpr std::uint32_t EMPTY = 0xFFFFFFFFu, DEL = 0xFFFFFFFEu;
+	static constexpr std::uint32_t EMPTY = 0xFFFFFFFFu, DEL = 0xFFFFFFFEu; // DEL: a deleted entry; only a library built before kill() closed the gaps still writes it
 	static constexpr std::size_t SMALL = 8; // the first entry reserves 8 entries (what rebuild(1) did); up to 8 entries the table has no index
 	std::vector<Node> nodes_;
 	std::vector<std::uint32_t> idx_; // power-of-two size, or empty
@@ -39,9 +39,10 @@ template <class T, class KeyOf, class Hash, class Eq> class OrdTable {
 				if (nodes_[j].h == h && nodes_[j].live && eq_(KeyOf()(nodes_[j].v), k)) return j;
 			return npos;
 		}
-		std::size_t mask = idx_.size() - 1, i = slot(h);
-		for (;; i = (i + 1) & mask) {
-			std::uint32_t s = idx_[i];
+		const std::uint32_t *idx = idx_.data();
+		const std::size_t mask = idx_.size() - 1;
+		for (std::size_t i = slot(h);; i = (i + 1) & mask) {
+			std::uint32_t s = idx[i];
 			if (s == EMPTY) return npos;
 			if (s != DEL && nodes_[s].h == h && eq_(KeyOf()(nodes_[s].v), k)) {
 				if (at) *at = i;
@@ -50,11 +51,12 @@ template <class T, class KeyOf, class Hash, class Eq> class OrdTable {
 		}
 	}
 	// rebuild with room for `want` entries in all (the live ones included; `want` is the live count + 1 from put, the requested size from reserve):
-	// drops the holes, keeps the order. The entry vector is sized to twice `want` and filled by moves, the index keeps at most two slots in three used.
+	// drops the holes, keeps the order. The entry vector is sized to twice `want` and filled by moves, the index keeps at most two slots in three used
+	// (a table of up to 2048 entries at most one in four, up to 64 one in two: the index still fits the first cache levels, and a look-up mostly ends at the first slot).
 	void rebuild(std::size_t want) {
 		std::size_t ecap = want < 4 ? 8 : want * 2;
 		std::size_t cap = 8;
-		while (cap * 2 / 3 < ecap) {
+		while (cap < (ecap <= 64 ? ecap * 2 : ecap <= 2048 ? ecap * 4 : ecap + ecap / 2)) {
 			if (cap >= (std::size_t)1 << 31) throw std::length_error("OrdTable");
 			cap <<= 1;
 		}
@@ -175,11 +177,12 @@ template <class T, class KeyOf, class Hash, class Eq> class OrdTable {
 				if (nodes_[j].h == h && nodes_[j].live && pred(KeyOf()(nodes_[j].v))) return j;
 			return npos;
 		}
-		std::size_t mask = idx_.size() - 1;
+		const std::uint32_t *idx = idx_.data();
+		const std::size_t mask = idx_.size() - 1;
 		for (std::size_t i = slot(h);; i = (i + 1) & mask) {
-			std::uint32_t s = idx_[i];
-			if (s == EMPTY) return npos;
-			if (s != DEL && nodes_[s].h == h && pred(KeyOf()(nodes_[s].v))) return s;
+			std::uint32_t s = idx[i];
+			if (s < DEL) { if (nodes_[s].h == h && pred(KeyOf()(nodes_[s].v))) return s; }
+			else if (s == EMPTY) return npos;
 		}
 	}
 	template <class P> const_iterator find_hashed(std::size_t h, P pred) const { std::size_t f = locate_hashed(h, pred); return const_iterator(this, f == npos ? nodes_.size() : f); }
@@ -217,7 +220,12 @@ template <class T, class KeyOf, class Hash, class Eq> class OrdTable {
 
   private:
 	void kill(std::size_t f, std::size_t at) {
-		if (!idx_.empty()) idx_[at] = DEL;
+		if (!idx_.empty()) { // the slot becomes free: a later entry of the run that cannot be found past it moves into it (a marker left there would make every look-up of a missing key longer)
+			std::size_t mask = idx_.size() - 1;
+			for (std::size_t j = (at + 1) & mask; idx_[j] != EMPTY; j = (j + 1) & mask)
+				if (idx_[j] == DEL || ((j - slot(nodes_[idx_[j]].h)) & mask) >= ((j - at) & mask)) { idx_[at] = idx_[j]; at = j; }
+			idx_[at] = EMPTY;
+		}
 		T dying = std::move(nodes_[f].v); // freed last: a destructor may be user code that changes this table
 		nodes_[f].v = T();
 		nodes_[f].live = false;
