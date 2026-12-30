@@ -908,6 +908,21 @@ template <class T> struct VRef {
 };
 template <class T> inline T &at(std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
 template <class T> inline const T &at(const std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
+// `let const s := xs.sorted()` that is only read as s[e] and length(s): the copy stays unsorted and an index selects (src/transpiler/strict_emit_calls.cpp, nthLet)
+struct NthVec {
+	std::vector<i64> v;
+	size_t size() const { return v.size(); }
+};
+inline i64 at(NthVec &s, i64 i, int line, int col) {
+	const size_t k = at_idx(i, s.v.size(), line, col);
+	std::nth_element(s.v.begin(), s.v.begin() + (std::ptrdiff_t)k, s.v.end());
+	return s.v[k];
+}
+inline i64 at(NthVec &s, I i, int line, int col) {
+	const size_t k = at_ix(i, s.v.size(), line, col);
+	std::nth_element(s.v.begin(), s.v.begin() + (std::ptrdiff_t)k, s.v.end());
+	return s.v[k];
+}
 // an access the compiler proved is inside the list (src/transpiler/strict_range.hpp): no check
 template <class T> inline T &atu(std::vector<T> &v, i64 i) { return v[(size_t)i]; }
 template <class T> inline const T &atu(const std::vector<T> &v, i64 i) { return v[(size_t)i]; }

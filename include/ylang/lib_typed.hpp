@@ -129,6 +129,7 @@ struct RxM {
 };
 bool RegexMatchAt(RxSite &s, const std::string &pattern, const std::string &subject, int l, int c);
 std::string RegexReplaceAt(RxSite &s, const std::string &pattern, const std::string &subject, const std::string &repl, int l, int c);
+std::vector<std::vector<std::string>> RegexFindIterAt(RxSite &s, const std::string &pattern, const std::string &subject, int l, int c);
 std::vector<std::string> RegexFindAllAt(RxSite &s, const std::string &pattern, const std::string &subject, int l, int c);
 void RegexSearchAt(RxSite &s, const std::string &pattern, const std::string &subject, RxM &out, int l, int c);
 

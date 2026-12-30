@@ -1,0 +1,68 @@
+#mode=strict
+
+~ a sorted copy that is only read by length and an index: the element is selected, the list is not sorted
+let data: list[int] = [5, 3, 9, 3, 1, 9, 7, 2, 8, 3]
+let words: list[str] = ["pear", "fig", "apple", "fig", "kiwi"]
+let reals: list[float] = [2.5, 1.5, 3.5, 1.5]
+
+define function percentile(const xs: list[int], const p: int) -> int: {
+   if length(xs) === 0: { return 0 }
+   let const s := xs.sorted()
+   return s[max(0, (length(s) * p + 99) // 100 - 1)]
+}
+
+define function two(const xs: list[int]) -> str: {
+   let const s := sorted(xs)
+   return f"{s[0]} {s[length(s) // 2]} {s[length(s) - 1]}"
+}
+
+define function at_index(const xs: list[int], const i: int) -> int: {
+   let const s := xs.sorted()
+   return s[i]
+}
+
+define function grow(@xs: list[int]) -> int: {
+   let const s := xs.sorted()
+   return s[bump(@xs)]
+}
+
+define function bump(@xs: list[int]) -> int: {
+   xs.append(-100)
+   return 1
+}
+
+define function many(const xs: list[int]) -> int: {
+   let const s := xs.sorted()
+   let total := 0
+   for const i in 0..length(xs) do: { total += s[i] * i }
+   return total
+}
+
+define function shown(const xs: list[int]) -> str: {
+   let const s := xs.sorted()
+   return f"{s[0]} {s}"
+}
+
+define function strs(const xs: list[str]) -> str: {
+   let const s := xs.sorted()
+   return s[2]
+}
+
+define function floats(const xs: list[float]) -> float: {
+   let const s := xs.sorted()
+   return s[1]
+}
+
+define function main() -> None: {
+   println(percentile(data, 50), percentile(data, 90), percentile(data, 1), percentile(data, 100), percentile([], 50), percentile([4], 50))
+   println(two(data), two([1]), data)
+   println(at_index(data, 0), at_index(data, -1), at_index(data, 9))
+   for const i in [10, -11, 100000, 9223372036854775807] do: {
+      try: { println(at_index(data, i)) } catch IndexError as e do: { println(e.message) }
+   }
+   try: { println(at_index([], 0)) } catch IndexError as e do: { println(e.message) }
+   try: { println(percentile(data, 9223372036854775807)) } catch Error as e do: { println(e.message) }
+   let own := [3, 1, 2]
+   println(grow(@own), own)
+   println(many(data), shown(data), strs(words), floats(reals), data, words)
+}

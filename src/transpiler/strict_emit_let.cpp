@@ -807,7 +807,7 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 			return;
 		}
 		K k = kindOf(l->sty);
-		if (rxLet(l, out)) return;
+		if (rxLet(l, out) || nthLet(l, out)) return;
 		if (k == K::N && l->sty && l->sty->k == TK::None && l->value && !global && cur && cur->f) { // `let x: None = e`: e runs for its effects; every read of x is the literal None (a nullptr_t that the C++ never reads)
 			Em e = ex(l->value);
 			if (e.k != K::NL && e.k != K::N) unsup("None variable initialised with a value", l->line, l->col);

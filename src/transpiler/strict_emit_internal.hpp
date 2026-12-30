@@ -1392,6 +1392,8 @@ public:
 	std::string loc(Expr *e) { return std::to_string(e->line) + ", " + std::to_string(e->col); }
 	Em libCall(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col);
 	bool rxLet(LetStmt *l, std::string &out);
+	bool nthLet(LetStmt *l, std::string &out);
+	bool onlyIndexLen(LetStmt *l, bool lit, int *idx, int *len);
 	bool rxLib(Expr *e, const char *fn, std::vector<Expr *> &args, const Resolved *&rs);
 	Em libCall0(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col);
 	// FFI (docs/ffi.md): `extern` functions are direct calls through function pointers that are resolved when the program starts (src/transpiler/ffi_emit.inc)

@@ -1319,7 +1319,7 @@ const TypedLib typedLibs[] = {
 	{"Os.FileSize", "S", 'I', "ylt::OsFileSize", true}, {"Os.Cwd", "", 'S', "ylt::OsCwd", false},
 	{"System.ProcessId", "", 'I', "ylt::SysProcessId", false}, {"System.Platform", "", 'S', "ylt::SysPlatform", false}, {"System.Color", "SS", 'S', "ylt::SysColor", true},
 	{"Regex.match", "SS", 'B', "ylt::RegexMatch", true}, {"Regex.replace", "SSS", 'S', "ylt::RegexReplace", true},
-	{"Regex.search", "SS", 'V', "ylt::RegexSearch", true}, {"Regex.find_all", "SS", 'V', "ylt::RegexFindAll", true},
+	{"Regex.search", "SS", 'V', "ylt::RegexSearch", true}, {"Regex.find_all", "SS", 'V', "ylt::RegexFindAll", true}, {"Regex.find_iter", "SS", 'W', "ylt::RegexFindIter", true},
 	{"Random.RandFloat", "", 'F', "ylt::RandFloat", false},
 };
 } // namespace
@@ -1334,6 +1334,43 @@ bool Emitter::rxLib(Expr *e, const char *name, std::vector<Expr *> &args, const 
 	rs = e->res;
 	return true;
 }
+// The uses of the const local `l` (in its function) are all `n[<int literal>]` (lit) or `n[e]`, and `length(n)`: nothing writes it, nothing captures it, it is not redeclared.
+// idx / len get the number of index and length uses; a use inside a loop that does not contain the let is refused when `once` (the let runs as often as the use).
+bool Emitter::onlyIndexLen(LetStmt *l, bool lit, int *idx, int *len) {
+	const std::string &n = l->name;
+	int decls = 0, uses = 0, allowedIdx = 0, allowedLen = 0;
+	bool bad = false;
+	auto isM = [&](Expr *x) { return x && x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == n; };
+	auto mentions = [&](Expr *t) { bool m = false; visit(t, [&](Expr *y) { if (isM(y)) m = true; }); return m; };
+	for (auto &p : cur->f->params) if (p.name == n) decls++;
+	visitStmts(cur->f->body, [&](Stmt *st) {
+		if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == n) decls++;
+		else if (st->type == StmtType::MULTI_LET) { for (auto &v : static_cast<MultiLetStmt *>(st)->names) if (v == n) decls++; }
+		else if (st->type == StmtType::FOR_EACH) { for (auto &v : static_cast<ForEachStmt *>(st)->loopVars) if (v == n) decls++; }
+		else if (st->type == StmtType::FUNC || st->type == StmtType::CLASS) bad = true; // (a nested function sees the name)
+		else if (st->type == StmtType::ASSIGN) bad |= mentions(static_cast<AssignStmt *>(st)->target);
+		else if (st->type == StmtType::MULTI_ASSIGN) { for (auto *t : static_cast<MultiAssignStmt *>(st)->targets) bad |= mentions(t); }
+		else if (st->type == StmtType::DELETE) bad |= mentions(static_cast<DeleteStmt *>(st)->target);
+		if (st->type == StmtType::WHILE || st->type == StmtType::DO_WHILE || st->type == StmtType::FOR || st->type == StmtType::FOR_EACH) { // a loop that reads the match but does not run the let
+			int in = 0;
+			bool has = false;
+			visitStmt(st, [&](Stmt *s2) { if (s2 == l) has = true; }, [&](Expr *y) { if (isM(y)) in++; });
+			if (in && !has && !lit) bad = true;
+		}
+	}, [&](Expr *x) {
+		if (x->type == ExprType::LAMBDA || x->type == ExprType::COMPREHENSION) { if (mentions(x)) bad = true; }
+		else if (isM(x)) uses++;
+		else if (x->type == ExprType::INDEX && isM(static_cast<IndexExpr *>(x)->base) && static_cast<IndexExpr *>(x)->index->type != ExprType::SLICE && static_cast<IndexExpr *>(x)->index->type != ExprType::RANGE) {
+			Expr *ie = static_cast<IndexExpr *>(x)->index;
+			if (!lit || (ie->type == ExprType::NUMBER && !static_cast<NumberExpr *>(ie)->isFloat && !static_cast<NumberExpr *>(ie)->fw)) allowedIdx++;
+		}
+		else if (x->type == ExprType::CALL && x->res && x->res->kind == Resolved::Builtin && x->res->name == "length" && static_cast<CallExpr *>(x)->args.size() == 1 && isM(static_cast<CallExpr *>(x)->args[0])) allowedLen++;
+		else if (x->type == ExprType::OWNERSHIP || x->type == ExprType::INC_DEC) bad |= mentions(x); // @m[1], m[1]++
+	});
+	if (idx) *idx = allowedIdx;
+	if (len) *len = allowedLen;
+	return !bad && decls == 1 && uses == allowedIdx + allowedLen;
+}
 // `let const m := Regex.search(p, s)` in a function, where m is only read as m[<int literal>] and length(m): the groups stay offsets into a copy of s (ylt::RxM),
 // no vector of strings is built. The pattern's compiled form is kept at the call site. The old path (a vector) runs for every other use of m.
 bool Emitter::rxLet(LetStmt *l, std::string &out) {
@@ -1341,30 +1378,8 @@ bool Emitter::rxLet(LetStmt *l, std::string &out) {
 	const Resolved *rs = nullptr;
 	if (getenv("YMM_STRICT_BOXED_LIB") || getenv("YS_NO_PROOFS") || !l->isConst || !l->value || !cur || !cur->f || l->name.compare(0, 5, "self.") == 0 || l->asNarrow || !rxLib(l->value, "search", args, rs) || args.size() != 2) return false;
 	if (!l->sty || l->sty->k != TK::List) return false;
+	if (!onlyIndexLen(l, true, nullptr, nullptr)) return false;
 	const std::string &n = l->name;
-	int decls = 0, uses = 0, allowed = 0;
-	bool bad = false;
-	auto isM = [&](Expr *x) { return x && x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == n; };
-	for (auto &p : cur->f->params) if (p.name == n) decls++;
-	visitStmts(cur->f->body, [&](Stmt *st) {
-		if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == n) decls++;
-		else if (st->type == StmtType::MULTI_LET) { for (auto &v : static_cast<MultiLetStmt *>(st)->names) if (v == n) decls++; }
-		else if (st->type == StmtType::FOR_EACH) { for (auto &v : static_cast<ForEachStmt *>(st)->loopVars) if (v == n) decls++; }
-		else if (st->type == StmtType::FUNC || st->type == StmtType::CLASS) bad = true; // (a nested function sees the name)
-	}, [&](Expr *x) {
-		if (x->type == ExprType::LAMBDA) bad = true;
-		else if (isM(x)) uses++;
-		else if (x->type == ExprType::INDEX && isM(static_cast<IndexExpr *>(x)->base) && static_cast<IndexExpr *>(x)->index->type == ExprType::NUMBER && !static_cast<NumberExpr *>(static_cast<IndexExpr *>(x)->index)->isFloat && !static_cast<NumberExpr *>(static_cast<IndexExpr *>(x)->index)->fw) allowed++;
-		else if (x->type == ExprType::CALL && x->res && x->res->kind == Resolved::Builtin && x->res->name == "length" && static_cast<CallExpr *>(x)->args.size() == 1 && isM(static_cast<CallExpr *>(x)->args[0])) allowed++;
-		else if (x->type == ExprType::OWNERSHIP || x->type == ExprType::INC_DEC) { visit(x, [&](Expr *y) { if (isM(y)) bad = true; }); } // @m[1], m[1]++
-	});
-	visitStmts(cur->f->body, [&](Stmt *st) {
-		auto touches = [&](Expr *t) { visit(t, [&](Expr *y) { if (isM(y)) bad = true; }); };
-		if (st->type == StmtType::ASSIGN) touches(static_cast<AssignStmt *>(st)->target);
-		else if (st->type == StmtType::MULTI_ASSIGN) for (auto *t : static_cast<MultiAssignStmt *>(st)->targets) touches(t);
-		else if (st->type == StmtType::DELETE) touches(static_cast<DeleteStmt *>(st)->target);
-	}, [](Expr *) {});
-	if (bad || decls != 1 || uses != allowed) return false;
 	int impure = 0, read = 0;
 	bool run = false;
 	for (auto *a : args) {
@@ -1379,6 +1394,21 @@ bool Emitter::rxLet(LetStmt *l, std::string &out) {
 	vi.rx = true;
 	out += ind(1) + "ylt::RxM " + vi.cpp + ";\n";
 	out += ind(1) + "ylt::RegexSearchAt(ylt::rxSite<" + std::to_string(++uniq) + ">(), " + pat.c + ", " + sub.c + ", " + vi.cpp + ", " + std::to_string(l->value->line) + ", " + std::to_string(l->value->col) + ");\n";
+	return true;
+}
+
+// `let const s := xs.sorted()` of a list of ints that is only read as s[e] and length(s), in a function, the index not in a loop: s is a copy that is not sorted, the
+// index reads one element of the sorted order (std::nth_element, ys::NthVec). Equal ints cannot be told apart, so the element is the one the sort gives.
+bool Emitter::nthLet(LetStmt *l, std::string &out) {
+	int idx = 0, len = 0;
+	if (getenv("YS_NO_PROOFS") || !l->isConst || !l->value || !cur || !cur->f || l->name.compare(0, 5, "self.") == 0 || l->asNarrow || l->spec) return false;
+	if (l->value->type != ExprType::METHOD_CALL && l->value->type != ExprType::CALL) return false;
+	if (kindOf(l->sty) != K::LI || bigT(l->sty) || !onlyIndexLen(l, false, &idx, &len) || idx < 1 || idx > 2) return false;
+	Em v = ex(l->value);
+	const std::string pre = "ys::sm::l_sorted(", post = ", false)";
+	if (v.k != K::LI || v.c.compare(0, pre.size(), pre) != 0 || v.c.size() < pre.size() + post.size() || v.c.compare(v.c.size() - post.size(), post.size(), post) != 0 || v.c[0] == '\001') return false;
+	VarInfo &vi = declare(l->name, K::LI, true, l->line, l->col, l->sty);
+	out += ind(1) + "ys::NthVec " + vi.cpp + "{" + v.c.substr(pre.size(), v.c.size() - pre.size() - post.size()) + "};\n";
 	return true;
 }
 
@@ -1470,7 +1500,7 @@ Em Emitter::libCall0(const std::string &owner, const std::string &name, const st
 		for (size_t i = 0; i < tv.size(); i++) list += (i ? ", " : "") + tv[i];
 		if (t.pos) list += std::string(list.empty() ? "" : ", ") + where;
 		std::string call = std::string(t.fn) + "(" + list + ")";
-		if (key == "Regex.match" || key == "Regex.replace" || key == "Regex.find_all") call = std::string(t.fn) + "At(ylt::rxSite<" + std::to_string(++uniq) + ">(), " + list + ")"; // the compiled pattern is kept at the call site
+		if (key == "Regex.match" || key == "Regex.replace" || key == "Regex.find_all" || key == "Regex.find_iter") call = std::string(t.fn) + "At(ylt::rxSite<" + std::to_string(++uniq) + ">(), " + list + ")"; // the compiled pattern is kept at the call site
 		Em r;
 		switch (t.ret) {
 		case 'F': r.k = K::F; r.c = call; break;
@@ -1479,6 +1509,7 @@ Em Emitter::libCall0(const std::string &owner, const std::string &name, const st
 		case 'S': r.k = K::S; r.c = call; break;
 		case 'N': r.k = K::N; r.c = "((void)" + call + ")"; break;
 		case 'V': if (kindOf(sty) != K::G || cppT(sty) != "std::vector<ys::Cp<std::string>>") continue; r.k = K::G; r.c = "ys::strvec(" + call + ")"; break;
+		case 'W': if (kindOf(sty) != K::G || cppT(sty) != "std::vector<ys::Cp<std::vector<ys::Cp<std::string>>>>") continue; r.k = K::G; r.c = "ys::striter(" + call + ")"; break;
 		default: break;
 		}
 		if (kindOf(sty) != r.k) continue;
@@ -1808,6 +1839,10 @@ Em Emitter::callExpr(CallExpr *c) {
 		if (n == "bigint" && !c->callee && c->args.size() == 1 && c->args[0]->sty && c->args[0]->sty->k == TK::Int && !bigT(c->args[0]->sty) && !getenv("YMM_NO_BI")) { // bigint(<int>) is the int itself, as in the VM, without the bridge
 			Em v = ex(c->args[0]);
 			if (v.k == K::I && !v.big) return Em{"ys::mk((ys::i64)(" + v.c + "))", K::I, true, c->sty}; // the VM's bigint(n) of an int that fits is that int
+		}
+		if (n == "bigint" && !c->callee && c->args.size() == 1 && c->args[0]->sty && c->args[0]->sty->k == TK::Str && !getenv("YMM_NO_BI")) { // bigint(<str>): up to 18 digits are the int itself, the rest is the VM's function
+			Em v = ex(c->args[0]);
+			if (v.k == K::S) return Em{"ys::bigint_str(" + v.c + ", " + where + ")", K::I, true, c->sty};
 		}
 		if ((n == "int" || n == "float" || n == "bool" || n == "string") && c->args.size() == 1) {
 			Em v = ex(c->args[0]);

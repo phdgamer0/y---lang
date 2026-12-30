@@ -20,6 +20,7 @@ struct Code {
 	std::string pattern;
 	uint32_t groups = 0;
 	std::vector<std::pair<std::string, uint32_t>> names;
+	bool jitSearch = false, jitFull = false; // JIT code exists and the pattern is not UTF: pcre2_jit_match runs it without the checks of pcre2_match
 	mutable pcre2_match_data *md = nullptr; // where a match is reported, kept for the next one (a Code belongs to one thread and no search runs inside another)
 	~Code() {
 		pcre2_match_data_free(md);
@@ -47,6 +48,14 @@ pcre2_code *compileRaw(const std::string &pattern, uint32_t extra, int l, int c)
 	pcre2_jit_compile(code, PCRE2_JIT_COMPLETE); // no JIT on this platform: the interpreter runs it
 	return code;
 }
+// pcre2_jit_match skips the UTF check, so only a pattern without UTF may use it; any answer but a match or "no match" is left to pcre2_match
+bool jitOk(const pcre2_code *code) {
+	size_t size = 0;
+	uint32_t all = 0;
+	pcre2_pattern_info(code, PCRE2_INFO_JITSIZE, &size);
+	pcre2_pattern_info(code, PCRE2_INFO_ALLOPTIONS, &all);
+	return size > 0 && !(all & PCRE2_UTF);
+}
 CodeP compiled(const std::string &pattern, int l, int c) {
 	thread_local std::unordered_map<std::string, CodeP> cache;
 	thread_local CodeP recent[4]; // the patterns used last: a loop goes round between a few
@@ -58,6 +67,7 @@ CodeP compiled(const std::string &pattern, int l, int c) {
 	auto cd = std::make_shared<Code>();
 	cd->pattern = pattern;
 	cd->search = compileRaw(pattern, 0, l, c);
+	cd->jitSearch = jitOk(cd->search);
 	pcre2_pattern_info(cd->search, PCRE2_INFO_CAPTURECOUNT, &cd->groups);
 	uint32_t n = 0, sz = 0;
 	pcre2_pattern_info(cd->search, PCRE2_INFO_NAMECOUNT, &n);
@@ -70,6 +80,11 @@ CodeP compiled(const std::string &pattern, int l, int c) {
 	return recent[turn++ % 4] = cd;
 }
 bool exec(const Code &cd, pcre2_code *code, MatchData &m, const std::string &s, size_t from, uint32_t opts, int l, int c) {
+	if (code == cd.search ? cd.jitSearch : cd.jitFull) {
+		const int jr = pcre2_jit_match(code, (PCRE2_SPTR)s.data(), s.size(), from, opts & ~PCRE2_NO_UTF_CHECK, m.md, nullptr);
+		if (jr >= 0) return true;
+		if (jr == PCRE2_ERROR_NOMATCH) return false;
+	}
 	int rc = pcre2_match(code, (PCRE2_SPTR)s.data(), s.size(), from, opts, m.md, nullptr);
 	if (rc == PCRE2_ERROR_JIT_STACKLIMIT) rc = pcre2_match(code, (PCRE2_SPTR)s.data(), s.size(), from, opts | PCRE2_NO_JIT, m.md, nullptr); // `(a|b)*` over a few KB: the interpreter works on the heap
 	if (rc >= 0) return true;
@@ -140,7 +155,7 @@ void expand(const Code &cd, const std::string &s, const std::vector<long long> &
 }
 
 bool matchCode(Code &cd, const std::string &subject, int l, int c) {
-	if (!cd.full) cd.full = compileRaw(cd.pattern, PCRE2_ANCHORED | PCRE2_ENDANCHORED, l, c);
+	if (!cd.full) { cd.full = compileRaw(cd.pattern, PCRE2_ANCHORED | PCRE2_ENDANCHORED, l, c); cd.jitFull = jitOk(cd.full); }
 	MatchData m(cd);
 	return exec(cd, cd.full, m, subject, 0, 0, l, c);
 }
@@ -171,6 +186,14 @@ std::string replaceCode(Code &cd, const std::string &subject, const std::string 
 	if (!any) return subject;
 	out.append(subject, last, std::string::npos);
 	return out;
+}
+std::vector<std::vector<std::string>> findIterCode(Code &cd, const std::string &subject, int l, int c) {
+	std::vector<std::vector<std::string>> r;
+	each(cd, subject, (size_t)-1, l, c, [&](const std::vector<long long> &sp) {
+		r.emplace_back().reserve((size_t)cd.groups + 1);
+		for (size_t g = 0; g <= cd.groups; g++) r.back().push_back(grp(subject, sp, g));
+	});
+	return r;
 }
 // the code of a call site: kept in the site while the pattern is the same text, else looked up (a failed compile raises, as every call does)
 Code &siteCode(RxSite &s, const std::string &pattern, int l, int c) {
@@ -204,15 +227,8 @@ void RegexSearchAt(RxSite &s, const std::string &pattern, const std::string &sub
 	if (subject.size() <= RxM::Inline) { memcpy(out.buf, subject.data(), subject.size()); out.base = out.buf; }
 	else { out.heap = subject; out.base = out.heap.data(); }
 }
-std::vector<std::vector<std::string>> RegexFindIter(const std::string &pattern, const std::string &subject, int l, int c) {
-	CodeP cd = compiled(pattern, l, c);
-	std::vector<std::vector<std::string>> r;
-	each(*cd, subject, (size_t)-1, l, c, [&](const std::vector<long long> &sp) {
-		r.emplace_back().reserve((size_t)cd->groups + 1);
-		for (size_t g = 0; g <= cd->groups; g++) r.back().push_back(grp(subject, sp, g));
-	});
-	return r;
-}
+std::vector<std::vector<std::string>> RegexFindIter(const std::string &pattern, const std::string &subject, int l, int c) { return findIterCode(*compiled(pattern, l, c), subject, l, c); }
+std::vector<std::vector<std::string>> RegexFindIterAt(RxSite &s, const std::string &pattern, const std::string &subject, int l, int c) { return findIterCode(siteCode(s, pattern, l, c), subject, l, c); }
 std::vector<long long> RegexSpan(const std::string &pattern, const std::string &subject, long long from, int l, int c) {
 	CodeP cd = compiled(pattern, l, c);
 	std::vector<long long> sp;

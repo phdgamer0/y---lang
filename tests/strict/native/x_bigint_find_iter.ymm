@@ -1,0 +1,29 @@
+#mode=strict import Regex
+
+~ bigint(text) of up to 18 digits is the number itself; every other text goes to the VM's bigint()
+define function show(const t: str) -> None: {
+   try: {
+      let const b := bigint(t)
+      println(b, b + bigint(1), b * b)
+   } catch Error as e do: { println(e.message) }
+}
+
+define function pairs(const pattern: str, const text: str) -> None: {
+   try: {
+      for const m in Regex.find_iter(pattern, text) do: { println(length(m), m[0], m[length(m) - 1]) }
+   } catch Error as e do: { println(e.message) }
+}
+
+define function main() -> None: {
+   for const t in ["0", "7", "007", "123456789012345678", "1234567890123456789", "99999999999999999999999", "-5", "+5", " 12 ", "", "1e3", "12a", "١٢"] do: { show(t) }
+   pairs("(\\w):(\\d)", "a:1,b:2,c:x")
+   pairs("(a)(b)?", "ab a")
+   pairs("x*", "axb")
+   pairs("(", "a")
+   pairs("(*UTF)(\\w)é", "aé bé")
+   pairs("\\d+", "no digits")
+   let words := Regex.find_iter("\\w+", "x y")
+   words[0][0] = "z"
+   println(words, Regex.find_iter("\\w+", "x y"))
+   println(Regex.find_all("é", "aéé"), Regex.match("(*UTF)é", "é"), Regex.match("é", "é"))
+}

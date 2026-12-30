@@ -1824,6 +1824,13 @@ I bi_int_str(const std::string &s, int line, int col) {
 	if (r == 0) raise("ValueError", "Invalid literal for int(): '" + s + "'", line, col);
 	return as_I(call_func("int", {V::of(s)}, line, col)); // beyond 64 bits: the VM builds the BigInt
 }
+I bigint_str(const std::string &s, int line, int col) {
+	i64 v = 0;
+	size_t i = 0;
+	for (; i < s.size() && s[i] >= '0' && s[i] <= '9'; i++) v = v * 10 + (s[i] - '0');
+	if (i == s.size() && i >= 1 && i <= 18) return I{v, nullptr}; // (the bigint(n) of an int that fits is that int)
+	return as_I(call_func("bigint", {V::of(s)}, line, col));
+}
 I bi_int_grp(const ylt::RxM &m, long long k, int il, int ic, int line, int col) {
 	const long long j = m.idx(k);
 	if (j < 0) raise_index(il, ic);
