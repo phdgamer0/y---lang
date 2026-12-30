@@ -1,0 +1,50 @@
+#mode=strict
+~ A variable that was an index of a list is a position in it: the next step cannot leave 64 bits. Before that, and beside it, nothing is known.
+let const STEPS: list[int] = [1, -1, 16, -16]
+define function walk(const cells: list[int], const start: int, const by: int) -> int: {
+   let s := start
+   let n := 0
+   while (s && 136) === 0 do: {
+      let const p := cells[s]
+      if p !== 0: { break }
+      s += STEPS[by]
+      n++
+   }
+   return s * 100 + n
+}
+define function beside(const xs: list[int], const s: int) -> int: {
+   let t := xs[s] + (s + 1)
+   return t
+}
+define function before(const xs: list[int], const s: int) -> int: {
+   let const u: int = s + 1
+   return xs[s] + u
+}
+define function guarded(const xs: list[int], const s: int) -> int: {
+   if s >= 0 and s < length(xs) - 1 and xs[s + 1] > 0: { return s + 1 }
+   if s < 0 or xs[s] === 0: { return -1 }
+   return s * 2
+}
+define function either(const xs: list[int], const s: int, const use: bool) -> int: {
+   let const v := xs[s] if use else 5
+   let r: int = s
+   r += v
+   return r
+}
+define function shown(const f: function[() -> int]) -> None: {
+   try: { println(f()) } catch Error as e do: { println(e.message) }
+}
+define function main() -> None: {
+   let cells: list[int] = [0] * 128
+   cells[5] = 7
+   cells[96] = 7
+   println(walk(cells, 0, 0), walk(cells, 4, 1), walk(cells, 16, 2), walk(cells, 20, 3))
+   let const top: int = 9223372036854775807
+   let const xs: list[int] = [3, 0, 4]
+   println(beside(xs, 1), before(xs, -1), guarded(xs, 0), guarded(xs, 1), guarded(xs, 2), guarded(xs, -4), either(xs, 2, true), either(xs, 100, false))
+   shown(define lambda function<<xs, top>>() -> int: { return beside(xs, top) })
+   shown(define lambda function<<xs, top>>() -> int: { return before(xs, top) })
+   shown(define lambda function<<xs, top>>() -> int: { return either(xs, top, false) })
+   shown(define lambda function<<xs, top>>() -> int: { return either(xs, top, true) })
+   shown(define lambda function<<xs, top>>() -> int: { return guarded(xs, top) })
+}

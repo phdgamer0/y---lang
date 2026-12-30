@@ -546,6 +546,24 @@ private:
 		const Table *t = isIntT(x->sty) && x->res && H.result ? H.result(x->res) : nullptr;
 		return t ? mk(t->lo, t->hi) : Iv();
 	}
+	// x was evaluated to its end: every variable it certainly used as an index of a list or text is a position in one (either sign). Not for the other operands of x itself: C++ leaves their order open
+	void indexed(Expr *x, Env &e) {
+		if (!x) return;
+		if (x->type == ExprType::OWNERSHIP || x->type == ExprType::LAMBDA || x->type == ExprType::COMPREHENSION) return;
+		if (x->type == ExprType::TERNARY) { indexed(static_cast<TernaryExpr *>(x)->condition, e); return; }
+		if (x->type == ExprType::BINARY) {
+			auto *b = static_cast<BinExpr *>(x);
+			if (b->op == TokenType::AND || b->op == TokenType::OR) { indexed(b->left, e); return; }
+		} else if (x->type == ExprType::INDEX) {
+			auto *ix = static_cast<IndexExpr *>(x);
+			if (ix->index->type == ExprType::VAR && isIntT(ix->index->sty) && ix->base->sty && (ix->base->sty->k == TK::List || ix->base->sty->k == TK::Str)) {
+				const std::string &n = static_cast<VarExpr *>(ix->index)->name;
+				auto it = e.v.find(n);
+				if (it != e.v.end() && !bad.count(n)) { const Iv m = meet(it->second, mk(-MAXLEN, MAXLEN)); if (!m.empty()) it->second = m; }
+			}
+		}
+		sw::kids(x, [&](Expr *k) { indexed(k, e); });
+	}
 	Iv quietEv(Expr *x, Env &e) { // again, without noting anything
 		const bool rec = record;
 		record = false;
@@ -565,6 +583,14 @@ private:
 		case ExprType::BINARY: {
 			auto *b = static_cast<BinExpr *>(x);
 			if (!b->left) { ev(b->right, e); return Iv(); }
+			if ((b->op == TokenType::AND || b->op == TokenType::OR) && !b->unary) { // the right side runs only when the left one held (or did not)
+				ev(b->left, e);
+				Env right = e;
+				indexed(b->left, right);
+				refine(right, b->left, b->op == TokenType::AND);
+				if (!right.dead) ev(b->right, right);
+				return Iv();
+			}
 			Iv l = ev(b->left, e), r = ev(b->right, e);
 			if (b->unary) return b->op == TokenType::MINUS && isIntT(b->sty) && isIntT(b->right->sty) ? clip(mk(-r.hi, -r.lo)) : Iv(); // `-x`: the emitter keeps its own code for it
 			if (b->bar || !isIntT(b->sty) || !isIntT(b->left->sty) || !isIntT(b->right->sty)) return Iv();
@@ -809,6 +835,7 @@ private:
 		case StmtType::LET: {
 			auto *l = static_cast<LetStmt *>(s);
 			Iv r = l->value ? ev(l->value, e) : Iv();
+			indexed(l->value, e);
 			e.below.erase(l->name);
 			if (isIntT(l->sty) && !bad.count(l->name)) e.v[l->name] = clip(r); else e.v.erase(l->name);
 			if (l->sty && l->sty->k == TK::List && stable(l->name)) e.len[l->name] = listLen(l->value, e); else e.len.erase(l->name);
@@ -818,10 +845,11 @@ private:
 		case StmtType::MULTI_ASSIGN: { auto *m = static_cast<MultiAssignStmt *>(s); for (Expr *v : m->values) ev(v, e); for (Expr *t : m->targets) { if (t->type == ExprType::VAR) { e.v.erase(static_cast<VarExpr *>(t)->name); e.below.erase(static_cast<VarExpr *>(t)->name); } else ev(t, e); } break; }
 		case StmtType::ASSIGN: {
 			auto *a = static_cast<AssignStmt *>(s);
-			if (a->target->type != ExprType::VAR) { ev(a->target, e); ev(a->value, e); break; }
+			if (a->target->type != ExprType::VAR) { ev(a->target, e); ev(a->value, e); indexed(a->target, e); indexed(a->value, e); break; }
 			const std::string &n = static_cast<VarExpr *>(a->target)->name;
 			Iv cur = varIv(e, n);
 			Iv rhs = ev(a->value, e);
+			indexed(a->value, e);
 			if (!isIntT(a->target->sty) || !isIntT(a->value->sty)) { e.v.erase(n); e.below.erase(n); break; }
 			if (a->op == TokenType::ASSIGN) { setVar(e, n, rhs); break; }
 			TokenType op = (TokenType)-1;
@@ -851,7 +879,7 @@ private:
 				note(d, safe, false);
 				if (!colls.empty() && !bad.count(n)) noteBump(d, n, d->isIncrement ? 1 : -1, d->isIncrement ? 1 : -1);
 				setVar(e, n, res);
-			} else ev(x, e);
+			} else { ev(x, e); indexed(x, e); }
 			break;
 		}
 		case StmtType::RETURN: {
@@ -873,6 +901,7 @@ private:
 		case StmtType::IF: {
 			auto *i = static_cast<IfStmt *>(s);
 			ev(i->condition, e);
+			indexed(i->condition, e);
 			Env rest = e, t = e;
 			refine(t, i->condition, true);
 			refine(rest, i->condition, false);
@@ -880,6 +909,7 @@ private:
 			Env out = t;
 			for (auto &el : i->elifs) {
 				ev(el.first, rest);
+				indexed(el.first, rest);
 				Env t2 = rest;
 				refine(t2, el.first, true);
 				refine(rest, el.first, false);
@@ -1010,7 +1040,7 @@ private:
 		if (steps) modified(*steps, m);
 		auto pass = [&](const Env &head) {
 			Env post = head;
-			if (cond) { Env t = post; ev(cond, t); refine(post, cond, true); }
+			if (cond) { Env t = post; ev(cond, t); indexed(cond, post); refine(post, cond, true); }
 			ctxs.push_back(Ctx());
 			block(body, post);
 			Ctx c = ctxs.back(); ctxs.pop_back();

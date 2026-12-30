@@ -1,0 +1,9 @@
+505 -95 9605 -1198
+2 4 0 2 4 -1 6 105
+List index out of range
+Type mismatch for 'u': expected int(), got bigint()
+Type mismatch for 'r': expected int(), got bigint()
+List index out of range
+List index out of range
+Program finished successfully in X seconds with code 0
+rc=0
