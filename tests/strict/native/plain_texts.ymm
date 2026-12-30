@@ -1,0 +1,53 @@
+#mode=strict
+~ A local list of texts that is only read by index or measured is held without cells; every other use keeps the cells.
+import Regex
+define function two(const s: str) -> str: { return s + "!" }
+define function pick(const line: str, const i: int) -> str: {
+   let const p := line.split(",")
+   return p[i]
+}
+define function words(const line: str) -> int: {
+   let w := line.split()
+   let n: int = 0
+   for const i in 0..length(w) do: { n += length(w[i]) * (i + 1) }
+   return n
+}
+define function kept(const line: str) -> list[str]: {
+   let p := line.split(",")
+   p[0] = "new"
+   return p
+}
+define function main() -> None: {
+   let keep: list[str] = []
+   let seen: dict[str, int] = {}
+   let rows: list[list[str]] = []
+   for const i in 0..12 do: {
+      let const p := f"ab{i},c(d{i % 3},{i}".split(",")
+      seen[p[1]] = seen.get(p[1], 0) + int(p[2])
+      if i % 5 === 0: {
+         keep.append(p[0])
+         rows.append([p[1], p[2]])
+         println(two(p[1]), p[0] === "ab0", p[0] < p[1], f"{p[0]:>6}|", p[-1])
+      }
+      let first: str = p[0]
+      first = first + "x"
+      if i === 3: { println(first, p[0], length(p), p[2] + p[1]) }
+   }
+   println(keep, seen, rows)
+   println(pick("a,b,,d", 2) === "", pick("a,b,,d", 3), words(" one  two three "), kept("a,b"))
+   let const m := Regex.search("(a+)(b*)", "xaab(\"")
+   println(m[1], length(m), m[2] + "z", m[1] if length(m) > 1 else "none")
+   let const none := Regex.search("q", "abc")
+   println(length(none))
+   let const long := "a::b::c".split("::")
+   println(long[0] + long[1] + long[2], length(long))
+   let shared := "x,y".split(",")
+   let r: str = shared[1]
+   shared.append(r)
+   println(shared, r)
+   let const outer := "p,q".split(",")
+   let const f := define lambda function<<outer>>(const i: int) -> str: { return outer[i] }
+   println(f(1), outer[0])
+   try: { println(pick("a", 4)) } catch IndexError as e do: { println(e.message) }
+   println(none[0])
+}

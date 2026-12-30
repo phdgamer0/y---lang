@@ -1478,7 +1478,8 @@ std::string Emitter::handleRaw(Expr *x, TypeP et) {
 			if (withHeld(ix->base, {ix->index}, {&ix->index}, bind, [&] { r = handleRaw(x, et); })) return "\001 " + bind + r + "; })";
 			Em base = ex(ix->base), idx = ex(ix->index);
 			if (idx.k != K::I) unsup("index of this type", x->line, x->col);
-			return "ys::at(" + base.c + ", " + idx.c + ", " + loc(ix) + ")";
+			const std::string at = "ys::at(" + base.c + ", " + idx.c + ", " + loc(ix) + ")";
+			return plainBase(ix->base) ? "ys::mkc<" + T + ">(" + at + ")" : at;
 		}
 		break;
 	}
@@ -1735,6 +1736,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 			if (base.k == K::LX) { if (idx.big) unsup("list index that can be a BigInt", ix->line, ix->col); return Em{"((" + cppT(base.ty->args[0]) + ")(" + at + "))", K::FX, false, base.ty->args[0]}; }
 			if (base.k != K::G) return Em{(base.k == K::LB ? "(bool)" : "") + at, elemOf(base.k)};
 			TypeP et = base.ty->args[0];
+			if (plainBase(ix->base)) return Em{at, K::S, false, et};
 			if (bigT(et)) return Em{"ys::num_I(ys::cp(" + at + "))", K::I, true, et};
 			if (kindOf(et) == K::T || kindOf(et) == K::NM || kindOf(et) == K::U) return Em{"ys::cp(" + at + ")", kindOf(et), false, et};
 			return Em{"ys::dr(" + wcell(at) + ")", kindOf(et), false, et};
@@ -1744,6 +1746,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 	if (ix->base->type == ExprType::INDEX && !verFast.count(ix) && effectful(ix->base) && effectful(ix->index) && quiet(ix->index)) iv = "ys::later([&] { return " + iv + "; })";
 	if (base.k == K::G) {
 		TypeP et = base.ty->args[0];
+		if (plainBase(ix->base)) return Em{"ys::at(" + base.c + ", " + iv + ", " + where + ")", K::S, false, et};
 		if (bigT(et)) return Em{"ys::num_I(ys::cp(ys::at(" + base.c + ", " + iv + ", " + where + ")))", K::I, true, et};
 		if (kindOf(et) == K::T || kindOf(et) == K::NM || kindOf(et) == K::U) return Em{"ys::cp(ys::at(" + base.c + ", " + iv + ", " + where + "))", kindOf(et), false, et}; // an immutable element is read as a value: the cell may go before the value is used
 		{ auto vr = verRow.find(ix); if (vr != verRow.end() && !(constTags && wctx.on)) return Em{vr->second, kindOf(et), false, et}; } // D226: the row was fetched in front of the loop (not as a write target: wci / wcm check its const view)

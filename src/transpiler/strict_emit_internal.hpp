@@ -223,6 +223,7 @@ struct VarInfo {
 	bool borrowed = false; // a local handle of a handle-pure function held as a raw pointer (computePure)
 	bool capBoxed = false; // docs/closures.md: the variable lives in a std::shared_ptr (`box`) so a closure that captures it with `@` may outlive the function; `cpp` is a reference into it
 	std::string box;
+	bool plainTexts = false; // a list of texts held as a std::vector<std::string>, without cells (Emitter::plainTexts)
 	std::string held; // `cpp` names the value inside this cell of a list (letCell)
 	std::vector<std::pair<size_t, std::string>> tlSyncs; // 8H: a tuple of lists whose list variables the function changes: (index, the variable); every read of the tuple first copies the variables into it
 };
@@ -913,6 +914,8 @@ public:
 	std::set<std::string> capBoxScan(const std::vector<Stmt *> &body);
 	bool capBoxParam(const ParamSpec &p) { return capBox.count(p.name) && p.mode != CopyMode::REF && !p.isVariadic && !p.isKwargs && !bigT(p.sty) && !(isCellKind(kindOf(p.sty)) && boxedNames.count(p.name)); }
 	bool strPlainWrites(const std::vector<Stmt *> &body, const std::string &n);
+	bool plainTexts(const std::string &name, TypeP t, std::string &val);
+	bool plainBase(Expr *base) { VarInfo *v = base->type == ExprType::VAR ? find(static_cast<VarExpr *>(base)->name) : nullptr; return v && v->plainTexts; }
 	std::set<std::string> mutatedNames(const std::vector<Stmt *> &body);
 	TypeP kwargsDict(const ParamSpec &p); // `**kw: T` is a dict[str, T] (run-time dict, insertion order of the call's keywords)
 	bool dictScalar(TypeP t) { // dict[int | str, int | float | bool | str]: a table of plain values

@@ -1,0 +1,31 @@
+warning[W0044 never-changed]: 'w' is never changed
+  --> plain_texts.Y:10:8
+   |
+10 |    let w := line.split()
+   |        ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+10 ~    let const w := line.split()
+
+warning: plain_texts.Y (1 warning)
+c(d0! true true    ab0| 0
+ab3x ab3 3 3c(d0
+c(d2! false true    ab5| 5
+c(d1! false true   ab10| 10
+["ab0", "ab5", "ab10"] {"c(d0" : 18, "c(d1" : 22, "c(d2" : 26} [["c(d0", "0"], ["c(d2", "5"], ["c(d1", "10"]]
+true d 24 ["new", "b"]
+aa 3 bz aa
+0
+abc 3
+["x", "y", "y"] y
+q p
+List index out of range
+error[E0031 IndexError]: List index out of range
+  --> plain_texts.Y:52:16  in main()
+   |
+52 |    println(none[0])
+   |                ^
+   = note: IndexError (code -3080000): an index is out of range
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

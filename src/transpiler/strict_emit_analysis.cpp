@@ -1797,6 +1797,58 @@ bool Emitter::cellsStay(ForEachStmt *f, const std::string &var, TypeP et, TypeP 
 		return true;
 	}
 
+// `let m := Regex.search(p, s)`, `let p := line.split(",")`: a local list of texts that is only read, as `m[i]` and `length(m)`, needs no cells: `val` becomes the plain vector the library made
+bool Emitter::plainTexts(const std::string &name, TypeP t, std::string &val) {
+		if (!cur || !cur->f || !letNow || letNow->name != name || !frozenStrs(t)) return false;
+		static const std::pair<const char *, const char *> makers[] = {{"ys::strvec(", "("}, {"ys::sm::s_split(", "ys::sm::s_split_plain("}, {"ys::sm::s_split_ws(", "ys::sm::s_split_ws_plain("}};
+		size_t at = std::string::npos;
+		const std::pair<const char *, const char *> *mk = nullptr;
+		for (auto &m : makers) {
+			const size_t p = val.find(m.first);
+			if (p == std::string::npos) continue;
+			if (mk || val.find(m.first, p + 1) != std::string::npos) return false;
+			at = p;
+			mk = &m;
+		}
+		if (!mk || !(at == 0 || (val.compare(0, 2, "\001 ") == 0 && at >= 2 && val.compare(at - 2, 2, "; ") == 0))) return false; // the value itself, or the last statement of its block
+		size_t end = at + std::strlen(mk->first), depth = 1;
+		while (end < val.size() && depth) { // (a text literal is written with its brackets as they are: a literal in the call keeps the list as it was)
+			if (val[end] == '"' || val[end] == '\'') { const char q = val[end++]; while (end < val.size() && val[end] != q) end += val[end] == '\\' ? 2 : 1; }
+			else if (val[end] == '(') depth++;
+			else if (val[end] == ')') depth--;
+			end++;
+		}
+		if (depth || val.substr(std::min(end, val.size())) != (at ? "; })" : "")) return false;
+		const std::vector<Stmt *> &body = cur->f->body;
+		for (auto &p : cur->f->params) if (p.name == name) return false;
+		size_t uses = 0, reads = 0, lets = 0;
+		bool ok = true;
+		auto isIt = [&](Expr *e) { return e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == name; };
+		visitStmts(body, [&](Stmt *st) {
+			if (st->type == StmtType::FUNC || st->type == StmtType::CLASS) ok = false;
+			else if (st->type == StmtType::LET) lets += static_cast<LetStmt *>(st)->name == name;
+			else if (st->type == StmtType::MULTI_LET) { for (auto &x : static_cast<MultiLetStmt *>(st)->names) if (x == name) ok = false; }
+			else if (st->type == StmtType::FOR_EACH) { for (auto &x : static_cast<ForEachStmt *>(st)->loopVars) if (x == name) ok = false; }
+			else if (st->type == StmtType::TRY) { for (auto &c : static_cast<TryStmt *>(st)->catches) if (c.binding == name) ok = false; }
+		}, [&](Expr *x) {
+			uses += isIt(x);
+			if (x->type == ExprType::LAMBDA) {
+				auto *l = static_cast<LambdaExpr *>(x);
+				for (auto &c : l->captures) if (c.wildcard || c.name == name) ok = false;
+				visitStmts(l->body, [](Stmt *) {}, [&](Expr *y) { if (isIt(y)) ok = false; });
+			} else if (x->type == ExprType::INDEX) {
+				auto *ix = static_cast<IndexExpr *>(x);
+				reads += isIt(ix->base) && ix->index->type != ExprType::RANGE && ix->index->type != ExprType::SLICE && ix->index->sty && ix->index->sty->k == TK::Int;
+			} else if (x->type == ExprType::CALL) {
+				auto *c = static_cast<CallExpr *>(x);
+				reads += !c->callee && c->name == "length" && c->args.size() == 1 && isIt(c->args[0]);
+			}
+		});
+		if (!ok || lets != 1 || uses != reads || !nameStays(body, name)) return false;
+		val.replace(at, std::strlen(mk->first), mk->second);
+		return true;
+	}
+
 // the statements give the variable no new value and do not change it in place
 bool Emitter::nameStays(const std::vector<Stmt *> &body, const std::string &var) {
 		if (reassigns(body, var) || capWritten(body).count(var)) return false;
@@ -2055,7 +2107,7 @@ void Emitter::prepFn(FnInfo &fi) {
 			const bool take = fi.isCtor && !objBorrow && takesOver(f, p) && decl == "const " + cppK(kindOf(p.sty), p.sty) + " &" + VN(p.name);
 			if (take) decl = "ys::Take<" + cppK(kindOf(p.sty), p.sty) + "> " + VN(p.name);
 			fi.params += decl;
-			fi.bref.push_back(take || p.mode != CopyMode::REF && decl.compare(0, 6, "const ") == 0 && decl.find(" &" + VN(p.name)) != std::string::npos);
+			fi.bref.push_back(take || (p.mode != CopyMode::REF && decl.compare(0, 6, "const ") == 0 && decl.find(" &" + VN(p.name)) != std::string::npos));
 			fi.cref.push_back(fi.bref.back() && (objBorrow || isCellKind(kindOf(p.sty))));
 			bool boxed = isCellKind(kindOf(p.sty)) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
 			fi.argNames.push_back((boxed || bigT(p.sty) || capBoxParam(p) ? PN(p.name) : VN(p.name)));

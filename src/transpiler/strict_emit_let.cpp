@@ -1718,6 +1718,7 @@ void Emitter::finishLet(const std::string &name, K k, bool locked, const std::st
 			vi.aliasOk = false;
 			out += ind(1) + "const auto " + vi.held + " = " + cell + ";\n" + ind(1) + "const " + ty + " &" + vi.cpp + " = *" + vi.held + ";\n";
 		} else {
+			if (k == K::G && !vi.boxed && !dyn && plainTexts(name, sty, val)) { vi.plainTexts = true; vi.aliasOk = false; ty = "std::vector<std::string>"; }
 			out += ind(1) + ty + " " + vi.cpp + " = " + val + ";\n";
 			if (!vi.boxed && !dyn && cur && cur->f && (k == K::I || k == K::F || k == K::B) && vrefInfo(cur->f).srcs.count(name)) { vi.alive = vi.cpp + "_al"; out += ind(1) + "ys::AliveG " + vi.alive + ";\n"; }
 			if (!vi.boxed && !dyn && (k == K::LI || k == K::LF || k == K::LB || k == K::D || k == K::LO)) listBumps(vi, name, out);
