@@ -37,7 +37,7 @@ State = how the method is emitted now. "native" = plain C++ (no `ys::mcall`, no 
 | dict `get_default select reject partition map filter_keys filter_values map_keys map_values merge_with invert key_of_max key_of_min count all any to_list` | bridge |
 | set `add remove discard pop clear union ... is_empty join copy` | native before N8 |
 | set `min max sum select reject find any all All_Of Any_Of None_Of One_Of` (`set[int]`, `set[str]`) | native |
-| set `map partition count fold reduce average`, `add_all remove_all filter` | bridge |
+| set `map partition`, `add_all remove_all filter` | bridge |
 
 ### built-in functions, conversions, Math
 

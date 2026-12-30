@@ -18,6 +18,19 @@ static inline bool isNanValue(const Value &v) { return (v.type == ValueType::FLO
 #else
 #include <dlfcn.h>
 #endif
+#include <map>
+
+#if defined(__GLIBCXX__) && defined(__x86_64__) && !defined(_GLIBCXX_DEBUG)
+// native libraries make VM objects of their own: another size breaks every installed one
+static_assert(sizeof(VM) == 432, "the layout of VM changed: bump YLANG_ABI_VERSION (include/ylang/abi.hpp), rebuild the libraries, then update this number");
+#endif
+
+// "Math.Sqrt": the named library imports done so far, per set of globals (a table here, not a field: see above).
+// The weak_ptr keeps the address from being used again, so a new module never finds the names of a dead one.
+static std::unordered_set<std::string> &libraryNamesOf(const std::shared_ptr<Env> &env) {
+	thread_local std::map<std::weak_ptr<Env>, std::unordered_set<std::string>, std::owner_less<std::weak_ptr<Env>>> done;
+	return done[env];
+}
 
 // const seen through a reference too: `@const x`, a const variable, or a reference into a const value
 static bool isConstView(const Value &v) {
@@ -2359,7 +2372,7 @@ void VM::run(Chunk &chunk) {
 											}
 									std::vector<std::string> fresh; // `import Sqrt from Math` a second time: the name is there already
 									for (auto &sym : symbols)
-										if (isStar || localImport || libraryNames.insert(libName + "." + sym).second || !globals->exists(sym))
+										if (isStar || localImport || libraryNamesOf(globals).insert(libName + "." + sym).second || !globals->exists(sym))
 											fresh.push_back(sym);
 									if (symbols.empty() || !fresh.empty())
 										this->importResolver(libName, fresh, importTarget);

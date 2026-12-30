@@ -3532,7 +3532,7 @@ Call the parent's constructor first:
             let self.y = 2
         }
 
-False alarm: A parent with no constructor, or one that needs no setup, can be skipped.
+False alarm: a parent whose constructor sets up nothing that the child needs. A parent without a constructor is never reported.
 )TXT"},
 		{"const-reassignment", R"TXT(A name declared with `let const` is assigned again. At run time the assignment raises
 ConstError, so the program stops there.
