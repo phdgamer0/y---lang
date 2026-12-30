@@ -2151,7 +2151,7 @@ bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &script
 				while (i < cpp.size() && cpp[i] != '"') i += cpp[i] == '\\' ? 2 : 1;
 				bool ok = i + 4 < cpp.size() && cpp[i + 1] == ',' && cpp[i + 2] == ' ' && cpp[i + 3] >= '1' && cpp[i + 3] <= '8' && cpp[i + 4] == ')';
 				r.append(cpp, at, from - at);
-				bool pos = from >= 7 && (cpp.compare(from - 7, 7, "return ") == 0 || (from >= 2 && (cpp.compare(from - 2, 2, "? ") == 0 || cpp.compare(from - 2, 2, ": ") == 0))) || (from >= 12 && cpp.compare(from - 12, 12, "std::string(") == 0);
+				bool pos = (from >= 7 && (cpp.compare(from - 7, 7, "return ") == 0 || cpp.compare(from - 2, 2, "? ") == 0 || cpp.compare(from - 2, 2, ": ") == 0)) || (from >= 12 && cpp.compare(from - 12, 12, "std::string(") == 0);
 				if (ok && pos) { r += "ys::slit(" + cpp.substr(from + 12, i - from - 11) + ", " + cpp[i + 3] + ")"; at = i + 5; }
 				else { r += pre; at = from + pre.size(); }
 			}

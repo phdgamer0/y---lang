@@ -1,6 +1,7 @@
 // N3: a list of Path / file / Permission objects shown as the VM's println shows it (Interpreter::nativePrint): an object inside a container prints by its `__inspect__`
 // (`Path("a")`), else by its `__display__` text.
 #include "ylang/strict_rt_files.hpp"
+#include "ylang/strict_rt_obj.hpp" // (op_inc / op_dec, which the handles of the core part need)
 #include "ylang/objects.hpp"
 #include <sstream>
 #include <unordered_set>
