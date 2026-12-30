@@ -19,26 +19,12 @@ error[S0026 const-write]: cannot assign to 'n': it is const (ConstError at run t
    |    ^ const
    = help: drop `const` from the declaration, or keep the value as it is
 
-warning[W0039 const-reassignment]: 'n' is const and cannot be assigned
-  --> bad_const_write.Y:16:6
-   |
-16 |    n = 2
-   |      ^
-   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
-
 error[S0026 const-write]: cannot assign to 'n': it is const (ConstError at run time)
   --> bad_const_write.Y:17:4
    |
 17 |    n += 1
    |    ^ const
    = help: drop `const` from the declaration, or keep the value as it is
-
-warning[W0039 const-reassignment]: 'n' is const and cannot be assigned
-  --> bad_const_write.Y:17:6
-   |
-17 |    n += 1
-   |      ^^
-   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
 error[S0026 const-write]: cannot assign to 'K.id': it is const (ConstError at run time)
   --> bad_const_write.Y:19:5
@@ -61,5 +47,5 @@ error[S0026 const-write]: cannot assign to 'ys': it is const (ConstError at run 
    |      ^ const
    = help: drop `const` from the declaration, or keep the value as it is
 
-error: could not compile bad_const_write.Y (7 errors, 2 warnings)
+error: could not compile bad_const_write.Y (7 errors)
 rc=1

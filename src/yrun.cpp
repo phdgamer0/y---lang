@@ -5,6 +5,7 @@
 #include "capture_check.hpp"
 #include "strict_generic.hpp"
 #include "installed_ymm.hpp"
+#include <set>
 #include <cstdio>
 #include <cstring>
 #include <replxx.hxx>
@@ -950,6 +951,11 @@ int main(int argc, char *argv[]) {
 					d.severity = Severity::Error;
 					d.notes.push_back(releaseBuild ? "this is an error because of --release (a warning is an error there)" : "this is an error because the file is in strict mode");
 				}
+			std::set<std::pair<int, int>> constErrors; // the strict checker's error says the same as the lint about the same place
+			for (auto &d : diags)
+				if (d.kind == "const-write")
+					constErrors.insert({d.line, d.col});
+			diags.erase(std::remove_if(diags.begin(), diags.end(), [&](const Diagnostic &d) { return d.kind == "const-reassignment" && constErrors.count({d.line, d.col}); }), diags.end());
 			std::stable_sort(diags.begin(), diags.end(), [](const Diagnostic &a, const Diagnostic &b) {
 				return a.line != b.line ? a.line < b.line : a.col < b.col;
 			});

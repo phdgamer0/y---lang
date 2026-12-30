@@ -12,13 +12,6 @@ error[S0026 const-write]: cannot assign to 'n': it is const (ConstError at run t
   |       ^ const
   = help: drop `const` from the declaration, or keep the value as it is
 
-warning[W0039 const-reassignment]: 'n' is const and cannot be assigned
- --> bad_s18_as_const_write.Y:5:9
-  |
-5 |       n = 2
-  |         ^
-  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
-
 error[S0026 const-write]: cannot assign to 'm': it is const (ConstError at run time)
  --> bad_s18_as_const_write.Y:8:7
   |
@@ -26,12 +19,5 @@ error[S0026 const-write]: cannot assign to 'm': it is const (ConstError at run t
   |       ^ const
   = help: drop `const` from the declaration, or keep the value as it is
 
-warning[W0039 const-reassignment]: 'm' is const and cannot be assigned
- --> bad_s18_as_const_write.Y:8:9
-  |
-8 |       m = 3
-  |         ^
-  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
-
-error: could not compile bad_s18_as_const_write.Y (2 errors, 3 warnings)
+error: could not compile bad_s18_as_const_write.Y (2 errors, 1 warning)
 rc=1
