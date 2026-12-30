@@ -14,7 +14,7 @@ PARTS = [
 ]
 # names the emitted code uses that are not declared by the part (std types whose overloads the part adds, the fixed-width C++ types)
 EXTRA = {
-    "numunion": ["variant", "monostate", "optional", "nullopt", "tuple"],
+    "numunion": ["variant", "monostate", "optional", "nullopt", "tuple", "from"],
     "fixed": ["int8_t", "int16_t", "int32_t", "uint16_t", "uint32_t", "uint64_t", "float", "fx"],
     "vmvals": ["uint8_t"],
     "lstov": ["Lst"],
@@ -22,6 +22,7 @@ EXTRA = {
     "obj": ["Error", "catch", "Obj", "omk", "scast", "dcast", "op"],
     # the overloads for tuples and unions of lists / objects (dfmt, tget, ctag, CellFmt) are in dict: strict_headers_check.py found programs that need them
     "dict": ["variant", "tuple", "tget"],
+    "native": ["SA"],
 }
 # parts whose declared names are common words: only these count
 ONLY = {"ffi": ["ffi_rt"]}

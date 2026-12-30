@@ -11,7 +11,7 @@
 #include <optional>
 #include <tuple>
 #include <vector>
-#include "ylang/strict_rt_func.hpp"
+#include "ylang/strict_rt_dict.hpp" // dpush and the dict helpers the list helpers below call
 
 namespace ys {
 
