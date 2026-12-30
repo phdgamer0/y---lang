@@ -697,6 +697,12 @@ def expected_view(s):
     return "\n".join(out).strip("\n")
 
 
+def error_place(s):
+    """(file, line, column) of the first error report, None when it names no line (a native RecursionError knows only the file)."""
+    m = re.search(r"^error\[[^\n]*\n(?:[^\n]*\n)?? *--> (\S+?):(\d+):(\d+)", s, re.M)
+    return (os.path.basename(m[1]), m[2], m[3]) if m else None
+
+
 def vm_text(env, name, sdir, cleanup):
     sb = sandbox(env, sdir, name); cleanup.append(sb)
     with tempfile.TemporaryFile() as o, SLOTS:
@@ -735,7 +741,8 @@ def check_expected(env, path, is_module):
         if not os.path.exists(expf):
             rec["class"], rec["reason"] = "runtime_diff", "no .expected file (run with --write-expected)"
             return rec
-        exp = expected_view(open(expf, encoding="utf-8", errors="replace").read())
+        want = open(expf, encoding="utf-8", errors="replace").read()
+        exp = expected_view(want)
         erc, eerr, bin_, cerr = build_native(env, path, name, sdir, cleanup)
         if erc != 0:
             plain = re.sub(r"\x1b\[[0-9;]*m", "", eerr)
@@ -756,9 +763,13 @@ def check_expected(env, path, is_module):
         if nrc is None:
             rec["class"], rec["reason"] = "timeout", "native timeout"
             return rec
-        got = expected_view(run_norm(nout + nerr + f"rc={nrc}\n"))
+        full = run_norm(nout + nerr + f"rc={nrc}\n")
+        got = expected_view(full)
+        at, at0 = error_place(full), error_place(want)
         if got != exp:
             rec["class"], rec["reason"], rec["detail"] = "runtime_diff", "output differs from .expected", first_diff(exp, got).replace("vm=", "expected=")
+        elif BACKEND.get(os.path.abspath(path)) == "new" and at and at0 and at != at0:
+            rec["class"], rec["reason"], rec["detail"] = "runtime_diff", "the error is reported at another place", f"expected={at0} native={at}"
         else:
             rec["class"] = "pass"
         return rec
