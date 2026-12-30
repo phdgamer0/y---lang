@@ -774,6 +774,8 @@
 "rmul",
 "rnd",
 "rneg",
+"room_ahead",
+"room_wanted",
 "rowq",
 "rsub",
 "run",

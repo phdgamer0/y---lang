@@ -1921,25 +1921,106 @@ std::string Emitter::atW(const std::string &base, const std::string &iv, const s
 	}
 
 	// B7: the plain local lists a loop body appends to once per turn (a statement of the body itself, not inside an `if` or an inner loop): their C++ names, to reserve room before the loop
-std::vector<std::string> Emitter::appendsOf(const std::vector<Stmt *> &body) {
-		std::vector<std::string> r;
-		if (!proofsOn) return r;
-		std::set<std::string> declared;
-		visitStmts(body, [&](Stmt *st) { if (st->type == StmtType::LET) declared.insert(static_cast<LetStmt *>(st)->name); }, [](Expr *) {});
-		for (Stmt *st : body) {
-			if (!st || st->type != StmtType::EXPR) continue;
-			Expr *x = static_cast<ExprStmt *>(st)->expr;
-			if (!x || x->type != ExprType::METHOD_CALL) continue;
-			auto *m = static_cast<MethodCallExpr *>(x);
-			if (m->method != "append" || m->args.size() != 1 || m->object->type != ExprType::VAR) continue;
-			const std::string &n = static_cast<VarExpr *>(m->object)->name;
-			VarInfo *vi = find(n);
-			if (!vi || declared.count(n) || vi->boxed || vi->dyn || vi->viaRef || vi->refElem || vi->borrowed || vi->eref || vi->isAlias || vi->cpp.empty()) continue;
-			if (!(vi->k == K::LI || vi->k == K::LF || vi->k == K::LB || vi->k == K::G)) continue;
-			if (std::find(r.begin(), r.end(), vi->cpp) == r.end()) r.push_back(vi->cpp);
-		}
-		return r;
+bool litNum(Expr *x, double &v) {
+	v = 0;
+	if (!x) return true;
+	const bool neg = x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->unary && static_cast<BinExpr *>(x)->op == TokenType::MINUS;
+	if (neg) x = static_cast<BinExpr *>(x)->right;
+	auto *n = x && x->type == ExprType::NUMBER ? static_cast<NumberExpr *>(x) : nullptr;
+	if (!n || n->isFloat || n->fw || !(std::fabs(n->val) < 9007199254740992.0)) return false; // 2**53 + 1, which range_check refuses, reads as 2**53 here
+	v = neg ? -n->val : n->val;
+	return true;
+}
+
+// how often a loop runs when its range is written with literals, or its list written out; HUGE_VAL: not known here
+double literalTurns(ForEachStmt *f) {
+	if (f->collections.size() != 1 || !f->collections[0]) return HUGE_VAL;
+	Expr *c = f->collections[0];
+	if (c->type == ExprType::LIST) {
+		for (Expr *x : static_cast<ListExpr *>(c)->elements) if (!x || x->type == ExprType::SPREAD) return HUGE_VAL;
+		return (double)static_cast<ListExpr *>(c)->elements.size();
 	}
+	if (c->type != ExprType::RANGE) return HUGE_VAL;
+	auto *r = static_cast<RangeExpr *>(c);
+	double a = 0, b = 0, s = 1;
+	if (!r->startInclusive || !litNum(r->start, a) || !litNum(r->end, b) || (r->step && !litNum(r->step, s)) || s == 0) return HUGE_VAL;
+	const double n = r->endInclusive ? std::floor((b - a) / s) + 1 : std::ceil((b - a) / s);
+	return n > 0 ? n : 0;
+}
+
+// The lists the turns of a counted loop append to. Room is only capacity: nothing a program can see depends on it, so a guess may be wrong
+std::vector<Emitter::Fill> Emitter::fillsOf(const std::vector<Stmt *> &body) {
+	std::vector<Fill> r;
+	if (!proofsOn) return r;
+	std::set<std::string> declared;
+	visitStmts(body, [&](Stmt *st) { if (st->type == StmtType::LET) declared.insert(static_cast<LetStmt *>(st)->name); }, [](Expr *) {});
+	std::function<void(const std::vector<Stmt *> &, double, bool, bool)> walk = [&](const std::vector<Stmt *> &ss, double turns, bool sure, bool inner) {
+		for (Stmt *st : ss) {
+			if (!st) continue;
+			switch (st->type) {
+			case StmtType::EXPR: {
+				Expr *x = static_cast<ExprStmt *>(st)->expr;
+				if (!x || x->type != ExprType::METHOD_CALL) break;
+				auto *m = static_cast<MethodCallExpr *>(x);
+				if (m->method != "append" || m->args.size() != 1 || m->object->type != ExprType::VAR) break;
+				const std::string &n = static_cast<VarExpr *>(m->object)->name;
+				VarInfo *vi = find(n);
+				if (!vi || declared.count(n) || vi->boxed || vi->dyn || vi->viaRef || vi->refElem || vi->borrowed || vi->eref || vi->isAlias || vi->cpp.empty()) break;
+				if (!(vi->k == K::LI || vi->k == K::LF || vi->k == K::LB || vi->k == K::G || vi->k == K::LO)) break;
+				auto it = std::find_if(r.begin(), r.end(), [&](const Fill &f) { return f.list == vi->cpp; });
+				if (it == r.end()) it = r.insert(r.end(), Fill{vi->cpp});
+				it->most += turns;
+				it->sure = it->sure && sure;
+				it->inner = it->inner || inner;
+				break;
+			}
+			case StmtType::IF: {
+				auto *i = static_cast<IfStmt *>(st);
+				walk(i->body, turns, false, inner);
+				for (auto &el : i->elifs) walk(el.second, turns, false, inner);
+				walk(i->elseBody, turns, false, inner);
+				break;
+			}
+			case StmtType::FOR_EACH: { auto *l = static_cast<ForEachStmt *>(st); const double n = literalTurns(l); walk(l->body, n == 0 ? 0 : turns * n, sure && std::isfinite(n), true); break; }
+			case StmtType::WHILE: walk(static_cast<WhileStmt *>(st)->body, HUGE_VAL, false, true); break;
+			case StmtType::DO_WHILE: walk(static_cast<DoWhileStmt *>(st)->body, HUGE_VAL, false, true); break;
+			case StmtType::FOR: walk(static_cast<ForStmt *>(st)->body, HUGE_VAL, false, true); break;
+			case StmtType::SWITCH: for (auto &c : static_cast<SwitchStmt *>(st)->cases) walk(c.body, turns, false, inner); walk(static_cast<SwitchStmt *>(st)->defaultBody, turns, false, inner); break;
+			case StmtType::TRY: walk(static_cast<TryStmt *>(st)->tryBlock, turns, false, inner); break;
+			default: break;
+			}
+			visitStmts({st}, [&](Stmt *in) { if (in->type == StmtType::CONTINUE || in->type == StmtType::BREAK || in->type == StmtType::RETURN) sure = false; }, [](Expr *) {}); // what follows may not run
+		}
+	};
+	walk(body, 1, true, false);
+	return r;
+}
+
+// what a loop writes in front of itself and at the start of a turn. turns: its number of turns as C++ text, known: that number if it is known here; span: `start, pos, stop`; walked: the list it runs over
+Emitter::Room Emitter::roomFor(ForEachStmt *f, const std::string &turns, double known, const std::string &span, const std::string &walked) {
+	Room r;
+	for (const Fill &l : fillsOf(f->body)) {
+		if (l.list == walked || roomMade.count(l.list) || known == 0 || l.most == 0) continue;
+		const double all = known * l.most; // (HUGE_VAL: not known)
+		if ((l.sure || all <= 64) && all < 1e15) r.front.push_back("ys::reserve_for(" + l.list + ", " + std::to_string((long long)all) + ");\n");
+		else if (l.sure && l.most < 1e6) r.front.push_back("ys::reserve_for(" + l.list + ", " + (l.most == 1 ? turns : turns + " * " + std::to_string((long long)l.most)) + ");\n");
+		else if (l.inner) {
+			const std::string had = tmp("had");
+			r.front.push_back("const size_t " + had + " = " + l.list + ".size();\n");
+			r.turn.push_back("ys::room_ahead(" + l.list + ", " + had + ", " + span + ");\n");
+			continue; // (the inner loops still make room for a turn of theirs)
+		} else continue;
+		r.made.push_back(l.list);
+	}
+	return r;
+}
+void Emitter::bodyWithRoom(ForEachStmt *f, const Room &room, std::string &out, int d) {
+	const std::set<std::string> around = roomMade;
+	roomMade.insert(room.made.begin(), room.made.end());
+	for (const std::string &l : room.turn) out += ind(d) + l;
+	bodyOf(f, out, d);
+	roomMade = around;
+}
 
 // The emitter writes a statement expression `({ stmts; value; })` (a GCC extension cl.exe lacks) as "\001 stmts; value; })": "\001" stands for
 // the `({`. This pass turns each into the immediately-invoked lambda `[&]() { stmts; return value; }()`, which GCC inlines at -O1 and up.

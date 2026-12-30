@@ -194,6 +194,11 @@ void frame_slow(int file) { if (depth >= max_depth || (char *)__builtin_frame_ad
 [[noreturn]] void raise_zero_div(int line, int col) { raise("DivisionByZeroError", "Division by zero", line, col); }
 [[noreturn]] void raise_zero_mod(int line, int col) { raise("DivisionByZeroError", "Modulo by zero", line, col); }
 [[noreturn]] void raise_str_index(const char *msg, int line, int col) { raise("IndexError", msg, line, col); }
+size_t room_wanted(size_t size, double more, size_t bytes) {
+	const double most = (double)(((size_t)1 << 26) / bytes), room = more * 1.0625 + 4;
+	const size_t add = (size_t)(room < most ? room : most);
+	return size + (add > size ? add : size);
+}
 [[noreturn]] void raise_assert(const std::string &msg, bool hasMsg, int line, int col) {
 	raise("AssertionError", hasMsg ? msg : "Assertion failed on line " + std::to_string(shown_line(line)), line, col);
 }

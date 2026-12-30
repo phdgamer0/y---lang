@@ -470,7 +470,18 @@ inline i64 wmod(i64 a, i64 b, int l, int c) {
 	return (r != 0 && ((r ^ b) < 0)) ? r + b : r;
 }
 // B7: room for the `append`s of a counted loop (capped: a huge bound must not turn into an early MemoryError)
-template <class V> inline void reserve_for(V &v, int64_t n) { if (n > 0) v.reserve(v.size() + (size_t)(n < (1LL << 24) ? n : (1LL << 24))); }
+// room for the n elements a counted loop appends to v (at most 128 MiB ahead). A list that needs more again and again still doubles: the loop may stand inside another one
+template <class V> inline void reserve_for(V &v, int64_t n) {
+	const int64_t most = (int64_t)((1u << 27) / sizeof(typename V::value_type));
+	const size_t want = v.size() + (size_t)(n < 0 ? 0 : n < most ? n : most);
+	if (want > v.capacity()) v.reserve(want > v.size() * 2 ? want : v.size() * 2);
+}
+// a loop (at `pos` of start .. stop) whose inner loops append to v, which had `before` elements in front of it: once the next turn may not fit, room for the turns left at the rate so far (at most 64 MiB ahead)
+size_t room_wanted(size_t size, double more, size_t bytes); // (numbers only: v stays in registers)
+template <class V> inline void room_ahead(V &v, size_t before, int64_t start, int64_t pos, int64_t stop) {
+	const double done = (double)(pos > start ? pos - start : start - pos), grown = (double)v.size() - (double)before;
+	if (__builtin_expect((double)(v.capacity() - v.size()) * done < grown, 0)) v.reserve(room_wanted(v.size(), grown * ((double)(stop > pos ? stop - pos : pos - stop) / done), sizeof(typename V::value_type)));
+}
 inline I shl(I a, I b, int line, int col) {
 	i64 r;
 	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && b.v >= 0 && b.v < 63 && !__builtin_mul_overflow(a.v, (i64)1 << b.v, &r), 1)) return I{r, nullptr};

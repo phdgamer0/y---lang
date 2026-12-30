@@ -1,0 +1,106 @@
+#mode=strict
+~ lists filled by loops: the native program makes room for the elements in front of the loop or after its first turns; the lists must come out the same and no loop may copy its list again and again
+define class P: {
+   #public:
+      let self.x: int = 0
+      let self.y: int = 0
+      define function __construct__(const x: int, const y: int) -> object: { self.x = x self.y = y }
+   #protected:
+   #private:
+}
+define function tail(const xs: list[int]) -> str: { return f"{length(xs)}:{xs[0]}:{xs[-1]}:{sum(xs)}" }
+define function twice(const n: int) -> str: {
+   let xs: list[int] = []
+   for const i in 0..n do: { for const j in 0..2 do: { xs.append(i + j) } }
+   return tail(xs)
+}
+define function one_each(const n: int, const m: int) -> str: {
+   let xs: list[int] = [7]
+   for const i in 0..n do: { for const j in 0..m do: { xs.append(i * j) } }
+   for const i in 0..n do: { for const j in 0..m do: { if (i + j) % 3 === 0: { xs.append(i - j) } } }
+   return tail(xs)
+}
+define function sparse(const n: int) -> str: {
+   let xs: list[int] = []
+   for const y in 0..n do: {
+      for const x in 0..n do: { if (x * 7 + y * 13) % 101 === 0: { xs.append(y * n + x) } }
+   }
+   return tail(xs)
+}
+define function first_row_only(const n: int) -> int: {
+   let xs: list[int] = []
+   for const y in 0..n do: { for const x in 0..n do: { if y === 0: { xs.append(x) } } }
+   return length(xs)
+}
+define function down(const n: int) -> str: {
+   let xs: list[int] = []
+   for const y in n..0..-1 do: { for const x in y..0..-2 do: { xs.append(x) } }
+   for const y in 10..0..-3 do: { for const x in 0..3 do: { if x !== 1: { xs.append(-y) } } }
+   return tail(xs)
+}
+define function points(const w: int, const h: int) -> str: {
+   let free: list[P] = []
+   for const y in 0..h do: { for const x in 0..w do: { if x !== y: { free.append(P(x, y)) } } }
+   let const last := free[-1]
+   return f"{length(free)} {last.x} {last.y}"
+}
+define function around(const x: int, const y: int) -> list[tuple[int, int]]: {
+   let out: list[tuple[int, int]] = []
+   for const dy in -1...1 do: { for const dx in -1...1 do: { if dx !== 0 or dy !== 0: { out.append((x + dx, y + dy)) } } }
+   return out
+}
+define function mapped(const xs: list[int]) -> list[str]: {
+   let out: list[str] = []
+   for const x in xs do: { out.append(f"<{x}>") }
+   for const x in xs do: { if x > 1: { continue } out.append("small") }
+   for const x in [1, 2, 3] do: { out.append("lit") out.append("eral") }
+   return out
+}
+define function of_points(const n: int) -> list[float]: {
+   let ps: list[P] = []
+   for const i in 0..n do: { ps.append(P(i, i * i)) }
+   let out: list[float] = []
+   for const p in ps do: { out.append(p.x / 2) for const k in 0..p.x do: { out.append(p.y * 1.0 + k) } }
+   return out
+}
+define function leaves(const n: int) -> list[int]: {
+   let xs: list[int] = []
+   for const i in 0..n do: {
+      if i > 5: { break }
+      xs.append(i)
+      let j := 0
+      while j < i do: { xs.append(j) j++ }
+      try: { if i === 3: { throw ValueError("x") } xs.append(100 + i) } catch ValueError as _e do: { xs.append(-1) }
+      switch i: { case 1 then do: { xs.append(11) break } case 2 then do: { xs.append(22) break } default do: { break } }
+   }
+   return xs
+}
+define function own(const n: int) -> list[int]: {
+   let xs: list[int] = [1, 2, 3]
+   for const i in 0..n do: { for const x in xs.copy() do: { if x > i: { xs.append(x + i) } } }
+   for const i in 0..n do: { xs.append(xs[i]) for const j in 0..2 do: { xs.append(xs[j]) } }
+   return xs
+}
+define function refill(const n: int) -> str: {
+   let xs: list[int] = []
+   let total := 0
+   for const i in 0..n do: {
+      xs.clear()
+      for const j in 0..i do: { if j % 2 === 0: { xs.append(j) } }
+      total += length(xs)
+   }
+   for const i in 0..n do: { for const j in 0..3 do: { xs.append(i * j) } if length(xs) > 10: { let const gone := xs.pop() total += gone } }
+   return f"{total} {length(xs)}"
+}
+define function main() -> None: {
+   println(twice(1), " ", twice(200000))
+   println(one_each(3, 4), " ", one_each(300, 200))
+   println(sparse(300), " ", first_row_only(700), " ", down(300))
+   println(points(3, 5), " ", points(400, 300))
+   println(around(5, 9))
+   println(mapped([0, 1, 2, 3]))
+   println(of_points(5), length(of_points(120)))
+   println(leaves(3), leaves(50))
+   println(own(3))
+   println(refill(60))
+}

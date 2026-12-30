@@ -2212,16 +2212,8 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		}, [&](Expr *x) { if (x->type == ExprType::LAMBDA || x->type == ExprType::COMPREHENSION) shadowed = true; });
 		// Readable form: `for (int64_t i = 0; i < n; ++i)` when nothing can change the bounds, the step is a literal and the body leaves the variable alone
 		if (!shadowed && !reassigns(f->body, name) && !mutatedNames(f->body).count(name) && !boxedNames.count(name)) {
-			auto litv = [&](Expr *x, double &v) {
-				bool neg = x && x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->unary && static_cast<BinExpr *>(x)->op == TokenType::MINUS; // `-2`
-				if (neg) x = static_cast<BinExpr *>(x)->right;
-				auto *nx = x && x->type == ExprType::NUMBER ? static_cast<NumberExpr *>(x) : nullptr;
-				if (!nx || nx->isFloat || nx->fw || !(std::fabs(nx->val) < 9007199254740992.0)) return false; // 2**53 + 1, which range_check refuses, reads as 2**53 here
-				v = neg ? -nx->val : nx->val;
-				return true;
-			};
 			double av = 0, bv = 0, sv = 1;
-			bool aLit = !a || litv(a, av), bLit = litv(b, bv), sLit = !st || litv(st, sv);
+			bool aLit = litNum(a, av), bLit = litNum(b, bv), sLit = !st || litNum(st, sv);
 			bool bVar = false;
 			std::string bTxt;
 			if (!bLit && b->type == ExprType::VAR && static_cast<VarExpr *>(b)->name != name && aLit) { // an int local nothing in the loop can change
@@ -2238,17 +2230,18 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 				if (!bLit) { // a variable bound: the check can fail at run time
 					out += I + "ys::range_check(" + Ai + ", " + Bi + ", " + (up ? "" : "-") + Si + ", " + std::to_string(col->line) + ", " + std::to_string(col->col) + (col->type == ExprType::RANGE ? "" : ", true") + ");\n";
 				}
-				for (const std::string &lst : appendsOf(f->body)) out += I + "ys::reserve_for(" + lst + ", ys::range_count(" + Ai + ", " + Bi + ", " + (up ? "" : "-") + Si + ", " + (inclusive ? "true" : "false") + "));\n";
-				if (proofsOn) out += I + "#pragma GCC unroll 4\n";
 				push();
 				VarInfo &vi = declare(name, K::I, true, f->line, f->col);
 				vi.bound = 9007199254740992.0;
 				if (aLit && bLit) vi.bound = std::max(std::fabs(av), std::fabs(bv));
 				std::string v = vi.cpp;
+				const Room room = roomFor(f, "ys::range_count(" + Ai + ", " + Bi + ", " + (up ? "" : "-") + Si + ", " + (inclusive ? "true" : "false") + ")", literalTurns(f), Ai + ", " + v + ", " + Bi);
+				for (const std::string &l : room.front) out += I + l;
+				if (proofsOn) out += I + "#pragma GCC unroll 4\n";
 				auto put = [&](std::string t) { for (size_t at; (at = t.find("$L$")) != std::string::npos;) t.replace(at, 3, v); return t; };
 				out += I + "for (long long " + v + " = " + Ai + "; " + v + cmp + Bi + "; " + put(step) + ") {\n";
 				loops.push_back({"", false, "", ""});
-				bodyOf(f, out, d + 1);
+				bodyWithRoom(f, room, out, d + 1);
 				loops.pop_back();
 				pop();
 				out += I + "}\n";
@@ -2259,7 +2252,8 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		out += I + "{\n";
 		out += I + "    long long " + ia + " = " + A + ", " + ib + " = " + B + ", " + is + " = " + S + ";\n";
 		out += I + "    ys::range_check(" + ia + ", " + ib + ", " + is + ", " + std::to_string(col->line) + ", " + std::to_string(col->col) + (col->type == ExprType::RANGE ? "" : ", true") + ");\n";
-		for (const std::string &lst : appendsOf(f->body)) out += I + "    ys::reserve_for(" + lst + ", ys::range_count(" + ia + ", " + ib + ", " + is + ", " + (inclusive ? "true" : "false") + "));\n"; // B7
+		const Room room = roomFor(f, "ys::range_count(" + ia + ", " + ib + ", " + is + ", " + (inclusive ? "true" : "false") + ")", HUGE_VAL, ia + ", " + ii + ", " + ib); // B7
+		for (const std::string &l : room.front) out += I + "    " + l;
 		std::string cmpPos = inclusive ? " <= " : " < ", cmpNeg = inclusive ? " >= " : " > ";
 		std::string cond;
 		auto *sn = st && st->type == ExprType::NUMBER ? static_cast<NumberExpr *>(st) : nullptr;
@@ -2296,7 +2290,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		}
 		out += I + "        long long " + vi.cpp + " = " + ii + ";\n";
 		loops.push_back({ii + " += " + is + " * ", false, "", ii + ", " + ia + ", " + is});
-		bodyOf(f, out, d + 2);
+		bodyWithRoom(f, room, out, d + 2);
 		loops.pop_back();
 		for (const void *x : versioned) verFlags.erase(x);
 		pop();
@@ -2414,6 +2408,8 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		out += I + "{\n";
 		std::string ref = plainVar ? c.c : cc;
 		if (!plainVar) out += I + "    " + cppT(c.ty) + " " + cc + " = " + c.c + ";\n";
+		const Room room = roomFor(f, "(int64_t)" + ref + ".size()", literalTurns(f), "0, " + ii + ", " + ref + ".size()", ref);
+		for (const std::string &l : room.front) out += I + "    " + l;
 		out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + ref + ".size(); ++" + ii + ") {\n";
 		push();
 		VarInfo &vi = declare(name, vk, false, f->line, f->col, f->varStys[0]);
@@ -2435,7 +2431,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		else
 		out += I + "        " + cppT(f->varStys[0]) + (refLoop ? " &" : " ") + vi.cpp + " = " + (hooked ? "ys::hk_held(" + elem + ")" : elem) + ";\n"; } // a reference variable is the slot of the list
 		loops.push_back({ii + " += "});
-		bodyOf(f, out, d + 2);
+		bodyWithRoom(f, room, out, d + 2);
 		loops.pop_back();
 		pop();
 		out += I + "    }\n" + I + "}\n";
@@ -2481,6 +2477,8 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		const bool once = !plainVar && !refLoop && !rebindLoop && !compBodies.count(f) && c.k == K::G && constCellList(col) && !boxedNames.count(name) && !reassigns(f->body, name) && !mutatedNames(f->body).count(name) && !refCaptured(name);
 		if (!plainVar && lit != c.c) out += I + "    const auto " + cc + " = " + lit + ";\n";
 		else if (!plainVar) out += I + "    " + (once ? "static const " : "") + cppK(c.k, c.ty) + " " + cc + " = " + c.c + ";\n";
+		const Room room = lazyIt || rebindLoop || growLoop ? Room() : roomFor(f, "(int64_t)" + ref + ".size()", literalTurns(f), "0, " + ii + ", " + ref + ".size()", ref);
+		for (const std::string &l : room.front) out += I + "    " + l;
 		out += I + "    for (size_t " + ii + " = 0; " + (lazyIt ? lazyFill + "(" + ii + ")" : ii + " < " + ref + ".size()") + "; ++" + ii + ") {\n";
 		push();
 		VarInfo &vi = declare(name, vk, false, f->line, f->col, c.k == K::G ? elTy : nullptr);
@@ -2529,7 +2527,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		} else
 		out += I + "        " + cppOf(vk) + " " + vi.cpp + " = " + (vk == K::B ? "(bool)" : "") + ref + "[" + ii + "];\n";
 		loops.push_back({ii + " += "});
-		bodyOf(f, out, d + 2);
+		bodyWithRoom(f, room, out, d + 2);
 		loops.pop_back();
 		pop();
 		out += I + "    }\n" + I + "}\n";

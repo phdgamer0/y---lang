@@ -84,6 +84,8 @@ bool isIntBig(TypeP t);
 bool bigT(TypeP t);
 bool isOneStrAt(const std::string &c); // the text is one `ys::str_at1(...)` call (sp10)
 bool plainNumFn(const CallExpr *c); // min / max / abs of ints
+bool litNum(Expr *x, double &v); // an int literal, `-2` too (null: 0)
+double literalTurns(ForEachStmt *f); // how often a loop over a literal range or list runs; HUGE_VAL: not known
 std::string litArray(const std::string &base); // a list literal of scalars as a stack std::array (sp8)
 bool hasMember(TypeP t, TK k);
 bool isNumUnion(TypeP t);
@@ -967,7 +969,12 @@ public:
 	bool intModeOn(const Em &L, const Em &R, TypeP lt, TypeP rt) {
 		return gIntOverflow && L.k == K::I && R.k == K::I && !L.big && !R.big && lt && rt && lt->k == TK::Int && rt->k == TK::Int;
 	}
-	std::vector<std::string> appendsOf(const std::vector<Stmt *> &body);
+	struct Fill { std::string list; double most = 0; bool sure = true, inner = false; }; // a list the turns of a loop append to: at most how many a turn, whether every turn does, whether an inner loop does
+	std::vector<Fill> fillsOf(const std::vector<Stmt *> &body);
+	std::set<std::string> roomMade; // the lists a loop around this one has made the room for
+	struct Room { std::vector<std::string> front, turn, made; };
+	Room roomFor(ForEachStmt *f, const std::string &turns, double known, const std::string &span, const std::string &walked = "");
+	void bodyWithRoom(ForEachStmt *f, const Room &room, std::string &out, int d);
 	bool cellMode = false; // generics v5 (5a): emitting the `__cell` twin of an instance (it returns the element cell)
 	bool shapeAny = false; // handle() of a `?:` / `and` / `or` whose branches are shared elements (not only twin calls): set while a cell twin returns one
 	bool refMode = false; // generics v5.1: emitting the `__ref` twin of a method (it returns the field of `this` by reference)
