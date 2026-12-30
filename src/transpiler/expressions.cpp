@@ -441,7 +441,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 					std::string ord = "[&]() -> decltype(auto) { ", fwd;
 					// the VM binds (copies) by-value arguments after all of them are evaluated: a `__y_shallow(x)` / `__y_deep(x)` piece
 					// captures x now and copies when the call is made
-					std::vector<std::string> wrapFn(pieces.size());
+					std::vector<std::string> wrapFn(pieces.size()), wrapEnd(pieces.size());
 					std::vector<bool> byRef(pieces.size());
 					for (size_t k : order) {
 						std::string code = pieces[k].first;
@@ -450,6 +450,11 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 							if (code.rfind(w, 0) == 0 && code.back() == ')') {
 								wrapFn[k] = std::string(w, n - 1);
 								code = code.substr(n, code.size() - n - 1);
+								static const std::string constMark = ", true"; // the copy for a const parameter
+								if (code.size() > constMark.size() && code.compare(code.size() - constMark.size(), constMark.size(), constMark) == 0) {
+									code.resize(code.size() - constMark.size());
+									wrapEnd[k] = constMark;
+								}
 								break;
 							}
 						}
@@ -541,7 +546,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 					if (anyDefer) ord += "_df.check(); ";
 					if (anyDefer) ord.insert(std::string("[&]() -> decltype(auto) { ").size(), "__YDefer _df; ");
 					for (size_t k = 0; k < pieces.size(); k++)
-						fwd += (k ? ", " : "") + (byRef[k] ? "__y_tmp_lvalue(_o" + std::to_string(k) + ")" : wrapFn[k].empty() ? "std::forward<decltype(_o" + std::to_string(k) + ")>(_o" + std::to_string(k) + ")" : wrapFn[k] + "(std::move(_o" + std::to_string(k) + "))");
+						fwd += (k ? ", " : "") + (byRef[k] ? "__y_tmp_lvalue(_o" + std::to_string(k) + ")" : wrapFn[k].empty() ? "std::forward<decltype(_o" + std::to_string(k) + ")>(_o" + std::to_string(k) + ")" : wrapFn[k] + "(std::move(_o" + std::to_string(k) + ")" + wrapEnd[k] + ")");
 					if (info.returnTypeStr == "void") ord += targetFunc + "(" + fwd + "); return Value::None(); }()"; // a function without a result gives None
 					else ord += "return " + targetFunc + "(" + fwd + "); }()";
 					if (programHasDelete)

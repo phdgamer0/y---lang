@@ -1,0 +1,16 @@
+~ arguments of const parameters when the arguments themselves are calls: the copy keeps its const mark
+define function gap(const a: bigint, const b: bigint) -> bigint: { return a - b }
+define function made(n: int) -> list: { return [n, n + 1] }
+define function both(const xs: list, const ys: list) -> int: {
+   try: { xs.append(9) } catch Error as e do: { println(e.message) }
+   return length(xs) + length(ys)
+}
+define function mixed(xs: list, const ys: list) -> list: { xs.append(length(ys)) return xs }
+define function main() -> None: {
+   println(gap(bigint(5), bigint(3)))
+   let b := gap(bigint(5), bigint(5))
+   println(b === 0, b !== 0, b < 1)
+   println(both(made(1), made(5)))
+   println(mixed(made(1), made(5)))
+   println(bigint("12345678901234567890123") ** (3 % length(made(1))))
+}

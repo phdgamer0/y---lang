@@ -1,0 +1,66 @@
+warning[W0044 never-changed]: 'other' is never changed
+ --> identical_with_literals.Y:6:34
+  |
+6 |    define function __identical__(other): { return other is int and self.n - other < 2 and other - self.n < 2 }
+  |                                  ^^^^^ only read
+  = help: write `const other` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const other`
+6 ~    define function __identical__(const other): { return other is int and self.n - other < 2 and other - self.n < 2 }
+
+warning[W0044 never-changed]: 'other' is never changed
+ --> identical_with_literals.Y:7:33
+  |
+7 |    define function __distinct__(other): { return not (other is int) or self.n !== other }
+  |                                 ^^^^^ only read
+  = help: write `const other` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const other`
+7 ~    define function __distinct__(const other): { return not (other is int) or self.n !== other }
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> identical_with_literals.Y:19:22
+   |
+19 | define function pick(n: int): {
+   |                      ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+19 ~ define function pick(const n: int): {
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> identical_with_literals.Y:31:11
+   |
+31 |       let v := pick(i)
+   |           ^ only read
+   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v`
+31 ~       let const v := pick(i)
+
+warning: identical_with_literals.Y (4 warnings)
+0 true true false false false true true false true
+   false true false true false true
+1 false false true true true false false false true
+   false true false true false true
+   five
+   not zero
+2 false false true true true false false true true
+   false true false true false true
+   five
+   not zero
+3 false false true false false true true false true
+   false true false true false true
+   not zero
+4 false false true false false true true false true
+   true false false true false true
+   not zero
+5 false false true false false true true false true
+   false true true false false true
+   not zero
+6 false false true false false true true false true
+   false true false true true false
+   not zero
+7 false false true false false true true false true
+   false true false true false true
+   not zero
+zero
+true false true false
+Program finished successfully in X seconds with code 0
+rc=0

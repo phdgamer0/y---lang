@@ -1191,18 +1191,23 @@ inline bool __y_strict_eq(const std::string& a, const std::string& b) { return a
 inline bool __y_strict_eq(const char* a, const std::string& b) { return std::string(a) == b; }
 inline bool __y_strict_eq(const std::string& a, const char* b) { return a == std::string(b); }
 
-inline bool __y_strict_eq(long long a, const Value& b) { return b.type == ValueType::INT && a == b.iVal; }
-inline bool __y_strict_eq(const Value& a, long long b) { return a.type == ValueType::INT && a.iVal == b; }
-inline bool __y_strict_eq(int a, const Value& b) { return b.type == ValueType::INT && (long long)a == b.iVal; }
-inline bool __y_strict_eq(const Value& a, int b) { return a.type == ValueType::INT && a.iVal == (long long)b; }
-inline bool __y_strict_eq(double a, const Value& b) { return b.type == ValueType::FLOAT && a == b.fVal; }
-inline bool __y_strict_eq(const Value& a, double b) { return a.type == ValueType::FLOAT && a.fVal == b; }
-inline bool __y_strict_eq(bool a, const Value& b) { return b.type == ValueType::BOOL && a == b.bVal; }
-inline bool __y_strict_eq(const Value& a, bool b) { return a.type == ValueType::BOOL && a.bVal == b; }
-inline bool __y_strict_eq(const std::string& a, const Value& b) { return b.type == ValueType::STRING && a == b.asString(); }
-inline bool __y_strict_eq(const Value& a, const std::string& b) { return a.type == ValueType::STRING && a.asString() == b; }
-inline bool __y_strict_eq(const char* a, const Value& b) { return b.type == ValueType::STRING && std::string(a) == b.asString(); }
-inline bool __y_strict_eq(const Value& a, const char* b) { return a.type == ValueType::STRING && a.asString() == std::string(b); }
+// A value of another kind than the scalar can still be equal to it: a bigint by its number, a reference by its target, an object through its __identical__
+inline bool __y_other_equal(const Value& v, const Value& scalar, bool scalarFirst) {
+    if (v.type != ValueType::BIGINT && v.type != ValueType::REFERENCE && v.type != ValueType::INSTANCE) return false;
+    return scalarFirst ? __y_strict_eq(scalar, v) : __y_strict_eq(v, scalar);
+}
+inline bool __y_strict_eq(long long a, const Value& b) { return b.type == ValueType::INT ? b.iVal == a : __y_other_equal(b, Value::Int(a), true); }
+inline bool __y_strict_eq(const Value& a, long long b) { return a.type == ValueType::INT ? a.iVal == b : __y_other_equal(a, Value::Int(b), false); }
+inline bool __y_strict_eq(int a, const Value& b) { return b.type == ValueType::INT ? b.iVal == (long long)a : __y_other_equal(b, Value::Int(a), true); }
+inline bool __y_strict_eq(const Value& a, int b) { return a.type == ValueType::INT ? a.iVal == (long long)b : __y_other_equal(a, Value::Int(b), false); }
+inline bool __y_strict_eq(double a, const Value& b) { return b.type == ValueType::FLOAT ? b.fVal == a : __y_other_equal(b, Value::Float(a), true); }
+inline bool __y_strict_eq(const Value& a, double b) { return a.type == ValueType::FLOAT ? a.fVal == b : __y_other_equal(a, Value::Float(b), false); }
+inline bool __y_strict_eq(bool a, const Value& b) { return b.type == ValueType::BOOL ? b.bVal == a : __y_other_equal(b, Value::Bool(a), true); }
+inline bool __y_strict_eq(const Value& a, bool b) { return a.type == ValueType::BOOL ? a.bVal == b : __y_other_equal(a, Value::Bool(b), false); }
+inline bool __y_strict_eq(const std::string& a, const Value& b) { return b.type == ValueType::STRING ? b.asString() == a : __y_other_equal(b, Value::String(a), true); }
+inline bool __y_strict_eq(const Value& a, const std::string& b) { return a.type == ValueType::STRING ? a.asString() == b : __y_other_equal(a, Value::String(b), false); }
+inline bool __y_strict_eq(const char* a, const Value& b) { return b.type == ValueType::STRING ? b.asString() == a : __y_other_equal(b, Value::String(a), true); }
+inline bool __y_strict_eq(const Value& a, const char* b) { return a.type == ValueType::STRING ? a.asString() == b : __y_other_equal(a, Value::String(b), false); }
 
 template <typename T1, typename T2>
 inline bool __y_strict_eq(const T1& a, const T2& b) {
@@ -1210,8 +1215,15 @@ inline bool __y_strict_eq(const T1& a, const T2& b) {
     else return false;
 }
 
+inline bool __y_strict_neq(const Value &a, const Value &b);
 template <typename T1, typename T2>
 inline bool __y_strict_neq(const T1& a, const T2& b) {
+    if constexpr (std::is_same_v<T1, Value> != std::is_same_v<T2, Value>) {
+        bool object;
+        if constexpr (std::is_same_v<T1, Value>) object = a.type == ValueType::INSTANCE;
+        else object = b.type == ValueType::INSTANCE;
+        if (object) return __y_strict_neq(__y_val(a), __y_val(b)); // __distinct__
+    }
     return !__y_strict_eq(a, b);
 }
 

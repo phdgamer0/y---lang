@@ -1,0 +1,42 @@
+~ === and !== between a value and a literal: a bigint compares by its number, an object asks its own operators
+define class Near: {
+#public:
+   let self.n: int = 0
+   define function __construct__(n: int) -> object: { self.n = n }
+   define function __identical__(other): { return other is int and self.n - other < 2 and other - self.n < 2 }
+   define function __distinct__(other): { return not (other is int) or self.n !== other }
+#protected:
+#private:
+}
+define class Plain: {
+#public:
+   let self.n: int = 5
+#protected:
+#private:
+}
+define function zero() -> bigint: { let const v: bigint = bigint("44169999896580440431") return v - v }
+define function five() -> bigint: { return bigint(5) }
+define function pick(n: int): {
+   if n === 0: { return zero() }
+   if n === 1: { return five() }
+   if n === 2: { return Near(5) }
+   if n === 3: { return Plain() }
+   if n === 4: { return "5" }
+   if n === 5: { return 5.0 }
+   if n === 6: { return true }
+   return None
+}
+define function main() -> None: {
+   for i in 0..8 do: {
+      let v := pick(i)
+      println(i, v === 0, 0 === v, v !== 0, v === 5, 5 === v, v !== 5, 5 !== v, v === 6, v !== 6)
+      println("  ", v === "5", "5" !== v, v === 5.0, 5.0 !== v, v === true, true !== v)
+      if v === 5: { println("   five") }
+      if v !== 0: { println("   not zero") }
+   }
+   let const b: bigint = zero()
+   if b !== 0: { println("wrong", 1 // b) } else: { println("zero") }
+   let x := 5
+   let r = @x
+   println(r === 5, r !== 5, 5 === r, r === 6)
+}
