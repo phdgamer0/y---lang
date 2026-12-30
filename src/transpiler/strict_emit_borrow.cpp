@@ -80,8 +80,9 @@ const std::set<std::string> &Emitter::taskShared() {
 }
 
 bool Emitter::loopElemStable(ForEachStmt *f, Expr *col) {
-	if (getenv("YS_NO_BORROW") || f->varStys.empty() || !f->varStys[0] || f->loopVars.size() != 1 || f->collections.size() != 1) return false;
-	if (handleRebound(f->body, f->loopVars[0])) return false; // (a loop variable that is not const is a copy of the handle too: as long as the body never rebinds it, the slot does)
+	if (getenv("YS_NO_BORROW") || f->varStys.empty() || !f->varStys.back() || f->varStys.size() != f->loopVars.size() || f->collections.size() != 1) return false;
+	const std::string &var = f->loopVars.back(); // (`for i, x in enumerate(xs)`: x)
+	if (handleRebound(f->body, var)) return false; // (a loop variable that is not const is a copy of the handle too: as long as the body never rebinds it, the slot does)
 	if (gSpawnTicks) { // another task runs at each loop turn: the list must be one only this task can reach
 		if (col->type == ExprType::VAR) { if (!localArg(col, K::LO)) return false; }
 		else if (col->type == ExprType::GET) {
@@ -92,19 +93,22 @@ bool Emitter::loopElemStable(ForEachStmt *f, Expr *col) {
 		} else return false;
 	}
 	std::string et;
-	try { et = cppT(f->varStys[0]); } catch (...) { return false; }
+	try { et = cppT(f->varStys.back()); } catch (...) { return false; }
 	if (et.compare(0, 7, "ys::op<") != 0 && et.compare(0, 9, "ys::held<") != 0) return false;
 	auto mentions = [&](TypeP t) { if (!t) return true; try { return cppT(t).find(et) != std::string::npos; } catch (...) { return true; } };
 	static const std::set<std::string> readOnly = {"length", "contains", "index", "count", "first", "last", "get", "copy", "slice", "join", "sum", "min", "max", "find", "is_empty", "to_list"};
 	bool bad = false;
+	auto look = [&](Expr *x) {
+		if (x->type == ExprType::LAMBDA || x->type == ExprType::OWNERSHIP || x->type == ExprType::INC_DEC) bad = true;
+		else if (x->type == ExprType::METHOD_CALL && x->res && x->res->kind == Resolved::BuiltinMethod && !readOnly.count(static_cast<MethodCallExpr *>(x)->method) && mentions(static_cast<MethodCallExpr *>(x)->object->sty)) bad = true;
+	};
+	auto part = compParts.find(f);
+	if (part != compParts.end()) for (Expr *x : part->second) if (x) visit(x, look);
 	visitStmts(f->body, [&](Stmt *st) {
 		if (st->type == StmtType::ASSIGN) { Expr *t = static_cast<AssignStmt *>(st)->target; if (mentions(t->sty)) bad = true; if (t->type == ExprType::INDEX && mentions(static_cast<IndexExpr *>(t)->base->sty)) bad = true; }
 		else if (st->type == StmtType::MULTI_ASSIGN) { for (Expr *t : static_cast<MultiAssignStmt *>(st)->targets) if (mentions(t->sty)) bad = true; }
 		else if (st->type == StmtType::DELETE || st->type == StmtType::FUNC || st->type == StmtType::CLASS || st->type == StmtType::IMPORT) bad = true;
-	}, [&](Expr *x) {
-		if (x->type == ExprType::LAMBDA || x->type == ExprType::OWNERSHIP || x->type == ExprType::INC_DEC) bad = true;
-		else if (x->type == ExprType::METHOD_CALL && x->res && x->res->kind == Resolved::BuiltinMethod && !readOnly.count(static_cast<MethodCallExpr *>(x)->method) && mentions(static_cast<MethodCallExpr *>(x)->object->sty)) bad = true;
-	});
+	}, look);
 	if (bad) return false;
 	// the write sets of the callees, computed as if no loop turn let another task run (the list was shown above to be one only this task can reach); kept apart from the
 	// ordinary ones, which count every loop and call as a place where another task may store anything

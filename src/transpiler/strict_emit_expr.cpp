@@ -89,7 +89,7 @@ std::string Emitter::reserveHint(CompExpr *c, const std::string &r) {
 		std::string n;
 		if (it->type == ExprType::VAR) {
 			Em e = ex(it);
-			if (isList(e.k) && e.c.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$") == std::string::npos) n = e.c + ".size()";
+			if ((isList(e.k) || e.k == K::LO || e.k == K::G) && e.c.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$") == std::string::npos) n = e.c + ".size()";
 		} else if (it->type == ExprType::RANGE) {
 			auto *rg = static_cast<RangeExpr *>(it);
 			auto simple = [&](Expr *x, std::string &o) {
@@ -169,7 +169,11 @@ std::string Emitter::fmtAny(const Em &v, int line, int col) {
 		switch (v.k) {
 		case K::S: return v.c;
 		case K::I:
-			if (ftOk(v)) return ftUse({&v}, [&](const std::vector<std::string> &f) { return "ys::fmt_i(" + f[0] + ")"; }, [&](const std::vector<std::string> &g) { return "ys::fmt_i(" + g[0] + ")"; });
+			if (ftOk(v)) {
+				const std::string s = ftUse({&v}, [&](const std::vector<std::string> &f) { return "ys::fmt_i(" + f[0] + ")"; }, [&](const std::vector<std::string> &g) { return "ys::fmt_i(" + g[0] + ")"; });
+				if (s[0] != '\001') textOf[s] = {{{s.substr(10, s.size() - 11), true}}, false};
+				return s;
+			}
 			if (!v.big) textOf["ys::fmt_i(" + v.c + ")"] = {{{v.c, true}}, false};
 			return "ys::fmt_i(" + v.c + ")";
 		case K::F: return "ys::fmt_f(" + v.c + ")";
@@ -263,7 +267,7 @@ std::string Emitter::strAppend(const std::string &place, const std::string &text
 	size_t n;
 	if (asStrLit(text, q, n)) return n <= 8 ? "ys::sapp(" + place + ", " + q + ", " + std::to_string(n) + ")" : place + ".append(" + q + ", " + std::to_string(n) + ")"; // sp16
 	auto it = textOf.find(text);
-	if (it == textOf.end() || !(own || it->second.quiet)) return place + " += " + text; // (C++ works out the right side of `+=` first)
+	if (it == textOf.end() || !(own || it->second.quiet)) return "ys::sapp(" + place + ", " + text + ")";
 	return it->second.p.empty() ? "(void)0" : "ys::text_add(" + place + ", {" + pieceList(it->second) + "})";
 }
 
@@ -2059,7 +2063,7 @@ Em Emitter::binExpr(BinExpr *b) {
 	const bool leftHeld = b->left && !b->unary && laterWrites(b->right, b->left) == 0 && holdFor(b->left, {b->right}, held, L.c);
 	std::string lSnap, lSnapT; // the left operand is read first, before a call on the right changes it (or after a call on the left, before the right reads): bound to a temporary
 	const bool leftPlace = b->left && (b->left->type == ExprType::VAR || (b->left->type == ExprType::GET && simpleObj(b->left))) && (isList(L.k) || L.k == K::G || L.k == K::LO || L.k == K::LX); // not replaced (else held): read where the operator runs
-	if (!leftHeld && b->left && !b->unary && ((laterWrites(b->left, b->right) == 1 && !leftPlace) || laterWrites(b->right, b->left) != 0) && snapKind(L, b->left->sty, lSnapT)) {
+	if (!leftHeld && b->left && !b->unary && ((laterWrites(b->left, b->right) == 1 && !leftPlace) || laterWrites(b->right, b->left) != 0) && !(bop == TokenType::PLUS && textOf.count(L.c)) && snapKind(L, b->left->sty, lSnapT)) { // (a text keeps its pieces: binary() works them out before the right operand)
 		lSnap = L.c;
 		L.c = tmp();
 	}

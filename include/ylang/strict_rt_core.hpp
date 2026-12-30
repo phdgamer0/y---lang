@@ -581,7 +581,13 @@ double pow_if(I a, double b, int line, int col);
 // ---------------------------------------------------------------------------------------------------- output
 std::string fmt_f(double d);
 std::string fmt_i(I x);
-inline std::string fmt_i(i64 v) { return std::to_string(v); }
+void put_i(std::string &d, i64 v); // d += v
+inline std::string fmt_i(i64 v) { // (one variable for every way out: it is built in the caller's place; push_back is inline, `std::string(1, c)` a call into the library)
+	std::string r;
+	if ((uint64_t)v < 10) r.push_back((char)('0' + v));
+	else put_i(r, v);
+	return r;
+}
 inline std::string fmt_b(bool b) { return b ? "true" : "false"; }
 std::string fmt_li(const std::vector<i64> &v);
 std::string fmt_lf(const std::vector<double> &v);
@@ -644,28 +650,21 @@ inline void out_sp() { out(" ", 1); }
 // ---------------------------------------------------------------------------------------------------- strings
 std::string str_mul(const std::string &s, I n);
 inline std::string str_cat(const std::string &a, const std::string &b) { return a + b; }
-std::string str_at(const std::string &s, I i, int line, int col);
 // the one byte `s[i]` is (a negative index counts from the end), the VM's errors when it is out of range (A13)
-// `s[i]` as a one-byte string: the bounds check and the byte inline, the raise out of line
-inline std::string str_at1(const std::string &s, I i, int line, int col) {
-	if (__builtin_expect(i.b == nullptr, 1)) {
-		i64 k = i.v;
-		if (k < 0) k += (i64)s.size();
-		if (__builtin_expect((uint64_t)k < s.size(), 1)) { std::string r; r.push_back(s[(size_t)k]); return r; }
-	}
-	return str_at(s, i, line, col); // raises
+inline char str_ch(const std::string &s, I i, int line, int col) {
+	const i64 k = i.v + (i.v < 0 ? (i64)s.size() : 0);
+	if (__builtin_expect(i.b != nullptr || (uint64_t)k >= s.size(), 0)) raise_str_index("String index out of range", line, col);
+	return s[(size_t)k];
+}
+inline std::string str_at1(const std::string &s, I i, int line, int col) { // `s[i]` as a string of one byte
+	std::string r;
+	r.push_back(str_ch(s, i, line, col));
+	return r;
 }
 // sp16: libstdc++'s append / construct of a literal of a few bytes is a call into the library; up to 8 bytes the bytes are pushed one by one (push_back checks the room inline); a string that is not a literal keeps `+=` (a memcpy is fewer instructions than 5 pushes)
 inline void sapp(std::string &d, const char *p, size_t n) { if (n <= 8) { for (size_t i = 0; i < n; i++) d.push_back(p[i]); } else d.append(p, n); }
+inline void sapp(std::string &d, const std::string &s) { if (s.size() == 1) d.push_back(s[0]); else d += s; } // (a character of a string is a string of one byte)
 inline std::string slit(const char *p, size_t n) { std::string r; if (n <= 8) { for (size_t i = 0; i < n; i++) r.push_back(p[i]); } else r.assign(p, n); return r; }
-inline char str_ch(const std::string &s, I i, int line, int col) {
-	if (__builtin_expect(i.b == nullptr, 1)) {
-		i64 k = i.v;
-		if (k < 0) k += (i64)s.size();
-		if (__builtin_expect((uint64_t)k < s.size(), 1)) return s[(size_t)k];
-	}
-	return str_at(s, i, line, col)[0]; // raises
-}
 // `a + "lit"` and `"lit" + b` with one allocation (A12)
 inline std::string cat(const std::string &a, const char *p, size_t n) { std::string r; r.reserve(a.size() + n); r.append(a); r.append(p, n); return r; }
 inline std::string cat(const char *p, size_t n, const std::string &b) { std::string r; r.reserve(n + b.size()); r.append(p, n); r.append(b); return r; }

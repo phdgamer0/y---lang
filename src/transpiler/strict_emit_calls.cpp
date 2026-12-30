@@ -155,7 +155,15 @@ Em Emitter::compExpr(CompExpr *c) {
 		if (compSinkPrint) return Em{out + "ys::fmt_vi(" + r + "); })", K::S};
 		return Em{out + "ys::comp_li(std::move(" + r + "), " + quote(compSinkPre) + ", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) + "); })", rk, false, c->sty};
 	}
-	if (jn) { out += r + "; })"; joinUsed = true; return Em{out, K::S, false, nullptr}; }
+	if (jn) {
+		if (std::string h = reserveHint(c, r); !h.empty()) { // (every element adds the separator and, mostly, a character or more)
+			h.insert(h.size() - 3, " * " + std::to_string(std::stoul(jsep.substr(jsep.rfind(' ') + 1)) + 1));
+			out.insert(out.find('\n') + 1, h);
+		}
+		out += r + "; })";
+		joinUsed = true;
+		return Em{out, K::S, false, nullptr};
+	}
 	if ((isList(rk) || rk == K::G || rk == K::LO || rk == K::LX) && !c->valueExpr) { // Perf 1: reserve the result when the size is known (no filter, one loop)
 		std::string decl = "\001 " + (rk == K::LX ? cppT(c->sty) : cppK(rk, c->sty)) + " " + r + ";\n";
 		out.insert(decl.size(), reserveHint(c, r));

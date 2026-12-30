@@ -2153,9 +2153,13 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		if ((sk == K::LO || (sk == K::G && !bigT(src->sty->args[0]))) && kindOf(f->varStys[0]) == K::I && cppT(f->varStys[1]) == cppT(src->sty->args[0])) {
 			Em c = ex(src);
 			if (c.k != sk) unsup("enumerate over this value", f->line, f->col);
-			const std::string cc = tmp(), ii = tmp("pos");
+			std::string cc = tmp();
+			const std::string ii = tmp("pos");
 			TypeP et = src->sty->args[0];
-			out += I + "{\n" + I + "    " + cppT(c.ty) + " " + cc + " = " + c.c + ";\n";
+			out += I + "{\n";
+			const bool still = sk == K::LO ? loopElemStable(f, src) : proofsOn && partsStay(f, et, src->sty); // nothing the rounds run can change the list or an element
+			if (still && (src->type == ExprType::VAR || loopList(f, src, I + "    ", out, c))) cc = c.c;
+			else out += I + "    " + cppT(c.ty) + " " + cc + " = " + c.c + ";\n";
 			out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + cc + ".size(); ++" + ii + ") {\n";
 			push();
 			VarInfo &vi = declare(f->loopVars[0], K::I, false, f->line, f->col, f->varStys[0]);
@@ -2163,7 +2167,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			out += I + "        long long " + vi.cpp + " = (long long)" + ii + ";\n";
 			VarInfo &vx = declare(f->loopVars[1], kindOf(et), false, f->line, f->col, et);
 			const std::string at = cc + "[" + ii + "]";
-			if (sk == K::LO) out += I + "        " + cppT(et) + " " + vx.cpp + " = " + (loopMarks(f, et) ? markElem(src, at) : at) + ";\n";
+			if (sk == K::LO) out += I + "        " + (still && !loopMarks(f, et) ? "const " + cppT(et) + " &" : cppT(et) + " ") + vx.cpp + " = " + (loopMarks(f, et) ? markElem(src, at) : at) + ";\n";
 			else if (vx.boxed) out += I + "        auto " + vx.cpp + " = ys::mkc<" + cppT(et) + ">(ys::dr(" + at + "));\n";
 			else out += I + "        " + cppT(et) + (!reassigns(f->body, f->loopVars[1]) && (readsOnly(f) || (proofsOn && cellsStay(f, f->loopVars[1], et, src->sty))) ? " &" : " ") + vx.cpp + " = ys::dr(" + at + ");\n";
 			loops.push_back({ii + " += "});
@@ -2426,7 +2430,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		std::string elem = ref + "[" + ii + "]";
 		if (marks && !refLoop) elem = gConstSrc.count(col) && !gConstMay.count(col) ? "ys::ctag(" + elem + ")" : ctagHeld(col, elem);
 		if (walk) { vi.borrowed = true; std::string T = cppT(f->varStys[0]); out += I + "        " + T.substr(7, T.size() - 8) + " *" + vi.cpp + " = " + ref + "[" + ii + "].get();\n"; }
-		else if (plainVar && !refLoop && !hooked && !marks && !compBodies.count(f) && loopElemStable(f, col))
+		else if (plainVar && !refLoop && !hooked && !marks && loopElemStable(f, col))
 		out += I + "        const " + cppT(f->varStys[0]) + " &" + vi.cpp + " = " + elem + ";\n"; // speed/objects 2b: the slot itself, nothing in the body can change the list
 		else
 		out += I + "        " + cppT(f->varStys[0]) + (refLoop ? " &" : " ") + vi.cpp + " = " + (hooked ? "ys::hk_held(" + elem + ")" : elem) + ";\n"; } // a reference variable is the slot of the list

@@ -1759,6 +1759,19 @@ bool Emitter::cellsStay(ForEachStmt *f, const std::string &var, TypeP et, TypeP 
 		return true;
 	}
 
+// cellsStay for `for i, x in enumerate(xs)`, also as part of a comprehension
+bool Emitter::partsStay(ForEachStmt *f, TypeP et, TypeP coll) {
+		auto cp = compParts.find(f);
+		if (cp == compParts.end()) return cellsStay(f, f->loopVars.back(), et, coll);
+		std::vector<Stmt *> own;
+		for (Expr *x : cp->second) if (x) own.push_back(new ExprStmt(x));
+		own.swap(f->body);
+		const bool ok = cellsStay(f, f->loopVars.back(), et, coll);
+		own.swap(f->body);
+		for (Stmt *s : own) delete s;
+		return ok;
+	}
+
 bool Emitter::cachedIsPure(FuncStmt *f) {
 		std::set<std::string> names;
 		bool ok = true;

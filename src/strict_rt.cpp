@@ -518,6 +518,7 @@ static inline void tx_fill(std::string &d, size_t n, std::initializer_list<Tx> l
 	tx_put(&d[old], l);
 #endif
 }
+void put_i(std::string &d, i64 v) { text_add(d, {v}); }
 std::string text(std::initializer_list<Tx> l) {
 	const size_t n = tx_len(l);
 	std::string r;
@@ -576,13 +577,6 @@ std::string str_mul(const std::string &s, I n) {
 		while (r.size() < total) r.append(r, 0, std::min(r.size(), total - r.size())); // doubling
 	}
 	return r;
-}
-std::string str_at(const std::string &s, I i, int line, int col) {
-	if (i.b) raise_str_index("String index out of range", line, col);
-	int64_t k = i.v;
-	if (k < 0) k += (int64_t)s.size();
-	if (k < 0 || k >= (int64_t)s.size()) raise_str_index("String index out of range", line, col);
-	return std::string(1, s[(size_t)k]);
 }
 size_t at_idx_big(I i, size_t n, int line, int col) {
 	if (i.b) { big_free(i.b); raise_index(line, col); }
