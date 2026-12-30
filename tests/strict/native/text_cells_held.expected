@@ -1,0 +1,87 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> text_cells_held.Y:3:24
+  |
+3 | define function longer(n: int) -> str: { return f"text number {n} that is too long for the short form" }
+  |                        ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+3 ~ define function longer(const n: int) -> str: { return f"text number {n} that is too long for the short form" }
+
+warning[W0044 never-changed]: 'get' is never changed
+  --> text_cells_held.Y:26:8
+   |
+26 |    let get := define lambda function<<s>>() -> int: { return length(s) }
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const get = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const get`
+26 ~    let const get := define lambda function<<s>>() -> int: { return length(s) }
+
+warning[W0044 never-changed]: 'last' is never changed
+  --> text_cells_held.Y:39:8
+   |
+39 |    let last := ps.pop()
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const last = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const last`
+39 ~    let const last := ps.pop()
+
+warning[W0044 never-changed]: 's' is never changed
+  --> text_cells_held.Y:73:11
+   |
+73 |       let s := xs.pop()
+   |           ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+73 ~       let const s := xs.pop()
+
+warning[W0044 never-changed]: 's' is never changed
+  --> text_cells_held.Y:78:15
+   |
+78 |    try: { let s := xs.pop() println(s) } catch Error as e do: { println(e.message, e.line, e.col) }
+   |               ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+78 ~    try: { let const s := xs.pop() println(s) } catch Error as e do: { println(e.message, e.line, e.col) }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> text_cells_held.Y:80:8
+   |
+80 |    let b := a[0]
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+80 ~    let const b := a[0]
+
+warning[W0026 shadowed-variable]: 'b' hides the variable of the same name
+  --> text_cells_held.Y:84:34
+   |
+84 |    for const i in 0..2 do: { let b := a[i] a[i] = f"{i}" println(b) }
+   |                                  ^
+   = help: the outer 'b' (line 80) is untouched and comes back when this block ends; assign with `b = ...` to change it, or pick another name
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> text_cells_held.Y:84:34
+   |
+84 |    for const i in 0..2 do: { let b := a[i] a[i] = f"{i}" println(b) }
+   |                                  ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+84 ~    for const i in 0..2 do: { let const b := a[i] a[i] = f"{i}" println(b) }
+
+warning: text_cells_held.Y (8 warnings)
+text number 0 that is too long for the short form ["gone", "b", "text number 2 that is too long for the short form"]
+49 ["gone", "b", "x", "text number 2 that is too long for the short form", "text number 2 that is too long for the short form!"]
+b? gone+ gone b
+["gone", "b", "x", "text number 2 that is too long for the short form", "text number 2 that is too long for the short form!", "b?"]
+8 ["z", "b", "x", "text number 2 that is too long for the short form", "text number 2 that is too long for the short form!", "b?"]
+[("other", 0), ("text number 1 that is too long for the short form!", 2)] [("text number 1 that is too long for the short form", 1), ("two", 2), ("other", 0)] ("text number 1 that is too long for the short form", 1) ("text number 1 that is too long for the short form", 1)
+[("other", 0), ("text number 1 that is too long for the short form!", 2), ("text number 1 that is too long for the short form", 1), ("two", 2)] [("changed", 5), ("two", 2), ("other", 0)]
+["several", "words", "of_", "a_", "line_", "s"]
+106
+pop from empty list 78 22
+["onetwo", "two"] one
+onetwo
+two
+["0", "1"] one
+Program finished successfully in X seconds with code 0
+rc=0

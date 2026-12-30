@@ -1,0 +1,106 @@
+warning[W0044 never-changed]: 'title' is never changed
+  --> union_cells_shared.Y:12:22
+   |
+12 | define function show(title: str, const xs: list[int | str | float | bool | None]) -> None: {
+   |                      ^^^^^ only read
+   = help: write `const title` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const title`
+12 ~ define function show(const title: str, const xs: list[int | str | float | bool | None]) -> None: {
+
+warning[W0044 never-changed]: 'o' is never changed
+  --> union_cells_shared.Y:61:24
+   |
+61 |    if ys[1] is Item as o: { println(o) }
+   |                        ^ only read
+   = help: bind it with `as const o`
+   = suggestion: make it const: `const o`
+61 ~    if ys[1] is Item as const o: { println(o) }
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> union_cells_shared.Y:83:24
+   |
+83 |    if ys[0] is Item as p: { println(p) }
+   |                        ^ only read
+   = help: bind it with `as const p`
+   = suggestion: make it const: `const p`
+83 ~    if ys[0] is Item as const p: { println(p) }
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> union_cells_shared.Y:84:24
+   |
+84 |    if xs[0] is Item as p: { println(p) }
+   |                        ^ only read
+   = help: bind it with `as const p`
+   = suggestion: make it const: `const p`
+84 ~    if xs[0] is Item as const p: { println(p) }
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> union_cells_shared.Y:112:43
+    |
+112 | ... try: { let n: list[int | str] = [] let v: int | str = n.pop() println(v) } catch Error as e do: { println(e.message, e....
+    |                                            ^ only read
+    = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const v`
+112 ~ ... try: { let n: list[int | str] = [] let const v: int | str = n.pop() println(v) } catch Error as e do: { println(e.messa...
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> union_cells_shared.Y:113:44
+    |
+113 | ...try: { let n: list[int | str] = [1] let v: int | str = n[3] println(v) } catch Error as e do: { println(e.message, e.lin...
+    |                                            ^ only read
+    = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const v`
+113 ~ ...try: { let n: list[int | str] = [1] let const v: int | str = n[3] println(v) } catch Error as e do: { println(e.message,...
+
+warning[W0044 never-changed]: 'more' is never changed
+   --> union_cells_shared.Y:122:8
+    |
+122 |    let more := [v for v in ys if v is str]
+    |        ^^^^ only read
+    = help: a variable that is only read can be `let const more = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const more`
+122 ~    let const more := [v for v in ys if v is str]
+
+warning: union_cells_shared.Y (7 warnings)
+xs: 1 changed 2.5 true None short
+ys: short None true 2.5 4 1 a text that is too long for the short form
+put: 1 changed 2.5 true None short changed 1
+xs: 1 changed 2.5 true None short
+a text that is too long for the short form 1 5
+short replaced by a text that is too long for the short form
+ys: short replaced by a text that is too long for the short form short
+text and more text
+ys: 3 text 4 77
+zs: first text 3
+zs: 3 text first
+part: part text
+zs: 3 text first
+pop from empty list 112 59
+List index out of range 113 60
+ys: round 6 text 4 77 3 text 4 77
+6
+3
+stored over 5 <a 1>
+<b 30>
+still there
+cleared
+<a 2>
+<b 30>
+popped
+popped both 0
+  bye a
+  bye b
+---
+  bye d
+one gone
+cleared, the other list holds it 2
+  bye c
+now gone
+---
+<e 10>
+<e 9>
+  bye e
+  bye e
+end
+Program finished successfully in X seconds with code 0
+rc=0

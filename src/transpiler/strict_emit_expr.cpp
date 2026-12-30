@@ -1420,8 +1420,8 @@ bool Emitter::returnsConstParam(const FuncStmt *f) {
 // the std::shared_ptr a list element takes for the expression x (element type et): the VM puts the very object into the list when x is a
 // variable or an element, and a fresh object otherwise (probed in docs/strict-mode-log-s4.md)
 std::string Emitter::handle(Expr *x, TypeP et) {
-	std::string r = handleRaw(x, et);
-	return ctagIf(x, r); // D190: a const source put in a collection keeps its const bit
+	std::string r = handleRaw(x, et), marked = ctagIf(x, r); // D190: a const source put in a collection keeps its const bit
+	return marked == r ? cellFor(x, et, r) : marked;
 }
 std::string Emitter::handleRaw(Expr *x, TypeP et) {
 	std::string T = cppT(et);

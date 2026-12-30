@@ -1,0 +1,130 @@
+#mode=strict
+~ A list of values of several types keeps each value in a cell. `append(xs[i])` may put the same cell into another list and `let v = xs[i]`
+~ may name the value inside it, as long as no one can tell: a later store, pop, sort or clear never shows through the other name.
+define class Item: {
+   #public:
+   define function __construct__(name: str, n: int) -> object: { let self.name: str = name let self.n: int = n }
+   define function __destruct__() -> None: { println(f"  bye {self.name}") }
+   define function __to_string__() -> str: { return f"<{self.name} {self.n}>" }
+   #protected:
+   #private:
+}
+define function show(title: str, const xs: list[int | str | float | bool | None]) -> None: {
+   let line := title + ":"
+   for const x in xs do: { line += f" {x}" }
+   println(line)
+}
+define function put(xs: list[int | str | float | bool | None], const v: int | str | float | bool | None) -> list[int | str | float | bool | None]: {
+   xs.append(v)
+   xs.append(xs[0])
+   return xs
+}
+define function last(xs: @list[int | str | float | bool | None]) -> int | str | float | bool | None: {
+   let v: int | str | float | bool | None = xs.pop()
+   return v
+}
+define function grow(xs: @list[int | str | float | bool | None]) -> str: {
+   let v: int | str | float | bool | None = xs[0]
+   xs[0] = "replaced by a text that is too long for the short form"
+   let w: int | str | float | bool | None = xs[0]
+   xs.clear()
+   xs.append(v)
+   xs.append(w)
+   xs.append(v)
+   return f"{v} {w}"
+}
+define function moved(xs: @list[int | str | float | bool | None]) -> None: {
+   let v: int | str | float | bool | None = xs[1]
+   v = 77
+   xs.append(v)
+   let w: int | str | float | bool | None = xs[1]
+   if w is str as s: { s += " and more" println(s, w) }
+   if w is int as n: { n += 1 println(n, w) }
+}
+define function objects() -> None: {
+   let xs: list[Item | int] = [Item("a", 1), 2, Item("b", 3)]
+   let ys: list[Item | int] = []
+   ys.append(xs[0])
+   ys.append(xs[1])
+   xs[0] = 5
+   println("stored over", xs[0], ys[0])
+   let v: Item | int = xs[2]
+   xs[2] = 6
+   if v is Item as o: { o.n = 30 println(o) }
+   println("still there")
+   let w: Item | int = ys[0]
+   ys.clear()
+   println("cleared")
+   if w is Item as o: { o.n += 1 println(o) }
+   ys.append(w)
+   ys.append(v)
+   if ys[1] is Item as o: { println(o) }
+   ys.pop()
+   println("popped")
+   ys.pop()
+   println("popped both", length(ys))
+}
+define function dropped() -> None: {
+   let xs: list[Item | None] = [Item("c", 1), None, Item("d", 2)]
+   xs.pop()
+   println("one gone")
+   let ys: list[Item | None] = [xs[0], xs[1]]
+   xs.clear()
+   println("cleared, the other list holds it", length(ys))
+   ys[0] = None
+   println("now gone")
+}
+define function same_object() -> None: {
+   let o := Item("e", 9)
+   let xs: list[Item | int] = [o, o]
+   xs.append(xs[0])
+   let ys: list[Item | int] = $xs
+   if ys[2] is Item as p: { p.n = 10 }
+   if ys[0] is Item as p: { println(p) }
+   if xs[0] is Item as p: { println(p) }
+}
+define function main() -> None: {
+   let xs: list[int | str | float | bool | None] = [1, "a text that is too long for the short form", 2.5, true, None, "short"]
+   let ys: list[int | str | float | bool | None] = []
+   for const i in 0..length(xs) do: { ys.append(xs[length(xs) - 1 - i]) }
+   ys.append(ys[4])
+   xs[1] = "changed"
+   ys[4] = 4
+   show("xs", xs)
+   show("ys", ys)
+   show("put", put(xs, xs[1]))
+   show("xs", xs)
+   println(last(@ys), last(@ys), length(ys))
+   println(grow(@ys))
+   show("ys", ys)
+   ys = [3, "text", 4]
+   moved(@ys)
+   show("ys", ys)
+   let zs: list[int | str | float | bool | None] = [ys[1], ys[1], ys[0]]
+   zs[0] = "first"
+   show("zs", zs)
+   zs.reverse()
+   show("zs", zs)
+   let part := zs[0:2]
+   part[0] = "part"
+   show("part", part)
+   show("zs", zs)
+   try: { let n: list[int | str] = [] let v: int | str = n.pop() println(v) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { let n: list[int | str] = [1] let v: int | str = n[3] println(v) } catch Error as e do: { println(e.message, e.line, e.col) }
+   let count := 0
+   for const v in ys do: {
+      if v is int: { count++ }
+      ys[0] = f"round {count}"
+      if length(ys) < 8: { ys.append(v) }
+   }
+   show("ys", ys)
+   println(count)
+   let more := [v for v in ys if v is str]
+   println(length(more))
+   objects()
+   println("---")
+   dropped()
+   println("---")
+   same_object()
+   println("end")
+}

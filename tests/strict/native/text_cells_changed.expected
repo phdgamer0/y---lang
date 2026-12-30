@@ -1,0 +1,29 @@
+warning[W0044 never-changed]: 's' is never changed
+ --> text_cells_changed.Y:4:8
+  |
+4 |    let s := xs[0]
+  |        ^ only read
+  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const s`
+4 ~    let const s := xs[0]
+
+warning[W0044 never-changed]: 't' is never changed
+ --> text_cells_changed.Y:6:8
+  |
+6 |    let t := xs[0]
+  |        ^ only read
+  = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const t`
+6 ~    let const t := xs[0]
+
+warning: text_cells_changed.Y (2 warnings)
+a text that is too long for the short form A TEXT THAT IS TOO LONG FOR THE SHORT FORM A TEXT THAT IS TOO LONG FOR THE SHORT FORM!
+TWO three?# ["A TEXT THAT IS TOO LONG FOR THE SHORT FORM!", "two", "three?#", "three?#"]
+a text that is too long for the short form ["new", 2, "a text that is too long for the short form"]
+A TEXT THAT IS TOO LONG FOR THE SHORT FORM! A TEXT THAT IS TOO LONG FOR THE SHORT FORM!.
+two A TEXT THAT IS TOO LONG FOR THE SHORT FORM!..
+three?# A TEXT THAT IS TOO LONG FOR THE SHORT FORM!...
+three?# A TEXT THAT IS TOO LONG FOR THE SHORT FORM!....
+["A TEXT THAT IS TOO LONG FOR THE SHORT FORM!....", "two", "three?#", "three?#"]
+Program finished successfully in X seconds with code 0
+rc=0

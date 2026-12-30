@@ -947,6 +947,8 @@ template <class T> struct CellBox {
 	uint64_t rc = 0;
 	T v;
 	template <class... A> explicit CellBox(A &&...a) : v(std::forward<A>(a)...) {}
+	struct call {};
+	template <class F> CellBox(call, F &f) : v(f()) {} // the result of f is built in place
 #if YS_SLAB
 	static void *operator new(size_t n) { return slab::alloc(n); }
 	static void operator delete(void *p, size_t n) { slab::release(p, n); }
@@ -1054,7 +1056,9 @@ template <class T, class U> inline void rebind(T &x, U &&v) {
 // ---------------------------------------------------------------------------------------------------- shared cells (docs/strict-mode-log-s4.md)
 // A list element that is a string or a list is a shared cell: `[t]`, `append(t)`, `l[i] = t`, a slice, `sorted()` and `copy()` share the object
 // (an in-place method through one name shows through the other); `let b := a`, a parameter and a loop variable copy the container (shallow).
-template <class T> inline ys::Cp<T> mkc(T v) { return ys::mkcell<T>(std::move(v)); }
+template <class T> inline ys::Cp<T> mkc(const T &v) { return ys::mkcell<T>(v); }
+template <class T> inline ys::Cp<T> mkc(T &&v) { return ys::mkcell<T>(std::move(v)); }
+template <class T, class F> inline ys::Cp<T> mkf(F f) { return ys::mkcell<T>(typename CellBox<T>::call{}, f); } // a cell for what f() returns
 template <class T> inline Cp<T> ctag(const Cp<T> &p) { return p.cview(); }
 // D217: the copy of a const container (returned, given to a non-const parameter, bound by `let`) holds const views of its elements, like the VM's copy of a const value
 template <class T> struct is_handle : std::false_type {};
@@ -1115,7 +1119,7 @@ template <std::size_t I, class... T> struct tuple_element<I, ys::OT<T...>> : std
 }
 namespace ys {
 template <class T> inline T &dr(const ys::Cp<T> &p) { return *p; }
-template <class T> inline T dr(ys::Cp<T> &&p) { return *p; } // a pointer that is a temporary: read the value now
+template <class T> inline T dr(ys::Cp<T> &&p) { if (p.raw()->rc == 1) return std::move(*p); return *p; } // a pointer that is a temporary: take the value now
 template <class T> inline T cp(const ys::Cp<T> &p) { return *p; } // an immutable element, by value
 // Nest versioning (docs/native-optimisation-hunt.md B8, report D226): before a loop nest the emitter asks once whether every index the nest uses is inside its list; if so the
 // innermost loops run with `atu`, else they run as written. These only answer yes or no: they never raise, and they read nothing a loop could have changed.

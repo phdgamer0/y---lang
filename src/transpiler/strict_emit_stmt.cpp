@@ -1213,7 +1213,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				std::string iv = tmp(), vv = tmp();
 				out += I + "{\n" + I + "    auto " + iv + " = " + idx.c + ";\n";
 				out += I + "    auto " + vv + " = " + convO(a->value, sk) + ";\n";
-				out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + std::to_string(a->line) + ", " + std::to_string(a->col) + ") = " + vv + ";\n" + I + "}\n";
+				out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + std::to_string(a->line) + ", " + std::to_string(a->col) + ") = std::move(" + vv + ");\n" + I + "}\n";
 				return;
 			}
 			if (base.k == K::G) {
@@ -1229,7 +1229,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				if (a->op == TokenType::ASSIGN) {
 					std::string vv = tmp();
 					out += I + "    auto " + vv + " = " + handle(a->value, et) + ";\n";
-					out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + where + ") = " + vv + ";\n";
+					out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + where + ") = std::move(" + vv + ");\n";
 				} else {
 					std::string cv = tmp();
 					out += I + "    " + cppT(et) + " " + cv + " = ys::dr(ys::at(" + base.c + ", " + iv + ", " + where + "));\n";

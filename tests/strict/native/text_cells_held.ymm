@@ -1,0 +1,86 @@
+#mode=strict
+~ `let s = xs[i]` and `let s = xs.pop()` of a list of texts or tuples: the variable may name the text inside the cell of the list instead of copying it
+define function longer(n: int) -> str: { return f"text number {n} that is too long for the short form" }
+define function first(xs: @list[str]) -> str: {
+   let s := xs[0]
+   xs[0] = "gone"
+   return s
+}
+define function take(xs: @list[str]) -> int: {
+   let s := xs.pop()
+   xs.append("x")
+   xs.append(s)
+   xs.append(s + "!")
+   return length(s)
+}
+define function rename(xs: @list[str]) -> str: {
+   let s := xs[1]
+   s = s + "?"
+   xs.append(s)
+   let t := xs[0]
+   t += "+"
+   return f"{s} {t} {xs[0]} {xs[1]}"
+}
+define function with_function(xs: @list[str]) -> int: {
+   let s := xs[0]
+   let get := define lambda function<<s>>() -> int: { return length(s) }
+   xs[0] = "z"
+   return get() + length(s)
+}
+define function tuples() -> None: {
+   let ps: list[tuple[str, int]] = [(longer(1), 1), ("two", 2)]
+   let qs: list[tuple[str, int]] = []
+   let p := ps[0]
+   ps[0] = ("other", 0)
+   qs.append(p)
+   qs.append(ps[1])
+   qs.append(ps[0])
+   ps[1] = p
+   let last := ps.pop()
+   ps.append((last[0] + "!", last[1] + 1))
+   println(ps, qs, p, last)
+   for const q in qs do: { if q[1] > 0: { ps.append(q) qs[0] = ("changed", 5) } }
+   println(ps, qs)
+}
+define function words(const line: str) -> list[str]: {
+   let out: list[str] = []
+   let parts := line.split(" ")
+   let k := 0
+   while k < length(parts) do: {
+      let w := parts[k]
+      k++
+      if w === "": { continue }
+      let head := w[0]
+      if head === "#": { break }
+      if length(w) > 4: { out.append(w) }
+      else: { out.append(w + "_") }
+      parts[k - 1] = head
+   }
+   out.append(parts[0])
+   return out
+}
+define function main() -> None: {
+   let xs: list[str] = [longer(0), "b", longer(2)]
+   println(first(@xs), xs)
+   println(take(@xs), xs)
+   println(rename(@xs))
+   println(xs)
+   println(with_function(@xs), xs)
+   tuples()
+   println(words("several words of  a line # not this"))
+   let total := 0
+   while not xs.is_empty() do: {
+      let s := xs.pop()
+      total += length(s)
+      if s === "x": { xs.append("yy") }
+   }
+   println(total)
+   try: { let s := xs.pop() println(s) } catch Error as e do: { println(e.message, e.line, e.col) }
+   let a := ["one", "two"]
+   let b := a[0]
+   let c := b + a[1]
+   a[0] = c
+   println(a, b)
+   for const i in 0..2 do: { let b := a[i] a[i] = f"{i}" println(b) }
+   println(a, b)
+}

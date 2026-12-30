@@ -162,7 +162,7 @@ template <class T> inline T list_pop(std::vector<T> &v, int line, int col) {
 		V r = V::newlist();
 		call_method(r, "pop", {}, line, col); // raises the VM's error for an empty list
 	}
-	T x = v.back();
+	T x = std::move(v.back());
 	v.pop_back();
 	return x;
 }

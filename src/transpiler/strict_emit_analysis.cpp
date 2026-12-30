@@ -1776,9 +1776,8 @@ bool Emitter::cellsStay(ForEachStmt *f, const std::string &var, TypeP et, TypeP 
 		return true;
 	}
 
-// the body of a loop gives its variable no new value and does not change it in place
-bool Emitter::loopVarStays(ForEachStmt *f, const std::string &var) {
-		const std::vector<Stmt *> &body = f->body;
+// the statements give the variable no new value and do not change it in place
+bool Emitter::nameStays(const std::vector<Stmt *> &body, const std::string &var) {
 		if (reassigns(body, var) || capWritten(body).count(var)) return false;
 		if (!mutatedNames(body).count(var)) return true;
 		bool ok = true;
@@ -1813,7 +1812,38 @@ bool Emitter::loopVarStays(ForEachStmt *f, const std::string &var) {
 // A round may hold the cell of its element in place of a copy of the value: nothing changes what such a cell holds (a tuple never changes, a string does not while no string of
 // the program is changed in place; a store into the list puts another cell there). Not with tasks: the counts of the cells are plain numbers.
 bool Emitter::holdsCell(ForEachStmt *f, const std::string &var, TypeP et) {
-		return !gSpawnTicks && et && (kindOf(et) == K::T || (strFrozen && et->k == TK::Str && kindOf(et) == K::S)) && holdsPart(f, var);
+		return !gSpawnTicks && frozenCell(et) && holdsPart(f, var);
+	}
+bool Emitter::frozenCell(TypeP et) { // strFrozen: no text and no value of a mixed type is changed in place, and nothing refers to one
+		const K k = et ? kindOf(et) : K::X;
+		return k == K::T || (strFrozen && ((k == K::S && et->k == TK::Str) || k == K::U));
+	}
+// `let v = xs[i]`, `let v = xs.pop()` (the copy `val`): v can name the value inside the cell when nothing in the function changes v: the cell, "" when it needs a copy
+std::string Emitter::letCell(const std::string &name, TypeP sty, const std::string &val) {
+		const std::string cell = cellIn(val);
+		if (cell.empty() || gSpawnTicks || !frozenCell(sty) || !cur || !cur->f) return "";
+		const std::vector<Stmt *> &body = cur->f->body;
+		std::set<std::string> inner; // what the closures of the function mention
+		bool returned = false; // `return v`: a variable of its own is built where the caller wants the result
+		visitStmts(body, [&](Stmt *s) {
+			if (s->type == StmtType::FUNC) usedNames(static_cast<FuncStmt *>(s)->body, inner);
+			else if (s->type == StmtType::RETURN) { Expr *v = static_cast<ReturnStmt *>(s)->value; if (v && v->type == ExprType::VAR && static_cast<VarExpr *>(v)->name == name) returned = true; }
+		}, [&](Expr *x) { if (x->type == ExprType::LAMBDA) usedNames(static_cast<LambdaExpr *>(x)->body, inner); });
+		return returned || inner.count(name) || !nameStays(body, name) ? "" : cell;
+	}
+// the cell `r` that a list takes for x: a new one that would hold a copy of what another cell holds is that other cell (no one can tell them apart); a value made by a call is built inside the cell
+std::string Emitter::cellFor(Expr *x, TypeP et, const std::string &r) {
+		const std::string T = cppT(et), head = "ys::mkc<" + T + ">(";
+		if (r.compare(0, head.size(), head) != 0 || r.back() != ')' || !cur || !cur->f) return r;
+		const std::string v = r.substr(head.size(), r.size() - head.size() - 1);
+		if (!gSpawnTicks && frozenCell(et) && x->sty && cppT(x->sty) == T) {
+			if (x->type == ExprType::VAR) if (VarInfo *vi = find(static_cast<VarExpr *>(x)->name); vi && !vi->held.empty() && v == vi->cpp) return vi->held;
+			const std::string cell = cellIn(v);
+			if (!cell.empty()) return "ys::Cp<" + T + ">(" + cell + ")";
+		}
+		if (kindOf(et) != K::U || !cellIn(v).empty() || v.find('(') == std::string::npos) return r;
+		const std::string made = inCall(v, T + "(");
+		return !made.empty() ? "ys::mkcell<" + T + ">(" + made + ")" : "ys::mkf<" + T + ">([&]() -> " + T + " { return " + v + "; })";
 	}
 bool Emitter::holdsPart(ForEachStmt *f, const std::string &var) { // the variable can name a value that nothing else changes: the body only reads it, and no function that may outlive the round uses it
 		bool fn = false;

@@ -221,6 +221,7 @@ struct VarInfo {
 	bool borrowed = false; // a local handle of a handle-pure function held as a raw pointer (computePure)
 	bool capBoxed = false; // docs/closures.md: the variable lives in a std::shared_ptr (`box`) so a closure that captures it with `@` may outlive the function; `cpp` is a reference into it
 	std::string box;
+	std::string held; // `cpp` names the value inside this cell of a list (letCell)
 	std::vector<std::pair<size_t, std::string>> tlSyncs; // 8H: a tuple of lists whose list variables the function changes: (index, the variable); every read of the tuple first copies the variables into it
 };
 
@@ -578,7 +579,11 @@ public:
 	bool readsOnly(ForEachStmt *f); // readOnlyBody, and no hook that the body can run (`println(x)` runs __display__) stores anything
 	bool cellsStay(ForEachStmt *f, const std::string &var, TypeP et, TypeP coll); // sp15: nothing in a loop body can change the element cell the variable `var` names, or the collection that holds it
 	bool partsStay(ForEachStmt *f, TypeP et, TypeP coll);
-	bool loopVarStays(ForEachStmt *f, const std::string &var);
+	bool nameStays(const std::vector<Stmt *> &body, const std::string &var);
+	bool loopVarStays(ForEachStmt *f, const std::string &var) { return nameStays(f->body, var); }
+	bool frozenCell(TypeP et);
+	std::string letCell(const std::string &name, TypeP sty, const std::string &val);
+	std::string cellFor(Expr *x, TypeP et, const std::string &r);
 	bool splitPiece(Expr *x, double *at = nullptr);
 	bool holdsCell(ForEachStmt *f, const std::string &var, TypeP et);
 	bool holdsPart(ForEachStmt *f, const std::string &var);
@@ -1232,8 +1237,20 @@ public:
 	bool formatted(CallExpr *c, const Em &v, Piece &p); // `{x:>8}` as one piece (false: the general way)
 	static std::string pieceList(const Text &t);
 	std::string strAppend(const std::string &place, const std::string &text, bool own = false); // `place += text`; own: a local the emitter made
+	// the text `head(...)` whose last `)` closes the first: what is inside. Any other text: ""
+	static std::string inCall(const std::string &c, const std::string &head) {
+		if (c.compare(0, head.size(), head) != 0) return "";
+		int depth = 0;
+		for (size_t i = head.size() - 1; i < c.size(); i++) {
+			if (c[i] == '"' || c[i] == '\'') { const char q = c[i]; while (++i < c.size() && c[i] != q) if (c[i] == '\\') i++; }
+			else if (c[i] == '(' || c[i] == '\001') depth++; // (`\001 ` opens a statement block that `})` closes)
+			else if (c[i] == ')' && --depth == 0) return i + 1 == c.size() ? c.substr(head.size(), i - head.size()) : "";
+		}
+		return "";
+	}
+	static std::string cellIn(const std::string &c) { const std::string x = inCall(c, "ys::cp("); return x.empty() ? inCall(c, "ys::dr(") : x; } // a copy of what the cell X holds: X
 	// evaluates v and throws the value away; a BigInt box it holds is freed
-	std::string dropOf(const Em &v) { return v.big ? "ys::drop(" + v.c + ")" : "(void)(" + v.c + ")"; }
+	std::string dropOf(const Em &v) { const std::string cell = v.big ? "" : cellIn(v.c); return v.big ? "ys::drop(" + v.c + ")" : "(void)(" + (cell.empty() ? v.c : cell) + ")"; }
 	std::string asI(const Em &v) { return v.big ? v.c : "ys::mk(" + v.c + ")"; }
 	std::string asIntLike(const Em &v) { // an int-like operand (int, bool) as ys::I
 		if (v.k == K::B) return "ys::mk((long long)(" + v.c + "))";

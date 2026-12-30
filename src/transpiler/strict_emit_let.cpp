@@ -408,7 +408,7 @@ std::string Emitter::conv(Em e, K want, const Sink &sk, int line, int col, TypeP
 			// a scalar goes in as the member kind it is (the checker allows no other conversion except int to float); a BigInt stays refused (the VM's wording per store place was not probed)
 			if (!wty) unsup("union store without its type", line, col);
 			std::string T = cppT(wty);
-			if (e.k == K::U) return e.ty && cppT(e.ty) == T ? e.c : "ys::to_un<" + T + ">(" + e.c + ")"; // widening: every alternative of the source is one of the target
+			if (e.k == K::U) return e.ty && cppT(e.ty) == T ? e.c : "ys::to_un<" + T + ">(" + (cellIn(e.c).empty() ? e.c : "ys::dr(" + cellIn(e.c) + ")") + ")"; // widening: every alternative of the source is one of the target
 			if (e.k == K::NL) {
 				if (!hasMember(wty, TK::None)) unsup("None into a union without None", line, col);
 				return "ys::to_un_none<" + T + ">()";
@@ -1712,6 +1712,10 @@ void Emitter::finishLet(const std::string &name, K k, bool locked, const std::st
 		} else if (!vi.boxed && !dyn && cur && cur->f && k == K::D && chSet.count(name) && sty && !capBox.count(name)) { // a dict that only `d[s[i]] = v` / `d.get(s[i], dflt)` touch: a table of bytes (strict_rt.hpp ChDict)
 			vi.chDict = true;
 			out += ind(1) + "ys::ChDict<" + cppT(sty->args[1]) + "> " + vi.cpp + ";\n";
+		} else if (const std::string cell = vi.boxed || dyn ? "" : letCell(name, sty, val); !cell.empty()) {
+			vi.held = tmp("held");
+			vi.aliasOk = false;
+			out += ind(1) + "const auto " + vi.held + " = " + cell + ";\n" + ind(1) + "const " + ty + " &" + vi.cpp + " = *" + vi.held + ";\n";
 		} else {
 			out += ind(1) + ty + " " + vi.cpp + " = " + val + ";\n";
 			if (!vi.boxed && !dyn && cur && cur->f && (k == K::I || k == K::F || k == K::B) && vrefInfo(cur->f).srcs.count(name)) { vi.alive = vi.cpp + "_al"; out += ind(1) + "ys::AliveG " + vi.alive + ";\n"; }

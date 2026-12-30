@@ -1,0 +1,41 @@
+#mode=strict
+~ the counterpart of text_cells_held: this program changes texts in place, so `let s = xs[i]` must stay a copy of its own
+define function shout(xs: @list[str]) -> str: {
+   let s := xs[0]
+   xs[0].upper()
+   let t := xs[0]
+   xs[0].append("!")
+   return f"{s} {t} {xs[0]}"
+}
+define function own(xs: @list[str]) -> str: {
+   let s := xs[1]
+   s.upper()
+   let t := xs.pop()
+   xs.append(t)
+   xs.append(t)
+   t.append("?")
+   xs[length(xs) - 1].append("#")
+   return f"{s} {t} {xs}"
+}
+define function mixed(xs: @list[int | str]) -> str: {
+   let v: int | str = xs[0]
+   if xs[0] is str as s: { s.upper() }
+   xs.append(v)
+   xs[0] = "new"
+   return f"{v} {xs}"
+}
+define function rounds(xs: @list[str]) -> None: {
+   for const s in xs do: {
+      xs[0].append(".")
+      println(s, xs[0])
+   }
+}
+define function main() -> None: {
+   let xs: list[str] = ["a text that is too long for the short form", "two", "three"]
+   println(shout(@xs))
+   println(own(@xs))
+   let ys: list[int | str] = ["a text that is too long for the short form", 2]
+   println(mixed(@ys))
+   rounds(@xs)
+   println(xs)
+}
