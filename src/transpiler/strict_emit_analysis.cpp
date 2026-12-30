@@ -3046,6 +3046,57 @@ std::vector<std::string> Emitter::setViews(ForEachStmt *f, std::string &pre) {
 	return mine;
 }
 
+// `if abs(w) < c: { ...; return / skip / break / throw }` (c a positive literal) with a `let const w` (declared once in the function), and then `x / w` later in the same block: w is not 0 there,
+// so the division needs no zero test. (A NaN passes the guard and is no zero either.)
+void Emitter::markGuardedDivs(FuncStmt *f) {
+	if (!proofsOn) return;
+	std::map<std::string, int> declared;
+	std::set<std::string> consts;
+	bool bail = false;
+	for (auto &p : f->params) { declared[p.name]++; if (p.isConst) consts.insert(p.name); }
+	visitStmts(f->body, [&](Stmt *s) {
+		if (s->type == StmtType::LET) { auto *l = static_cast<LetStmt *>(s); declared[l->name]++; if (l->isConst) consts.insert(l->name); }
+		else if (s->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(s)->names) declared[n]++;
+		else if (s->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(s)->loopVars) declared[n]++;
+		else if (s->type == StmtType::FUNC || s->type == StmtType::CLASS) bail = true;
+	}, [&](Expr *x) { if (x->type == ExprType::LAMBDA || x->type == ExprType::COMPREHENSION) bail = true; });
+	if (bail || consts.empty()) return;
+	auto guard = [&](Stmt *s) -> std::string { // the name w of such a guard, else ""
+		if (s->type != StmtType::IF) return "";
+		auto *i = static_cast<IfStmt *>(s);
+		if (!i->elifs.empty() || !i->elseBody.empty() || i->body.empty() || i->condition->type != ExprType::BINARY) return "";
+		auto *c = static_cast<BinExpr *>(i->condition);
+		if ((c->op != TokenType::LT && c->op != TokenType::LTE) || c->right->type != ExprType::NUMBER || c->left->type != ExprType::CALL && c->left->type != ExprType::METHOD_CALL) return "";
+		auto *n = static_cast<NumberExpr *>(c->right);
+		if (!(n->val > 0)) return "";
+		const Resolved *r = c->left->res;
+		if (!r || !((r->kind == Resolved::Builtin && r->name == "abs") || (r->kind == Resolved::ModuleFunction && r->owner == "Math" && r->name == "Abs"))) return "";
+		const auto &as = c->left->type == ExprType::CALL ? static_cast<CallExpr *>(c->left)->args : static_cast<MethodCallExpr *>(c->left)->args;
+		if (as.size() != 1 || as[0]->type != ExprType::VAR) return "";
+		const std::string &w = static_cast<VarExpr *>(as[0])->name;
+		if (!consts.count(w) || declared[w] != 1) return "";
+		const StmtType last = i->body.back()->type;
+		return last == StmtType::RETURN || last == StmtType::SKIP || last == StmtType::CONTINUE || last == StmtType::BREAK || last == StmtType::THROW ? w : "";
+	};
+	std::function<void(const std::vector<Stmt *> &)> block = [&](const std::vector<Stmt *> &ss) {
+		std::set<std::string> safe; // the guards so far in this block
+		for (Stmt *s : ss) {
+			if (!safe.empty()) visitStmt(s, [](Stmt *) {}, [&](Expr *x) {
+				if (x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->op == TokenType::SLASH && static_cast<BinExpr *>(x)->right->type == ExprType::VAR && safe.count(static_cast<VarExpr *>(static_cast<BinExpr *>(x)->right)->name)) divSafe.insert(static_cast<BinExpr *>(x)->right);
+			});
+			const std::string w = guard(s);
+			if (!w.empty()) safe.insert(w);
+			switch (s->type) {
+			case StmtType::IF: { auto *i = static_cast<IfStmt *>(s); block(i->body); for (auto &e : i->elifs) block(e.second); block(i->elseBody); break; }
+			case StmtType::FOR_EACH: block(static_cast<ForEachStmt *>(s)->body); break;
+			case StmtType::WHILE: block(static_cast<WhileStmt *>(s)->body); break;
+			default: break;
+			}
+		}
+	};
+	block(f->body);
+}
+
 Expr *Emitter::tempRoot(Expr *x) {
 	bool part = false, top = true;
 	for (; x; top = false) {

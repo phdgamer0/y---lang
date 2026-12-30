@@ -2652,6 +2652,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		if (!lnum || !rnum) unsup("division of these types", line, col);
 		return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
 			Em la{a, L.k, L.big}, ra{c, R.k, R.big};
+			if (anyF && rexpr && divSafe.count(rexpr)) return "(" + asDouble(la) + " / " + asDouble(ra) + ")"; // a guard above leaves the round when |w| is small
 			if (anyF) return "ys::divf(" + asDouble(la) + ", " + asDouble(ra) + ", " + where + ")";
 			return "ys::divi(" + asIntLike(la) + ", " + asIntLike(ra) + ", " + where + ")";
 		}), K::F};

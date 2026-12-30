@@ -1,0 +1,58 @@
+#mode=strict
+import Math
+~ `x / w` after `if abs(w) < c: { leave }` on a `let const w` needs no zero test; a guard that does not leave, a variable that can change, a guard in another block keep it
+define function guarded(const x: float, const w: float) -> float: {
+   if Math.Abs(w) < 0.000001: { return -1.0 }
+   return x / w
+}
+define function guarded_abs(const x: float, const w: float) -> float: {
+   let const d := w * 2.0
+   if abs(d) <= 0.5: { return -2.0 }
+   let const a := x / d
+   return a + x / d
+}
+define function in_loop(const w: float) -> float: {
+   let total := 0.0
+   for const i in 0..4 do: {
+      let const d := w - i
+      if abs(d) < 0.001: { skip }
+      total += 1.0 / d
+   }
+   return total
+}
+define function not_leaving(const x: float, const w: float) -> float: {
+   if abs(w) < 0.001: { println("small") }
+   return x / w
+}
+define function changes(const x: float, w: float) -> float: {
+   if abs(w) < 0.001: { return 0.0 }
+   w = 0.0
+   return x / w
+}
+define function other_block(const x: float, const w: float, const c: bool) -> float: {
+   if c: {
+      if abs(w) < 0.001: { return 0.0 }
+   }
+   return x / w
+}
+define function else_branch(const x: float, const w: float) -> float: {
+   if abs(w) < 0.001: { println("tiny") } else: { println("ok") }
+   return x / w
+}
+define function by_int(const x: float, const n: int) -> float: {
+   if abs(n) < 1: { return 0.0 }
+   return x / n
+}
+define function main() -> None: {
+   println(guarded(1.0, 4.0), guarded(1.0, 0.0), guarded(1.0, 0.0000001))
+   println(guarded_abs(3.0, 2.0), guarded_abs(3.0, 0.1))
+   println(in_loop(2.0))
+   println(by_int(3.0, 2), by_int(3.0, 0))
+   try: { println(not_leaving(1.0, 2.0)) } catch Error as e do: { println(e.message) }
+   try: { println(not_leaving(1.0, 0.0)) } catch Error as e do: { println(e.message) }
+   try: { println(changes(1.0, 2.0)) } catch Error as e do: { println(e.message) }
+   try: { println(other_block(1.0, 0.0, false)) } catch Error as e do: { println(e.message) }
+   try: { println(other_block(1.0, 0.0, true)) } catch Error as e do: { println(e.message) }
+   try: { println(else_branch(1.0, 0.0)) } catch Error as e do: { println(e.message) }
+   println(else_branch(1.0, 5.0))
+}

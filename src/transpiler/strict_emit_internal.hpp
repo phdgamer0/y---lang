@@ -915,6 +915,8 @@ public:
 	bool objParamOwn(const FuncStmt *f, size_t i);
 	bool objParamBorrowed(const FuncStmt *f, const FnInfo &fi, size_t i);
 	bool loopElemStable(ForEachStmt *f, Expr *col);
+	std::set<const Expr *> divSafe; // the divisors `x / w` that markGuardedDivs proved not zero
+	void markGuardedDivs(FuncStmt *f);
 	std::map<std::string, std::string> lookupViews; // C++ text of a set place -> the look-up view of it that the loops being emitted hold (setViews)
 	std::vector<std::string> setViews(ForEachStmt *f, std::string &pre); // the sets `x is in S` reads in f that nothing in f changes: `pre` makes their views, the result lists their places
 	std::set<std::string> tsShared; // taskShared()
