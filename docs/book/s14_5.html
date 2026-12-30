@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -187,20 +187,20 @@
 <tr><td><code>match(pattern, subject)</code></td><td><code>(str, str | file) -&gt; bool</code></td><td><code>true</code> when the <strong>whole</strong> subject matches</td></tr>
 <tr><td><code>search(pattern, subject)</code></td><td><code>(str, str | file) -&gt; list[str]</code></td><td>the first match, then its capture groups in order; <code>[]</code> when nothing matches</td></tr>
 <tr><td><code>find_all(pattern, subject)</code></td><td><code>(str, str | file) -&gt; list[str]</code></td><td>the text of every non-overlapping match, without groups</td></tr>
-<tr><td><code>replace(pattern, subject, replacement)</code></td><td><code>(str, str | file, str) -&gt; str</code></td><td>the subject with every match replaced</td></tr>
+<tr><td><code>replace(pattern, subject, repl)</code></td><td><code>(str, str | file, str) -&gt; str</code></td><td>the subject with every match replaced</td></tr>
 <tr><td><code>span(pattern, subject, start)</code></td><td><code>(str, str | file, int?) -&gt; list[int]</code></td><td><code>[start0, end0, start1, end1, ...]</code> of the first match at or after <code>start</code>; <code>[]</code> when nothing matches</td></tr>
 <tr><td><code>spans(pattern, subject)</code></td><td><code>(str, str | file) -&gt; list[list[int]]</code></td><td>the span of every match</td></tr>
 <tr><td><code>find_iter(pattern, subject)</code></td><td><code>(str, str | file) -&gt; list[list[str]]</code></td><td>for every match, the match followed by its groups</td></tr>
 <tr><td><code>named(pattern, subject)</code></td><td><code>(str, str | file) -&gt; dict[str, str]</code></td><td>the named groups of the first match; <code>{}</code> when nothing matches</td></tr>
 <tr><td><code>count(pattern, subject)</code></td><td><code>(str, str | file) -&gt; int</code></td><td>the number of matches</td></tr>
 <tr><td><code>split(pattern, subject, max_splits)</code></td><td><code>(str, str | file, int?) -&gt; list[str]</code></td><td>the pieces between matches</td></tr>
-<tr><td><code>replace_with(pattern, subject, f)</code></td><td><code>(str, str | file, function) -&gt; str</code></td><td>every match replaced by what <code>f</code> returns for it</td></tr>
+<tr><td><code>replace_with(pattern, subject, fn)</code></td><td><code>(str, str | file, function) -&gt; str</code></td><td>every match replaced by what <code>f</code> returns for it</td></tr>
 <tr><td><code>escape(text)</code></td><td><code>(str) -&gt; str</code></td><td><code>text</code> with every special character escaped</td></tr>
 </tbody>
 </table>
 </div>
 <p>The subject is a string or an open file handle (<code>FileStream</code>, section 14.9); a file is read from its current position to its end, and its position is at the end afterwards. There are no constants.</p>
-<p>The dialect is PCRE2: character classes (<code>[a-z]</code>, <code>[[:alpha:]]</code>, <code>\d</code>, <code>\w</code>, <code>\s</code> and their capitals), anchors (<code>^</code>, <code>$</code>, <code>\b</code>, <code>\A</code>, <code>\z</code>), repetition (<code>*</code>, <code>+</code>, <code>?</code>, <code>{n,m}</code>, lazy <code>*?</code> and possessive <code>*+</code> forms), alternation, capture groups, named groups <code>(?&lt;name&gt;...)</code>, non-capturing groups <code>(?:...)</code>, atomic groups, back-references (<code>\1</code>), look-ahead (<code>(?=...)</code>, <code>(?!...)</code>) and look-behind (<code>(?&lt;=...)</code>, <code>(?&lt;!...)</code>), and inline flags <code>(?i)</code> (ignore case), <code>(?s)</code> (the dot matches a newline), <code>(?m)</code> (<code>^</code> and <code>$</code> match at every line) and <code>(?x)</code> (spaces and comments in the pattern). Without a flag, the dot does not match a newline, and <code>^</code> and <code>$</code> match only at the start and end of the whole subject, not at each line.</p>
+<p>The dialect is PCRE2: character classes (<code>[a-z]</code>, <code>[[:alpha:]]</code>, <code>\d</code>, <code>\w</code>, <code>\s</code> and their capitals), anchors (<code>^</code>, <code>$</code>, <code>\b</code>, <code>\A</code>, <code>\z</code>), repetition (<code>*</code>, <code>+</code>, <code>?</code>, <code>{n,m}</code>, lazy <code>*?</code> and possessive <code>*+</code> forms), alternation, capture groups, named groups <code>(?&lt;name&gt;...)</code>, non-capturing groups <code>(?:...)</code>, atomic groups, back-references (<code>\1</code>), look-ahead (<code>(?=...)</code>, <code>(?!...)</code>) and look-behind (<code>(?&lt;=...)</code>, <code>(?&lt;!...)</code>), and inline flags <code>(?i)</code> (ignore case), <code>(?s)</code> (the dot matches a newline), <code>(?m)</code> (<code>^</code> and <code>$</code> match at every line) and <code>(?x)</code> (spaces and comments in the pattern). Without a flag, the dot does not match a newline, and <code>^</code> and <code>$</code> match only at the start and end of the whole subject, not at each line (<code>$</code> also matches before one newline at the very end of the subject; <code>\z</code> is the strict end).</p>
 <p>Older versions of <code>ymm</code> used the ECMAScript dialect of <code>std::regex</code>, which lacked inline flags, named groups and look-behind. The differences that can change a program: a back-reference to a group that did not take part fails to match (ECMAScript matched the empty text); an unknown letter escape such as <code>\y</code> is a pattern error (ECMAScript took it as <code>y</code>); <code>\s</code> also matches a vertical tab and the dot also matches <code>\r</code>; and the error texts are PCRE2’s (14.5.9).</p>
 <h3 id="1452-the-first-four-functions"><a class="header" href="#1452-the-first-four-functions">14.5.2 The first four functions</a></h3>
 <p>A tour of the first four:</p>
@@ -302,25 +302,6 @@ define function main(): {
 <pre><code class="language-text">["555-0100", "555-0199"] 2
 ["ada: 555-0100", "ada", "555", "0100"]
 ada 5550100
-warning[W0044 never-changed]: 'numbers' is never changed
- --&gt; regex_contacts.ymm:5:8
-  |
-5 |    let numbers = Regex.find_all("\\d{3}-\\d{4}", text)
-  |        ^^^^^^^ only read
-  = help: a variable that is only read can be `let const numbers = ...`; the compiler then refuses a later write
-  = suggestion: make it const: `let const numbers`
-5 ~    let const numbers = Regex.find_all("\\d{3}-\\d{4}", text)
-
-warning[W0044 never-changed]: 'first' is never changed
- --&gt; regex_contacts.ymm:7:8
-  |
-7 |    let first = Regex.search("(\\w+): (\\d{3})-(\\d{4})", text)
-  |        ^^^^^ only read
-  = help: a variable that is only read can be `let const first = ...`; the compiler then refuses a later write
-  = suggestion: make it const: `let const first`
-7 ~    let const first = Regex.search("(\\w+): (\\d{3})-(\\d{4})", text)
-
-warning: regex_contacts.ymm (2 warnings)
 </code></pre>
 <h3 id="1455-replace-and-group-references"><a class="header" href="#1455-replace-and-group-references">14.5.5 replace and group references</a></h3>
 <p><code>replace</code> rewrites every match. In the replacement text <code>$1</code>, <code>$2</code>, … stand for the capture groups, so you can reorder or wrap pieces. <code>"$2 $1"</code> swapped two words in the tour above. To delete matches, replace with an empty string:</p>
@@ -373,7 +354,7 @@ define function main(): {
 true true
 ["é"] ["na", "ve"]
 </code></pre>
-<p><code>h.llo</code> does not match <code>héllo</code> (the <code>é</code> is two bytes), <code>h..llo</code> does. A pattern that spells the whole character (<code>é+</code>) matches it, and <code>\w</code> matches ASCII letters, digits and <code>_</code> only, so <code>naïve</code> is split around the <code>ï</code>. A pattern that starts with <code>(*UTF)</code> reads the subject as UTF-8: then <code>.</code> is one character and <code>é</code> is matched by one dot (the offsets <code>span</code> returns are still in bytes; section 14.5.12). If a program must handle all of Unicode beyond that, test the pattern on sample text first or use the string methods of Chapter 6. For a simple substring test those string methods are lighter than a pattern anyway; use <code>Regex</code> when the shape of the text matters.</p>
+<p><code>h.llo</code> does not match <code>héllo</code> (the <code>é</code> is two bytes), <code>h..llo</code> does. A pattern that spells the whole character (<code>é</code>) matches it, but a repeat sign belongs to the last byte only: <code>é+</code> found one <code>é</code> of the two in <code>caféé!</code>. Write <code>(?:é)+</code>, or start the pattern with <code>(*UTF)</code>. <code>\w</code> matches ASCII letters, digits and <code>_</code> only, so <code>naïve</code> is split around the <code>ï</code>. A pattern that starts with <code>(*UTF)</code> reads the subject as UTF-8: then <code>.</code> is one character and <code>é</code> is matched by one dot (the offsets <code>span</code> returns are still in bytes; section 14.5.12). If a program must handle all of Unicode beyond that, test the pattern on sample text first or use the string methods of Chapter 6. For a simple substring test those string methods are lighter than a pattern anyway; use <code>Regex</code> when the shape of the text matters.</p>
 <h3 id="1458-files-as-subjects"><a class="header" href="#1458-files-as-subjects">14.5.8 Files as subjects</a></h3>
 <p>Wherever a subject is expected you may pass an open file handle instead of a string. The module reads the rest of the file, from the handle’s current position to the end, exactly like <code>read()</code>, and matches against that text. The position ends at the end of the file, so rewind a handle that you wrote or already read before you hand it over (the <code>f.rewind()</code> below):</p>
 <pre><code class="language-ymm">import Regex

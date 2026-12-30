@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -185,7 +185,7 @@
 <tr><td><code>--task-stack=BYTES</code></td><td>value stack of each task (default 65536)</td></tr>
 <tr><td><code>--cleanup-grace=SECONDS</code></td><td>longest shielded cleanup (default 5)</td></tr>
 <tr><td><code>--workers=N</code></td><td>native builds: worker threads, <code>0</code> = hardware threads (the default). The VM accepts it and runs one worker (section 17.14, below the tables)</td></tr>
-<tr><td><code>YMM_WORKERS=N</code>, <code>YS_TASK_FLAGS=workers=N</code></td><td>the same, when a native program runs; <code>YS_TASK_FLAGS</code> also takes <code>deterministic=N</code>, <code>task-budget</code>, <code>task-stack</code>, <code>cleanup-grace</code></td></tr>
+<tr><td><code>YMM_WORKERS=N</code>, <code>YS_TASK_FLAGS=workers=N</code></td><td>the same, when a native program runs; they win over a number built in with <code>--workers=N</code>; <code>YS_TASK_FLAGS</code> also takes <code>deterministic=N</code>, <code>task-budget</code>, <code>task-stack</code>, <code>cleanup-grace</code></td></tr>
 <tr><td><code>YS_WORKERS_NOTE=1</code></td><td>a native program says when it runs on one worker although more were asked for</td></tr>
 <tr><td><code>YS_STEAL_US=N</code></td><td>native: microseconds a task that has not started waits on its worker before an idle worker may take it (default 10000, that is 10 ms)</td></tr>
 <tr><td><code>YS_LOCAL_US=N</code></td><td>native: microseconds a worker prefers a task it has started to a fresh one (default 2000000, 2 s)</td></tr>
@@ -203,7 +203,7 @@
 <tr><td><code>TaskFailedError</code></td><td>a task’s error could not cross</td></tr>
 <tr><td><code>AggregateError</code></td><td>several unjoined tasks failed (<code>e.errors</code>, in spawn order)</td></tr>
 <tr><td><code>ClosedError</code></td><td><code>recv</code> on a closed and empty channel; <code>send</code> on a closed one</td></tr>
-<tr><td><code>TimeoutError</code></td><td>a <code>timeout:</code> ran out</td></tr>
+<tr><td><code>TimeoutError</code></td><td>the <code>%timeout</code> limit of a <code>send</code> or <code>recv</code> ran out</td></tr>
 <tr><td><code>CancelledError</code></td><td>the task was cancelled; not an <code>Error</code></td></tr>
 <tr><td><code>DeadlineError</code></td><td>the deadline of <code>t.cancel_after(s)</code> ran out; a kind of <code>CancelledError</code></td></tr>
 <tr><td><code>DeadlockError</code></td><td>a join or lock cycle, an <code>RwLock</code> upgrade, or every task blocked with no timer</td></tr>

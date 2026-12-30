@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -199,7 +199,7 @@ Exiting the interactive shell...
 </code></pre>
 <h3 id="151-what-the-shell-does-with-each-line"><a class="header" href="#151-what-the-shell-does-with-each-line">1.5.1 What the shell does with each line</a></h3>
 <p>The banner names the version (<code>y-- 1.0.0</code>) and lists the three special words you can type at an empty prompt: <code>exit</code>, <code>ts</code> and <code>clear</code>.</p>
-<p>When you enter an expression, the shell evaluates it and prints the result after an arrow. <code>1 + 2</code> printed <code>-&gt; 3</code>. The expression <code>x * 2.5</code> printed <code>-&gt; 25.0</code>. A float always shows a decimal point, in the shell and in <code>println</code> alike, so you can tell <code>25.0</code> from <code>25</code>. A float prints with the fewest digits that read back as the same number: <code>0.1 + 0.2</code> is <code>0.30000000000000004</code>.</p>
+<p>When you enter an expression, the shell evaluates it and prints the result after an arrow. <code>1 + 2</code> printed <code>-&gt; 3</code>. The expression <code>x * 2.5</code> printed <code>-&gt; 25.0</code>. A float always shows a decimal point or an exponent, in the shell and in <code>println</code> alike, so you can tell <code>25.0</code> from <code>25</code>. A float prints with the fewest digits that read back as the same number: <code>0.1 + 0.2</code> is <code>0.30000000000000004</code>.</p>
 <p>When you enter a declaration such as <code>let a = [1, 2, 3]</code>, nothing is printed. The variable exists from then on. Variables, functions and classes you define stay alive for the whole session.</p>
 <p><code>println("hi")</code> printed <code>hi</code> on its own line and nothing more. The call to <code>println</code> has no result worth showing, so the shell prints no arrow for it. The same holds for any call that returns <code>None</code>.</p>
 <p>Notice <code>a.append(4)</code>: the shell printed the whole list, <code>[1, 2, 3, 4]</code>. In the shell the result of <code>append</code> is the list itself.</p>

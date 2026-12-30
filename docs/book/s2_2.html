@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -198,6 +198,7 @@ error: could not compile top_stmt.ymm (1 error)
 <li>variable declarations: <code>let x = ...</code>, <code>let const x = ...</code>, <code>let x := ...</code>, with or without a declared type</li>
 <li>imports (Chapter 13, Modules and Built-in Functions)</li>
 <li><code>&lt;&lt;replace&gt;&gt;</code> macros (Chapter 3, Lexical Structure and Expressions)</li>
+<li>names for types, <code>define type Name = ...</code> (section 4.5.18), and <code>extern</code> blocks for C libraries (section 14.13.6)</li>
 </ul>
 <p>Everything else is a statement and belongs in a function body: calls, assignments to existing variables, <code>if</code>, <code>for</code>, <code>while</code>, <code>try</code>, <code>return</code>, <code>throw</code>, <code>println</code>, and so on.</p>
 <h3 id="222-why-this-rule-exists"><a class="header" href="#222-why-this-rule-exists">2.2.2 Why this rule exists</a></h3>
@@ -302,7 +303,7 @@ define function f(): {
 warning: nomain.ymm (1 warning)
 </code></pre>
 <p>The warning is not an error, because a file without <code>main</code> is a legitimate library for another program to import (Chapter 13). It is not silent either, because the usual reason for a program that does nothing is a forgotten or misspelled <code>main</code>. If you see this warning in a file that is meant to be run, the first thing to check is the name.</p>
-<p>Two functions named <code>main</code> with the same parameters are an error. So is any function defined twice with the same parameter list (the next sections return to this). The program is rejected before it starts:</p>
+<p>Two functions named <code>main</code> are an error, whatever their parameters are. So is any other function defined twice with the same parameter list (the next sections return to this). The program is rejected before it starts:</p>
 <pre><code class="language-ymm">define function main(): {
    println("a")
 }
@@ -434,7 +435,7 @@ define function count_up(const n): {
 </code></pre>
 <pre><code class="language-text">5
 </code></pre>
-<p>The practical rule is short: <strong>an initialiser may use only what is declared above it; a function body may use anything in the file.</strong> Put the functions that a global initialiser needs above it, and keep global initialisers simple. If you find yourself writing a long chain of them, do the work in <code>main</code> instead.</p>
+<p>The practical rule is short: <strong>an initialiser may use only what is declared above it; a function body may use anything in the file.</strong> A function that an initialiser calls runs at that moment, so everything it uses must stand above the <code>let</code> as well. Put the functions that a global initialiser needs above it, and keep global initialisers simple. If you find yourself writing a long chain of them, do the work in <code>main</code> instead.</p>
 <p>If an initialiser itself fails, the error report names no function, because no function is running:</p>
 <pre><code class="language-ymm">define function zero(): {
    return 0
@@ -498,7 +499,7 @@ define function main(): {
 <pre><code class="language-text">fast
 slow
 </code></pre>
-<p>Globals make a program shorter and make it harder to understand. Because any function may change them, you cannot reason about a function by looking at it alone. y– does not forbid them, but the design pushes you towards passing values as parameters, and section 2.7 explains how the missing closures make that push stronger.</p>
+<p>Globals make a program shorter and make it harder to understand. Because any function may change them, you cannot reason about a function by looking at it alone. y– does not forbid them, but the design pushes you towards passing values as parameters, and section 2.7 explains how the missing implicit closures make that push stronger.</p>
 <p>There is one more detail. A <code>let</code> inside a function creates a new local variable, even when a global of the same name exists. The local hides the global inside that function and the global is left alone:</p>
 <pre><code class="language-ymm">let counter = 0
 
@@ -534,8 +535,8 @@ define function twice(): {
    return bump()
 }
 </code></pre>
-<p>This is <code>counter.ymm</code>. A program that imports it can have its own <code>count</code> and its own <code>bump</code>, and the two sets never touch each other:</p>
-<pre><code class="language-ymm">import "counter.ymm"
+<p>This is <code>tally.ymm</code>. A program that imports it can have its own <code>count</code> and its own <code>bump</code>, and the two sets never touch each other:</p>
+<pre><code class="language-ymm">import "tally.ymm"
 
 let count = 100
 
@@ -545,16 +546,16 @@ define function bump(): {
 }
 
 define function main(): {
-   println(counter.bump(), counter.twice())
+   println(tally.bump(), tally.twice())
    println(bump(), count)
 }
 </code></pre>
 <pre><code class="language-text">1 3
 105 105
 </code></pre>
-<p><code>counter.bump()</code> increments the <code>count</code> of <code>counter.ymm</code>: its first call returns 1, and <code>twice</code> brings it to 3. The program’s own <code>bump</code> adds 5 to the program’s own <code>count</code>, which started at 100. The two variables are not the same variable, even though they have the same name and the module’s functions are written in terms of that name. The program defined its own <code>bump</code> without any clash, because the module’s <code>bump</code> lives behind the name <code>counter</code>.</p>
+<p><code>tally.bump()</code> increments the <code>count</code> of <code>tally.ymm</code>: its first call returns 1, and <code>twice</code> brings it to 3. The program’s own <code>bump</code> adds 5 to the program’s own <code>count</code>, which started at 100. The two variables are not the same variable, even though they have the same name and the module’s functions are written in terms of that name. The program defined its own <code>bump</code> without any clash, because the module’s <code>bump</code> lives behind the name <code>counter</code>.</p>
 <p>You can also import single names. The imported function still runs against its home module’s globals:</p>
-<pre><code class="language-ymm">import bump, twice from "counter.ymm"
+<pre><code class="language-ymm">import bump, twice from "tally.ymm"
 
 let const count = 100
 
@@ -568,17 +569,17 @@ define function main(): {
 </code></pre>
 <p>The program’s <code>count</code> is still 100 after the module’s counter has gone from 0 to 3. This is late binding (section 2.5) with a boundary around it: a name used in a function is looked up among the globals of the module the function was written in. It is also the reason a module cannot be broken by a program that happens to choose the same global names.</p>
 <p>Importing is idempotent. A module is loaded once, and a second <code>import</code> of the same file refers to the module that is already there, so its globals are not created twice:</p>
-<pre><code class="language-ymm">import "counter.ymm"
-import "counter.ymm"
+<pre><code class="language-ymm">import "tally.ymm"
+import "tally.ymm"
 
 define function main(): {
-   counter.bump()
-   println(counter.bump())
+   tally.bump()
+   println(tally.bump())
 }
 </code></pre>
 <pre><code class="language-text">2
 </code></pre>
-<p>Both imports name the same <code>counter</code>, and the two calls to <code>bump</code> count 1 and 2. A module is parsed strictly, in the same way as the main program, and an error inside it names the module’s own file:</p>
+<p>Both imports name the same <code>tally</code>, and the two calls to <code>bump</code> count 1 and 2. A module is parsed strictly, in the same way as the main program, and an error inside it names the module’s own file:</p>
 <p>Here is a module <code>broken.ymm</code> whose only function has an unfinished line, and a program <code>usebroken.ymm</code> that imports it:</p>
 <pre><code class="language-ymm">define function half(x): {
    return x /

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -243,8 +243,8 @@ error[E0020 MissingArgumentError]: Missing required argument 'b'
 
 Program crashed: error code -3040100, process exit status 1
 </code></pre>
-<p>The program prints four warnings before it runs. The compiler checks every call to a function defined in the same file against that function’s parameters, and the <code>argument-count</code> lint (code W0036) reports each call that cannot succeed, naming the definition line. A warning does not stop the program: the calls still run, and the <code>try</code> blocks catch the errors, which is why the first three lines of output appear. The last call, <code>println(add(1))</code>, is not inside a <code>try</code>, so the program ends with the uncaught <code>MissingArgumentError</code> and the crash line. <code>ymm explain argument-count</code> prints a longer description of the lint.</p>
-<p>The first two calls are caught by <code>try</code>/<code>catch</code> (Chapter 11) and their messages are printed together with the error code: <code>-3040100</code> for <code>MissingArgumentError</code> and <code>-3040200</code> for <code>TooManyArgumentsError</code>. The message for too many arguments says how many the function takes and how many it was given. The third call is caught by the parent class. The last call is not protected, so the error ends the program. Look at the report: it names the error type and its code, gives the message, points at the call (with its line number), shows the chain of parent classes, and ends with the crash line that gives the process’s exit status.</p>
+<p>The program prints four warnings before it runs. The compiler checks every call to a function defined in the same file against that function’s parameters, and the <code>argument-count</code> lint (code W0036) reports calls with a wrong number of arguments, naming the definition line. A warning does not stop the program: the calls still run, and the <code>try</code> blocks catch the errors, which is why the first three lines of output appear. The last call, <code>println(add(1))</code>, is not inside a <code>try</code>, so the program ends with the uncaught <code>MissingArgumentError</code> and the crash line. <code>ymm explain argument-count</code> prints a longer description of the lint.</p>
+<p>The first two calls are caught by <code>try</code>/<code>catch</code> (Chapter 11) and their messages are printed together with the error code: <code>-3040100</code> for <code>MissingArgumentError</code> and <code>-3040200</code> for <code>TooManyArgumentsError</code>. The message for too many arguments says how many the function takes and how many it was given. The third call is caught by the parent class. The last call is not protected, so the error ends the program. Look at the report: it names the error type and its code, gives the message, points at the call (with its line number), explains the error in a note, and ends with the crash line that gives the process’s exit status.</p>
 <p>Error checking of arguments happens when the call executes, not when the program is compiled. A program that contains <code>add(1)</code> still starts; it fails only if that line is reached. Chapter 12 describes the errors the compiler does catch up front.</p>
 <h3 id="832-default-values"><a class="header" href="#832-default-values">8.3.2 Default values</a></h3>
 <p>Give a parameter a default with <code>=</code>. If the caller leaves that argument out, the default is used.</p>
@@ -398,7 +398,7 @@ unknown name: Unknown keyword argument 'depth' for 'box' -3040300
 given twice: Argument 'width' given twice (by position and by keyword) -3040200
 missing: Missing required argument 'height'
 </code></pre>
-<p>The <code>argument-count</code> lint warns about the first two calls, because neither can succeed, and the third call is clean. The messages show how the three mistakes differ, and <code>MissingArgumentError</code> and <code>UnknownArgumentError</code> carry different codes (<code>-3040100</code> and <code>-3040300</code>).</p>
+<p>The <code>argument-count</code> lint warns about the first two calls, because neither can succeed. The third call fails too, but the lint does not check for missing parameters when a call names its arguments. The messages show how the three mistakes differ, and <code>MissingArgumentError</code> and <code>UnknownArgumentError</code> carry different codes (<code>-3040100</code> and <code>-3040300</code>).</p>
 <p>All three messages name the parameter or the function, so they are easy to act on. <code>UnknownArgumentError</code> has the code <code>-3040300</code>. The checks run in a fixed order: an unknown keyword is reported before a missing required parameter, so <code>box(1, %depth = 3)</code> complains about <code>depth</code> first, and only a call with correct names and a missing value reports the missing parameter.</p>
 <p>The third mistake, a positional argument placed after a named one, never reaches run time. It is a syntax error, found when the file is compiled, so the whole program refuses to start:</p>
 <pre><code class="language-ymm">define function box(width, height): { return width * height }
@@ -467,17 +467,17 @@ max() got `a = ...`, a pair, not a named argument
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Call</th><th>Parameter names (<code>= default</code> when it can be left out)</th></tr>
+<tr><th>Call</th><th>Parameter names (<code>name?</code> or <code>= default</code> when it can be left out)</th></tr>
 </thead>
 <tbody>
-<tr><td><code>round(x, digits)</code></td><td><code>x</code>, <code>digits</code></td></tr>
+<tr><td><code>round(x, digits?)</code></td><td><code>x</code>, <code>digits?</code></td></tr>
 <tr><td><code>max(a, b)</code>, <code>min(a, b)</code></td><td><code>a</code>, <code>b</code> (or one <code>items</code>)</td></tr>
 <tr><td><code>sum(items)</code>, <code>sorted(items, reverse = false)</code></td><td><code>items</code>, <code>reverse</code></td></tr>
-<tr><td><code>range(start, stop, step)</code></td><td><code>start</code>, <code>stop</code>, <code>step</code></td></tr>
-<tr><td><code>input(prompt, kind)</code></td><td><code>prompt</code>, <code>kind</code></td></tr>
-<tr><td><code>exit(code)</code>, <code>sleep(seconds)</code></td><td><code>code</code>, <code>seconds</code></td></tr>
+<tr><td><code>range(stop)</code>, <code>range(start, stop, step?)</code></td><td><code>start</code>, <code>stop</code>, <code>step?</code></td></tr>
+<tr><td><code>input(prompt?, kind?)</code></td><td><code>prompt?</code>, <code>kind?</code></td></tr>
+<tr><td><code>exit(code?)</code>, <code>sleep(seconds)</code></td><td><code>code?</code>, <code>seconds</code></td></tr>
 <tr><td><code>s.replace(old, new)</code></td><td><code>old</code>, <code>new</code></td></tr>
-<tr><td><code>s.strip(chars, mutate = true)</code>, <code>lstrip</code>, <code>rstrip</code></td><td><code>chars</code>, <code>mutate</code></td></tr>
+<tr><td><code>s.strip(chars?, mutate = true)</code>, <code>lstrip</code>, <code>rstrip</code></td><td><code>chars?</code>, <code>mutate</code></td></tr>
 <tr><td><code>s.upper(mutate = true)</code>, <code>lower</code>, <code>capitalize</code>, <code>reverse</code></td><td><code>mutate</code></td></tr>
 <tr><td><code>s.center(width, fill = " ", mutate = true)</code>, <code>ljust</code>, <code>rjust</code></td><td><code>width</code>, <code>fill</code>, <code>mutate</code></td></tr>
 <tr><td><code>s.pad_left(width, fill = " ")</code>, <code>pad_right</code>, <code>s.zfill(width)</code></td><td><code>width</code>, <code>fill</code></td></tr>
@@ -490,14 +490,14 @@ max() got `a = ...`, a pair, not a named argument
 <tr><td><code>xs.append(value)</code>, <code>xs.remove(value)</code></td><td><code>value</code></td></tr>
 <tr><td><code>xs.insert(index, value)</code></td><td><code>index</code>, <code>value</code></td></tr>
 <tr><td><code>xs.extend(items)</code></td><td><code>items</code></td></tr>
-<tr><td><code>xs.get(index, default)</code></td><td><code>index</code>, <code>default</code></td></tr>
-<tr><td><code>xs.pop(index)</code></td><td><code>index</code></td></tr>
+<tr><td><code>xs.get(index, default?)</code></td><td><code>index</code>, <code>default?</code></td></tr>
+<tr><td><code>xs.pop(index?)</code></td><td><code>index?</code></td></tr>
 <tr><td><code>xs.take(n)</code>, <code>xs.drop(n)</code>, <code>xs.sample(n)</code>, <code>xs.rotate(n)</code></td><td><code>n</code></td></tr>
 <tr><td><code>xs.chunk(size)</code>, <code>xs.windows(size)</code></td><td><code>size</code></td></tr>
 <tr><td><code>xs.map(fn)</code>, <code>xs.select(fn)</code>, <code>xs.reject(fn)</code></td><td><code>fn</code></td></tr>
 <tr><td><code>xs.zip(other)</code></td><td><code>other</code></td></tr>
 <tr><td><code>xs.swap(i, j)</code></td><td><code>i</code>, <code>j</code></td></tr>
-<tr><td><code>d.get(key, default)</code>, <code>d.pop(key)</code></td><td><code>key</code>, <code>default</code></td></tr>
+<tr><td><code>d.get(key, default?)</code>, <code>d.pop(key)</code></td><td><code>key</code>, <code>default?</code></td></tr>
 <tr><td><code>d.sorted_keys(reverse = false)</code>, <code>d.sorted_by_value(reverse = false)</code></td><td><code>reverse</code></td></tr>
 <tr><td><code>d.update(other)</code>, <code>d.merge(other)</code></td><td><code>other</code></td></tr>
 <tr><td><code>d.has_key(key)</code>, <code>d.has_value(value)</code></td><td><code>key</code>, <code>value</code></td></tr>

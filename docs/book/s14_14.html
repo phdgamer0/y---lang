@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="1414-putting-it-together-a-log-summary"><a class="header" href="#1414-putting-it-together-a-log-summary">14.14 Putting it together: a log summary</a></h2>
-<p>The final program of this chapter uses a module of your own, two standard modules and the built-ins. It writes a small log file, reads it back, counts the lines by level, and prints percentages. The module comes first:</p>
+<p>This program puts the older modules of the chapter together: a module of your own, four standard modules (<code>FileStream</code>, <code>Os</code>, <code>Regex</code>, <code>Math</code>) and the built-ins. It writes a small log file, reads it back, counts the lines by level, and prints percentages. The module comes first:</p>
 <pre><code class="language-ymm">import Regex
 import Math
 
@@ -237,7 +237,7 @@ WARN 1 16.7%
 INFO 3 50.0%
 ["ERROR cannot open db ", "ERROR timeout after "]
 </code></pre>
-<p>Read it from the top. The program creates a directory and an empty file with <code>Os</code>, opens the file with <code>FileStream</code>, and writes six lines (each with its own newline, as section 14.9 explained). <code>Os.ListNames</code> on the file returns the six lines. <code>count_levels</code>, from the module, counts the first word of each line. The loop over <code>LEVELS</code> (also from the module) prints the counts in a fixed order, which a bare dictionary would not give. <code>percent</code> uses <code>Math.RoundToPower(x, -1)</code> to round to one decimal, and the f-string prints it with exactly one digit after the point, so <code>2</code> of <code>6</code> lines is <code>33.3%</code> and <code>3</code> of <code>6</code> is <code>50.0%</code>.</p>
+<p>Read it from the top. The program creates a directory and an empty file with <code>Os</code>, opens the file with <code>FileStream</code>, and writes six lines (each with its own newline, as section 14.9 explained). <code>Os.ListNames</code> on the file returns the six lines. <code>count_levels</code>, from the module, counts the first word of each line. The loop over <code>LEVELS</code> (also from the module) prints the counts in the order of <code>LEVELS</code>; a loop over the dictionary would give the order in which the levels first appear in the file. <code>percent</code> uses <code>Math.RoundToPower(x, -1)</code> to round to one decimal, and the f-string prints it with exactly one digit after the point, so <code>2</code> of <code>6</code> lines is <code>33.3%</code> and <code>3</code> of <code>6</code> is <code>50.0%</code>.</p>
 <p>Two scopes are at work. The program imports <code>Regex</code> itself because <code>main</code> calls <code>Regex.find_all</code>: the <code>Regex</code> that <code>logtools.ymm</code> imported belongs to the module (section 13.3.4). In the other direction, <code>count_levels</code> calls <code>level_of</code>, which the program never imported, and still finds it, because the function runs in its own module. If you delete the <code>import Regex</code> line from the program, only <code>main</code> breaks. The linter reports <code>Regex</code> as undefined, and the run stops at <code>Regex.find_all</code> with a <code>NameError</code>, while the module keeps working.</p>
 <p>The last output line shows the regular expression’s trailing space: the pattern <code>[a-z ]+</code> also matches the space before the next word, so each match ends with a space. Tightening the pattern is Exercise 14-27.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>

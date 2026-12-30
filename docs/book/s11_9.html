@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -225,7 +225,7 @@ define function main(): {
 </code></pre>
 <p>The function printed its warning, then returned its value, which the caller printed. A deprecation warning like this is the typical use: the old function still works, and its users are told to stop calling it.</p>
 <h3 id="1192-catching-a-warning"><a class="header" href="#1192-catching-a-warning">11.9.2 Catching a warning</a></h3>
-<p>A warning is also an error class, so a <code>catch</code> clause can name it. When a clause matches, the warning behaves like any error: it is not printed, the rest of the <code>try</code> block is skipped, and the handler runs:</p>
+<p>A warning is also an error class, so a <code>catch</code> clause can name it. When a clause matches, the warning behaves like any error: it is not printed, the rest of the <code>try</code> block is skipped, and the handler runs. (A warning that comes from a failing destructor reaches its handler in other ways, as section 11.6.6 shows.)</p>
 <pre><code class="language-ymm">define function main(): {
    try: {
       throw Warning, "can I catch you?"

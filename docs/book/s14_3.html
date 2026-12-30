@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="143-random"><a class="header" href="#143-random">14.3 Random</a></h2>
-<p>The <code>Random</code> module produces pseudo-random values: a float in <code>[0, 1)</code>, a random element, a shuffled copy, a sample without repeats. Internally it uses a Mersenne Twister generator that serves the whole program. The first time any function is used it is seeded from the operating system’s random device, so two runs of the same program produce different numbers, unless the program calls <code>Random.Seed(n)</code> (section 14.3.7). A separate object, <code>Random.Generator</code>, has its own state and the same numbers on every platform (also section 14.3.7).</p>
+<p>The <code>Random</code> module produces pseudo-random values: a float in <code>[0, 1)</code>, a random element, a shuffled copy, a sample without repeats. It uses a Mersenne Twister generator. Each task has its own (section 14.3.7). The first time any function is used it is seeded from the operating system’s random device, so two runs of the same program produce different numbers, unless the program calls <code>Random.Seed(n)</code> (section 14.3.7). A separate object, <code>Random.Generator</code>, has its own state and the same numbers on every platform (also section 14.3.7).</p>
 <p>That makes it hard to show output. The examples below print only facts that are always true, such as lengths and types.</p>
 <h3 id="1431-reference"><a class="header" href="#1431-reference">14.3.1 Reference</a></h3>
 <div class="table-wrapper">
@@ -184,10 +184,10 @@
 </thead>
 <tbody>
 <tr><td><code>RandFloat()</code></td><td><code>() -&gt; float</code></td><td>a float with <code>0.0 &lt;= x &lt; 1.0</code></td></tr>
-<tr><td><code>RandChoice(c)</code></td><td><code>(iter[T]) -&gt; T</code></td><td>one element of a list, tuple, string, set or range</td></tr>
-<tr><td><code>Shuffle(c)</code></td><td><code>(list[T]) -&gt; list[T]</code>, <code>(str) -&gt; str</code>, <code>(tuple[T, ...]) -&gt; tuple[T, ...]</code></td><td>a new, shuffled container of the same type; the argument is not changed</td></tr>
-<tr><td><code>Seed(n)</code></td><td><code>(int) -&gt; None</code></td><td>starts a reproducible sequence in the current task (section 14.3.7)</td></tr>
-<tr><td><code>Sample(c, k)</code></td><td><code>(iter[T], int) -&gt; list[T]</code>, <code>(set[T], int) -&gt; set[T]</code>, <code>(str, int) -&gt; str</code>, <code>(tuple[T, ...], int) -&gt; tuple[T, ...]</code></td><td><code>k</code> different elements, in random order</td></tr>
+<tr><td><code>RandChoice(items)</code></td><td><code>(iter[T]) -&gt; T</code></td><td>one element of a list, tuple, string, set or range</td></tr>
+<tr><td><code>Shuffle(items)</code></td><td><code>(list[T]) -&gt; list[T]</code>, <code>(str) -&gt; str</code>, <code>(tuple[T, ...]) -&gt; tuple[T, ...]</code></td><td>a new, shuffled container of the same type; the argument is not changed</td></tr>
+<tr><td><code>Seed(seed)</code></td><td><code>(int) -&gt; None</code></td><td>starts a reproducible sequence in the current task (section 14.3.7)</td></tr>
+<tr><td><code>Sample(items, k)</code></td><td><code>(iter[T], int) -&gt; list[T]</code>, <code>(set[T], int) -&gt; set[T]</code>, <code>(str, int) -&gt; str</code>, <code>(tuple[T, ...], int) -&gt; tuple[T, ...]</code></td><td><code>k</code> different elements, in random order</td></tr>
 </tbody>
 </table>
 </div>
@@ -250,7 +250,7 @@ define function main(): {
 <pre><code class="language-text">[1, 2, 3]
 float
 </code></pre>
-<p>After 500 draws, the set contains exactly 1, 2 and 3 (the program sorts it before printing, because a set has no order of its own). This is also why <code>RandChoice(1..6)</code> models a die with only five faces. For a six-sided die write <code>RandChoice(1..7)</code>. A range of floats works and gives floats.</p>
+<p>After 500 draws, the set contains exactly 1, 2 and 3 (the program sorts it before printing, because the set keeps the order in which the numbers were drawn, and the draws arrive in random order). This is also why <code>RandChoice(1..6)</code> models a die with only five faces. For a six-sided die write <code>RandChoice(1..7)</code>. A range of floats works and gives floats.</p>
 <p>A fair-looking check that a die roll covers its faces:</p>
 <pre><code class="language-ymm">import Random
 
@@ -325,7 +325,7 @@ define function main(): {
 </code></pre>
 <p>The deal compares the two cards with <code>!==</code>, strict inequality. This matters here. The loose <code>!=</code> of Chapter 3 compares truthiness, not content: <code>"A" != "K"</code> is <code>false</code> because both strings are non-empty and so both are true. Use <code>===</code> and <code>!==</code> whenever you compare text or numbers for their value.</p>
 <h3 id="1435-shuffle-sample-and-errors"><a class="header" href="#1435-shuffle-sample-and-errors">14.3.5 Shuffle, Sample and errors</a></h3>
-<p>An empty container, a sample larger than its source, and the wrong type each have their own error. Sets cannot be shuffled because they have no order; the error message tells you to convert to a list first. A range cannot be shuffled either (its result would not be a range); <code>Sample(r, length(r))</code> returns all its elements in random order.</p>
+<p>An empty container, a sample larger than its source, and the wrong type each have their own error. <code>Shuffle</code> does not take a set; the error message tells you to convert it to a list first. A range cannot be shuffled either (its result would not be a range); <code>Sample(r, length(r))</code> returns all its elements in random order.</p>
 <pre><code class="language-ymm">import Random
 
 define function main(): {
@@ -351,10 +351,10 @@ tuple list
 true []
 Sample larger than population
 Sample count cannot be negative
-Random.Sample() needs an integer for 'count', got float()
+Random.Sample() needs an integer for 'k', got float()
 Sample requires a container
 Cannot shuffle a Range (result would not be a range). Use Sample(range, len) to get a shuffled list.
-Sets are unordered collections and cannot be shuffled. Cast to a list first using list(my_set).
+A set cannot be shuffled: turn it into a list first, list(my_set)
 Shuffle requires a mutable sequence or string
 TooManyArgumentsError Random.RandFloat() takes no arguments, got 1
 </code></pre>
@@ -406,9 +406,9 @@ error[S0028 overload-resolution]: no signature of Random.Shuffle takes (set[int]
 6 |    let const b = Random.Shuffle({1, 2})
   |                        ^
   = help: the signatures are:
-  @Random.Shuffle(list[T]) -&gt; list[T]
-  @Random.Shuffle(str) -&gt; str
-  @Random.Shuffle(tuple[T, ...]) -&gt; tuple[T, ...]
+  @Random.Shuffle(items: list[T]) -&gt; list[T]
+  @Random.Shuffle(items: str) -&gt; str
+  @Random.Shuffle(items: tuple[T, ...]) -&gt; tuple[T, ...]
 
 error: could not compile random_strict_bad.ymm (3 errors)
 </code></pre>
@@ -451,6 +451,12 @@ true
 <tr><td><code>uniform(lo, hi)</code></td><td>a float from <code>lo</code> to <code>hi</code></td></tr>
 <tr><td><code>permutation(n)</code></td><td>the numbers <code>0</code> to <code>n - 1</code> in a random order</td></tr>
 <tr><td><code>reseed(seed)</code>, <code>copy()</code>, <code>seed_value</code></td><td>start again; a generator that will give the same numbers from here on; the seed it was made with</td></tr>
+<tr><td><code>normal(mean = 0.0, sd = 1.0)</code></td><td>a normally distributed float; <code>sd &lt; 0</code> is a <code>ValueError</code></td></tr>
+<tr><td><code>exponential(rate = 1.0)</code></td><td>an exponentially distributed float with mean <code>1 / rate</code>; <code>rate &lt;= 0</code> is a <code>ValueError</code></td></tr>
+<tr><td><code>bernoulli(p)</code></td><td><code>true</code> with probability <code>p</code> (<code>0</code> to <code>1</code>)</td></tr>
+<tr><td><code>poisson(lam)</code></td><td>a Poisson distributed integer; <code>lam</code> from <code>0</code> to 10 million, and the work grows with <code>lam</code></td></tr>
+<tr><td><code>weighted_index(weights)</code></td><td>the index <code>i</code> with chance <code>weights[i] / sum</code>; a <code>ValueError</code> for no weights, a negative or NaN weight, or a sum that is zero or infinite</td></tr>
+<tr><td><code>sample_indices(n, k)</code></td><td><code>k</code> different numbers from <code>0</code> to <code>n - 1</code>, in random order</td></tr>
 </tbody>
 </table>
 </div>
@@ -485,7 +491,30 @@ true
 ValueError: Generator.below: n must be from 1 to 2**53
 true ["c", "a", "b", "d"]
 </code></pre>
-<p>The two generators made with seed 7 gave the same first numbers, <code>copy()</code> gave a generator that continues like the original, and <code>reseed(7)</code> went back to the start. There is no <code>choice</code> or <code>shuffle</code> method: use <code>xs[g.below(length(xs))]</code> for a choice and <code>[xs[i] for i in g.permutation(length(xs))]</code> for a shuffled copy, as the last line does. It is not a generator for cryptography.</p>
+<p>The two generators made with seed 7 gave the same first numbers, <code>copy()</code> gave a generator that continues like the original, and <code>reseed(7)</code> went back to the start. The last line picks a choice with <code>g.below</code> and shuffles a copy with <code>permutation</code>. The module also has three functions that take the generator as their first argument: <code>Random.choice(g, xs)</code>, <code>Random.shuffle(g, @xs)</code> (in place) and <code>Random.sample(g, xs, k)</code> (a new list; <code>xs</code> is left alone). Import them by name, <code>import choice, shuffle, sample from Random</code>. A class method of the module would not compile natively, which is why they are functions. The laws use only <code>+ - * /</code>, <code>Math.Sqrt</code> and a logarithm and exponential written with those, so the numbers are the same on every platform, on the VM and in a native build:</p>
+<pre><code class="language-ymm">import Random
+import choice, shuffle, sample from Random
+
+define function main(): {
+   let g = Random.Generator(7)
+   println(g.normal(), g.normal(10.0, 2.0), g.exponential(0.5), g.bernoulli(0.5), g.poisson(4.0))
+   println(g.weighted_index([1.0, 0.0, 3.0]), g.sample_indices(10, 3))
+   let xs = [1, 2, 3, 4, 5]
+   println(choice(g, xs), sample(g, xs, 2), xs)
+   shuffle(g, @xs)
+   println(xs)
+   try: { g.normal(0.0, -1.0) } catch ValueError as e do: { println("ValueError:", e.message) }
+   try: { g.weighted_index([]) } catch ValueError as e do: { println("ValueError:", e.message) }
+}
+</code></pre>
+<pre><code class="language-text">-0.156748543167253 11.038632753330436 1.18299315094031 false 7
+2 [0, 7, 9]
+1 [5, 3] [1, 2, 3, 4, 5]
+[4, 1, 2, 5, 3]
+ValueError: Generator.normal: sd must be 0 or more
+ValueError: Generator.weighted_index: the weights must have a finite sum above 0
+</code></pre>
+<p>None of these generators is meant for cryptography.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 14-6. Write a function <code>roll(n)</code> that returns a list of <code>n</code> rolls of a six-sided die. Check with <code>sum</code> and <code>length</code> that the rolls are in range.</p>
 <p>Exercise 14-7. Write a program that picks three different names from a list of five names, using <code>Sample</code>, and prints how many it picked.</p>

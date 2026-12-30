@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -183,14 +183,14 @@
 <p>The rest of this section looks at each promise in turn.</p>
 <h3 id="211-explicitness"><a class="header" href="#211-explicitness">2.1.1 Explicitness</a></h3>
 <p>Many languages let a single symbol mean several things. In C, <code>a = b</code> copies an <code>int</code>, copies a whole <code>struct</code>, but copies only an address when <code>b</code> is a pointer. In Python, <code>a = b</code> never copies: it makes <code>a</code> another name for the same object, and you must remember which types are mutable to know whether that matters. In both cases the line of code does not tell you what happened. You have to know the type of <code>b</code>.</p>
-<p>y– takes the opposite view. A reader looking at one line should be able to tell what that line does to memory. For that reason the language has three distinct ways of handing a value to somebody else, each with its own spelling:</p>
+<p>y– takes the opposite view. A reader looking at one line should be able to tell what that line does to memory: whether you asked for a deep copy or a reference. For a plain use the line says nothing more, and the rule is fixed: a list, set, dictionary, tuple or vector is copied one level deep, and an object of a class is shared (section 5.2.4). For that reason the language has three distinct ways of handing a value to somebody else, each with its own spelling:</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>You write</th><th>What the other side gets</th></tr>
 </thead>
 <tbody>
-<tr><td><code>x</code></td><td>a shallow copy of <code>x</code></td></tr>
+<tr><td><code>x</code></td><td>a shallow copy of <code>x</code> (an object of a class is shared, section 5.2.4)</td></tr>
 <tr><td><code>$x</code></td><td>a deep copy of <code>x</code>: nothing inside it is shared with the original</td></tr>
 <tr><td><code>@x</code></td><td>a reference: another way to reach the same variable</td></tr>
 </tbody>
@@ -211,9 +211,18 @@ define function main(): {
    println("with @:", a)
 }
 </code></pre>
-<pre><code class="language-text">plain: [1, 2]
+<pre><code class="language-text">warning[W0048 dropped-mutation]: 'xs' is a copy: the change made with .append() is lost when 'change' returns
+ --&gt; change.ymm:2:6
+  |
+2 |    xs.append(99)
+  |      ^ the caller's collection is not changed
+  = help: return it (`return xs`) and use the result, take it by reference (`@xs`), or keep it in a field
+
+warning: change.ymm (1 warning)
+plain: [1, 2]
 with @: [1, 2, 99]
 </code></pre>
+<p><code>ymm</code> even warns that the change made in <code>change</code> is lost (the lint <code>dropped-mutation</code>, <code>W0048</code>).</p>
 <p>Both programs write their results with <code>println</code>. y– has two functions for that, and the difference is the end of the line. <code>println(...)</code> writes its arguments, separated by single spaces, and then ends the line. <code>print(...)</code> writes its arguments in the same way and stays on the line, so the next output continues right after it. Use <code>println</code> by default. Use <code>print</code> only when staying on the line is the point: a prompt, a progress indicator, a line that you build in pieces.</p>
 <pre><code class="language-ymm">define function main(): {
    print("a", "b")
@@ -275,10 +284,10 @@ Program crashed: error code -3080000, process exit status 1
 }
 </code></pre>
 <pre><code class="language-text">warning[W0039 const-reassignment]: 'limit' is const and cannot be assigned
- --&gt; failfast2.ymm:3:10
+ --&gt; failfast2.ymm:3:4
   |
 3 |    limit = 20
-  |          ^
+  |    ^^^^^
   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
 warning: failfast2.ymm (1 warning)
@@ -291,7 +300,7 @@ error[E0027 ConstError]: Cannot assign to const variable
 
 Program crashed: error code -3060000, process exit status 1
 </code></pre>
-<p>This output has two kinds of message. The <code>warning</code> came first, before the program started: the linter read the text, saw an assignment to a constant, and said that it will fail. Warnings never stop a program. The <code>error</code> came later, while the program ran, and it stopped it. The difference between these two moments, “before the program starts” and “while it runs”, is one of the central ideas of this chapter, and section 2.4 returns to it.</p>
+<p>This output has two kinds of message. The <code>warning</code> came first, before the program started: the linter read the text, saw an assignment to a constant, and said that it will fail. A warning never stops a program. The <code>error</code> came later, while the program ran, and it stopped it. The difference between these two moments, “before the program starts” and “while it runs”, is one of the central ideas of this chapter, and section 2.4 returns to it.</p>
 <p>A declared type, written <code>let x: int = 3</code>, makes the same promise about types in a stricter form: every later store is checked against the declared type.</p>
 <pre><code class="language-ymm">define function main(): {
    let x: int = 3

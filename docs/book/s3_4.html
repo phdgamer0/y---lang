@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -193,7 +193,7 @@
 256 10 16
 integer integer integer integer
 </code></pre>
-<p>All four forms produce a value of type <code>integer</code>. The octal prefix is <code>0o</code>, as in Python; a bare leading zero does not mean octal, which is why <code>007</code> printed 7. There are no digit separators and no suffix that makes an integer longer or shorter. (The only suffix a number can carry is <code>f</code>, which turns it into a float; see section 3.4.3.)</p>
+<p>All four forms produce a value of type <code>integer</code>. The octal prefix is <code>0o</code>, as in Python; a bare leading zero does not mean octal, which is why <code>007</code> printed 7. There are no digit separators. A number can carry a suffix: <code>f</code> turns it into a float (section 3.4.3), and <code>i8</code> to <code>u64</code>, <code>f32</code> and <code>f64</code> give it a fixed width, as in <code>255u8</code>, which has the type <code>uint8</code> (“Fixed-width numbers” in section 4.5.2).</p>
 <p>There are no underscores in numbers; <code>1_000</code> is rejected.</p>
 <pre><code class="language-ymm">define function main(): {
    println(1_000)
@@ -253,7 +253,7 @@ error[E0008 SyntaxError]: number literal '0o' has no digits
 error: could not compile int6.ymm (3 errors)
 </code></pre>
 <h3 id="342-integers-do-not-overflow"><a class="header" href="#342-integers-do-not-overflow">3.4.2 Integers do not overflow</a></h3>
-<p>An integer in y– is a 64-bit signed value as long as it fits, and becomes an arbitrary-precision integer (“BigInt”) when it does not. The program does not have to do anything for that to happen, and <code>typeof</code> calls both <code>integer</code>.</p>
+<p>An integer in y– is a 64-bit signed value as long as it fits, and becomes an arbitrary-precision integer (“BigInt”) when it does not. The program does not have to do anything for that to happen, and <code>typeof</code> calls both <code>integer</code>. Section 4.2.1 teaches the growth of integers in full; this section and 3.5.4 show it next to the literals and the operators.</p>
 <pre><code class="language-ymm">define function main(): {
    let const big = 9223372036854775807
    println(big + 1)
@@ -334,7 +334,7 @@ float float float
 1.5 3.0 2.0 0.25
 float integer
 </code></pre>
-<p>The suffix <code>f</code> (or <code>F</code>) makes any number a float: <code>3f</code> is <code>3.0</code>. This is the shortest way to force floating-point arithmetic. The suffix may follow an exponent too, as in <code>1e3f</code>, and it must not be followed by a letter or digit (otherwise it is the start of a name).</p>
+<p>The suffix <code>f</code> (or <code>F</code>) makes any number a float: <code>3f</code> is <code>3.0</code>. This is the shortest way to force floating-point arithmetic. The suffix may follow an exponent too, as in <code>1e3f</code>, and it must not be followed by a letter (otherwise it is the start of a name). The width suffixes <code>f32</code> and <code>f64</code> are the exception: <code>3f32</code> is a <code>float32</code>.</p>
 <pre><code class="language-ymm">define function main(): {
    println(.5, 5., 1e3, 2.5e-3, 1E2, 1e+2, 6.02e23, 1e-7)
    println(typeof(.5), typeof(5.), typeof(1e3), typeof(1E2))
@@ -364,6 +364,7 @@ true true 1000.0 150.0
 </code></pre>
 <h4 id="how-floats-print"><a class="header" href="#how-floats-print">How floats print</a></h4>
 <p><code>println</code> and <code>string</code> write a float with the shortest text that reads back as exactly the same value. That is the “round-trip” rule: you see every digit that matters and no digit that does not. A float with a whole value keeps <code>.0</code>, so you can tell it from an integer.</p>
+<p>Section 4.2.2 treats float printing again, with the change at 1e16 and the limits of the type.</p>
 <pre><code class="language-ymm">define function main(): {
    println(1 / 3)
    println(0.1 + 0.2)
@@ -375,15 +376,7 @@ true true 1000.0 150.0
    println(0.1 + 0.2 === 0.30000000000000004)
 }
 </code></pre>
-<pre><code class="language-text">0.3333333333333333
-0.30000000000000004
-1000000.0 999999.0 123456789.0
-0.0001 0.00001
-1.2676506002282294e+30
-3.14159265358979
-false
-true
-warning[W0021 float-comparison]: exact comparison with the float 0.3
+<pre><code class="language-text">warning[W0021 float-comparison]: exact comparison with the float 0.3
  --&gt; float2.ymm:8:22
   |
 8 |    println(0.1 + 0.2 === 0.3)
@@ -398,6 +391,14 @@ warning[W0021 float-comparison]: exact comparison with the float 0.3000000000000
   = help: floats carry rounding error (`0.1 + 0.2 === 0.3` is false); compare with a tolerance: `abs(a - b) &lt; 1e-9`
 
 warning: float2.ymm (2 warnings)
+0.3333333333333333
+0.30000000000000004
+1000000.0 999999.0 123456789.0
+0.0001 0.00001
+1.2676506002282294e+30
+3.14159265358979
+false
+true
 </code></pre>
 <p><code>1 / 3</code> prints sixteen digits, and <code>0.1 + 0.2</code> prints <code>0.30000000000000004</code>, the exact neighbour of 0.3 that the sum lands on. The first comparison, <code>0.1 + 0.2 === 0.3</code>, is <code>false</code>, as in every language that uses IEEE 754 doubles. The last line confirms that the double nearest to 0.1 + 0.2 is <code>0.30000000000000004</code>. Both exact comparisons with a float literal draw a <code>float-comparison</code> warning, because an exact test on a computed float is rarely what you mean; compare with a tolerance instead (section 3.7.4).</p>
 <p>Very large and very small values print in exponent form, with a sign and at least two digits in the exponent. The switch happens at 1e16 and below 0.00001.</p>
@@ -465,7 +466,7 @@ error: could not compile float11.ymm (1 error)
 
 error: could not compile float5.ymm (1 error)
 </code></pre>
-<p>In <code>1.5.2</code> the lexer reads <code>1.5</code>, then a <code>.</code>, then the integer <code>2</code>, and the parser expects a method name after the dot. A method call on a number literal is fine: the lexer reads the digits, sees that the <code>.</code> is followed by a letter, and leaves the dot for the method call. <code>5.abs()</code> is the method <code>abs</code> on the integer 5, and <code>1.5.floor()</code> is <code>floor</code> on the float 1.5. The call binds tighter than a minus sign in front: <code>-5.abs()</code> is <code>-(5.abs())</code>, which is <code>-5</code>. The next program shows both, and ends with a method that integers do not have.</p>
+<p>In <code>1.5.2</code> the lexer reads <code>1.5</code>, then a <code>.</code>, then the integer <code>2</code>, and the parser expects a method name after the dot. A method call on a number literal is fine: the lexer reads the digits, sees that the <code>.</code> is followed by a letter, and leaves the dot for the method call. <code>5.abs()</code> is the method <code>abs</code> on the integer 5, and <code>1.5.floor()</code> is <code>floor</code> on the float 1.5. The call binds tighter than a minus sign in front: <code>-5.abs()</code> is <code>-(5.abs())</code>, which is <code>-5</code>. The next program calls a method that integers do not have.</p>
 <pre><code class="language-ymm">define function main(): {
    println(1.upper())
 }
@@ -495,7 +496,7 @@ Program crashed: error code -3020000, process exit status 1
 error: could not compile float7.ymm (1 error)
 </code></pre>
 <h3 id="344-booleans-and-none"><a class="header" href="#344-booleans-and-none">3.4.4 Booleans and None</a></h3>
-<p><code>true</code> and <code>false</code> are the two values of type <code>boolean</code>. <code>None</code> is the single value of type <code>None</code>; it means “no value”. All three are built in. <code>true</code> and <code>false</code> are reserved words, while <code>None</code> is a built-in name (so it can be shadowed, as the warning above showed, but you should not).</p>
+<p><code>true</code> and <code>false</code> are the two values of type <code>boolean</code>. <code>None</code> is the single value of type <code>None</code>; it means “no value”. All three are built in. <code>true</code> and <code>false</code> are reserved words, while <code>None</code> is a built-in name and not a keyword, but it cannot be redefined either.</p>
 <pre><code class="language-ymm">define function main(): {
    let const t = true
    let const f = false
@@ -748,20 +749,7 @@ define function main(): {
    println(typeof(f"x"), f"no braces")
 }
 </code></pre>
-<pre><code class="language-text">hello Ada
-n = 7, n + 1 = 8
-square: 49
-index: 2, key: 5
-cond: big
-list: [1, 2, 3], dict: {"k" : 5}
-777
-3.5 true None
-length: 3
-slice: [1, 2]
-tab	here 7
-capital F 7
-string no braces
-warning[W0037 useless-fstring]: this f-string has no `{...}` field
+<pre><code class="language-text">warning[W0037 useless-fstring]: this f-string has no `{...}` field
   --&gt; fstr1.ymm:22:19
    |
 22 |    println(typeof(f"x"), f"no braces")
@@ -780,6 +768,19 @@ warning[W0037 useless-fstring]: this f-string has no `{...}` field
 22 ~    println(typeof(f"x"), "no braces")
 
 warning: fstr1.ymm (2 warnings)
+hello Ada
+n = 7, n + 1 = 8
+square: 49
+index: 2, key: 5
+cond: big
+list: [1, 2, 3], dict: {"k" : 5}
+777
+3.5 true None
+length: 3
+slice: [1, 2]
+tab	here 7
+capital F 7
+string no braces
 </code></pre>
 <p>An f-string can hold any expression: names, arithmetic, calls, indexing, slices, even a conditional expression. Each piece is converted to text the way <code>println</code> converts it, so the dict <code>d</code> appears as <code>{"k" : 5}</code>, exactly as <code>println(d)</code> shows it. Escape sequences in the literal parts work as in any other string (<code>\t</code> above). The last line shows an f-string with no field at all; <code>ymm</code> warns (<code>useless-fstring</code>) and its suggestion is to drop the <code>f</code>.</p>
 <p>An f-string is an ordinary string once it has been evaluated. It has type <code>string</code>, it can be compared and measured like any other, and <code>f"{1 + 1}"</code> is the text <code>"2"</code>, not the integer 2.</p>
@@ -849,7 +850,7 @@ single double inside and single inside 5
 </code></pre>
 <p>In the program, the <code>:</code> of <code>"a:b"</code>, the brace in <code>"}"</code>, and the <code>[0:2]</code> of the slices are all part of expressions. Only the first colon outside every bracket and string starts the specification, as in <code>{d["name"]:&gt;5}</code>.</p>
 <h3 id="347-format-specifications"><a class="header" href="#347-format-specifications">3.4.7 Format specifications</a></h3>
-<p>A colon after the expression starts a <strong>format specification</strong>, a short piece of text that controls width, alignment, sign, digits and number base. The text after the colon, up to the closing brace, is the specification. It is not an expression: names in it are not looked up, and it cannot contain further braces.</p>
+<p>A colon after the expression starts a <strong>format specification</strong>, a short piece of text that controls width, alignment, sign, digits and number base. The text after the colon, up to the closing brace, is the specification. It is plain text and not an expression; a value from a variable goes in through a nested <code>{...}</code> field, shown at the end of this section.</p>
 <p>The complete shape of a specification is</p>
 <pre><code class="language-text">[[fill]align][sign][#][0][width][,][.precision][type]
 </code></pre>
@@ -976,7 +977,7 @@ Ada is 042 years and    3.142 wide
 <p>Look at the first line. <code>{x}</code> is the round-trip text, <code>{x:f}</code> has the default six digits, <code>{x:.2f}</code> rounds to two, <code>{x:.0f}</code> drops the point, and the last two give the value a width of twelve, right-aligned and left-aligned. <code>{x:g}</code> keeps six significant digits (<code>1.23457e+06</code>), and <code>{x:.3g}</code> keeps three. In the percent line, <code>{0.256:%}</code> is <code>25.600000%</code>, <code>{0.256:.1%}</code> is <code>25.6%</code> and <code>{0.256:.0%}</code> rounds to <code>26%</code>.</p>
 <p>Rounding follows the C library: <code>{2.5:.0f}</code> is <code>2</code> and <code>{3.5:.0f}</code> is <code>4</code> (halves go to the even digit, after the binary rounding error of the value itself). A value such as <code>0.125</code> is exact in binary, so <code>{0.125:.2f}</code> gives <code>0.12</code>, while <code>{9.99:.1f}</code> carries to <code>10.0</code>.</p>
 <h4 id="thousands-separators"><a class="header" href="#thousands-separators">Thousands separators</a></h4>
-<p>A comma after the width puts a comma between every three digits of the integer part. It works for integers, BigInts and the integer part of a float with a type letter.</p>
+<p>A comma after the width puts a comma between every three digits of the integer part. It works for integers, BigInts and the integer part of a float.</p>
 <pre><code class="language-ymm">define function main(): {
    println(f"[{1234567:,}] [{-1234567:,}] [{123:,}] [{1234.5678:,.2f}]")
    println(f"[{1234567:15,}] [{1234567:&lt;15,}] [{1234567:015,}] [{1234567:*&gt;15,}]")
@@ -990,8 +991,8 @@ Ada is 042 years and    3.142 wide
 [ff] [1,234,567.9] [50.0%]
 [1180591620717411303424] [1,180,591,620,717,411,303,424] [        1180591620717411303424] [+1180591620717411303424]
 </code></pre>
-<p><code>{1234567:,}</code> is <code>1,234,567</code>, <code>{1234.5678:,.2f}</code> rounds first and then groups. The width counts the commas, and the zero flag pads with zeros that are grouped as well: <code>{1234567:015,}</code> is <code>0000001,234,567</code>. A float printed with no type letter and no precision, such as <code>1e20</code>, prints in its round-trip form, and the comma does not change it. Add <code>f</code> to get grouped digits.</p>
-<p>The fixed-width numbers (<code>int8</code> to <code>int64</code>, <code>uint8</code> to <code>uint64</code>, <code>byte</code>, <code>float32</code> and <code>float64</code>, section 15.4.7) are formatted as the <code>int</code> or <code>float</code> with the same value, so every integer code above works for them, and a <code>uint64</code> above 2^63 prints right with <code>:,</code>, <code>:x</code>, <code>:o</code> and <code>:b</code>. A <code>float32</code> with no type letter and no precision prints the shortest text that reads back as the same <code>float32</code> (<code>0.1</code>, not <code>0.10000000149011612</code>); with a precision it is formatted as the <code>float</code> with the same value.</p>
+<p><code>{1234567:,}</code> is <code>1,234,567</code>, <code>{1234.5678:,.2f}</code> rounds first and then groups, and <code>{1234567.891:,}</code> is <code>1,234,567.891</code>. The width counts the commas, and the zero flag puts plain zeros in front of the grouped digits: <code>{1234567:015,}</code> is <code>0000001,234,567</code>. A float in exponent form, such as <code>1e20</code>, has nothing to group; add <code>f</code> to write it out.</p>
+<p>The fixed-width numbers (<code>int8</code> to <code>int64</code>, <code>uint8</code> to <code>uint64</code>, <code>byte</code>, <code>float32</code> and <code>float64</code>, “Fixed-width numbers” in section 4.5.2) are formatted as the <code>int</code> or <code>float</code> with the same value, so every integer code above works for them, and a <code>uint64</code> above 2^63 prints right with <code>:,</code>, <code>:x</code>, <code>:o</code> and <code>:b</code>. A <code>float32</code> with no type letter and no precision prints the shortest text that reads back as the same <code>float32</code> (<code>0.1</code>, not <code>0.10000000149011612</code>); with a precision it is formatted as the <code>float</code> with the same value.</p>
 <pre><code class="language-ymm">define function main(): {
    let const a: int8 = -5
    let const big: uint64 = 18446744073709551615

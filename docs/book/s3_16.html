@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="316-sharp-edges-summary"><a class="header" href="#316-sharp-edges-summary">3.16 Sharp edges (summary)</a></h2>
-<p>Every item below behaves as designed and as the sections above explain, and every one of them runs without an error message, so they are the ones that produce a wrong answer instead of a crash. Read the table before you review a program that mixes operators.</p>
+<p>Every item below behaves as designed and as the sections above explain, and, apart from the last one, they run without an error message, so they are the ones that produce a wrong answer instead of a crash. Read the table before you review a program that mixes operators.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -185,7 +185,7 @@
 <tr><td><code>1 &lt; 3 &lt; 2</code> is <code>true</code></td><td>comparisons do not chain; the boolean in the middle counts as 0 or 1</td><td>write <code>1 &lt; x and x &lt; 3</code></td><td>3.6.1</td></tr>
 <tr><td><code>not a == b</code> is <code>(not a) == b</code></td><td><code>not</code> binds tighter than every binary operator</td><td>write <code>a !== b</code> or <code>not (a == b)</code></td><td>3.8.5</td></tr>
 <tr><td><code>not 5 is in xs</code> tests whether <code>false</code> is in <code>xs</code></td><td>the same rule applies to <code>is in</code></td><td>write <code>5 is not in xs</code></td><td>3.8.5</td></tr>
-<tr><td><code>12 &amp;&amp; 10 == 8</code> is 0</td><td><code>==</code> binds tighter than <code>&amp;&amp;</code>, and a boolean counts as 0</td><td>parenthesise: <code>(12 &amp;&amp; 10) == 8</code></td><td>3.9.3</td></tr>
+<tr><td><code>12 &amp;&amp; 10 == 8</code> is 0</td><td><code>==</code> binds tighter than <code>&amp;&amp;</code>, and its boolean takes part as 0 or 1</td><td>parenthesise and compare values: <code>(12 &amp;&amp; 10) === 8</code></td><td>3.9.3</td></tr>
 <tr><td><code>true &amp;&amp; false</code> is the integer 0, not <code>false</code></td><td>doubled symbols are bitwise and accept booleans</td><td>use <code>and</code>, <code>or</code>, <code>xor</code> for logic</td><td>3.9.2</td></tr>
 <tr><td><code>flags |= READ</code> does not set a bit</td><td><code>|=</code> is the logical or</td><td>use <code>||=</code></td><td>3.14.2</td></tr>
 <tr><td><code>7.5 // 2</code> has type <code>integer</code></td><td><code>//</code> always returns an integer</td><td>use <code>/</code> and <code>float</code> arithmetic for a float quotient</td><td>3.5.1</td></tr>

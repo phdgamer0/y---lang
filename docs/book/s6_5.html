@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -176,7 +176,7 @@
                         <h2 id="65-dictionaries"><a class="header" href="#65-dictionaries">6.5 Dictionaries</a></h2>
 <p>A dictionary maps keys to values. You look up a value by its key, add new pairs by assigning to a new key, and walk over the pairs in a loop.</p>
 <h3 id="651-creating-and-reading"><a class="header" href="#651-creating-and-reading">6.5.1 Creating and reading</a></h3>
-<p>A dictionary literal is a comma-separated list of <code>key : value</code> pairs inside braces. Keys can be strings, numbers, booleans or tuples. Reading a key that is not present throws a <code>KeyError</code>; <code>get(key, default)</code> returns the default (or <code>None</code>) instead.</p>
+<p>A dictionary literal is a comma-separated list of <code>key : value</code> pairs inside braces. The usual keys are strings, numbers, booleans and tuples. Lists and sets work too (the dictionary stores a copy, section 6.5.6), and so do instances of a class (compared by their fields). Reading a key that is not present throws a <code>KeyError</code>; <code>get(key, default)</code> returns the default (or <code>None</code>) instead.</p>
 <pre><code class="language-ymm">define function main(): {
    let ages = {"ann": 31, "bob": 27}
    println(ages["ann"], ages["bob"])
@@ -230,16 +230,16 @@ pear 4
 <tbody>
 <tr><td><code>get(k)</code> / <code>get(k, d)</code></td><td>the value for <code>k</code>, or <code>d</code> (default <code>None</code>) if absent</td><td>the value</td></tr>
 <tr><td><code>get_default(k, d)</code></td><td>the value for <code>k</code>; if absent, <strong>stores</strong> <code>d</code> under <code>k</code> and returns it</td><td>the value</td></tr>
-<tr><td><code>update(other)</code></td><td>copies every pair of <code>other</code> into the dictionary, replacing equal keys</td><td><code>None</code></td></tr>
+<tr><td><code>update(other)</code></td><td>copies every pair of <code>other</code> into the dictionary, replacing equal keys</td><td>the dictionary</td></tr>
 <tr><td><code>pop(k)</code></td><td>removes <code>k</code> and returns its value</td><td>the value</td></tr>
 <tr><td><code>pop()</code></td><td>removes the first pair in iteration order (the oldest), returns its value</td><td>the value</td></tr>
 <tr><td><code>keys()</code></td><td>a list of the keys</td><td>list</td></tr>
 <tr><td><code>values()</code></td><td>a list of the values</td><td>list</td></tr>
 <tr><td><code>items()</code></td><td>a list of <code>(key, value)</code> tuples</td><td>list</td></tr>
-<tr><td><code>clear()</code></td><td>removes every pair</td><td><code>None</code></td></tr>
+<tr><td><code>clear()</code></td><td>removes every pair</td><td>the dictionary</td></tr>
 <tr><td><code>select(f)</code> / <code>reject(f)</code></td><td>the pairs whose key passes / fails the lambda <code>f</code></td><td>dict</td></tr>
 <tr><td><code>partition(f)</code></td><td>both of those at once</td><td>list of two dicts</td></tr>
-<tr><td><code>reserve(n)</code></td><td>pre-allocates room</td><td><code>None</code></td></tr>
+<tr><td><code>reserve(n)</code></td><td>pre-allocates room</td><td>the dictionary</td></tr>
 </tbody>
 </table>
 </div>
@@ -266,7 +266,7 @@ a 100
 b 2
 c 3
 </code></pre>
-<p><code>pop(k)</code> on a missing key throws a <code>KeyError</code>. <code>pop()</code> with no key removes some pair; use it only to drain a dictionary in no particular order.</p>
+<p><code>pop(k)</code> on a missing key throws a <code>KeyError</code>. <code>pop()</code> with no key removes the oldest pair and returns its value.</p>
 <pre><code class="language-ymm">define function main(): {
    let d = {"a": 1}
    try: { d.pop("nope") } catch KeyError as e do: { println(e.message) }

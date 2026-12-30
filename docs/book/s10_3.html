@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -307,7 +307,7 @@ close outer
 <p>The <code>risky</code> call threw, so <code>close risky</code> came out before the <code>catch</code> block ran. <code>_l.clear()</code> removed both elements at once, so <code>close a</code> and <code>close b</code> printed before <code>cleared</code>. And <code>_t = _u</code> replaced the object in <code>_t</code>, which nothing else held, so <code>close t</code> printed before <code>replaced</code>; the object <code>t2</code> is now held by both <code>_t</code> and <code>_u</code>, and it closes only at the end of the program, together with <code>outer</code>.</p>
 <p>A <code>try</code> block is a block like the others. When a <code>return</code>, <code>break</code>, <code>continue</code> or an error leaves it, the objects of its locals are destructed, newest first, <em>before</em> its <code>finally</code> block runs (section 11.5.4).</p>
 <h3 id="1033-delete"><a class="header" href="#1033-delete">10.3.3 <code>delete</code></a></h3>
-<p><code>delete x</code> runs the destructor of the object <strong>now</strong>, even if other references exist, and then every other plain name for it reads <code>NoType</code> and every reference to it is dead (Chapter 4). It is the way to end an object’s life explicitly. It works on a variable, a dict entry (<code>delete d[k]</code>) and a list element (<code>delete xs[i]</code>, which removes the element).</p>
+<p><code>delete x</code> on a variable or a field runs the destructor of the object <strong>now</strong>, even if other references exist, and then every other plain name for it reads <code>NoType</code> and every reference to it is dead (Chapter 4). It is the way to end an object’s life explicitly. <code>delete d[k]</code> and <code>delete xs[i]</code> only remove the entry from the dict or the list: the destructor runs if that entry was the last holder of the object, and a variable that still holds the object keeps it.</p>
 <pre><code class="language-ymm">define class Res: {
    #public:
       define function __construct__(name): { let self.name = name }
@@ -346,7 +346,37 @@ close twice
 close e0
 close e2
 </code></pre>
-<p>After <code>delete a</code>, the variable <code>a</code>, its copy <code>b</code> and the reference <code>c</code> all print <code>NoType</code>: they were names for one object, and the object is gone. The destructor of the object in the dict ran at <code>delete d["k"]</code>, and the dict is empty (<code>{:}</code>). <code>delete xs[1]</code> closed <code>e1</code> and shortened the list to two elements. The two remaining elements, <code>e0</code> and <code>e2</code>, were closed at the end of the program. Deleting a name that is already <code>NoType</code> does nothing: the second <code>delete _again</code> printed no error, and <code>twice</code> was closed once.</p>
+<p>After <code>delete a</code>, the variable <code>a</code> and its copy <code>b</code> print <code>NoType</code>, and the reference <code>c</code> raises a <code>ReferenceError</code>: they were names for one object, and the object is gone. The destructor of the object in the dict ran at <code>delete d["k"]</code>, and the dict is empty (<code>{:}</code>). <code>delete xs[1]</code> closed <code>e1</code> and shortened the list to two elements. The two remaining elements, <code>e0</code> and <code>e2</code>, were closed at the end of the program. Deleting a name that is already <code>NoType</code> does nothing: the second <code>delete _again</code> printed no error, and <code>twice</code> was closed once.</p>
+<p>In that program every deleted element had one holder. When a variable also holds the object, <code>delete xs[i]</code> and <code>delete d[k]</code> leave it alone:</p>
+<pre><code class="language-ymm">define class Res: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __destruct__(): { println("close", self.n) }
+   #private:
+   #protected:
+}
+define function main(): {
+   let keep = Res(1)
+   let xs = [keep, Res(2)]
+   delete xs[0]
+   println("after delete xs[0], keep.n is", keep.n)
+   let d = {"k": keep}
+   delete d["k"]
+   println("after delete d[k], keep.n is", keep.n)
+   delete xs[0]
+   println("after delete xs[0] again")
+   delete keep
+   println("after delete keep")
+}
+</code></pre>
+<pre><code class="language-text">after delete xs[0], keep.n is 1
+after delete d[k], keep.n is 1
+close 2
+after delete xs[0] again
+close 1
+after delete keep
+</code></pre>
+<p><code>keep</code> held the first object, so <code>delete xs[0]</code> and <code>delete d["k"]</code> only took it out of the containers: no destructor ran, and <code>keep.n</code> still reads 1. The second <code>delete xs[0]</code> removed the last holder of the object <code>Res(2)</code>, and it closed. <code>delete keep</code> is a <code>delete</code> of a variable, and it ended the object.</p>
 <h3 id="1034-cycles-the-collector-and-weak-fields"><a class="header" href="#1034-cycles-the-collector-and-weak-fields">10.3.4 Cycles, the collector and weak fields</a></h3>
 <p>Two objects that point at each other are never freed by counting references, because each one keeps the other held. When you run a program with <code>ymm file.ymm</code> (the VM), y– has a garbage collector that finds such groups once nothing outside the group can reach them, and it runs their destructors. The collector does not run at every line; it runs after a number of allocations. A program built with <code>ymm -t</code> (a native program) has <strong>no</strong> garbage collector; see the end of this section. The program below makes a cycle unreachable, and then allocates 60,000 small lists so that the collector has a reason to run:</p>
 <pre><code class="language-ymm">define class Node: {
@@ -499,7 +529,7 @@ close global 1
 </code></pre>
 <p>After <code>end of main</code> the locals of <code>main</code> went first, in reverse declaration order (the list with its two items, then <code>y</code>, then <code>x</code>; the items of a list are destructed front to back), and then the global variables, newest first (<code>global 2</code>, <code>global 1</code>). The objects that are still alive at the very end are ordered by creation, not by variable: an object that sits in the field of another one is destructed right after its holder. A program that must not leave work half done can therefore rely on the destructor even if it returns early or ends without cleaning up. It cannot rely on the order between objects that depend on each other: if one object uses another in its destructor, hold the other in a field, so that it stays alive until the first one is gone.</p>
 <h3 id="1036-errors-in-a-destructor"><a class="header" href="#1036-errors-in-a-destructor">10.3.6 Errors in a destructor</a></h3>
-<p>An error thrown inside <code>__destruct__</code> cannot propagate: the code that triggered the destructor may be a plain assignment far away from the object, and it has not asked for anything. The error is turned into a <strong>Warning</strong>. Unless a <code>catch Warning</code> clause is around, it is printed through the normal report, the program continues, and the destructor is not run again:</p>
+<p>An error thrown inside <code>__destruct__</code> cannot propagate: the code that triggered the destructor may be a plain assignment far away from the object, and it has not asked for anything. The error is turned into a <strong>Warning</strong>. Unless a <code>catch Warning</code> or a <code>catch Error</code> clause is around, it is printed through the normal report, the program continues, and the destructor is not run again:</p>
 <pre><code class="language-ymm">define class Boom: {
    #public:
       define function __construct__(): { let self.id = 1 }
@@ -532,7 +562,7 @@ after release
 caught: __destruct__ of Boom failed: ValueError: cannot close
 done
 </code></pre>
-<p>The first warning appeared when <code>_b = None</code> released the object; the message names the class, the error type and the message, and the code frame points at the <code>throw</code>. The program continued (<code>still running</code>). The second release happened inside a <code>try</code> block, and this time a <code>catch Warning</code> clause can see it: the block ran to its end (<code>after release</code> printed), and then the clause ran with the warning as its error (<code>caught:</code> and the message). The warning is a value of type <code>Warning</code>; a <code>catch Error</code> would not match it, and with no <code>catch Warning</code> around it the report is printed and the program goes on, as in the first case. If a failure while releasing a resource matters, catch it inside <code>__destruct__</code> and decide there what to do (Chapter 11).</p>
+<p>The first warning appeared when <code>_b = None</code> released the object; the message names the class, the error type and the message, and the code frame points at the <code>throw</code>. The program continued (<code>still running</code>). The second release happened inside a <code>try</code> block, and this time a <code>catch Warning</code> clause can see it: the block ran to its end (<code>after release</code> printed), and then the clause ran with the warning as its error (<code>caught:</code> and the message). The warning is a value of type <code>Warning</code>; a <code>catch Error</code> matches it too, because <code>Warning</code> is a child of <code>Error</code> (Section 11.9.2), and a <code>catch ValueError</code> does not. With neither clause around it the report is printed and the program goes on, as in the first case. A <code>delete</code> is the exception to the waiting: the block stops right after it (Section 11.6.6). If a failure while releasing a resource matters, catch it inside <code>__destruct__</code> and decide there what to do (Chapter 11).</p>
 <h3 id="1037-a-destructor-that-stores-self"><a class="header" href="#1037-a-destructor-that-stores-self">10.3.7 A destructor that stores <code>self</code></a></h3>
 <p>A destructor can make the object reachable again, for example by appending <code>self</code> to a global list. The VM lets that stand and does not destroy the object that the destructor saved. The destructor itself is a one-time event, though: it does not run a second time when the object finally disappears.</p>
 <pre><code class="language-ymm">define class Zombie: {
@@ -599,14 +629,14 @@ done
 <h3 id="1039-design-rules"><a class="header" href="#1039-design-rules">10.3.9 Design rules</a></h3>
 <ul>
 <li>Put in <code>__destruct__</code> only what must happen when the object ends, and keep it short. It runs at moments you did not write down: inside an assignment, at the end of a loop pass, while an error unwinds.</li>
-<li>Do not rely on the order in which two independent objects are destructed at program end, except that older objects go first.</li>
+<li>Do not rely on the order in which two independent objects are destructed at program end, beyond the rule of Section 10.3.5: newer objects go first, and an object held in a field goes right after its holder.</li>
 <li>Do not throw out of a destructor on purpose. Catch and handle the error inside it.</li>
 <li>Use <code>delete</code> when the end of the object is a decision of the program, and let the scope decide in every other case.</li>
 <li>A destructor runs once per object. If you give the object a <code>close()</code> method as well, make both safe to call.</li>
 </ul>
 <h3 id="10310-common-mistakes"><a class="header" href="#10310-common-mistakes">10.3.10 Common mistakes</a></h3>
 <p><strong>Assuming the destructor runs on the line where you think the object was last used.</strong> It runs when the last holder lets go. A forgotten alias, a copy in a list or a field of another object keeps the object alive; the destructor then runs later, or at the end of the program.</p>
-<p><strong>Relying on a <code>try</code> to catch a destructor’s error.</strong> The error is a warning that is printed; the <code>try</code> never sees it (Section 10.3.6).</p>
+<p><strong>Relying on a <code>catch</code> for the original error.</strong> The error arrives as a <code>Warning</code>, so a <code>catch ValueError</code> never sees it; use <code>catch Warning</code> (Section 10.3.6).</p>
 <p><strong>Expecting declaration order.</strong> Locals are destructed in the reverse of their declaration order, like C++. The objects in a list are destructed front to back when the list goes.</p>
 <h3 id="10311-exercises"><a class="header" href="#10311-exercises">10.3.11 Exercises</a></h3>
 <p>Exercise 10-8. Write a class <code>Handle</code> whose constructor prints “open” and whose <code>__destruct__</code> prints “close”. Create three handles in a list and <code>delete</code> them with a <code>for @h in</code> loop. What do the list elements become? Then do the same without <code>delete</code> and without the loop, by calling <code>clear()</code> on the list.</p>

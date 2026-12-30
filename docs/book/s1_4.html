@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -229,7 +229,7 @@ exit status: 1
 <p>Only <code>a</code> is left.</p>
 <p>Chapter 11 (Errors and Exceptions) explains how to catch errors, and Chapter 12 explains how to read every part of a report.</p>
 <h3 id="143-order-of-definitions"><a class="header" href="#143-order-of-definitions">1.4.3 Order of definitions</a></h3>
-<p>Functions may be used before the place where they are defined, as long as the definition appears somewhere in the file. The runner defines every top-level function before it calls <code>main</code>. This program calls <code>double</code> from <code>main</code>, and defines it afterwards:</p>
+<p>Inside a function you may call functions that are defined further down in the file. The runner defines every top-level function before it calls <code>main</code>. The initial value of a global variable is the exception: it can use only what stands above it (section 2.2.4). This program calls <code>double</code> from <code>main</code>, and defines it afterwards:</p>
 <pre><code class="language-ymm">define function main(): {
    println(double(21))
 }
@@ -370,7 +370,7 @@ Program finished successfully in 8.2393e-05 seconds with code 0
 <p>A line that ends in a carriage return and newline (<code>\r\n</code>, as many Windows tools write) keeps the <code>\r</code> at the end of the string: only the newline is removed. Strip it with <code>.trim()</code> when your input may come from such a file.</p>
 <p>And the prompt is printed to standard output with no newline, so when the input comes from a pipe, the prompts run together on one line with nothing between them, as in the outputs above.</p>
 <h3 id="146-leaving-early"><a class="header" href="#146-leaving-early">1.4.6 Leaving early</a></h3>
-<p>The built-in <code>exit(code)</code> stops the program at once and gives the operating system the exit status you pass. No timing line is printed. A <code>return</code> inside <code>main</code> ends <code>main</code> normally, and the runner still prints its line, as the second program below shows. First, <code>exit</code>:</p>
+<p>The built-in <code>exit(code)</code> stops the program at once and gives the operating system the exit status you pass. No timing line is printed. A <code>return</code> inside <code>main</code> ends <code>main</code> normally, and the runner still prints its line, as the last program below shows. First, <code>exit</code>:</p>
 <pre><code class="language-ymm">define function main(): {
    println("before")
    exit(3)
@@ -382,7 +382,7 @@ Program finished successfully in 8.2393e-05 seconds with code 0
 <pre><code class="language-text">before
 exit status: 3
 </code></pre>
-<p>The word <code>after</code> never appears, and the runner printed no timing line. By contrast, <code>return</code> inside <code>main</code> is an ordinary, successful finish, and any value you return from <code>main</code> is ignored. The next program returns 7 in the middle of <code>main</code>. The linter complains about statements that follow a <code>return</code> in the same block, because they can never run:</p>
+<p>The word <code>after</code> never appears, and the runner printed no timing line. <code>exit</code> runs the destructors of the objects that are still alive, but no <code>finally</code> block.</p>
 <p>The status must be a whole number from 0 to 255, because that is all an operating system keeps. <code>exit</code> checks it. A number outside that range is a <code>ValueError</code>, and a value that is not an integer, such as a string or <code>true</code>, is a <code>TypeError</code>. Both are ordinary crashes, so the program does not exit with the status you meant:</p>
 <pre><code class="language-ymm">define function main(): {
    exit(300)
@@ -400,6 +400,7 @@ exit status: 3
 Program crashed: error code -3050000, process exit status 1
 exit status: 1
 </code></pre>
+<p>By contrast, <code>return</code> inside <code>main</code> is an ordinary, successful finish, and any value you return from <code>main</code> is ignored. The next program returns 7 in the middle of <code>main</code>. The linter complains about statements that follow a <code>return</code> in the same block, because they can never run:</p>
 <pre><code class="language-ymm">define function main(): {
    println("before")
    return 7
@@ -419,7 +420,7 @@ warning: early.ymm (1 warning)
 before
 Program finished successfully in 4.2952e-05 seconds with code 0
 </code></pre>
-<p>The program ended normally. The warning appears first, before the program starts, because the linter runs over the whole file before anything executes. The program still ran: lints never stop a program. Chapter 12 (Diagnostics and Lints) lists every lint.</p>
+<p>The program ended normally. The warning appears first, before the program starts, because the linter runs over the whole file before anything executes. The program still ran: a warning never stops a program (two lints are errors, and section 1.4.3 shows one). Chapter 12 (Diagnostics and Lints) lists every lint.</p>
 <p>One lint is worth knowing before you write your own programs: <code>never-changed</code> (code <code>W0044</code>) notices a variable, parameter or loop variable that the program only reads, and suggests declaring it <code>const</code>. That is why many programs in this book say <code>let const x = 5</code> where other books would say <code>let x = 5</code>. Chapter 4 explains <code>const</code>, and section 12.4.21 explains the lint. Where an example in this book is not about that lint, its output block leaves the <code>never-changed</code> warnings out, so that the block shows what the program prints; <code>ymm</code> itself prints them.</p>
 <h3 id="exercises-for-14"><a class="header" href="#exercises-for-14">Exercises for 1.4</a></h3>
 <p>Exercise 1-8. Write a program that prints each of its command-line arguments on its own line, and prints the number of arguments after the loop. Then change <code>main(args)</code> to <code>main(*args)</code> and see what changes.</p>

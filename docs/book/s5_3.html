@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="53-what-is-inside-a-shallow-copy-shared-elements"><a class="header" href="#53-what-is-inside-a-shallow-copy-shared-elements">5.3 What is inside a shallow copy: shared elements</a></h2>
-<p>A shallow copy copies the container and nothing else. Every element of the new container is the same value that the old container held. For numbers and strings that makes no difference, as we saw. For elements that are themselves lists, dicts, sets, vectors or objects, it makes a great deal of difference: both outer containers now hold the <em>same</em> inner container.</p>
+<p>A shallow copy copies the container and nothing else. Every element of the new container is the same value that the old container held. For numbers that makes no difference, as we saw. For elements that are themselves lists, dicts, sets, vectors, objects or strings, it makes a great deal of difference: both outer containers now hold the <em>same</em> inner container.</p>
 <pre><code class="language-ymm">define function main(): {
    let inner = [1, 2]
    let outer = [inner, 3]
@@ -276,10 +276,18 @@ define function main(): {
    println(data)
 }
 </code></pre>
-<pre><code class="language-text">[[1]]
+<pre><code class="language-text">warning[W0048 dropped-mutation]: 'l' is a copy: the change made with .append() is lost when 'append_top' returns
+ --&gt; copy_param_append_top_v2.ymm:1:35
+  |
+1 | define function append_top(l): { l.append(0) }
+  |                                   ^ the caller's collection is not changed
+  = help: return it (`return l`) and use the result, take it by reference (`@l`), or keep it in a field
+
+warning: copy_param_append_top_v2.ymm (1 warning)
+[[1]]
 [[1, 0]]
 </code></pre>
-<p>The first call modified a private copy and the caller never saw it. The second call modified the inner list, which the copy shares with <code>data</code>. A lot of “my function changed my argument” confusion in other languages is the second kind; in y– it is the same, but you can see from the signature (<code>l</code>, with no mark) that the function received a copy of the top level only.</p>
+<p>The first call modified a private copy and the caller never saw it; the <code>dropped-mutation</code> warning says so. The second call modified the inner list, which the copy shares with <code>data</code>. A lot of “my function changed my argument” confusion in other languages is the second kind; in y– it is the same, but you can see from the signature (<code>l</code>, with no mark) that the function received a copy of the top level only.</p>
 <h3 id="535-a-table-of-what-is-shared"><a class="header" href="#535-a-table-of-what-is-shared">5.3.5 A table of what is shared</a></h3>
 <div class="table-wrapper">
 <table>
@@ -288,7 +296,7 @@ define function main(): {
 </thead>
 <tbody>
 <tr><td><code>[1, 2, 3]</code> (ints)</td><td>no</td><td>not applicable (ints are values)</td></tr>
-<tr><td><code>["x", "y"]</code> (strings)</td><td>no</td><td>not applicable (strings are replaced, never edited)</td></tr>
+<tr><td><code>["x", "y"]</code> (strings)</td><td>no</td><td>yes: a method that works in place, such as <code>b[0].upper()</code>, shows in both lists; <code>b[0] = "z"</code> does not</td></tr>
 <tr><td><code>[[1], [2]]</code></td><td>no</td><td>yes, the inner lists are shared</td></tr>
 <tr><td><code>{"k": [1]}</code></td><td>no</td><td>yes, the inner list is shared</td></tr>
 <tr><td><code>[Counter(), Counter()]</code></td><td>no</td><td>yes, the objects are shared</td></tr>
@@ -297,6 +305,20 @@ define function main(): {
 </tbody>
 </table>
 </div>
+<p>The strings of a copied list are the same strings. A method that works in place shows in both lists, an assignment to an element does not:</p>
+<pre><code class="language-ymm">define function main(): {
+   let a = ["x", "y"]
+   let b = a
+   b[0].upper()
+   println(a, b)
+   b[1] = "z"
+   println(a, b)
+}
+</code></pre>
+<pre><code class="language-text">["X", "y"] ["X", "y"]
+["X", "y"] ["X", "z"]
+</code></pre>
+<p>The stores of 5.2 follow a different rule from the table: <code>self.items = xs</code>, <code>d[k] = xs</code>, <code>l.append(xs)</code> and <code>[xs]</code> put <code>xs</code> itself into the container, so the top level is shared too.</p>
 <h3 id="536-common-mistakes"><a class="header" href="#536-common-mistakes">5.3.6 Common mistakes</a></h3>
 <p><strong>Mistake: thinking a shallow copy of a matrix is independent.</strong> This is the classic. A grid is a list of rows; copying the grid with a plain assignment shares the rows.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -362,7 +384,7 @@ define function main() -&gt; None: {
 [99, 2] [99, -1]
 </code></pre>
 <p>The VM prints these lines, and so does the native executable. The outer list is a copy (the <code>append</code> shows in <code>copy</code> only) and the inner lists and the <code>Box</code> objects are shared (<code>99</code> and <code>50</code> show in both). <code>$grid</code> makes new inner lists, so the <code>-1</code> is in <code>deep</code> alone.</p>
-<p>Not every strict program can be built natively, and the <em>old</em> C++ backend, which builds the programs that the strict backend refuses, used to copy the inner values as well. Such a program built without an error and printed different numbers than the VM. Since December 2026, <code>ymm -t</code> stops with an error when a program that the strict backend refuses has this shape: a list, dictionary or set that holds lists, dictionaries or sets is copied (by <code>let</code>, a call, a return, an assignment or a closure) and an inner value is changed in place. The next program (file <code>copy_shares_refused.ymm</code>) has the loop above, and a function whose parameter is a union that holds lists, which the strict backend does not take yet:</p>
+<p>Not every strict program can be built natively, and the <em>old</em> C++ backend, which builds the programs that the strict backend refuses, used to copy the inner values as well. Such a program built without an error and printed different numbers than the VM. Since December 2026, <code>ymm -t</code> stops with an error when a program that the strict backend refuses has this shape: a list, dictionary or set that holds lists, dictionaries or sets is copied (by <code>let</code>, a call, a return, an assignment or a closure) and an inner value is changed in place. The next program (file <code>copy_shares_refused.ymm</code>) has the loop above, and a function whose parameter is a union with a <code>list[str]</code> member, which the strict native backend does not take yet (a union with lists of numbers or booleans is fine):</p>
 <pre><code class="language-ymm">#mode=strict
 define function show(const xs: list[int] | list[str] | int) -&gt; None: {
    println(xs)

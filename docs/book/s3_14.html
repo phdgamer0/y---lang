@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -191,7 +191,7 @@
 </table>
 </div>
 <p>There is no <code>!!=</code> and no <code>not=</code>: bitwise not and logical not take one operand, so there is nothing to combine them with. Write <code>a = !!a</code> instead.</p>
-<p>The first ten operators work as you would expect:</p>
+<p>The first twelve operators work as you would expect:</p>
 <pre><code class="language-ymm">define function main(): {
    let a = 10
    a += 5
@@ -240,7 +240,7 @@
 &lt;&lt;=  16
 &gt;&gt;=  4
 </code></pre>
-<p>Each line shows the operator and the value of <code>a</code> afterwards. <code>a /= 4</code> leaves a float (24 / 4 is 6, printed as <code>6</code>), <code>a //= 4</code> is an integer division, and the others apply the operation with the right-hand side.</p>
+<p>Each line shows the operator and the value of <code>a</code> afterwards. <code>a /= 4</code> leaves a float (24 / 4 is the float <code>6.0</code>), <code>a //= 4</code> is an integer division, and the others apply the operation with the right-hand side.</p>
 <p>The compound operators work on whatever the plain operator works on, including strings and lists.</p>
 <pre><code class="language-ymm">define function main(): {
    let s = "ab"
@@ -353,7 +353,7 @@ Program crashed: error code -3030000, process exit status 1
 anonymous
 anonymous
 </code></pre>
-<p><code>0 &amp;= 5</code> leaves 0, because <code>0 and 5</code> is 0, and <code>3 &amp;= 5</code> leaves 5, because <code>3 and 5</code> is 5. <code>6 |= 1</code> leaves 6, because <code>6 or 1</code> is 6, and <code>0 |= 7</code> leaves 7. <code>^=</code> is a logical xor and always gives a boolean: <code>1 ^= 1</code> is <code>false</code> and <code>1 ^= 0</code> is <code>true</code>. The last lines use <code>|=</code> to fill in a missing name: the empty string is replaced by <code>"anonymous"</code>, and a name that is already set stays.</p>
+<p><code>0 &amp;= 5</code> leaves 0, because <code>0 and 5</code> is 0, and <code>3 &amp;= 5</code> leaves 5, because <code>3 and 5</code> is 5. <code>6 |= 1</code> leaves 6, because <code>6 or 1</code> is 6, and <code>0 |= 7</code> leaves 7. <code>^=</code> is a logical xor and always gives a boolean: <code>1 ^= 1</code> is <code>false</code> and <code>1 ^= 0</code> is <code>true</code>. Sets are the exception: between two sets <code>|=</code>, <code>&amp;=</code> and <code>^=</code> are the union, the intersection and the symmetric difference (section 6.4.4). The last lines use <code>|=</code> to fill in a missing name: the empty string is replaced by <code>"anonymous"</code>, and a name that is already set stays.</p>
 <p>The bitwise forms are the doubled ones, <code>&amp;&amp;=</code>, <code>||=</code> and <code>^^=</code> (section 3.9.4). Do not mix up the two families: <code>flags |= READ</code> is a logical or and does not set a bit.</p>
 <p>Floor division, modulo and power have compound forms as well, and they follow the rules of sections 3.5.2 and 3.5.3:</p>
 <pre><code class="language-ymm">define function main(): {

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -188,9 +188,9 @@ N ~ the corrected source line
       caller() at file:line:col
       caller() at file:line:col  (xN)
 </code></pre>
-<p>The code in the brackets is <code>E</code> and four digits for an error class and <code>W</code> and four digits for a lint. <code>ymm explain CODE</code> prints the page for it, and <code>ymm fix file.ymm</code> applies the <code>suggestion</code> lines. A class that you define yourself has no code, and its header reads <code>error[Kind]</code>.</p>
+<p>The code in the brackets is <code>E</code> and four digits for an error class, <code>W</code> and four digits for a lint, and <code>S</code> and four digits for a check of a strict file. The two lints that are errors and your own classes have no code. <code>ymm explain CODE</code> prints the page for it, and <code>ymm fix file.ymm</code> applies the <code>suggestion</code> lines. A class that you define yourself has no code, and its header reads <code>error[Kind]</code>.</p>
 <h3 id="12102-lint-summary"><a class="header" href="#12102-lint-summary">12.10.2 Lint summary</a></h3>
-<p>Every lint has a code, <code>W0001</code> to <code>W0054</code>, in the order of the table below. The severity is <code>warning</code> except where the table says <code>error</code>. A <code>suggestion</code> in the last column means that the report carries a suggestion that <code>ymm fix</code> can apply.</p>
+<p>Every lint has a code, <code>W0001</code> to <code>W0054</code>, in the order of the table below. The severity is <code>warning</code> except where the table says <code>error</code>. With <code>--release</code> every warning except W0054 is an error. The two lints that are errors (W0011 for a function, and W0043) show no code in the header: <code>error[duplicate-definition]</code>. A <code>suggestion</code> in the last column means that the report carries a suggestion that <code>ymm fix</code> can apply.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -202,7 +202,7 @@ N ~ the corrected source line
 <tr><td>W0003</td><td><code>shadowed-builtin</code></td><td>warning</td><td>the variable, function or parameter name</td><td>renaming</td></tr>
 <tr><td>W0004</td><td><code>redeclared-variable</code></td><td>warning</td><td>the second <code>let</code></td><td>assigning instead, or renaming</td></tr>
 <tr><td>W0005</td><td><code>self-comparison</code></td><td>warning</td><td>the operator</td><td>fixing the comparison</td></tr>
-<tr><td>W0006</td><td><code>self-assignment</code></td><td>warning</td><td>the right-hand side</td><td>removing it</td></tr>
+<tr><td>W0006</td><td><code>self-assignment</code></td><td>warning</td><td>the right-hand side for a variable, the <code>=</code> for a field or an element</td><td>removing it</td></tr>
 <tr><td>W0007</td><td><code>use-before-definition</code></td><td>warning</td><td>the call</td><td>moving the function above the <code>let</code></td></tr>
 <tr><td>W0008</td><td><code>unreachable-code</code></td><td>warning</td><td>the first dead statement</td><td>deleting it</td></tr>
 <tr><td>W0009</td><td><code>constant-condition</code></td><td>warning</td><td>the literal</td><td>fixing the condition</td></tr>
@@ -235,22 +235,22 @@ N ~ the corrected source line
 <tr><td>W0036</td><td><code>argument-count</code></td><td>warning</td><td>the called name</td><td>passing the right number of arguments</td></tr>
 <tr><td>W0037</td><td><code>useless-fstring</code></td><td>warning</td><td>the <code>f</code> prefix</td><td>removing the prefix (suggestion)</td></tr>
 <tr><td>W0038</td><td><code>missing-super-call</code></td><td>warning</td><td>the constructor name</td><td>calling <code>super().__construct__(...)</code></td></tr>
-<tr><td>W0039</td><td><code>const-reassignment</code></td><td>warning</td><td>the <code>=</code></td><td>a plain <code>let</code></td></tr>
-<tr><td>W0040</td><td><code>loop-variable-reassigned</code></td><td>warning</td><td>the <code>=</code></td><td><code>for @x</code>, or another name</td></tr>
+<tr><td>W0039</td><td><code>const-reassignment</code></td><td>warning</td><td>the name that is assigned</td><td>a plain <code>let</code></td></tr>
+<tr><td>W0040</td><td><code>loop-variable-reassigned</code></td><td>warning</td><td>the variable</td><td><code>for @x</code>, or another name</td></tr>
 <tr><td>W0041</td><td><code>identical-branches</code></td><td>warning</td><td>the <code>if</code> of the conditional</td><td>writing the value alone</td></tr>
-<tr><td>W0042</td><td><code>negative-step-range</code></td><td>warning</td><td>the range operator</td><td>swapping the bounds, or <code>range(a, b, -1)</code></td></tr>
+<tr><td>W0042</td><td><code>negative-step-range</code></td><td>warning</td><td>the first bound</td><td>swapping the bounds, or <code>range(a, b, -1)</code></td></tr>
 <tr><td>W0043</td><td><code>nested-function-clash</code></td><td>error</td><td>the nested function’s name</td><td>renaming it</td></tr>
 <tr><td>W0044</td><td><code>never-changed</code></td><td>warning</td><td>the name of the variable, parameter, loop variable or <code>as</code> binding</td><td>adding <code>const</code> (suggestion)</td></tr>
 <tr><td>W0045</td><td><code>removed-file-name</code></td><td>warning</td><td>the old method name</td><td>the snake_case name (suggestion)</td></tr>
-<tr><td>W0046</td><td><code>unmutated-ref-capture</code></td><td>warning (error in a strict file and under <code>--release</code>)</td><td>the captured name</td><td><code>&lt;&lt;@const a&gt;&gt;</code> (suggestion)</td></tr>
+<tr><td>W0046</td><td><code>unmutated-ref-capture</code></td><td>warning (error in a strict file)</td><td>the captured name</td><td><code>&lt;&lt;@const a&gt;&gt;</code> (suggestion)</td></tr>
 <tr><td>W0047</td><td><code>ffi-raw-pointer</code></td><td>warning</td><td>the called name</td><td>a class method that owns the pointer</td></tr>
-<tr><td>W0048</td><td><code>dropped-mutation</code></td><td>warning</td><td>the changed parameter</td><td><code>return</code> it, <code>@p</code>, or a field</td></tr>
+<tr><td>W0048</td><td><code>dropped-mutation</code></td><td>warning</td><td>the call or store that changes it</td><td><code>return</code> it, <code>@p</code>, or a field</td></tr>
 <tr><td>W0049</td><td><code>copied-task-items</code></td><td>warning (strict files only)</td><td><code>items</code></td><td><code>let const</code> for the collection</td></tr>
-<tr><td>W0050</td><td><code>reference-cycle</code></td><td>warning (error with <code>--release</code>; strict files, native builds only)</td><td>the class</td><td><code>weak</code> or <code>acyclic</code> on a field (Chapter 10, section 10.3.4)</td></tr>
-<tr><td>W0051</td><td><code>bare-named-argument</code></td><td>warning (error with <code>--release</code>)</td><td>the name in <code>f(a = 1)</code></td><td><code>%a = 1</code>, applied by <code>ymm fix</code> (Chapter 8, section 8.3.3)</td></tr>
-<tr><td>W0052</td><td><code>float-int-lookup</code></td><td>warning (error with <code>--release</code>; strict files only)</td><td>the method name, or the searched value for <code>is in</code></td><td>a float (<code>3.0</code>), applied by <code>ymm fix</code> for an int literal made of digits</td></tr>
-<tr><td>W0053</td><td><code>hidden-overload</code></td><td>warning (error with <code>--release</code>)</td><td>the method name in the subclass</td><td>defining the hidden overloads there too, or another name (Chapter 9, section 9.8.2)</td></tr>
-<tr><td>W0054</td><td><code>old-constraint</code></td><td>warning (a hint: not an error with <code>--release</code>)</td><td>the <code>#constraint</code> line</td><td><code>define type</code>, applied by <code>ymm fix</code> (Chapter 4, section 4.5.18)</td></tr>
+<tr><td>W0050</td><td><code>reference-cycle</code></td><td>warning (strict files, native builds only)</td><td>the class</td><td><code>weak</code> or <code>acyclic</code> on a field (Chapter 10, section 10.3.4)</td></tr>
+<tr><td>W0051</td><td><code>bare-named-argument</code></td><td>warning</td><td>the name in <code>f(a = 1)</code></td><td><code>%a = 1</code>, applied by <code>ymm fix</code> (Chapter 8, section 8.3.3)</td></tr>
+<tr><td>W0052</td><td><code>float-int-lookup</code></td><td>warning (strict files only)</td><td>the method name, or <code>is</code> for <code>is in</code></td><td>a float (<code>3.0</code>), applied by <code>ymm fix</code> for an int literal made of digits</td></tr>
+<tr><td>W0053</td><td><code>hidden-overload</code></td><td>warning</td><td>the method name in the subclass</td><td>defining the hidden overloads there too, or another name (Chapter 9, section 9.8.2)</td></tr>
+<tr><td>W0054</td><td><code>old-constraint</code></td><td>warning (a hint)</td><td>the <code>#constraint</code> line</td><td><code>define type</code>, applied by <code>ymm fix</code> (Chapter 4, section 4.5.18)</td></tr>
 </tbody>
 </table>
 </div>
@@ -279,7 +279,7 @@ N ~ the corrected source line
 <tr><td><code>this expression has no effect</code></td><td>a line that is only a name, a value or an operation</td></tr>
 <tr><td><code>'catch X' can never run</code></td><td>an earlier catch covers it</td></tr>
 <tr><td><code>this program has no main() function</code></td><td>no <code>main</code>, or <code>Main</code> / <code>MAIN</code></td></tr>
-<tr><td><code>'f' is defined twice with the same parameters</code></td><td>a pasted copy; the program stops at the second one</td></tr>
+<tr><td><code>'f' is defined twice with the same parameters</code></td><td>a pasted copy; the program does not start</td></tr>
 <tr><td><code>'f' is called before it is defined</code></td><td>a global <code>let</code> that calls a function written below it</td></tr>
 <tr><td><code>this case body never leaves the switch</code></td><td>a <code>case</code> or <code>default</code> without <code>break</code> or <code>return</code></td></tr>
 <tr><td><code>FATAL ERROR: cannot load ...</code></td><td>a damaged or outdated <code>.ymc</code> or <code>.yb</code>; compile again</td></tr>

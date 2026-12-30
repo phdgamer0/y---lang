@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -273,6 +273,7 @@ NoType NoType
 error: could not compile decl_mismatch.ymm (1 error)
 </code></pre>
 <p>Notice that this is a syntax error, found before the program starts to run. No output from <code>println</code> appears, because no code runs at all. Chapter 2, How y– Is Designed, explains why y– checks what it can before running.</p>
+<p>A single value on the right is different. <code>let a, b = both</code> compiles and takes the value apart at run time: a list or tuple of two elements fits, a list or tuple of another length raises a <code>ValueError</code>, and a number, as in <code>let a, b = 1</code>, raises a <code>TypeError</code> (section 6.3.1). The strings and lists that <code>let a, b = both</code> and <code>a, b = both</code> take out are copies, as in <code>let a = both[0]</code>; objects are shared.</p>
 <h3 id="414-assigning-to-an-existing-variable"><a class="header" href="#414-assigning-to-an-existing-variable">4.1.4 Assigning to an existing variable</a></h3>
 <p>After a variable exists, <code>=</code> changes its value. Assignment never creates a variable. If you assign to a name that was never declared, y– stops with a <code>NameError</code>:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -329,22 +330,22 @@ None None
 <h3 id="416-declaring-the-same-name-twice"><a class="header" href="#416-declaring-the-same-name-twice">4.1.6 Declaring the same name twice</a></h3>
 <p>Writing <code>let</code> for a name that already exists in the same scope is not an error, but it is almost always a mistake, so the linter warns about it. The second <code>let</code> declares the variable again, and the new value replaces the old one:</p>
 <pre><code class="language-ymm">define function main(): {
-   let const a = 1
+   let a = 1
    let const a = "again"
    println(a)
 }
 </code></pre>
 <pre><code class="language-text">warning[W0004 redeclared-variable]: 'a' is declared again in the same scope
- --&gt; decl_redecl.ymm:3:14
+ --&gt; decl_redecl_v2.ymm:3:14
   |
 3 |    let const a = "again"
   |              ^
   = help: the second `let` replaces the first; assign with `a = ...` instead, or use another name
 
-warning: decl_redecl.ymm (1 warning)
+warning: decl_redecl_v2.ymm (1 warning)
 again
 </code></pre>
-<p>The warning is called <code>redeclared-variable</code>. It appears before the program starts and does not stop it: the program still runs and prints <code>again</code>. The help line gives the two usual fixes. If you want to change the variable, use <code>=</code> without <code>let</code>. If you want a second, separate variable, give it another name. A <code>let</code> in an inner block (the body of an <code>if</code> or a loop) creates a new variable that hides the outer one for the length of the block, and that is not a redeclaration (section 4.6.1). If you want a variable that cannot be replaced, use <code>let const</code> (section 4.8).</p>
+<p>The warning is called <code>redeclared-variable</code>. It appears before the program starts and does not stop it: the program still runs and prints <code>again</code>. The help line gives the two usual fixes. If you want to change the variable, use <code>=</code> without <code>let</code>. If you want a second, separate variable, give it another name. A <code>let</code> in an inner block (the body of an <code>if</code> or a loop) creates a new variable that hides the outer one for the length of the block, and that is not a redeclaration (section 4.6.1). <code>let const</code> stops assignments (section 4.8). It does not stop a second <code>let</code> of the same name in the same scope, which replaces a const as well; the warning <code>W0004</code> is the only sign. That is why this warning matters.</p>
 <p>Names that start with an underscore are exempt from <code>unused-variable</code>, but not from this warning.</p>
 <h3 id="417-variables-at-the-top-level"><a class="header" href="#417-variables-at-the-top-level">4.1.7 Variables at the top level</a></h3>
 <p>A program may declare variables outside any function, at the top level. These are global variables. They are created when the program starts, in the order they appear in the file, before <code>main()</code> runs:</p>
@@ -370,10 +371,10 @@ define function main(): { }
 
 error: could not compile decl_toplevel.ymm (1 error)
 </code></pre>
-<p>Top-level code is limited to declarations (functions, classes, <code>let</code> and <code>const</code> variables, imports, and macros) so that the order of execution is simple to follow: set up the globals, then run <code>main</code>. Chapter 2 describes this design. The right-hand side of a top-level <code>let</code> can be any expression, including a call to a function that was defined earlier in the file. We return to that in section 4.6.4.</p>
+<p>Top-level code is limited to declarations (functions, classes, <code>let</code> and <code>const</code> variables, imports, and macros) so that the order of execution is simple to follow: set up the globals, then run <code>main</code>. Chapter 2 describes this design. The right-hand side of a top-level <code>let</code> can be any expression, including a call to a function that was defined earlier in the file. We return to that in section 4.6.3.</p>
 <h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
 <p><strong>Forgetting <code>let</code>.</strong> Writing <code>count = 0</code> where you meant <code>let count = 0</code> is the most common error. You have already seen it: a <code>NameError</code> at run time, plus an <code>undefined-name</code> warning before the program starts. Read the warning list first; it points to every use of the undeclared name.</p>
-<p><strong>Mismatched multi-declaration.</strong> <code>let a, b = 1</code> fails to compile with the same “Mismatch in number of variables and values” message you saw above. Count your commas.</p>
+<p><strong>Mismatched multi-declaration.</strong> <code>let a, b, c = 1, 2</code> fails to compile with the same “Mismatch in number of variables and values” message you saw above. Count your commas. (<code>let a, b = 1</code> compiles and raises a <code>TypeError</code> when it runs, because <code>1</code> cannot be taken apart.)</p>
 <p><strong>Accidental redeclaration.</strong> <code>let x = 1</code> followed later in the same scope by <code>let x = 2</code> replaces the first value, and the linter reports <code>redeclared-variable</code>. Use <code>x = 2</code> to change it.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 4-1. Write a program that declares three variables with one <code>let</code>, prints them, then assigns new values to all three in one assignment statement.</p>

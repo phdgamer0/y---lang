@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="142-math"><a class="header" href="#142-math">14.2 Math</a></h2>
-<p>The <code>Math</code> module holds the numeric functions that are too specialised to be built into the language: rounding, roots, trigonometry, logarithms, integer number theory, statistics and number-base conversion. It also holds ten numeric constants. Every function takes numbers and returns a number (or, for one function, a string). Names in <code>Math</code> start with a capital letter, as do the names in every other standard module. Angles are always in radians, and the module has no degrees-based functions except the two converters. Section 13.2 describes the import forms (<code>import Math</code>, <code>import Sqrt, PI from Math</code>, <code>import * from Math</code>).</p>
+<p>The <code>Math</code> module holds the numeric functions that are too specialised to be built into the language: rounding, roots, trigonometry, logarithms, integer number theory, statistics and number-base conversion. It also holds ten numeric constants. Every function takes numbers and returns a number (or, for one function, a string). Names in <code>Math</code> start with a capital letter, as do most members of <code>Random</code>, <code>Time</code>, <code>System</code> and <code>Os</code>; most members of the other modules use lower-case names (section 14.1.4). Angles are always in radians, and the module has no degrees-based functions except the two converters. Section 13.2 describes the import forms (<code>import Math</code>, <code>import Sqrt, PI from Math</code>, <code>import * from Math</code>).</p>
 <h3 id="1421-arguments-and-errors-common-to-every-function"><a class="header" href="#1421-arguments-and-errors-common-to-every-function">14.2.1 Arguments and errors common to every function</a></h3>
 <p>Most functions accept an <code>int</code>, a <code>float</code> or a <code>bigint</code>. They do not accept strings, <code>None</code> or collections, and they say so with a <code>TypeError</code>:</p>
 <pre><code class="language-ymm">import Math
@@ -221,7 +221,7 @@ define function main(): {
 }
 </code></pre>
 <pre><code class="language-text">TooManyArgumentsError Math.Sin() takes at most 1 argument, got 2
-MissingArgumentError Math.MapRange() is missing the argument 'out_min'
+MissingArgumentError Math.MapRange() is missing the argument 'out_lo'
 Math.Sqrt() needs a number, got None
 'Math' object has no attribute 'Nope'
 Math.Log2() argument cannot be negative
@@ -259,7 +259,7 @@ define function main(): {
 6.6743e-11 9.80665 8.8541878128e-12 6.62607015e-34
 6.283185307179586 inf nan true false
 </code></pre>
-<p><code>INF</code> is larger than every other number, and <code>NAN</code> is not equal to anything, itself included, so <code>Math.NAN === Math.NAN</code> is <code>false</code>. A <code>nan</code> is the only value for which <code>x !== x</code> is <code>true</code>.</p>
+<p><code>INF</code> is larger than every other number, and <code>NAN</code> is not equal to anything, itself included, so <code>Math.NAN === Math.NAN</code> is <code>false</code>. A <code>nan</code> is the only value for which <code>x !== x</code> is <code>true</code> (<code>x != x</code> is always <code>false</code>, because <code>!=</code> compares truthiness). The lint <code>self-comparison</code> reports both forms; the method <code>x.is_nan()</code> is the test that gives no warning.</p>
 <p><code>println</code> shows every digit that distinguishes the number, so the constants appear in full. The table above and the output agree. The text of <code>PI</code> is 17 characters long, so nothing is shortened:</p>
 <pre><code class="language-ymm">import Math
 
@@ -293,12 +293,12 @@ define function main(): {
 <tr><td><code>Arcsinh</code>, <code>Arccosh</code>, <code>Arctanh</code></td><td><code>(num) -&gt; float</code></td><td><code>Arccosh(0.5)</code> is <code>nan</code>, <code>Arctanh(1)</code> is <code>inf</code>, <code>Arctanh(2)</code> is <code>nan</code></td></tr>
 <tr><td><code>Atan2(y, x)</code></td><td><code>(num, num) -&gt; float</code></td><td>angle of the point <code>(x, y)</code>, from <code>-PI</code> to <code>PI</code>; <code>Atan2(0, 0)</code> is <code>0.0</code></td></tr>
 <tr><td><code>DegToRad(x)</code>, <code>RadToDeg(x)</code></td><td><code>(num) -&gt; float</code></td><td>angle conversion</td></tr>
-<tr><td><code>Hypot(x, y)</code></td><td><code>(num, num) -&gt; float</code></td><td><code>Sqrt(x*x + y*y)</code> without overflow in the middle</td></tr>
+<tr><td><code>Hypot(a, b)</code></td><td><code>(num, num) -&gt; float</code></td><td><code>Sqrt(x*x + y*y)</code> without overflow in the middle</td></tr>
 <tr><td><code>Lerp(a, b, t)</code></td><td><code>(num, num, num) -&gt; float</code></td><td><code>a + (b - a) * t</code>; <code>t</code> outside 0..1 extrapolates</td></tr>
-<tr><td><code>MapRange(x, in_min, in_max, out_min, out_max)</code></td><td><code>(num, num, num, num, num) -&gt; float</code></td><td>linear remap; a zero-width input range gives <code>out_min</code>; <code>x</code> outside the input range extrapolates</td></tr>
+<tr><td><code>MapRange(x, in_lo, in_hi, out_lo, out_hi)</code></td><td><code>(num, num, num, num, num) -&gt; float</code></td><td>linear remap; a zero-width input range gives <code>out_lo</code>; <code>x</code> outside the input range extrapolates</td></tr>
 <tr><td><code>Clamp(x, lo, hi)</code></td><td><code>(int, int, int) -&gt; int</code>, <code>(float, float, float) -&gt; float</code></td><td><code>ValueError</code> when <code>lo &gt; hi</code>; with mixed int and float arguments the VM returns the bound or value it picked (<code>Clamp(5, 1, 3.5)</code> is <code>3.5</code>, <code>Clamp(5, 0.5, 9)</code> is <code>5</code>), and the checker types such a call as <code>float</code></td></tr>
-<tr><td><code>RoundToPower(x, p)</code></td><td><code>(int, num) -&gt; int | float</code>, <code>(float, num) -&gt; float</code></td><td>nearest multiple of <code>10**p</code>, halves away from zero</td></tr>
-<tr><td><code>ConvertToBase(text, from, to)</code></td><td><code>(str, int, int) -&gt; str</code></td><td>digit strings only, bases 2 to 36, input up to <code>2**128</code></td></tr>
+<tr><td><code>RoundToPower(x, power)</code></td><td><code>(int, num) -&gt; int | float</code>, <code>(float, num) -&gt; float</code></td><td>nearest multiple of <code>10**p</code>, halves away from zero</td></tr>
+<tr><td><code>ConvertToBase(text, from_base, to_base)</code></td><td><code>(str, int, int) -&gt; str</code></td><td>digit strings only, bases 2 to 36, input up to <code>2**128 - 1</code></td></tr>
 <tr><td><code>Gcd(a, b)</code></td><td><code>(int, int) -&gt; int</code>, <code>(bigint, bigint) -&gt; bigint</code></td><td>never negative; <code>Gcd(0, 0)</code> is <code>0</code></td></tr>
 <tr><td><code>Lcm(a, b)</code></td><td><code>(int, int) -&gt; int</code>, <code>(bigint, bigint) -&gt; bigint</code></td><td>never negative; <code>0</code> if either is <code>0</code>; the result may be a bigint</td></tr>
 <tr><td><code>Factorial(n)</code></td><td><code>(int) -&gt; int</code></td><td><code>0 &lt;= n &lt;= 20000</code>, exact; a bigint <code>n</code> is a <code>ValueError</code></td></tr>
@@ -545,7 +545,7 @@ define function main(): {
    println(Math.ConvertToBase("", 10, 2))
 }
 </code></pre>
-<pre><code class="language-text">Math.ConvertToBase() needs a string for 'num_str', got int()
+<pre><code class="language-text">Math.ConvertToBase() needs a string for 'text', got int()
 0
 </code></pre>
 <p>Digits that are not valid in the source base, and bases outside 2 to 36, raise a <code>ValueError</code> whose message names the offending text or the allowed range:</p>
@@ -560,7 +560,7 @@ define function main(): {
 ConvertToBase(): bases must be between 2 and 36
 </code></pre>
 <p>Only non-negative whole numbers are supported: a leading minus sign is not a digit, so <code>"-5"</code> is rejected like any other invalid text.</p>
-<p>The numbers may be large: the input can go up to <code>2**128</code> (a larger value is an <code>OverflowError</code>), and the digits are exact:</p>
+<p>The numbers may be large: the input can go up to <code>2**128 - 1</code> (a larger value is an <code>OverflowError</code>), and the digits are exact:</p>
 <pre><code class="language-ymm">import Math
 
 define function main(): {
@@ -735,7 +735,7 @@ error[S0028 overload-resolution]: no signature of Math.Sqrt takes (str)
 6 |    let const b: float = Math.Sqrt("4")
   |                             ^
   = help: the signatures are:
-  @Math.Sqrt(num) -&gt; float
+  @Math.Sqrt(x: num) -&gt; float
 
 error[S0020 no-such-member]: the module 'Math' has no function 'Nope'
  --&gt; math_strict_bad.ymm:7:23
@@ -745,7 +745,7 @@ error[S0020 no-such-member]: the module 'Math' has no function 'Nope'
 
 error: could not compile math_strict_bad.ymm (3 errors)
 </code></pre>
-<p>The checker reports all three mistakes of the second program before it runs anything. A name that the module does not have is <code>S0020 no-such-member</code>, and when a function with a similar name exists the error ends with a hint: <code>Math.sqrt</code> says <code>did you mean 'Math.Sqrt'?</code> (section 4.5.19). A function that exists but has no signature in a strict file is <code>S0027 no-signature</code>, and Chapter 14 names those where they come up. Before December 2026 a name that did not exist was reported as <code>S0027</code> too, which sent readers looking for a missing signature. <code>ymm -t</code> builds the same program into a native executable; the module functions run the same code as the VM, so the output is identical.</p>
+<p>The checker reports all three mistakes of the second program before it runs anything. A name that the module does not have is <code>S0020 no-such-member</code>, and when a function with a similar name exists the error ends with a hint: <code>Math.sqrt</code> says <code>did you mean 'Math.Sqrt'?</code> (section 4.5.20). A function that exists but has no signature in a strict file is <code>S0027 no-signature</code>, and Chapter 14 names those where they come up. Before December 2026 a name that did not exist was reported as <code>S0027</code> too, which sent readers looking for a missing signature. <code>ymm -t</code> builds the same program into a native executable; the module functions run the same code as the VM, so the output is identical.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 14-1. Write <code>distance(x1, y1, x2, y2)</code> using <code>Math.Sqrt</code>. Test it with the points (0, 0) and (3, 4).</p>
 <p>Exercise 14-2. Use <code>Math.MapRange</code> to convert a temperature of 25.0 degrees Celsius to Fahrenheit, using the input range [0, 100] and the output range [32, 212].</p>

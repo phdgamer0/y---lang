@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -176,7 +176,7 @@
                         <h2 id="513-comparing-with-c-c-and-rust"><a class="header" href="#513-comparing-with-c-c-and-rust">5.13 Comparing with C, C++ and Rust</a></h2>
 <p>Programmers who know a systems language often want a mental translation. These are the correspondences, and, just as important, the places where they break.</p>
 <h3 id="5131-c-pointers"><a class="header" href="#5131-c-pointers">5.13.1 C pointers</a></h3>
-<p>A C pointer is an address. <code>int *p = &amp;x;</code> makes <code>p</code> hold the address of <code>x</code>; <code>*p = 5;</code> writes through it; <code>p++</code> moves it; <code>p = &amp;y;</code> re-seats it; <code>NULL</code> is the empty pointer. A y– reference is closest to a pointer that is always dereferenced. <code>let r = @x</code> is <code>int *r = &amp;x</code>, and every use of <code>r</code> in an expression is <code>*r</code>. Re-seating is <code>r = @y</code>, which has the same meaning as <code>p = &amp;y</code>. What is missing, on purpose, is arithmetic on the address and the possibility of an uninitialised or wild pointer. What is added is the dead state: instead of undefined behaviour, a dead reference reads <code>NoType</code>.</p>
+<p>A C pointer is an address. <code>int *p = &amp;x;</code> makes <code>p</code> hold the address of <code>x</code>; <code>*p = 5;</code> writes through it; <code>p++</code> moves it; <code>p = &amp;y;</code> re-seats it; <code>NULL</code> is the empty pointer. A y– reference is closest to a pointer that is always dereferenced. <code>let r = @x</code> is <code>int *r = &amp;x</code>, and every use of <code>r</code> in an expression is <code>*r</code>. Re-seating is <code>r = @y</code>, which has the same meaning as <code>p = &amp;y</code>. What is missing, on purpose, is arithmetic on the address and the possibility of an uninitialised or wild pointer. What is added is the dead state: instead of undefined behaviour, a dead reference raises a <code>ReferenceError</code>.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -217,7 +217,7 @@
 </tbody>
 </table>
 </div>
-<p>What y– shares with Rust is the spirit: the program text shows who may change what. What it does not share is the proof. Rust’s checker forbids the three dangerous situations of this chapter (dangling reference, aliased writers, mutation through a shared view) at compile time. y– forbids the most direct of them at run time and tells you about the rest by giving you <code>NoType</code> or by changing the data you share. Rust has no counterpart to y–’s plain-assignment shallow copy of a list.</p>
+<p>What y– shares with Rust is the spirit: the program text shows who may change what. What it does not share is the proof. Rust’s checker forbids the three dangerous situations of this chapter (dangling reference, aliased writers, mutation through a shared view) at compile time. y– forbids the most direct of them at run time and tells you about the rest with a <code>ReferenceError</code> or by changing the data you share. Rust has no counterpart to y–’s plain-assignment shallow copy of a list.</p>
 <h3 id="5134-python-and-java"><a class="header" href="#5134-python-and-java">5.13.4 Python and Java</a></h3>
 <p>Python and Java share objects by default, copy nothing, and hide it. In Python, <code>b = a</code> for a list is an alias; in y– it is a shallow copy. In Python, <code>copy.copy(a)</code> is a shallow copy and <code>copy.deepcopy(a)</code> is a deep copy; in y– those are <code>let b = a</code> and <code>let b = $a</code>. Like Python’s deepcopy, y–’s <code>$</code> clones objects and handles structures that contain themselves (5.4.3, 5.4.5); a class can take over with <code>__clone__</code>. Neither language has a reference you can aim at a list element or variable the way <code>@</code> does.</p>
 

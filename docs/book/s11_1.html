@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -195,20 +195,7 @@ Program crashed: error code -3080000, process exit status 1
 </code></pre>
 <p>Read the output from the top. The line <code>before</code> came from the first <code>println</code>. Then <code>items[7]</code> asked for the element at position 7 of a list that has three elements. That cannot work, so ymm stopped the program at that point. The second <code>println</code> never ran, and <code>after</code> does not appear.</p>
 <p>The block that begins <code>error[E0031 IndexError]</code> is the error report, which ymm writes to the standard error stream. It names the kind of error (<code>IndexError</code>), the file, line and column where the problem was found (<code>first_crash.ymm:4:17</code>), the function that was running (<code>main()</code>), the line of source with a caret under the exact spot, and a note that gives the numeric code of the error and a short description of its class. The last line says the program crashed, repeats the code, and gives the exit status of the process. That code, <code>-3080000</code>, is the identity of an <code>IndexError</code>, and you will see how codes are assigned in section 11.2. The <code>E0031</code> in the header is a different number, a catalogue code that <code>ymm explain</code> understands (section 11.1.5).</p>
-<p>The programs in this book print with two built-in functions. <code>println(...)</code> writes its arguments, separated by single spaces, and then ends the line. <code>print(...)</code> writes its arguments in the same way and stays on the line, so the next output continues where it stopped. Use <code>print</code> when staying on the line is the point: a prompt, a progress message, a line you build in pieces. Everything else uses <code>println</code>:</p>
-<pre><code class="language-ymm">define function main(): {
-   print("loading... ")
-   println("done")
-   println("a", "b")
-   print("a", "b")
-   println()
-}
-</code></pre>
-<pre><code class="language-text">loading... done
-a b
-a b
-</code></pre>
-<p>The first two statements produce one line, because <code>print</code> did not end it. <code>println()</code> with no arguments ends the current line, which is how the last two lines of the program produce a line of their own.</p>
+<p>The programs in this book print with <code>println(...)</code>, which ends the line, and <code>print(...)</code>, which stays on it. Section 1.3.1 teaches both and section 13.4.1 is the reference.</p>
 <p>Everything in that report is information that the running program also has available, in the form of an object, as soon as you decide to catch the error.</p>
 <h3 id="1112-catching-it"><a class="header" href="#1112-catching-it">11.1.2 Catching it</a></h3>
 <p>Here is the same failing access, but this time the program expects it:</p>
@@ -234,7 +221,7 @@ the program carries on
 <p>The new statement is <code>try</code>. The braces after <code>try:</code> hold the code that might fail. After the closing brace comes <code>catch IndexError as e do:</code> and another block. If something inside the <code>try</code> block raises an <code>IndexError</code>, control jumps immediately to the catch block. The rest of the <code>try</code> block is skipped. Inside the catch block the name <code>e</code> refers to the error object, and the program reads four fields from it: <code>message</code>, <code>code</code>, <code>line</code> and <code>col</code>. After the whole statement the program continues with the next line, and <code>the program carries on</code> is printed.</p>
 <p>Two things deserve a closer look.</p>
 <p>First, the word for this event. In y– you say that an error is <strong>thrown</strong> (or raised) where it happens and <strong>caught</strong> where it is handled. The statement that throws is <code>throw</code>. Many operations throw by themselves, as the index access above did; you can also throw explicitly, which section 11.3 covers.</p>
-<p>Second, the column. The report said column 17 and the error object said column 20. The report underlines the position of the <code>[</code> operator, which is the construct that failed. The <code>col</code> field of a caught built-in error holds the column the virtual machine recorded for the failing instruction. They are close but they are not always the same number, and you should not rely on them being equal. The line number is the same in both.</p>
+<p>Second, the column. It is the position of the <code>[</code>, the same place that the caret marks in a report. It is 20 here and was 17 in the report of section 11.1.1 only because the line inside the <code>try</code> block is indented by three more spaces.</p>
 <h3 id="1113-the-error-object"><a class="header" href="#1113-the-error-object">11.1.3 The error object</a></h3>
 <p>A caught error is an instance of a class. Every error class is a real class that you can inspect, extend and compare, and they all descend from one root class named <code>Error</code>. An error instance has these fields:</p>
 <div class="table-wrapper">
@@ -244,7 +231,7 @@ the program carries on
 </thead>
 <tbody>
 <tr><td><code>message</code></td><td>string</td><td>A human-readable description of what went wrong.</td></tr>
-<tr><td><code>code</code></td><td>int</td><td>A number identifying the kind of error. Built-in errors carry the code of their class.</td></tr>
+<tr><td><code>code</code></td><td>int</td><td>A number identifying the kind of error. Built-in errors carry the code of their class. The one exception is <code>SocketError</code>, whose code is the system’s error number (section 14.12.4).</td></tr>
 <tr><td><code>line</code></td><td>int</td><td>The line where the error was thrown. <code>0</code> until the error has actually been thrown.</td></tr>
 <tr><td><code>col</code></td><td>int</td><td>The column where the error was thrown. <code>0</code> until the error has actually been thrown.</td></tr>
 </tbody>
@@ -267,12 +254,12 @@ the program carries on
 <p>The second line of output builds the string by hand with <code>e.message</code>, to show that the message does not include the class name. If the message is empty, <code>println</code> shows only the class name. You will see that in section 11.7.</p>
 <p>The constructor of every error class also accepts its two parameters by keyword, in either order, and either one may be left out. A missing <code>message</code> is the empty string and a missing <code>code</code> is the class’s own code. The same program shows that a shift whose result could never fit in memory raises <code>MemoryError</code> at once instead of trying to build it:</p>
 <pre><code class="language-ymm">define function main(): {
-   let const a = ValueError(message="bad width", code=42)
-   let const b = ValueError(code=7)
+   let const a = ValueError(%message = "bad width", %code = 42)
+   let const b = ValueError(%code = 7)
    println(a.message, a.code)
    println("[" + b.message + "]", b.code)
    try: {
-      throw IOError(code=28, message="no space left")
+      throw IOError(%code = 28, %message = "no space left")
    } catch IOError as e do: {
       println(e.__class_name__, e.message, e.code)
    }
@@ -346,45 +333,7 @@ DiskFull
 <p>The second number is the exit status of the process, the number your shell sees. A crashed program always leaves the shell with status 1, whatever the error code was, and a program that finishes normally leaves it with status 0. The two numbers are separate on purpose: an exit status only has room for a small non-negative number, while error codes are large and often negative. If you write scripts around ymm, test the exit status for zero versus non-zero, and read the error code from the crash line when you need the detail.</p>
 <h3 id="1115-codes-ymm-explain-and-ymm-fix"><a class="header" href="#1115-codes-ymm-explain-and-ymm-fix">11.1.5 Codes, <code>ymm explain</code> and <code>ymm fix</code></a></h3>
 <p>The report header carries a catalogue code in front of the class name: <code>error[E0031 IndexError]</code>. The <code>E0031</code> is the position of the class in ymm’s catalogue of diagnostics. It is not the numeric <code>code</code> of the error, which is <code>-3080000</code> for an <code>IndexError</code> and is what the crash line and the <code>code</code> field show. Warnings from the linter carry codes in the same way, <code>warning[W0018 truthiness-comparison]</code>, with the lint’s name after the code. Errors that you define yourself have no catalogue code, so their header is only <code>error[MyError]</code>; section 11.7.5 shows one.</p>
-<p>Each code has a page that explains it. <code>ymm explain</code> takes the catalogue code, the name of an error class, the name of a lint, or the numeric code, and prints the page:</p>
-<pre><code class="language-bash">ymm explain E0031
-</code></pre>
-<pre><code class="language-text">E0031: IndexError
-Error type, numeric code -3080000, inherits LookupError -&gt; RuntimeError -&gt; Error
-In short: an index is out of range.
-
-IndexError means an index is outside the list, string or tuple. Valid indexes run from 0
-to length-1, and negative indexes count from the end (-1 is the last element).
-
-Example:
-    define function main(): {
-        let xs = [1, 2]
-        println(xs[5])
-    }
-
-ymm says: List index out of range
-
-How to fix:
-Check the length first, or use a valid index:
-    define function main(): {
-        let xs = [1, 2]
-        if 5 &lt; length(xs): { println(xs[5]) }
-        println(xs[-1])
-    }
-
-To catch it: try: { ... } catch IndexError as e do: { ... }
-Also caught by: LookupError, RuntimeError, Error.
-</code></pre>
-<p>The page gives the code and the ancestry of the class, a short meaning, a program that triggers the error, the message ymm prints, a way to fix it, and the <code>try</code> statement that catches it. <code>ymm explain</code> with no argument lists every code. An unknown name is reported as “not an error code, an error type or a lint”.</p>
-<p>Some diagnostics know the correction and print it. A line that starts <code>= suggestion:</code> states it, and the corrected source line follows with a <code>~</code> in the gutter instead of <code>|</code>, as in the <code>truthiness-comparison</code> warnings at the top of this chapter. The command <code>ymm fix</code> applies such corrections to a file, rewriting it. <code>ymm fix --dry-run</code> only shows them:</p>
-<pre><code class="language-bash">ymm fix --dry-run fx.ymm
-</code></pre>
-<pre><code class="language-text">fx.ymm:3: truthiness-comparison: compare the values with `===`
-  -    if n == 5: { println("five") }
-  +    if n === 5: { println("five") }
-fx.ymm: 1 fix available (dry run: the file is unchanged)
-</code></pre>
-<p>Chapter 12, Diagnostics and Lints, covers both commands and the lints behind them.</p>
+<p><code>ymm explain E0031</code> prints a page about that error: its code and ancestry, an example, the message and a fix. <code>ymm explain</code> also takes the name of an error class or of a lint. Some diagnostics carry a <code>= suggestion:</code> line, and <code>ymm fix</code> applies such corrections to a file. Sections 12.2.4 and 12.2.5 show both commands with their output.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 11-1. Write a program that prints three numbers, then reads index 5 of a two-element list, then prints a fourth number. Run it and identify in the report the line, the column, the code and the function name.</p>
 <p>Exercise 11-2. Wrap the failing access of Exercise 11-1 in a <code>try</code> block with a catch for <code>IndexError</code>. Print all four fields of the error. Which statements ran, and which did not?</p>

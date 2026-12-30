@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -197,7 +197,7 @@
 <tr><th>Operand bytes</th><th>Opcodes</th></tr>
 </thead>
 <tbody>
-<tr><td>1</td><td><code>CONSTANT</code>, <code>GET_VAR</code>, <code>SET_VAR</code>, <code>GET_LOCAL</code>, <code>SET_LOCAL</code>, <code>SET_LOCAL_POP</code>, <code>INC_LOCAL</code>, <code>REF_LOCAL</code>, <code>REF_VAR</code>, <code>REF_PROPERTY</code>, <code>GET_PROPERTY</code>, <code>DEBUG_NAME</code>, <code>SET_FLAGS</code>, <code>CALL</code>, <code>CLASS</code>, <code>METHOD</code>, <code>IMPORT</code>, <code>BUILD_LIST</code>, <code>BUILD_TUPLE</code>, <code>BUILD_SET</code>, <code>BUILD_DICT</code>, <code>BUILD_VECTOR</code>, <code>BUILD_FSTRING</code>, <code>BUILD_RANGE</code>, <code>LIST_APPEND</code>, <code>SET_ADD</code>, <code>DICT_SET</code>, <code>SKIP_ITER</code>, <code>SPREAD_ARG</code>, <code>SPREAD_EXPAND</code>, <code>INCDEC</code>, <code>UNPACK_N</code></td></tr>
+<tr><td>1</td><td><code>CONSTANT</code>, <code>GET_VAR</code>, <code>SET_VAR</code>, <code>GET_LOCAL</code>, <code>SET_LOCAL</code>, <code>SET_LOCAL_POP</code>, <code>INC_LOCAL</code>, <code>REF_LOCAL</code>, <code>REF_VAR</code>, <code>REF_PROPERTY</code>, <code>GET_PROPERTY</code>, <code>DEBUG_NAME</code>, <code>SET_FLAGS</code>, <code>CALL</code>, <code>CLASS</code>, <code>METHOD</code>, <code>IMPORT</code>, <code>BUILD_LIST</code>, <code>BUILD_TUPLE</code>, <code>BUILD_SET</code>, <code>BUILD_DICT</code>, <code>BUILD_VECTOR</code>, <code>BUILD_FSTRING</code>, <code>BUILD_RANGE</code>, <code>LIST_APPEND</code>, <code>SET_ADD</code>, <code>DICT_SET</code>, <code>SKIP_ITER</code>, <code>SPREAD_ARG</code>, <code>SPREAD_EXPAND</code>, <code>INCDEC</code>, <code>UNPACK_N</code>, <code>UNPACK_STREAMS</code>, <code>POP_UNDER</code></td></tr>
 <tr><td>2</td><td><code>CONSTANT_LONG</code>, <code>DEFINE_VAR</code>, <code>JUMP</code>, <code>JUMP_IF_FALSE</code>, <code>JUMP_IF_NOT_OBJECT</code>, <code>POP_JUMP_IF_FALSE</code>, <code>LOOP</code>, <code>INVOKE</code>, <code>SET_PROPERTY</code>, <code>CLASS_FIELD</code>, <code>INC_INDEX</code>, <code>CHECK_TYPE</code>, <code>ARITH_LOCAL</code>, <code>BUILD_LIST_CONST</code>, <code>JUMP_SET_OR</code>, <code>JUMP_SET_AND</code></td></tr>
 <tr><td>3</td><td><code>INC_PROPERTY</code>, <code>IS_IN_CONST</code></td></tr>
 <tr><td>4</td><td><code>JUMP_IF_NOT_LT</code>, <code>TRY_ENTER</code></td></tr>
@@ -229,7 +229,7 @@
 <p>The last row shows the 2-byte form with a nonzero high byte. An offset such as 300 is written as the two numbers <code>1 44</code>, because 300 = 1 × 256 + 44. Jumps over more than 65535 bytes cannot be expressed, so a single function’s code is limited in a way that a single chunk of the binary file is not.</p>
 <p>Two of the longer instructions have offsets inside a longer operand, and their offsets are counted from different places. <code>FOR_ITER hi lo count refMask constMask</code> has its exit offset first, counted from the end of its first three bytes, which is the same as <code>address + 3 + offset</code>, as the verifier checks it. <code>JUMP_IF_NOT_LT slot const hi lo</code> has its offset last, counted from the end of the whole 5-byte instruction. <code>TRY_ENTER</code> is the odd one: its two offsets are counted from the address of its first operand byte, one past the opcode, and the second one (for a <code>finally</code>) is 0 when there is no handler. The examples in section 16.5 decode one of each.</p>
 <h3 id="1644-reading-jump_if_not_lt-0-1-0-14"><a class="header" href="#1644-reading-jump_if_not_lt-0-1-0-14">16.4.4 Reading <code>JUMP_IF_NOT_LT 0 1 0 14</code></a></h3>
-<p>Here is a real line, from a <code>while</code> loop in section 16.5.</p>
+<p>Here is a real line, from the <code>while</code> loop of section 16.7.2.</p>
 <pre><code class="language-text">0004  JUMP_IF_NOT_LT 0 1 0 14 @4:5
 </code></pre>
 <p>The opcode is at address 4 and has 4 operand bytes, so the next instruction is at 4 + 1 + 4 = 9. The operands are: slot 0, constant 1, and the offset <code>0 14</code> = 14. The instruction means: compare the local in slot 0 with constant 1 (in that loop, the integer 5), and if the local is <strong>not</strong> less than the constant, jump forward by 14 bytes from address 9, which is address 23. If it is less, continue to address 9. A comparison, a conditional jump and two lookups in one instruction: this is what the book calls a fused instruction. Section 16.5.11 lists them all.</p>

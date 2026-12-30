@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -204,12 +204,12 @@ error[E0050 DivisionByZeroError]: Division by zero
 Program crashed: error code -3400100, process exit status 1
 </code></pre>
 <p>The report has these parts, from top to bottom.</p>
-<p><strong>The header line.</strong> <code>error[E0050 DivisionByZeroError]: Division by zero</code>. The first word is the <em>severity</em>: <code>error</code> or <code>warning</code>. The text in brackets is the <em>code</em> followed by the <em>kind</em>. The code (<code>E0050</code>) is a stable identifier: <code>E</code> and four digits for an error class, <code>W</code> and four digits for a lint (<code>W0001 unused-variable</code>). The kind is the error class for runtime and syntax errors (<code>DivisionByZeroError</code>, <code>SyntaxError</code>) or the lint’s name for warnings. Two exceptions have no code: an error class that you wrote yourself (<code>error[MyError]: ...</code>), and the two lints that are errors, <code>duplicate-definition</code> for a function and <code>nested-function-clash</code> (<code>error[duplicate-definition]: ...</code>). After the colon is the <em>title</em>, a one-line description of what happened. An error class that you define yourself has no code, so its header is <code>error[MyError]: ...</code> (Chapter 11 shows how to define one).</p>
+<p><strong>The header line.</strong> <code>error[E0050 DivisionByZeroError]: Division by zero</code>. The first word is the <em>severity</em>: <code>error</code> or <code>warning</code>. The text in brackets is the <em>code</em> followed by the <em>kind</em>. The code (<code>E0050</code>) is a stable identifier: <code>E</code> and four digits for an error class, <code>W</code> and four digits for a lint (<code>W0001 unused-variable</code>), and <code>S</code> and four digits for a check of a strict file (<code>S0026 const-write</code>, section 12.2.4). The kind is the error class for runtime and syntax errors (<code>DivisionByZeroError</code>, <code>SyntaxError</code>) or the lint’s name for warnings. Two exceptions have no code: an error class that you wrote yourself (<code>error[MyError]: ...</code>), and the two lints that are errors, <code>duplicate-definition</code> for a function and <code>nested-function-clash</code> (<code>error[duplicate-definition]: ...</code>). After the colon is the <em>title</em>, a one-line description of what happened. An error class that you define yourself has no code, so its header is <code>error[MyError]: ...</code> (Chapter 11 shows how to define one).</p>
 <p>The code is what you search for and what you give to <code>ymm explain</code> (section 12.2.4). It is not the same number as the <em>error code</em> in the note and in the <code>Program crashed</code> line, which is the class’s numeric code (<code>-3400100</code>, section 12.1.2).</p>
-<p>How <code>ymm</code> decides the severity is simple: an error whose class is <code>Warning</code>, or inherits from it (<code>RuntimeWarning</code>, <code>DeprecationWarning</code>, or a class of your own that inherits <code>Warning</code>), is shown as a warning, and every other error is shown as an error. Lint kinds such as <code>unused-variable</code> are warnings because the linter creates them as warnings. Three of them are errors instead (<code>duplicate-definition</code> for functions, <code>nested-function-clash</code>, and the other compile-time checks of 12.1.1).</p>
+<p>How <code>ymm</code> decides the severity is simple: an error whose class is <code>Warning</code>, or inherits from it (<code>RuntimeWarning</code>, <code>DeprecationWarning</code>, or a class of your own that inherits <code>Warning</code>), is shown as a warning, and every other error is shown as an error. Lint kinds such as <code>unused-variable</code> are warnings because the linter creates them as warnings. Two of them are errors instead (<code>duplicate-definition</code> for functions and <code>nested-function-clash</code>), and in a strict file <code>unmutated-ref-capture</code> is a third.</p>
 <p><strong>The location line.</strong> <code> --&gt; a04.ymm:2:14  in inner()</code>. This is <code>file:line:column</code>, with a line number counted from 1 and a column counted from 1. The text <code>in inner()</code> names the function that was running when the error happened. An error in the initialiser of a global <code>let</code> happens outside any function, so no <code>in ...</code> part is shown on the location line, and a call chain that starts there is traced back to <code>&lt;top level&gt;</code>. When the column is not known, the location is just <code>file:line</code>, with no second colon. When even the line is not known, only the file name is shown.</p>
 <p><strong>The source excerpt.</strong> <code>ymm</code> shows the line the error is on, a gutter on the left that holds the line number, and a line of <code>^</code> characters underneath it. The carets mark the part of the line the message is about. The width of the gutter adapts to the line number: for line 2 the gutter is one digit wide, for line 12 it is two digits, so the bars always line up.</p>
-<p>The underline is chosen carefully. If the position falls inside a word (an identifier or a keyword), the underline starts at the beginning of that word and covers all of it. If it falls on the opening quote of a string, the underline covers the whole string, quotes included. In every other case it is one character wide. Some messages also put a short <em>label</em> after the carets (<code>found 'let'</code>, <code>not found in this scope</code>).</p>
+<p>The underline is chosen carefully. If the position falls inside a word (an identifier or a keyword), the underline starts at the beginning of that word and covers all of it. If it falls on the opening quote of a string, the underline covers the whole string, quotes included. If it falls on an operator, the underline covers the whole operator (<code>===</code>). In every other case it is one character wide. Some messages also put a short <em>label</em> after the carets (<code>found 'let'</code>, <code>not found in this scope</code>).</p>
 <p><strong>Notes.</strong> A line that starts with <code>= note:</code> adds information. For a runtime error the first note always says which error class this is, what its code is, and what it means in a few words (<code>DivisionByZeroError (code -3400100): a number was divided by zero</code>). If the error is a class you wrote yourself, the note shows its ancestry instead: <code>ConfigError (code 42) inherits AppError -&gt; Error</code>.</p>
 <p><strong>Help.</strong> A line that starts with <code>= help:</code> is a hint about what is wrong or what to try. Not every message has one. The syntax errors have help when the parser can say exactly what to add, and the lints have help as a rule.</p>
 <p><strong>Suggestion.</strong> When <code>ymm</code> knows the exact correction, it adds a line that starts with <code>= suggestion:</code>, and under it the corrected source line. The corrected line is printed with a <code>~</code> in the gutter instead of the <code>|</code>, and with the line number in front, so you can compare it with the excerpt above it:</p>
@@ -222,7 +222,7 @@ Program crashed: error code -3400100, process exit status 1
   = suggestion: mark it as unused on purpose: `_total`
 2 ~    let _total = 5
 </code></pre>
-<p>A suggestion is a machine-checked edit, not a guess about your intent: <code>ymm fix</code> (section 12.2.5) applies exactly these corrections to the file. A <code>help</code> line is advice for a person; a <code>suggestion</code> line is advice that a program can follow.</p>
+<p>A suggestion is an exact edit that a program can apply: <code>ymm fix</code> (section 12.2.5) applies exactly these corrections to the file. Whether it is the edit you want is for you to check: read <code>ymm fix --dry-run</code> first. A <code>help</code> line is advice for a person; a <code>suggestion</code> line is advice that a program can follow.</p>
 <p><strong>The trace.</strong> <code>= called from:</code> lists the functions that were calling each other when the error occurred, innermost first. In the example, the crash happened in <code>inner()</code>, which was called from line 5 of <code>middle()</code>, which was called from line 8 of <code>outer()</code>, which was called from line 12 of <code>main()</code>. Each entry shows the line of the <em>call</em>, not the line of the function. The trace is the answer to “how did the program get here?”</p>
 <p><strong>A blank line</strong> ends every report, and for runtime errors the runner then prints the <code>Program crashed</code> line.</p>
 <h3 id="1221-what-the-columns-mean"><a class="header" href="#1221-what-the-columns-mean">12.2.1 What the columns mean</a></h3>
@@ -347,24 +347,25 @@ error[E0050 DivisionByZeroError]: Division by zero
 Program crashed: error code -3400100, process exit status 1
 </code></pre>
 <p>Compare the two reports: the same lines, the same trace, minus the source lines and underline. The message cannot be wrong about the text because it says nothing about the text. Recompile after you edit.</p>
-<p><em>The position is unknown.</em> Some runtime errors report only a line, not a column, and some only the file. A missing dictionary key and a failed <code>int()</code> conversion are examples:</p>
-<pre><code class="language-ymm">define function main(): {
-   let const d = {"a": 1}
-   println(d["b"])
+<p><em>The position is unknown.</em> Some runtime errors report only a line, not a column, and some only the file. A failed <code>import</code> is an example. The location is <code>file:line</code> with no second colon, the whole statement is underlined, and there is no <code>in</code> part, because no function was running:</p>
+<pre><code class="language-ymm">import Mth
+define function main(): {
+   println(1)
 }
 </code></pre>
-<pre><code class="language-text">error[E0032 KeyError]: Key not found: b
- --&gt; v06.ymm:3:13  in main()
+<pre><code class="language-text">error[E0041 ModuleNotFoundError]: Unknown module 'Mth'
+ --&gt; d02.ymm:1
   |
-3 |    println(d["b"])
-  |             ^
-  = note: KeyError (code -3090000): a key is not in the dictionary
+1 | import Mth
+  | ^^^^^^
+  = note: ModuleNotFoundError (code -3200100): no module with that name or path exists
+  = help: did you mean 'Math'?
 
-Program crashed: error code -3090000, process exit status 1
+Program crashed: error code -3200100, process exit status 1
 </code></pre>
-<p>The caret is placed under the start of the expression that failed (here the <code>d</code> of <code>d["b"]</code>), and the location has no <code>in</code> part naming a call. Some other errors have no column at all; treat the line as the place to look.</p>
+<p>Most runtime errors do have a column (a missing dictionary key is reported at the <code>[</code>, like a failed index). When there is none, treat the line as the place to look.</p>
 <h3 id="1223-several-problems-one-report"><a class="header" href="#1223-several-problems-one-report">12.2.3 Several problems, one report</a></h3>
-<p>A single run can print many reports. They are sorted by line, regardless of which phase found them. Reports on the same line keep the order in which they were found, not the order of their columns. A lint on line 4 and a syntax error on line 9 would appear in that order. (This only matters when more than one kind can occur together, for example in <code>-c</code> mode, section 12.7.)</p>
+<p>A single run can print many reports. They are sorted by line and then by column, regardless of which phase found them. Reports at the same position keep the order in which they were found. A lint on line 4 and a compile error on line 9 (in <code>-c</code> mode) appear in that order. (This only matters when more than one kind can occur together, for example in <code>-c</code> mode, section 12.7.)</p>
 <p>The reports end with a <em>summary line</em>. It counts errors and warnings:</p>
 <div class="table-wrapper">
 <table>
@@ -586,6 +587,26 @@ done
 5
 </code></pre>
 <p>Notice what the fixes did. <code>loud = name.upper()</code> became <code>($name).upper()</code>, a deep copy that leaves <code>name</code> alone (the <code>inplace-result</code> lint, 12.4.18). <code>==</code> became <code>===</code> (12.4.17), the <code>f</code> prefix of an f-string without fields was dropped, and the misspelt <code>totl</code> became <code>total</code>. The three <code>never-changed</code> fixes add <code>const</code> to the variables that are only read. The fix for <code>unused-variable</code> renames the variable to <code>_name</code>, which silences the lint but does not remove the variable; deleting a variable is for you to decide.</p>
+<p><code>ymm fix --only=lint-name file.ymm</code> applies the suggestions of one lint and leaves the others alone. It is the way to take the safe fixes without, for example, the <code>never-changed</code> ones. The file <code>fo1.ymm</code> has a truthiness comparison and an f-string without a field:</p>
+<pre><code class="language-ymm">define function main(): {
+   let total = 5
+   if total == 5: { println(total) }
+   println(f"done")
+}
+</code></pre>
+<pre><code class="language-bash">cp fo1.ymm fo2.ymm; ymm fix --only=truthiness-comparison fo2.ymm; cat fo2.ymm
+</code></pre>
+<pre><code class="language-text">fo2.ymm:3: truthiness-comparison: compare the values with `===`
+  -    if total == 5: { println(total) }
+  +    if total === 5: { println(total) }
+fo2.ymm: applied 1 fix
+define function main(): {
+   let total = 5
+   if total === 5: { println(total) }
+   println(f"done")
+}
+</code></pre>
+<p>Only line 3 changed. The <code>f</code> prefix on line 4 is still there.</p>
 <p><code>fix</code> also repairs the syntax errors that come with a suggestion. The one you will meet most is the missing colon (12.3.4). The next commands apply it to a copy of <code>x02.ymm</code>, which has two missing colons and a missing <code>do</code>; the missing <code>do</code> has no suggestion, so one error is left for you:</p>
 <pre><code class="language-bash">cp ../x02.ymm xx.ymm; ymm fix xx.ymm; ymm xx.ymm 2&gt;&amp;1 | head -3; rm xx.ymm
 </code></pre>

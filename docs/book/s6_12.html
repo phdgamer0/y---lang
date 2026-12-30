@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -196,7 +196,8 @@
 <p>For <code>list</code> and <code>set</code> the bracketed types are the allowed element types. For <code>dict</code> the first is the key type and the second the value type. For <code>tuple</code> the types are <em>positional</em>: one per element.</p>
 <p>Error messages print the types in the long spelling (<code>list()[int()]</code>, with <code>string()</code> for <code>str()</code>), whichever spelling you wrote.</p>
 <h3 id="6122-what-is-checked-and-when"><a class="header" href="#6122-what-is-checked-and-when">6.12.2 What is checked, and when</a></h3>
-<p>The element types are checked when a value is first bound to the typed name, and on <strong>every later write</strong> through that name: <code>append</code>, <code>insert</code>, <code>extend</code>, indexing assignment, <code>update</code> and so on. A bad write throws a <code>TypeError</code> and changes nothing.</p>
+<p>Section 4.5.4 teaches the same checks with more examples; this section gives the short version.</p>
+<p>The element types are checked when a value is first bound to the typed name, and on <strong>every later write</strong> to that list: <code>append</code>, <code>insert</code>, <code>extend</code>, indexing assignment, <code>update</code> and so on. A bad write throws a <code>TypeError</code> and changes nothing.</p>
 <pre><code class="language-ymm">define function main(): {
    let xs: list[int] = [1, 2]
    xs.append(3)
@@ -343,7 +344,7 @@ Type mismatch for 'xs': expected list()[int()], got list()[string()]
 </code></pre>
 <p>A subclass object fits the element type of its parent; <code>5</code> does not fit <code>Point</code>, and the call with a list of strings is refused before <code>grow</code> runs.</p>
 <h3 id="6126-what-the-types-do-not-cover"><a class="header" href="#6126-what-the-types-do-not-cover">6.12.6 What the types do not cover</a></h3>
-<p>The element type belongs to the <strong>name</strong> you bound the list to. A slice or a copy made with <code>$</code> is a new, untyped list. Writes through the original name are checked; writes to the copy are not.</p>
+<p>The element rule belongs to the list itself. A reference, or a call with a typed <code>@</code> parameter, reaches the same list, so the rule stays on it after the call (section 4.5.8). A slice, <code>let c = k</code> and <code>$k</code> make a new list without the rule. Writes to the original list are checked; writes to the copy are not.</p>
 <pre><code class="language-ymm">define function main(): {
    let k: list[int] = [1, 2, 3]
    let sl = k[0:2]
@@ -368,6 +369,20 @@ Type mismatch for 'xs': expected list()[int()], got list()[string()]
 1.0 float
 </code></pre>
 <p>Both convert <code>1</code> to <code>1.0</code>, so the elements of a <code>list()[float()]</code> are always floats, whether they arrive through <code>append</code>, <code>insert</code>, <code>extend</code>, an index assignment or a slice assignment. The same holds for the values of a <code>dict()[str(), float()]</code> and the elements of a <code>set()[float()]</code>. The widening goes one way only: a <code>list()[int()]</code> rejects <code>2.5</code>, and neither type accepts a <code>bool</code> for a number. A whole float such as <code>3.0</code> is not an <code>int</code> either, so write <code>int(x)</code> when you mean it.</p>
+<p>In a strict file a list that holds ints needs no written type: <code>let xs := [1, 2]</code> is a <code>list[int]</code>, and it raises on a value that does not fit in 64 bits, exactly like a declared one (file <code>l08_inferred_ints.ymm</code>):</p>
+<pre><code class="language-ymm">#mode=strict
+define function main() -&gt; None: {
+   let xs := [1, 2]
+   xs.append(3)
+   println(xs)
+   try: { xs.append(9223372036854775808) } catch TypeError as e do: { println(e.message) }
+   println(length(xs))
+}
+</code></pre>
+<pre><code class="language-text">[1, 2, 3]
+Cannot put bigint() into list()[int()]
+3
+</code></pre>
 <h3 id="6127-when-to-use-them"><a class="header" href="#6127-when-to-use-them">6.12.7 When to use them</a></h3>
 <p>Typed collections catch a whole class of mistakes at the point where they happen: the wrong value is rejected on the <code>append</code>, not twenty lines later when the sum fails. Use them for the collections that cross function boundaries, the ones that live a long time, and the ones whose shape is part of the design (a list of coordinates, a dictionary of scores). They cost a check per write. Inside a small hot loop on a local list, an untyped list is faster; Chapter 15, Tools, Internals and a Final Project, discusses performance.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>

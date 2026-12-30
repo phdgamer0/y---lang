@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -187,7 +187,7 @@
 <p>If you do need a broad catch, put it at the outermost level, where it logs the problem and makes a decision about the whole program. Do not put it in the middle of a computation.</p>
 <p>Do not swallow errors. A catch block that does nothing, which the <code>empty-catch</code> lint warns about, leaves the program in an unknown state and removes the evidence. If you decide that ignoring an error is right, say why in a comment and print a line at least.</p>
 <h3 id="11113-cleanup-belongs-in-finally"><a class="header" href="#11113-cleanup-belongs-in-finally">11.11.3 Cleanup belongs in finally</a></h3>
-<p>Anything that must be released, closed or undone when a block is left, however it is left, goes into a <code>finally</code> clause. The clause runs on success, on a handled error, on an unhandled one, and on <code>return</code>, <code>break</code> and <code>continue</code>, so the cleanup is written once:</p>
+<p>Anything that must be released, closed or undone when a block is left, however it is left, goes into a <code>finally</code> clause. The clause runs on success, on a handled error, on an unhandled one, and on <code>return</code>, <code>break</code> and <code>continue</code>, so the cleanup is written once. It does not run when the program calls <code>exit()</code>; the destructors of live objects do run:</p>
 <pre><code class="language-ymm">define function process(const name, const fail): {
    println("open", name)
    try: {

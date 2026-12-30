@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -291,7 +291,7 @@ integer
 1267650600228229401496703205376
 </code></pre>
 <p>Line two shows the exact boundary: the largest 64-bit signed integer is <code>9223372036854775807</code>, and adding 1 to it gives <code>9223372036854775808</code> instead of wrapping to a negative number. Line three is a product that overflows 64 bits. The loop doubles a number 70 times and gets exactly <code>2 ** 70</code>. The factorial of 25 is far beyond 64 bits and is exact.</p>
-<p>When a BigInt result shrinks back into the 64-bit range, it becomes an ordinary integer again. (A variable declared <code>bigint</code> is the exception: <code>let r: bigint = 0</code> keeps a BigInt that holds 0, but it still compares and prints like the small integer, as the next examples show.) Comparisons and arithmetic between the two forms work the same way, and <code>//</code> and <code>%</code> floor for BigInts as they do for small integers:</p>
+<p>When a BigInt result shrinks back into the 64-bit range, it becomes an ordinary integer again. (A small number passed to a <code>bigint</code> parameter, or returned as <code>-&gt; bigint</code>, stays a BigInt, but it still compares and prints like the small integer, as the next examples show. A variable declared <code>let r: bigint = 0</code> holds an ordinary integer.) Comparisons and arithmetic between the two forms work the same way, and <code>//</code> and <code>%</code> floor for BigInts as they do for small integers:</p>
 <pre><code class="language-ymm">define function main(): {
    let const n = 2 ** 70
    println(n)
@@ -423,7 +423,7 @@ error[E0050 DivisionByZeroError]: Division by zero
 
 Program crashed: error code -3400100, process exit status 1
 </code></pre>
-<p>Remainder and integer division by zero are errors too, with their own messages. All three are <code>DivisionByZeroError</code>, and you can catch them (Chapter 11). The divisor in this program is the variable <code>zero</code>, not the literal <code>0</code>. When the divisor is a literal zero, the linter sees the error before the program runs and says so:</p>
+<p>Integer division by zero raises the same error with the same message, and the remainder has a message of its own, <code>Modulo by zero</code>. All three are <code>DivisionByZeroError</code>, and you can catch them (Chapter 11). The divisor in this program is the variable <code>zero</code>, not the literal <code>0</code>. When the divisor is a literal zero, the linter sees the error before the program runs and says so:</p>
 <pre><code class="language-ymm">define function main(): {
    let const rate = 10 / 0
    println(rate)
@@ -446,47 +446,8 @@ error[E0050 DivisionByZeroError]: Division by zero
 
 Program crashed: error code -3400100, process exit status 1
 </code></pre>
-<p>The <code>division-by-zero</code> warning (code <code>W0030</code>) is a prediction: the line will raise the error every time it runs, and it does. A float raised to a negative power cannot hide a division either: <code>0.0 ** -1</code> raises <code>DivisionByZeroError</code> with the message <code>0 cannot be raised to a negative power</code> (the program in section 4.3.1 shows it).</p>
-<p>A result that is too large for a double does overflow to infinity, because no division is involved. It prints as <code>inf</code> or <code>-inf</code>:</p>
-<pre><code class="language-ymm">define function main(): {
-   println(1e308 * 10)
-   println(-1e308 * 10)
-   println(1e16, 1e15)
-   println(5 // 0.5, 7.5 // 2, 7.5 % 2)
-}
-</code></pre>
-<pre><code class="language-text">inf
--inf
-1e+16 1000000000000000.0
-10 3 1.5
-</code></pre>
-<p>Whole floats stay exact up to <code>1e15</code> and switch to exponent notation at <code>1e16</code>.</p>
-<p>A float literal has to fit in a double. The largest finite value is about <code>1.8e308</code>. A literal beyond that, such as <code>1e400</code>, is not turned into infinity: it is an error found before the program starts.</p>
-<pre><code class="language-ymm">define function main(): {
-   let big = 1e400
-   println(big)
-}
-</code></pre>
-<pre><code class="language-text">error[E0008 SyntaxError]: float literal out of range
- --&gt; float_lit400.ymm:2:14
-  |
-2 |    let big = 1e400
-  |              ^^^^^
-  = help: the largest float is about 1.8e308
-
-error: could not compile float_lit400.ymm (1 error)
-</code></pre>
-<p>At the other end, very small numbers lose digits gradually instead of snapping to zero. These denormal numbers keep their values, down to <code>5e-324</code>, the smallest positive double:</p>
-<pre><code class="language-ymm">define function main(): {
-   println(1.7976931348623157e308)
-   println(5e-324, 1e-320, 2.5e-3, .5, 1e3)
-   println(1e-320 * 2, 1e-320 &gt; 0)
-}
-</code></pre>
-<pre><code class="language-text">1.7976931348623157e+308
-5e-324 1e-320 0.0025 0.5 1000.0
-2e-320 true
-</code></pre>
+<p>The <code>division-by-zero</code> warning (code <code>W0030</code>) is a prediction: the line will raise the error every time it runs, and it does. A float raised to a negative power cannot hide a division either: <code>0.0 ** -1</code> raises <code>DivisionByZeroError</code> with the message <code>Division by zero: 0 cannot be raised to a negative power</code> (the program in section 4.3.1 shows it).</p>
+<p>A float result that is too large for a double overflows to <code>inf</code> or <code>-inf</code> (no division is involved), a float literal beyond about <code>1.8e308</code> is a compile error, and very small numbers lose digits gradually down to <code>5e-324</code>. Section 3.4.3 shows all three.</p>
 <h3 id="423-booleans"><a class="header" href="#423-booleans">4.2.3 Booleans</a></h3>
 <p>A boolean is <code>true</code> or <code>false</code>. Comparisons such as <code>&lt;</code> and <code>===</code> produce booleans, and the logical operators <code>and</code>, <code>or</code> and <code>not</code> work on them.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -540,22 +501,7 @@ fix_demo.ymm: 1 fix available (dry run: the file is unchanged)
 </code></pre>
 <p>Here <code>s &gt;= 60</code> is a boolean, <code>int(...)</code> turns it into 1 or 0, and the loop counts the passing scores.</p>
 <h4 id="truthiness"><a class="header" href="#truthiness">Truthiness</a></h4>
-<p>When a value that is not a boolean appears where y– needs a yes or no (the condition of an <code>if</code>, an operand of <code>and</code>, an argument of <code>bool()</code>), y– decides by the value’s truthiness. This table is the complete rule for the types in this chapter:</p>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Falsy (counts as <code>false</code>)</th><th>Truthy (counts as <code>true</code>)</th></tr>
-</thead>
-<tbody>
-<tr><td><code>0</code>, <code>0.0</code></td><td>any other number, including negatives</td></tr>
-<tr><td><code>""</code> (the empty string)</td><td>any non-empty string, even <code>" "</code> and <code>"false"</code> (but see below for <code>bool("false")</code>)</td></tr>
-<tr><td><code>[]</code>, <code>{}</code>, an empty tuple, an empty set</td><td>any collection with at least one element, even <code>[0]</code></td></tr>
-<tr><td><code>None</code></td><td></td></tr>
-<tr><td><code>NoType</code> (a variable never assigned)</td><td></td></tr>
-<tr><td><code>false</code></td><td><code>true</code></td></tr>
-</tbody>
-</table>
-</div>
+<p>When a value that is not a boolean appears where y– needs a yes or no (the condition of an <code>if</code>, an operand of <code>and</code>, an argument of <code>bool()</code>), y– decides by the value’s truthiness. The rule is the same everywhere; section 3.8.1 has the full table. In short, <code>0</code>, <code>0.0</code>, the empty string, an empty collection, <code>None</code>, <code>NoType</code> and <code>false</code> are falsy, and everything else is truthy. The program prints it:</p>
 <pre><code class="language-ymm">define function main(): {
    println(bool(0), bool(1), bool(-1), bool(0.0), bool(0.5))
    println(bool(""), bool(" "), bool("false"))
@@ -605,15 +551,15 @@ y-- has 3 characters
 <p>Summary of what the program shows:</p>
 <ul>
 <li><code>+</code> joins two strings and <code>*</code> repeats a string.</li>
-<li><code>length(s)</code> gives the number of characters.</li>
-<li><code>s[0]</code> is the first character and <code>s[-1]</code> is the last. A negative index counts from the end.</li>
+<li><code>length(s)</code> gives the number of bytes. For plain English text that is the number of characters; <code>length("é")</code> is 2 (section 3.4.5).</li>
+<li><code>s[0]</code> is the first byte and <code>s[-1]</code> is the last, with the same reference. A negative index counts from the end.</li>
 <li>Strings compare by dictionary order of their characters, so <code>"Z" &lt; "a"</code> (upper-case letters sort before lower-case) and <code>"10" &lt; "9"</code> (the characters are compared one at a time, not as numbers).</li>
 <li>An f-string, a string with an <code>f</code> before the opening quote, evaluates the expressions inside <code>{}</code> and pastes the result in.</li>
 </ul>
 <p>Joining a string and a number works, because <code>+</code> turns the number into text:</p>
 <pre><code class="language-ymm">define function main(): {
    let const n = 5
-   println("n = " + string(n))
+   println("n = " + n)
    println(f"n = {n}")
    println("n =", n)
 }
@@ -658,11 +604,11 @@ None NoType
 <p>Avoid <code>r == None</code>. Because <code>==</code> compares truthiness, <code>0 == None</code> is <code>true</code>, as is <code>"" == None</code>; the test succeeds for every falsy value. The linter also warns when you compare <code>None</code> with itself.</p>
 <p>The program also shows that an unassigned variable has type <code>NoType</code>, not <code>None</code>.</p>
 <h3 id="426-notype"><a class="header" href="#426-notype">4.2.6 NoType</a></h3>
-<p><code>NoType</code> is what a variable holds before it is given a value. It also appears in two other places: a variable after <code>delete</code> (section 4.7) and a reference whose target is gone (Chapter 5).</p>
-<p>The difference between <code>None</code> and <code>NoType</code> is a difference of intent. <code>None</code> is a value that you store on purpose. <code>NoType</code> is the absence of a value. A good program never stores <code>NoType</code> on purpose. If you see <code>NoType</code> printed in your output, a variable was used before it got a value, or a reference outlived its target. Both are bugs in the program.</p>
+<p><code>NoType</code> is what a variable holds before it is given a value. It also appears in a variable after <code>delete</code> (section 4.7). A reference whose target is gone does not hold <code>NoType</code>: using it raises <code>ReferenceError</code> (section 4.7.2).</p>
+<p>The difference between <code>None</code> and <code>NoType</code> is a difference of intent. <code>None</code> is a value that you store on purpose. <code>NoType</code> is the absence of a value. A good program never stores <code>NoType</code> on purpose. If you see <code>NoType</code> printed in your output, a variable was used before it got a value, or it was deleted. Both are bugs in the program.</p>
 <p><code>NoType</code> is falsy and <code>typeof</code> returns <code>"NoType"</code> for it. A variable that holds <code>NoType</code> also adopts the type of the first value assigned to it. You saw that in section 4.1.2, and section 4.4 shows what it means for locked variables.</p>
 <h3 id="427-methods-on-numbers"><a class="header" href="#427-methods-on-numbers">4.2.7 Methods on numbers</a></h3>
-<p>Numbers have methods, called with a dot like the methods of lists and strings. Integers and floats share the everyday ones; integers add number theory and bit tools. A number cannot change in place, so every number method is a query: it returns a new value and leaves the receiver alone. Two rules about the receiver. It must be a variable or a float literal such as <code>2.5</code>; an integer literal (<code>12.is_prime()</code>) is read as the start of a float and is a syntax error. Many of these also exist as plain functions (<code>abs(x)</code>, <code>round(x, 2)</code>, <code>clamp(x, lo, hi)</code>, <code>divmod(a, b)</code>), and you may use whichever reads better.</p>
+<p>Numbers have methods, called with a dot like the methods of lists and strings. Integers and floats share the everyday ones; integers add number theory and bit tools. A number cannot change in place, so every number method is a query: it returns a new value and leaves the receiver alone. Any expression can be the receiver, a literal included: <code>12.is_prime()</code>, <code>2.5.round()</code>. The call binds tighter than a minus sign, so write <code>(-5).abs()</code> (section 3.4.3). Many of these also exist as plain functions (<code>abs(x)</code>, <code>round(x, 2)</code>, <code>clamp(x, lo, hi)</code>, <code>divmod(a, b)</code>), and you may use whichever reads better.</p>
 <pre><code class="language-ymm">define function main(): {
    let n = 12
    println(n.is_prime(), n.digits(), n.to_hex(), n.gcd(18))

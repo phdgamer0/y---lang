@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="1711-testing-with---deterministic"><a class="header" href="#1711-testing-with---deterministic">17.11 Testing with <code>--deterministic</code></a></h2>
-<p>Concurrent programs fail on some schedules and not on others. <code>ymm --deterministic=SEED prog.ymm</code> makes the schedule a function of the seed. At every synchronisation point (send, receive, lock, atomic operation, join, spawn, yield) the VM may hand the worker to another ready task, chosen by a generator seeded with <code>SEED</code>. <code>sleep</code> uses a virtual clock. <code>select</code> and each task’s <code>Random</code> generator are seeded. The same seed gives byte-identical output.</p>
+<p>Concurrent programs fail on some schedules and not on others. <code>ymm --deterministic=SEED prog.ymm</code> makes the schedule a function of the seed. At every synchronisation point (send, receive, lock, atomic operation, join, spawn, yield) the VM may hand the worker to another ready task, chosen by a generator seeded with <code>SEED</code>. <code>sleep</code> uses a virtual clock. <code>select</code> and each task’s <code>Random</code> generator are seeded. The same seed gives byte-identical output. The program <code>same_seed.ymm</code>:</p>
 <pre><code class="language-ymm">define function say(const name: str): {
    for const i in range(0, 3) do: { println(name, i) yield() }
 }
@@ -185,6 +185,7 @@ define function main(): {
    b.join()
 }
 </code></pre>
+<p><code>ymm --deterministic=7 same_seed.ymm</code> prints:</p>
 <pre><code class="language-text">a 0
 a 1
 b 0

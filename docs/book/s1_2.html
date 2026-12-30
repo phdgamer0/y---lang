@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -219,7 +219,8 @@ Program finished successfully in 2.7749e-05 seconds with code 0
 <li>CMake, version 3.16 or newer.</li>
 <li>A C++17 compiler: GCC, Clang or MSVC.</li>
 <li>On Linux, the packages <code>libx11-dev</code> and <code>libxtst-dev</code>, if you want the <code>Events</code> module to work. Without them the module builds as a stub that does nothing.</li>
-<li>An internet connection during the first configuration. The line editor that the interactive shell uses, replxx, is downloaded then.</li>
+<li>On Linux, the package <code>libffi-dev</code>, if you want to call C libraries with <code>extern</code> blocks (section 14.13). Without it, <code>extern</code> blocks raise an <code>FFIError</code>.</li>
+<li>An internet connection during the first configuration, unless the libraries are installed. The line editor that the interactive shell uses (replxx) and the regular expression library (PCRE2) are downloaded when the system has no copy.</li>
 </ul>
 <p>The steps are:</p>
 <pre><code class="language-bash">git clone https://github.com/phdgamer0/y---lang.git
@@ -248,6 +249,7 @@ cmake --build build_cmake --parallel
 <p>A build that you intend to keep and use only on your own computer looks like this:</p>
 <pre><code class="language-bash">cmake -B build_cmake -DCMAKE_BUILD_TYPE=Release -DYLANG_NATIVE=ON
 </code></pre>
+<p>Parts of <code>ymm</code> can be left out at build time. Each has a CMake option named <code>YLANG_WITH_&lt;PART&gt;</code> (for example <code>-DYLANG_WITH_EVENTS=OFF</code> or <code>-DYLANG_WITH_REGEX=OFF</code>), and <code>-DYLANG_PRESET=mini</code> switches off the ones a small device cannot have. A program that imports a module that was left out is refused when it starts, with a message that names the option. The file <code>docs/build-flags.md</code> in the source lists every option.</p>
 <h3 id="124-checking-the-installation"><a class="header" href="#124-checking-the-installation">1.2.4 Checking the installation</a></h3>
 <p>Ask <code>ymm</code> for its version:</p>
 <pre><code class="language-bash">$ ymm --version
@@ -265,6 +267,7 @@ usage: ymm                          start the interactive shell
        ymm -c -h file.ymm           compile to the readable file.yb
        ymm --emit-cpp file.ymm [-o out.cpp]   write the C++ only, do not compile
        ymm -t file.ymm [-o out]     transpile to C++ and build a native executable (default name: file)
+       ymm -t --static file.ymm     the same with the core and the imported libraries linked in: one file that needs no y-- installation
        ymm --quiet file.ymm        no "Program finished successfully" line on stderr (also YMM_QUIET=1)
        ymm --release -c|-t file.ymm warnings are errors; fixed-width overflow wraps instead of raising
        ymm --int-overflow=bigint|raise|wrap --emit-cpp|-t file.ymm   native strict code only: a plain `int` that leaves 64 bits becomes a bigint
@@ -280,12 +283,12 @@ usage: ymm                          start the interactive shell
                                     "max_call_depth" next to the program, or the environment variable YMM_MAX_DEPTH)
        ymm -D NAME[=value] file.ymm define NAME for &lt;&lt;ifdef&gt;&gt; / &lt;&lt;if&gt;&gt; (also ymm.json "defines": {"NAME": value})
        ymm --deterministic=SEED file.ymm   run tasks with seeded scheduling and a virtual clock (SEED..SEED2: one run per seed, report the first failure)
-       ymm --workers=N file.ymm -t   worker threads of a native program that uses tasks (default: hardware threads; the VM and --deterministic use one; YMM_WORKERS overrides at run time)
+       ymm --workers=N -t file.ymm   worker threads of a native program that uses tasks (default: hardware threads; the VM and --deterministic use one; YMM_WORKERS overrides at run time)
        ymm --task-stack=BYTES --task-budget=N --cleanup-grace=SECONDS file.ymm   task value stack (65536), loop turns before another task runs (10000), cleanup limit (5)
        ymm -h, --help               show this help
        ymm --version                show the version
 </code></pre>
-<p>Section 1.6.4 explains each form, including the newer <code>-o</code> (with <code>-t</code>), <code>--release</code>, <code>--strict-report</code>, <code>--int-overflow</code> and <code>--quiet</code>. The last three option lines (<code>--deterministic</code>, <code>--workers</code> and the task flags) belong to Chapter 17. The two flags are the quickest way to confirm that <code>ymm</code> is on your <code>PATH</code> and that its library was found. A second check is to run a program, which you will do in the next section. A third is to start the interactive shell by typing <code>ymm</code> with no arguments. The shell prints a banner that includes the same version, as Section 1.5 shows.</p>
+<p>Section 1.6.4 explains each form, including the newer <code>-o</code> (with <code>-t</code>), <code>--static</code>, <code>--release</code>, <code>--strict-report</code>, <code>--int-overflow</code> and <code>--quiet</code>. The last three option lines (<code>--deterministic</code>, <code>--workers</code> and the task flags) belong to Chapter 17. The two flags are the quickest way to confirm that <code>ymm</code> is on your <code>PATH</code> and that its library was found. A second check is to run a program, which you will do in the next section. A third is to start the interactive shell by typing <code>ymm</code> with no arguments. The shell prints a banner that includes the same version, as Section 1.5 shows.</p>
 <h3 id="exercises-for-12"><a class="header" href="#exercises-for-12">Exercises for 1.2</a></h3>
 <p>Exercise 1-1. Run <code>ymm --version</code>. Then find where <code>libylang_core.so</code> is on your machine. Use <code>ldd</code> (on Linux) on your <code>ymm</code> to see which library it will load.</p>
 <p>Exercise 1-2. Copy <code>ymm</code> to a new empty folder without the library and run it. Read the error. Then copy the library next to it and run it again.</p>

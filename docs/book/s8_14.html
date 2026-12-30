@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -236,9 +236,17 @@ define function main(): {
    println(data)
 }
 </code></pre>
-<pre><code class="language-text">[]
+<pre><code class="language-text">warning[W0048 dropped-mutation]: 'items' is a copy: the change made with .append() is lost when 'fill' returns
+ --&gt; nocopy.ymm:2:9
+  |
+2 |    items.append(1)
+  |         ^ the caller's collection is not changed
+  = help: return it (`return items`) and use the result, take it by reference (`@items`), or keep it in a field
+
+warning: nocopy.ymm (1 warning)
+[]
 </code></pre>
-<p>The list <code>data</code> is still empty. Either return the changed list and let the caller store it (<code>data = fill(data)</code>), or declare the parameter <code>@items</code> and call <code>fill(@data)</code>. We described the choice in Section 8.4.6.</p>
+<p>The list <code>data</code> is still empty, and the linter warns about it with <code>dropped-mutation</code> (<code>W0048</code>). Either return the changed list and let the caller store it (<code>data = fill(data)</code>), or declare the parameter <code>@items</code> and call <code>fill(@data)</code>. We described the choice in Section 8.4.6.</p>
 <h3 id="8144-using--in-only-one-place"><a class="header" href="#8144-using--in-only-one-place">8.14.4 Using <code>@</code> in only one place</a></h3>
 <p>A <code>@</code> in the definition without a <code>@</code> at the call still binds a reference (Section 8.4.3), so <code>inc(n)</code> with <code>define function inc(@x)</code> changes <code>n</code>. The reverse, a plain parameter called with <code>@</code>, also gives the function a reference. Neither is wrong, but a reader of <code>inc(n)</code> cannot tell that <code>n</code> may change. Write the <code>@</code> in both places.</p>
 <h3 id="8145-a-typo-in-a-function-name"><a class="header" href="#8145-a-typo-in-a-function-name">8.14.5 A typo in a function name</a></h3>
@@ -301,7 +309,7 @@ define function main(): {
 
 error: could not compile missingparen.ymm (1 error)
 </code></pre>
-<p>The call to <code>print</code> is never closed, and the compiler says so: a syntax error, with the line where the <code>)</code> was expected and a hint. The program does not start. Count your parentheses.</p>
+<p>The call to <code>println</code> is never closed, and the compiler says so: a syntax error, with the line where the <code>)</code> was expected and a hint. The program does not start. Count your parentheses.</p>
 <h3 id="8148-shadowing-a-built-in"><a class="header" href="#8148-shadowing-a-built-in">8.14.8 Shadowing a built-in</a></h3>
 <pre><code class="language-ymm">define function max(a, b): {
    if a &gt; b: { return a }
@@ -317,12 +325,12 @@ define function main(): {
   |
 1 | define function max(a, b): {
   |                 ^^^
-  = help: rename it; while it exists, calls to the built-in 'max' reach this variable instead
+  = help: rename it; while it exists, calls to 'max' that fit its parameters reach this function, only the others reach the built-in
 
 warning: shadow.ymm (1 warning)
 9
 </code></pre>
-<p>The program still runs, but the linter prints <code>shadowed-builtin</code> first. Your version replaces the built-in everywhere in the program, including in code that expected the built-in’s behaviour. Choose a different name. A parameter or a variable that takes a built-in’s name is reported too.</p>
+<p>The program still runs, but the linter prints <code>shadowed-builtin</code> first. Your function is added to the built-in as an overload. A call that fits your parameters, such as <code>max(3, 9)</code>, reaches your function. Any other call, such as <code>max([3, 9])</code>, still reaches the built-in, so a wrong call can run the wrong function without a message. Choose a different name. A parameter or a variable that takes a built-in’s name is reported too.</p>
 
                     </main>
 

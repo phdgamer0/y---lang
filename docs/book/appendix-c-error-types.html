@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="appendix-c-error-types"><a class="header" href="#appendix-c-error-types">Appendix C: Error types</a></h2>
-<p>Every built-in error is a class, and every class inherits from <code>Error</code>. The table lists the whole hierarchy of 65 types, in the order of the source file (<code>include/ylang/errors.hpp</code>), where a parent always comes before its children. The first column is the short code shown in diagnostic headers (<code>error[E0013 NameError]</code>) and accepted by <code>ymm explain</code>. The <strong>numeric code</strong> is the number that <code>e.code</code> returns and that appears in the last line of a crash report, <code>Program crashed: error code ..., process exit status 1</code>. Your own error classes get the code you give them (Chapter 11). <code>Warning</code> and its three children (<code>DeprecationWarning</code>, <code>RuntimeWarning</code>, <code>ImportWarning</code>) are not failures: <code>throw Warning, "..."</code> prints and the program continues. The four internal signal errors (<code>ReturnSignal</code>, <code>BreakSignal</code>, <code>ContinueSignal</code>, and <code>ControlFlowError</code> above them) exist for the interpreter’s own control flow and a program should never catch them.</p>
+<p>Every built-in error is a class, and every class inherits from <code>Error</code>. A <code>catch Error</code> takes all of them except a cancellation: <code>CancelledError</code> and <code>DeadlineError</code> are taken only by a catch that names them (section 17.7). The table lists the whole hierarchy of 76 types, in the order of the source file (<code>include/ylang/errors.hpp</code>), where a parent always comes before its children. The first column is the short code shown in diagnostic headers (<code>error[E0013 NameError]</code>) and accepted by <code>ymm explain</code>. The <strong>numeric code</strong> is the number that <code>e.code</code> returns and that appears in the last line of a crash report, <code>Program crashed: error code ..., process exit status 1</code>. Your own error classes get the code you give them (Chapter 11). <code>Warning</code> and its three children (<code>DeprecationWarning</code>, <code>RuntimeWarning</code>, <code>ImportWarning</code>) are not failures: <code>throw Warning, "..."</code> prints and the program continues. <code>ControlFlowError</code> is reported for a <code>break</code>, <code>continue</code> or <code>skip</code> in the wrong place, which is a mistake in your program (sections 2.3.4 and 7.8.3). Its three children, <code>ReturnSignal</code>, <code>BreakSignal</code> and <code>ContinueSignal</code>, are only declared: nothing throws them.</p>
 <p>The parent column is the direct parent. <code>catch Parent</code> also catches every descendant: <code>catch RuntimeError</code> catches a <code>KeyError</code>, because <code>KeyError</code> inherits <code>LookupError</code>, which inherits <code>RuntimeError</code>. A program can print the chain with <code>__parents__</code>:</p>
 <pre><code class="language-ymm">define function main(): {
     println(Error.code, ValueError.code, KeyError.code, DivisionByZeroError.code, Warning.code)
@@ -194,10 +194,10 @@
 <tbody>
 <tr><td>E0001</td><td><code>Error</code></td><td>(root)</td><td>-1000000</td><td>root of every error</td></tr>
 <tr><td>E0002</td><td><code>InternalError</code></td><td><code>Error</code></td><td>-1100000</td><td>a bug inside ymm itself</td></tr>
-<tr><td>E0003</td><td><code>ControlFlowError</code></td><td><code>Error</code></td><td>-1200000</td><td>break/continue/return used where it cannot apply</td></tr>
-<tr><td>E0004</td><td><code>ReturnSignal</code></td><td><code>ControlFlowError</code></td><td>-1200100</td><td>internal: carries a return value</td></tr>
-<tr><td>E0005</td><td><code>BreakSignal</code></td><td><code>ControlFlowError</code></td><td>-1200200</td><td>internal: carries a break</td></tr>
-<tr><td>E0006</td><td><code>ContinueSignal</code></td><td><code>ControlFlowError</code></td><td>-1200300</td><td>internal: carries a continue</td></tr>
+<tr><td>E0003</td><td><code>ControlFlowError</code></td><td><code>Error</code></td><td>-1200000</td><td><code>break</code>, <code>continue</code> or <code>skip</code> used where it cannot apply</td></tr>
+<tr><td>E0004</td><td><code>ReturnSignal</code></td><td><code>ControlFlowError</code></td><td>-1200100</td><td>declared only; nothing throws it</td></tr>
+<tr><td>E0005</td><td><code>BreakSignal</code></td><td><code>ControlFlowError</code></td><td>-1200200</td><td>declared only; nothing throws it</td></tr>
+<tr><td>E0006</td><td><code>ContinueSignal</code></td><td><code>ControlFlowError</code></td><td>-1200300</td><td>declared only; nothing throws it</td></tr>
 <tr><td>E0007</td><td><code>ParseError</code></td><td><code>Error</code></td><td>-2000000</td><td>the source text could not be read as a program</td></tr>
 <tr><td>E0008</td><td><code>SyntaxError</code></td><td><code>ParseError</code></td><td>-2000100</td><td>the program breaks a grammar rule</td></tr>
 <tr><td>E0009</td><td><code>IndentationError</code></td><td><code>ParseError</code></td><td>-2000200</td><td>inconsistent indentation</td></tr>
@@ -251,16 +251,27 @@
 <tr><td>E0057</td><td><code>MemoryError</code></td><td><code>RuntimeError</code></td><td>-3600000</td><td>memory ran out</td></tr>
 <tr><td>E0058</td><td><code>SystemError</code></td><td><code>RuntimeError</code></td><td>-3700000</td><td>the operating system reported a failure</td></tr>
 <tr><td>E0059</td><td><code>OSError</code></td><td><code>SystemError</code></td><td>-3700100</td><td>an operating system call failed</td></tr>
-<tr><td>E0060</td><td><code>EnvironmentError</code></td><td><code>SystemError</code></td><td>-3700200</td><td>an environment variable is missing or invalid</td></tr>
+<tr><td>E0060</td><td><code>EnvironmentError</code></td><td><code>SystemError</code></td><td>-3700200</td><td>an environment variable is missing or invalid; no built-in raises it for a variable (<code>Os.Env</code> returns <code>None</code>)</td></tr>
 <tr><td>E0061</td><td><code>SignalError</code></td><td><code>SystemError</code></td><td>-3700300</td><td>the process received a signal</td></tr>
 <tr><td>E0062</td><td><code>Warning</code></td><td><code>Error</code></td><td>-7000000</td><td>not an error: something looks wrong</td></tr>
 <tr><td>E0063</td><td><code>DeprecationWarning</code></td><td><code>Warning</code></td><td>-7010000</td><td>a feature is going away</td></tr>
 <tr><td>E0064</td><td><code>RuntimeWarning</code></td><td><code>Warning</code></td><td>-7020000</td><td>suspicious behaviour at run time</td></tr>
 <tr><td>E0065</td><td><code>ImportWarning</code></td><td><code>Warning</code></td><td>-7030000</td><td>suspicious import</td></tr>
+<tr><td>E0066</td><td><code>ClosedError</code></td><td><code>RuntimeError</code></td><td>-3530000</td><td>a channel was closed</td></tr>
+<tr><td>E0067</td><td><code>TransferError</code></td><td><code>RuntimeError</code></td><td>-3540000</td><td>a value cannot cross a task boundary</td></tr>
+<tr><td>E0068</td><td><code>DeadlockError</code></td><td><code>RuntimeError</code></td><td>-3550000</td><td>no task can ever run again</td></tr>
+<tr><td>E0069</td><td><code>TaskFailedError</code></td><td><code>RuntimeError</code></td><td>-3560000</td><td>a task failed and its error could not cross</td></tr>
+<tr><td>E0070</td><td><code>AggregateError</code></td><td><code>RuntimeError</code></td><td>-3570000</td><td>several tasks failed at one scope exit</td></tr>
+<tr><td>E0071</td><td><code>CancelledError</code></td><td><code>Error</code></td><td>-3580000</td><td>the task was cancelled</td></tr>
+<tr><td>E0072</td><td><code>FFIError</code></td><td><code>SystemError</code></td><td>-3710000</td><td>a foreign function could not be declared, loaded or called</td></tr>
+<tr><td>E0073</td><td><code>DeadlineError</code></td><td><code>CancelledError</code></td><td>-3590000</td><td>a task was cancelled by its own <code>cancel_after</code> deadline</td></tr>
+<tr><td>E0074</td><td><code>ModuleError</code></td><td><code>ImportError</code></td><td>-3200400</td><td>a <code>#module</code> file was run as a program, or a <code>#private:</code> name of a module was used</td></tr>
+<tr><td>E0075</td><td><code>SocketError</code></td><td><code>IOError</code></td><td>-3300500</td><td>a socket call failed (<code>e.code</code> is the system’s errno)</td></tr>
+<tr><td>E0076</td><td><code>ThreadAffinityError</code></td><td><code>FFIError</code></td><td>-3710100</td><td>a foreign function opened in one <code>Thread.start</code> thread was called from another</td></tr>
 </tbody>
 </table>
 </div>
-<p>Eleven more error types are not in the table above, which was counted before they existed. Six belong to concurrency (Chapter 17): <code>ClosedError</code> (E0066, -3530000), <code>TransferError</code> (E0067, -3540000), <code>DeadlockError</code> (E0068, -3550000), <code>TaskFailedError</code> (E0069, -3560000) and <code>AggregateError</code> (E0070, -3570000) all inherit <code>RuntimeError</code>; <code>CancelledError</code> (E0071, -3580000) inherits <code>Error</code> directly, so <code>catch RuntimeError</code> does not catch it. <code>DeadlineError</code> (E0073, -3590000) is a <code>CancelledError</code> that a task gets when its own <code>cancel_after</code> deadline passes; it is not an <code>Error</code> either, <code>catch DeadlineError</code> sees only deadlines and <code>catch CancelledError</code> sees deadlines and manual cancels (the <code>TimeoutError</code> of a channel wait is an ordinary error and unrelated). <code>FFIError</code> (E0072, -3710000) inherits <code>SystemError</code>: a foreign function could not be declared, loaded or called (Chapter 14, the FFI section; a library or symbol that cannot be found is an <code>ImportError</code> instead). <code>ModuleError</code> (E0074, -3200400) inherits <code>ImportError</code>: a <code>#module</code> file was run or built as a program, or a <code>#private:</code> name of a module was used (section 13.3.9). <code>SocketError</code> (E0075, -3300500) inherits <code>IOError</code>: a network call of the <code>Socket</code> library failed (a refused or reset connection, an address in use, a name that cannot be resolved); <code>e.code</code> is the system’s errno, and <code>catch IOError</code> catches it too (section 14.12.4). <code>ThreadAffinityError</code> (E0076, -3710100) inherits <code>FFIError</code>: a foreign function that an <code>extern</code> block opened inside a <code>Thread.start</code> thread was called from another thread; it exists in the VM only, because a native program cannot pin a handle to a thread (sections 14.13 and 17.14). The codes can be read from the classes:</p>
+<p>Eleven rows, E0066 to E0076, come after the sixty-five of the first hierarchy. Four of them need a remark. <code>CancelledError</code> has <code>Error</code> as its parent, but <code>catch Error</code> does not catch it (section 17.7), and neither does <code>catch RuntimeError</code>; only <code>catch CancelledError</code> does. <code>DeadlineError</code> is a <code>CancelledError</code> that a task gets when its own <code>cancel_after</code> deadline passes: <code>catch DeadlineError</code> sees only deadlines, and <code>catch CancelledError</code> sees deadlines and manual cancels (the <code>TimeoutError</code> of a channel wait is an ordinary error and unrelated). <code>SocketError</code> is raised by a network call of the <code>Socket</code> library (a refused or reset connection, an address in use, a name that cannot be resolved), and <code>catch IOError</code> catches it too (section 14.12.4). <code>ThreadAffinityError</code> exists in the VM and in native builds (sections 14.13.11 and 17.14). <code>FFIError</code> is not raised for a library or symbol that cannot be found: that is an <code>ImportError</code>. The codes can be read from the classes:</p>
 <pre><code class="language-ymm">define function main(): {
    println(FFIError.code, DeadlineError.code, ModuleError.code)
    println(FFIError.__parents__, DeadlineError.__parents__, ModuleError.__parents__)
@@ -287,7 +298,7 @@
 <li><code>FFIError</code> has one child, <code>ThreadAffinityError</code>, the pinned-handle error of the VM and of native builds (Chapters 14 and 17).</li>
 <li>The file errors inherit <code>IOError</code>: <code>FileNotFoundError</code>, <code>PermissionError</code>, <code>EOFError</code> and <code>FileClosedError</code>; so does <code>SocketError</code>, raised by the <code>Socket</code> library.</li>
 <li><code>RecursionError</code> is raised at 20,000 nested calls, or when the value stack is full (section 15.2.8).</li>
-<li>A syntax error is a <code>ParseError</code>. A program that has one is never run, so you can only catch it by compiling in a separate process.</li>
+<li>A syntax error is a <code>ParseError</code>. A syntax error in the program itself stops it before it runs. One in an imported file is raised when the <code>import</code> runs, and a <code>try</code> around that <code>import</code> can catch it (section 13.3.8).</li>
 </ul>
 
                     </main>

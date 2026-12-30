@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -176,7 +176,7 @@
                         <h2 id="109-iteration-__traverse__-and-__advance__"><a class="header" href="#109-iteration-__traverse__-and-__advance__">10.9 Iteration: <code>__traverse__</code> and <code>__advance__</code></a></h2>
 <p>A <code>for</code> loop (Chapter 7) works over lists, tuples, sets, strings, ranges and vectors. Two dunders let your own objects be looped over. They work as a pair, and the order of the two matters.</p>
 <h3 id="1091-__traverse__-returning-a-collection"><a class="header" href="#1091-__traverse__-returning-a-collection">10.9.1 <code>__traverse__</code> returning a collection</a></h3>
-<p>The simplest way: <code>__traverse__</code> returns something the loop already understands, a list, tuple, string, set or range. The loop walks the returned value.</p>
+<p>The simplest way: <code>__traverse__</code> returns something the loop already understands, a list, tuple, string, set, vector or range. The loop walks the returned value.</p>
 <pre><code class="language-ymm">define class Words: {
    #public:
       define function __construct__(text): { let self.text = text }
@@ -324,7 +324,7 @@ again:
 </code></pre>
 <p><code>Fib.__traverse__</code> returns <code>self</code>, so the loop calls <code>Fib.__advance__</code>. The method ignores <code>step</code>, advances the pair stored in <code>self.a</code> and <code>self.b</code>, and ends with <code>IteratorError</code> when the value passes the limit. The second loop uses a fresh <code>Fib(5)</code>. An object that is its own iterator, like this one, is used up by the first loop, since the state is in the object. Create a new object for each loop, or reset the fields in <code>__traverse__</code>.</p>
 <h3 id="1093-listobj-and-the-other-converters"><a class="header" href="#1093-listobj-and-the-other-converters">10.9.3 <code>list(obj)</code> and the other converters</a></h3>
-<p><code>list(obj)</code> uses <code>__traverse__</code> in the same way a <code>for</code> loop does, for both forms: a collection returned by <code>__traverse__</code> is converted, and an iterator object is advanced until it throws <code>IteratorError</code>. If the class also defines <code>__to_list__</code> (Section 10.10), that method wins, because a class that converts itself to a list knows best what the list is. <code>tuple(obj)</code> and <code>set(obj)</code> walk <code>__traverse__</code> too, and so does <code>x is in obj</code> when the class has no <code>__has__</code>; a class with <code>__to_tuple__</code> or <code>__to_set__</code> is converted by that method instead.</p>
+<p><code>list(obj)</code> uses <code>__traverse__</code> in the same way a <code>for</code> loop does, for both forms: a collection returned by <code>__traverse__</code> (a list, tuple, set, string, vector or range) is converted, and an iterator object is advanced until it throws <code>IteratorError</code>. If the class also defines <code>__to_list__</code> (Section 10.10), that method wins, because a class that converts itself to a list knows best what the list is. <code>tuple(obj)</code> and <code>set(obj)</code> walk <code>__traverse__</code> too, and so does <code>x is in obj</code> when the class has no <code>__has__</code>; a class with <code>__to_tuple__</code> or <code>__to_set__</code> is converted by that method instead.</p>
 <pre><code class="language-ymm">define class Row: {
    #public:
       define function __construct__(): { let self.n = 3 }
@@ -379,7 +379,7 @@ define function main(): {
 [&lt;OnlyAdvance instance&gt;]
 []
 </code></pre>
-<p>The first two lines are <code>list</code> over a class whose <code>__traverse__</code> returns a list and over a class whose <code>__traverse__</code> returns an iterator object. <code>Both</code> defines <code>__traverse__</code> (giving <code>[7, 8, 9]</code>) and <code>__to_list__</code> (giving one string), and <code>list</code> returned the string’s list. <code>tuple(Countdown(3))</code> and <code>set(Row())</code> walk their arguments in the same way: the iterator gave the tuple <code>(3, 2, 1)</code> and the list gave the set <code>{30, 20, 10}</code> (a set prints in insertion order). A class with only <code>__advance__</code> (<code>OnlyAdvance</code>) is not iterable, so <code>list</code> gave a list that holds the object, and an empty iterator (<code>Countdown(0)</code>) gave <code>[]</code>.</p>
+<p>The first two lines are <code>list</code> over a class whose <code>__traverse__</code> returns a list and over a class whose <code>__traverse__</code> returns an iterator object. <code>Both</code> defines <code>__traverse__</code> (giving <code>[7, 8, 9]</code>) and <code>__to_list__</code> (giving one string), and <code>list</code> returned the string’s list. <code>tuple(Countdown(3))</code> and <code>set(Row())</code> walk their arguments in the same way: the iterator gave the tuple <code>(3, 2, 1)</code> and the list gave the set <code>{10, 20, 30}</code> (a set prints in insertion order). A class with only <code>__advance__</code> (<code>OnlyAdvance</code>) is not iterable, so <code>list</code> gave a list that holds the object, and an empty iterator (<code>Countdown(0)</code>) gave <code>[]</code>.</p>
 <h3 id="1094-__advance__-alone-is-not-enough"><a class="header" href="#1094-__advance__-alone-is-not-enough">10.9.4 <code>__advance__</code> alone is not enough</a></h3>
 <p><code>__advance__</code> is only called on the object returned by <code>__traverse__</code>. A class that defines only <code>__advance__</code> cannot be looped over:</p>
 <pre><code class="language-ymm">define class Countdown: {
@@ -427,7 +427,7 @@ define function main(): {
 2
 3
 </code></pre>
-<p>The loop printed 1, 2, 3, the list from <code>__traverse__</code>, not the values 0, 100, 200 that <code>__advance__</code> would give.</p>
+<p>The loop printed 1, 2, 3, the list from <code>__traverse__</code>, not the values 0 and 100 that <code>__advance__</code> would give.</p>
 <h3 id="1095-exercises"><a class="header" href="#1095-exercises">10.9.5 Exercises</a></h3>
 <p>Exercise 10-34. Write a <code>Fib</code> iterator that stops after <code>n</code> terms instead of a limit.</p>
 <p>Exercise 10-35. Write a class <code>Evens</code> with an iterator class that yields the even numbers up to a limit. Use it in a list comprehension.</p>

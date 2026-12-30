@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -193,8 +193,8 @@ ValueError: made earlier
 </code></pre>
 <p>Line by line:</p>
 <ol>
-<li><code>throw ValueError, "type and message"</code>. The class name, a comma, and an expression for the message. This is the short form for built-in error classes, and the one you will use most.</li>
-<li><code>throw ValueError("constructor form")</code>. The class is called like a function, which constructs an instance, and the instance is thrown. This is the same as the first form for built-in errors. For your own classes, whose constructors may take other arguments, it is the form you need.</li>
+<li><code>throw ValueError, "type and message"</code>. The class name, a comma, and an expression for the message. This is the short form for any error class, and the one you will use most.</li>
+<li><code>throw ValueError("constructor form")</code>. The class is called like a function, which constructs an instance, and the instance is thrown. This is the same as the first form for built-in errors. You need this form when the constructor of your own class takes other arguments.</li>
 <li><code>throw ValueError("with a code", 42)</code>. A constructor call with a second argument sets the <code>code</code> field of the new error to 42, replacing the class default.</li>
 <li><code>throw ValueError, "built " + "from " + "an expression"</code>. The message in the comma form is any expression. It is evaluated when the <code>throw</code> runs. If it is not a string, it is converted to one.</li>
 <li><code>throw saved</code>. Any expression whose value is an error instance can be thrown, including one created earlier and kept in a variable, or one that you caught. Section 11.8 uses this for rethrowing.</li>

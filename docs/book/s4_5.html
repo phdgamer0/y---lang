@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -211,7 +211,7 @@ TypeError: Type mismatch for 'count': expected int(), got float()
 <li>It locks <code>count</code> to that type for the rest of its life.</li>
 </ol>
 <p>A later assignment of the wrong type raises a <code>TypeError</code>. A violation of a <code>:=</code> lock is also a <code>TypeError</code>, but the message differs. A violation of a declared type names the variable, the type you declared and the type you tried to store: <code>Type mismatch for 'count': expected int(), got string()</code>. A violation of a <code>:=</code> lock says what the variable holds: <code>Cannot change type of locked variable: it holds int(), got string()</code>. Both are the same error class, so one <code>catch TypeError</code> handles both.</p>
-<p>Notice that the messages always write a type with parentheses, <code>int()</code>, even though the program did not. A spec may be written with or without empty parentheses: <code>int</code> and <code>int()</code>, <code>list[int]</code> and <code>list()[int()]</code> mean the same thing. Use the short form when you write code and read the long form in messages. Parentheses with something inside them mean something else (a default value, section 4.5.9), so <code>int()</code> with nothing inside is only the long spelling of <code>int</code>.</p>
+<p>Notice that the messages of the running program write a type with parentheses, <code>int()</code>, even though the program did not. A spec may be written with or without empty parentheses: <code>int</code> and <code>int()</code>, <code>list[int]</code> and <code>list()[int()]</code> mean the same thing. Use the short form when you write code and read the long form in messages. Parentheses with something inside them mean something else (a default value, section 4.5.9), so <code>int()</code> with nothing inside is only the long spelling of <code>int</code>.</p>
 <p>The first value is checked too:</p>
 <pre><code class="language-ymm">define function main(): {
    let const size: int = "big"
@@ -227,7 +227,7 @@ TypeError: Type mismatch for 'count': expected int(), got float()
 
 Program crashed: error code -3030000, process exit status 1
 </code></pre>
-<p>The report points at the variable name, and the program stops before anything is stored.</p>
+<p>The report points at the <code>let</code> that starts the declaration, and its first line names the variable. The program stops before anything is stored.</p>
 <p>As with <code>:=</code>, the word <code>let</code> may be left out:</p>
 <pre><code class="language-ymm">define function main(): {
    hits : int = 0
@@ -263,19 +263,20 @@ rejected
 <tr><td><code>dict()</code> (also <code>dictionary()</code>)</td><td>any dictionary</td></tr>
 <tr><td><code>range()</code></td><td>a range such as <code>1...5</code></td></tr>
 <tr><td><code>bytes()</code></td><td>a packed array of bytes (Chapter 14, section 14.9.8)</td></tr>
-<tr><td><code>vector()</code></td><td>a vector (needs the Vector module, Chapter 14)</td></tr>
+<tr><td><code>vector()</code></td><td>a vector such as <code>&lt;1, 2&gt;</code> (the function <code>vector(...)</code> is in the Vector module, Chapter 14)</td></tr>
 <tr><td><code>function()</code> (also <code>lambda()</code>)</td><td>a function or lambda</td></tr>
 <tr><td><code>object()</code></td><td>an instance of any class</td></tr>
 <tr><td><code>None</code></td><td>only <code>None</code></td></tr>
 <tr><td><code>NoType()</code></td><td>any value</td></tr>
 <tr><td><code>file()</code></td><td>a file object (Chapter 14)</td></tr>
-<tr><td><code>json</code></td><td><code>None</code>, numbers, strings, and lists and string-keyed dicts of json (section 4.5.17)</td></tr>
+<tr><td><code>json</code></td><td><code>None</code>, booleans, numbers, strings, and lists and string-keyed dicts of json (section 4.5.17)</td></tr>
+<tr><td><code>int8()</code> to <code>int64()</code>, <code>uint8()</code> to <code>uint64()</code>, <code>byte()</code>, <code>float32()</code>, <code>float64()</code></td><td>numbers of a fixed width (the end of this section)</td></tr>
 <tr><td><code>pair[K, V]</code></td><td>what <code>pair(keys, values)</code> returns (strict files, section 4.5.19)</td></tr>
 <tr><td><code>slice</code></td><td>the index of <code>g[a:b]</code> given to <code>__at__</code> (strict files, section 4.5.19)</td></tr>
 </tbody>
 </table>
 </div>
-<p>Every name in the table is a real accepted spelling. The first program writes all of them with parentheses; every one can also be written without:</p>
+<p>Every name in the table is a real accepted spelling. The first program writes 12 of the 21 rows with parentheses (it leaves out <code>bigint</code>, <code>bytes</code>, <code>vector</code>, <code>NoType</code>, <code>file</code>, <code>json</code>, <code>pair</code>, <code>slice</code> and the fixed-width numbers); every one can also be written without:</p>
 <pre><code class="language-ymm">define class Dog: {
    #public:
       define function __construct__(): { let self.name = "Rex" }
@@ -302,7 +303,7 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">1 1.5 false s short spelling [1] (1, 2) {1} {1 : 2} [1..5] 4 Rex None
 </code></pre>
-<p>The word <code>string()</code> and the shorter <code>str()</code> mean the same thing. Inside error messages y– always prints <code>string()</code>.</p>
+<p>The word <code>string()</code> and the shorter <code>str()</code> mean the same thing. Error messages of the running program always print <code>string()</code>; the checker of a strict file (section 4.5.13) prints <code>str</code>.</p>
 <p>Two more spellings work, though you will rarely need them: <code>dictionary()</code> and <code>lambda()</code> are accepted as other names for <code>dict()</code> and <code>function()</code>, and <code>NoType()</code> accepts any value. The next program uses the short forms, including inside collection types and nested ones:</p>
 <pre><code class="language-ymm">define function twice(const x): { return x * 2 }
 define function main(): {
@@ -363,7 +364,7 @@ TypeError: Type mismatch for 's': expected Shape, got int()
 </code></pre>
 <p><code>describe(c)</code> takes a <code>Shape</code> and gets a <code>Circle</code>, a subclass, so the call is fine. A plain <code>Shape</code> does not fit a <code>Circle</code> variable, and an integer does not fit a <code>Shape</code> parameter; both are a <code>TypeError</code>. Chapter 9 describes inheritance.</p>
 <h4 id="which-values-are-converted"><a class="header" href="#which-values-are-converted">Which values are converted</a></h4>
-<p>A typed declaration mostly checks, and does not convert. There is one exception: an integer stored in a <code>float</code> becomes a float.</p>
+<p>A typed declaration mostly checks, and does not convert. There are two exceptions: an integer stored in a <code>float</code> becomes a float, and a plain number that fits a fixed-width type becomes that type (<code>let a: uint8 = 5</code>, see “Fixed-width numbers” at the end of this section).</p>
 <pre><code class="language-ymm">define function main(): {
    let f: float = 1
    println(f, typeof(f))
@@ -406,7 +407,53 @@ TypeError: Type mismatch for 'big': expected int(), got bigint()
 8264141345021879123968
 </code></pre>
 <p>So <code>let f: float = 1</code> gives <code>1.0</code> as a float (<code>typeof</code> says <code>float</code>), and a later <code>f = 3</code> stays a float. But the conversion goes only in that direction. An <code>int</code> does not accept a float (<code>2.5</code>), a <code>bool</code> does not accept an integer, and a float does not turn into an integer. This asymmetry is deliberate: an integer converts to a float without loss of meaning, but the other way you would lose the fraction.</p>
-<p><code>int</code> is the 64-bit integer. It also rejects a BigInt, which is why <code>let big: int = 2 ** 80</code> fails: the value is a <code>bigint()</code>. This matches the lock of <code>:=</code> (section 4.4.2): an <code>int</code> variable never grows into a BigInt. A variable that may hold a number of any size is declared <code>bigint</code>, which accepts every integer, small ones too (the value <code>5</code> reports as <code>integer</code>, as the <code>typeof</code> line shows; section 4.2.1 explains how it compares). A variable that should hold either kind is declared <code>int | bigint</code>, as the last lines do. The same rules apply to function parameters (section 4.5.8).</p>
+<p><code>int</code> is the 64-bit integer. It also rejects a BigInt, which is why <code>let big: int = 2 ** 80</code> fails: the value is a <code>bigint()</code>. This matches the lock of <code>:=</code> (section 4.4.2): an <code>int</code> variable never grows into a BigInt. A variable that may hold a number of any size is declared <code>bigint</code>, which accepts every integer, small ones too (the value <code>5</code> reports as <code>integer</code>, as the <code>typeof</code> line shows; section 4.2.1 explains how it compares). A variable that should hold either kind is declared <code>int | bigint</code>, as the last lines do. Function parameters convert a little more: an <code>int</code> parameter also takes a whole float such as <code>3.0</code> and a boolean (section 4.5.8, section 8.5.2).</p>
+<h4 id="fixed-width-numbers"><a class="header" href="#fixed-width-numbers">Fixed-width numbers</a></h4>
+<p>The plain <code>int</code> has 64 bits and <code>float</code> is a double. For data that must fit a given size, y– has the numbers of a fixed width. They are types in every file, strict or not.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Type</th><th>Range or precision</th></tr>
+</thead>
+<tbody>
+<tr><td><code>int8</code>, <code>int16</code>, <code>int32</code>, <code>int64</code></td><td>-128 to 127; -32768 to 32767; -2^31 to 2^31 - 1; -2^63 to 2^63 - 1</td></tr>
+<tr><td><code>uint8</code>, <code>uint16</code>, <code>uint32</code>, <code>uint64</code></td><td>0 to 255; 0 to 65535; 0 to 2^32 - 1; 0 to 2^64 - 1</td></tr>
+<tr><td><code>byte</code></td><td>the same type as <code>uint8</code></td></tr>
+<tr><td><code>float32</code>, <code>float64</code></td><td>a float of 32 bits (about 7 digits); <code>float64</code> is the double of a plain <code>float</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>A literal takes the type with a suffix: <code>255u8</code>, <code>-3i16</code>, <code>1.5f32</code>, <code>7u64</code> (<code>i8 i16 i32 i64 u8 u16 u32 u64 f32 f64</code>). A suffix literal that does not fit is a syntax error at compile time. The constructors <code>uint8(x)</code>, <code>float32(x)</code> and the others convert a number or a string. <code>typeof</code> gives the name of the type, and <code>x is uint8</code> tests it.</p>
+<pre><code class="language-ymm">define function main(): {
+   let const a: uint8 = 250
+   let const big = 255u8
+   let const low: int8 = -128
+   let const f: float32 = 0.1
+   println(a, typeof(a), big, typeof(big), low, f, typeof(f))
+   try: { println(a + 10) } catch OverflowError as e do: { println("OverflowError:", e.message) }
+   try: { println(uint8(300)) } catch OverflowError as e do: { println("OverflowError:", e.message) }
+   try: { let const d: int8 = 200 println(d) } catch TypeError as e do: { println("TypeError:", e.message) }
+   println(a + 1, typeof(a + 1), typeof(a / 2), typeof(a // 2))
+   println(a === 250, a === 250u8, int(a) === 250)
+   println(byte(9), typeof(byte(9)))
+}
+</code></pre>
+<pre><code class="language-text">250 uint8 255 uint8 -128 0.1 float32
+OverflowError: uint8 overflow: 250 (8 bits) + 10 (4 bits) needs 9 bits, uint8 holds 8 (unsigned)
+OverflowError: uint8(300) does not fit uint8 (0 to 255)
+TypeError: Type mismatch for 'd': expected int8(), got int()
+251 uint8 float64 int64
+false true true
+9 uint8
+</code></pre>
+<p>Read the rules in the output.</p>
+<ul>
+<li>An operation on two numbers of one kind gives that kind, and a result that does not fit raises an <code>OverflowError</code> (<code>a + 10</code>). The constructor raises it too (<code>uint8(300)</code>). A plain number that does not fit a typed declaration is a <code>TypeError</code> (<code>let const d: int8 = 200</code>), as for any declared type.</li>
+<li>A plain number literal that fits adopts the fixed type: <code>a + 1</code> is a <code>uint8</code>. A plain variable, or two different fixed kinds, is a mix. A plain run prints a <code>RuntimeWarning</code> and computes in a common kind; a strict file refuses the mix and wants a cast (<code>int(a)</code>, <code>uint8(n)</code>).</li>
+<li><code>/</code> always gives a <code>float64</code>, and <code>//</code> an <code>int64</code>. Cast first when you want something else.</li>
+<li><code>===</code> needs the same kind and the same value: <code>a === 250</code> is <code>false</code>, because <code>250</code> is a plain <code>int</code>. Write <code>a === 250u8</code>, or convert with <code>int(a)</code>.</li>
+</ul>
+<p>Section 15.4.7 explains what a union with <code>bigint</code> does to a fixed-width number (<code>uint8 | bigint</code> widens instead of raising).</p>
 <h3 id="453-union-types"><a class="header" href="#453-union-types">4.5.3 Union types</a></h3>
 <p>A variable that may legitimately hold one of several types uses a union. Separate the alternatives with <code>|</code>:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -436,7 +483,7 @@ None
 </code></pre>
 <p><code>let id: int | string = 7</code> accepts either type and nothing else. A float is rejected. The usual case is a value that may be missing: <code>int | None</code> means “an integer, or nothing”. It documents which variables can hold <code>None</code> and enforces the rule.</p>
 <p>A union is not locked to its first type. After <code>id = 7</code>, the assignment <code>id = "seven"</code> is fine, because both are allowed by the declaration. This is the difference between a union and a plain type: a plain type like <code>int()</code> pins the variable to one type, and a union lets it move between the listed ones.</p>
-<p>A value goes to the member it fits exactly, in whatever order the union is written: an <code>int</code> stored in <code>float | int</code> or <code>int | float</code> stays an <code>int</code>, and a <code>list[int]</code> passed to <code>list[float] | list[int]</code> is not converted to floats. Only when no member fits exactly does an <code>int</code> widen to a <code>float</code>. In strict mode a list, set or dict literal is checked against the member of its kind that it fits (<code>[1]</code> against <code>list[int] | list[str] | int</code> is the <code>list[int]</code>); a literal that fits none, and the empty literal <code>[]</code>, are checked against the last member of that kind.</p>
+<p>A value goes to the member it fits exactly, in whatever order the union is written: an <code>int</code> stored in <code>float | int</code> or <code>int | float</code> stays an <code>int</code>, and a <code>list[int]</code> passed to <code>list[float] | list[int]</code> is not converted to floats. Only when no member fits exactly does an <code>int</code> widen to a <code>float</code>. In a strict file (section 4.5.13) a list, set or dict literal is checked against the member of its kind that it fits (<code>[1]</code> against <code>list[int] | list[str] | int</code> is the <code>list[int]</code>); a literal that fits none, and the empty literal <code>[]</code>, are checked against the last member of that kind.</p>
 <p>The members of a union have one fixed order, whatever order you write them in: <code>int</code>, <code>float</code>, <code>bool</code>, <code>str</code>, <code>bigint</code>, <code>None</code>, and then the collections. A message that lists the members always lists them in that order, and a value goes to the first member that fits it, so an <code>int</code> is never taken by a <code>float</code> member that you happened to write first:</p>
 <pre><code class="language-ymm">define function main(): {
    let v: string|float|int|None = 5
@@ -462,7 +509,7 @@ integer
 </code></pre>
 <pre><code class="language-text">integer integer
 </code></pre>
-<p>A class, a fixed-width type or <code>any</code> in a union keeps the position you wrote it in.</p>
+<p>In messages, a class, a fixed-width type or <code>any</code> keeps the position you wrote it in. A value that fits several fixed-width members goes to the smallest integer kind first and then to the floats, so <code>float32 | uint8 = 3</code> holds a <code>uint8</code> (section 15.4.7).</p>
 <p>Here are both rules in strict mode. An <code>int</code> passed to a <code>float | int</code> parameter stays an <code>int</code>, whichever way round the union is written (file <code>union_exact_float.ymm</code>; the build with <code>ymm -t</code> says <code>strict-native: yes</code> and prints the same two lines):</p>
 <pre><code class="language-ymm">#mode=strict
 define function kind(const x: float | int) -&gt; str: {
@@ -503,7 +550,7 @@ define function main() -&gt; None: {
 [1, 2]
 [1.5, 2.0]
 </code></pre>
-<p><code>widest([1, 2])</code> keeps the integers because <code>list[int]</code> fits exactly; only <code>[1.5, 2]</code> goes to <code>list[float]</code>, and its <code>2</code> becomes <code>2.0</code>. The build with <code>ymm -t</code> prints the same lines, but <code>--strict-report</code> says <code>strict-native: no: parameter type int | list[int] | list[str]</code>: a native program does not take a parameter whose union holds a collection yet.</p>
+<p><code>widest([1, 2])</code> keeps the integers because <code>list[int]</code> fits exactly; only <code>[1.5, 2]</code> goes to <code>list[float]</code>, and its <code>2</code> becomes <code>2.0</code>. The build with <code>ymm -t</code> prints the same lines, but <code>--strict-report</code> says <code>strict-native: no: parameter type int | list[int] | list[str]</code>: a native program does not take a union with a <code>list[str]</code> member yet (lists of numbers or booleans are fine).</p>
 <h3 id="454-typed-collections"><a class="header" href="#454-typed-collections">4.5.4 Typed collections</a></h3>
 <p>After the name of a collection type, square brackets list the types of the elements. <code>list[int]</code> (long form <code>list()[int()]</code>) is “a list of integers”:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -602,7 +649,7 @@ Cannot put float() into list()[int(), string()]
 <p>Look at what the check does with the inner lists. <code>grid[0].append("x")</code> is rejected, although <code>grid[0]</code> is an inner list that was reached through the outer list. The inner list remembers that it is a <code>list()[int()]</code>. The same holds for <code>index["a"].append("x")</code>.</p>
 <p>The check applies to every write and runs on the element type, so it costs some time. Use typed collections where the data comes from outside the function or where a wrong element would be hard to find later. In the inner loop of a hot function, leave the types off.</p>
 <h3 id="455-copies-lose-the-type-references-keep-it"><a class="header" href="#455-copies-lose-the-type-references-keep-it">4.5.5 Copies lose the type; references keep it</a></h3>
-<p>A typed collection keeps its element rule only while you reach it through the typed variable (or through a reference to it). A plain copy is a new, untyped list:</p>
+<p>The element rule belongs to the list itself. A reference, or a call with a typed <code>@</code> parameter, reaches the same list, so the rule stays after the call (section 4.5.8). A slice, <code>let b = k</code> and <code>$k</code> make a new list without the rule:</p>
 <pre><code class="language-ymm">define function main(): {
    let xs: list[int] = [1, 2]
    let alias = xs
@@ -617,7 +664,7 @@ Cannot put float() into list()[int(), string()]
 Cannot put string() into list()[int()]
 [1, 2]
 </code></pre>
-<p>The first line shows that <code>alias</code> is a copy of <code>xs</code>, with its own contents, and that it accepts a string. Then <code>xs</code> is still a list of two integers. The reference made with <code>@xs</code> is a different story: it is the same list under another name, and the element rule applies. Chapter 5 explains the three ways of passing and copying values. The rule to remember here is that the type belongs to the variable’s list, and a copy starts again without any restriction.</p>
+<p>The first line shows that <code>alias</code> is a copy of <code>xs</code>, with its own contents, and that it accepts a string. Then <code>xs</code> is still a list of two integers. The reference made with <code>@xs</code> is a different story: it is the same list under another name, and the element rule applies. Chapter 5 explains the three ways of passing and copying values. The rule to remember here is that the rule belongs to the list, and a copy starts again without any restriction.</p>
 <h3 id="456-declaring-several-typed-variables"><a class="header" href="#456-declaring-several-typed-variables">4.5.6 Declaring several typed variables</a></h3>
 <p>A typed declaration works with several names, as long as each name has its own type:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -647,7 +694,7 @@ v: Type mismatch for 'v': expected int(), got string()
 7 s
 8 s string 1 2
 </code></pre>
-<p>Both <code>u</code> and <code>v</code> refuse a string. The last two lines show that a starting value in the parentheses belongs to its own name: <code>a</code> starts at 7 and <code>b</code> at <code>"s"</code>. (The linter’s <code>unused-variable</code> warnings at the top appear because <code>u</code> and <code>v</code> are only assigned inside <code>try</code> bodies until the last line reads them; the warning is about how the program was written, not about the typed declaration.) If you want a lock without writing types, <code>let a, b := 1, "t"</code> locks each name to the type of its value (section 4.4.5).</p>
+<p>Both <code>u</code> and <code>v</code> refuse a string. The last two lines show that a starting value in the parentheses belongs to its own name: <code>a</code> starts at 7 and <code>b</code> at <code>"s"</code>. If you want a lock without writing types, <code>let a, b := 1, "t"</code> locks each name to the type of its value (section 4.4.5).</p>
 <h3 id="457-constness-in-a-typed-declaration"><a class="header" href="#457-constness-in-a-typed-declaration">4.5.7 Constness in a typed declaration</a></h3>
 <p>You can combine const and a type:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -660,17 +707,17 @@ v: Type mismatch for 'v': expected int(), got string()
 }
 </code></pre>
 <pre><code class="language-text">warning[W0039 const-reassignment]: 'limit' is const and cannot be assigned
- --&gt; typed_const.ymm:4:17
+ --&gt; typed_const.ymm:4:11
   |
 4 |    try: { limit = 11 } catch ConstError as e do: { println("ConstError:", e.message) }
-  |                 ^
+  |           ^^^^^
   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
 warning[W0039 const-reassignment]: 'other' is const and cannot be assigned
- --&gt; typed_const.ymm:6:17
+ --&gt; typed_const.ymm:6:11
   |
 6 |    try: { other = 4 } catch ConstError as e do: { println("ConstError:", e.message) }
-  |                 ^
+  |           ^^^^^
   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
 warning: typed_const.ymm (2 warnings)
@@ -703,8 +750,8 @@ define function main(): {
 TypeError: Type mismatch for 'w': expected float(), got string()
 TypeError: Return type mismatch in 'broken': expected int(), got string()
 </code></pre>
-<p><code>area(2, 3.5)</code> works even though <code>2</code> is an integer, because a <code>float()</code> parameter accepts an integer and converts it. A string where a number is expected raises a <code>TypeError</code>, and so does a function that returns the wrong type.</p>
-<p>The messages name the parameter or function and both types, like the messages for variables: <code>Type mismatch for 'w': expected float(), got string()</code> and <code>Return type mismatch in 'broken': expected int(), got string()</code>. The spelling of the specs follows the same rules as for variables, so <code>-&gt; int</code> and <code>-&gt; int()</code> are the same. A BigInt fits only a <code>bigint</code> parameter; an ordinary integer fits both <code>int</code> and <code>bigint</code>. A boolean fits an <code>int</code> or <code>float</code> parameter (it counts as 0 or 1).</p>
+<p><code>area(2, 3.5)</code> works even though <code>2</code> is an integer, because a <code>float()</code> parameter accepts an integer and converts it. A string where a number is expected raises a <code>TypeError</code>. A result is treated more gently: the return type first tries to convert the value (the text <code>"12"</code> becomes 12, a number becomes text), and raises a <code>TypeError</code> only when that is impossible, as for <code>"oops"</code> or 2.9 as an <code>int</code> (section 8.7.4).</p>
+<p>The messages name the parameter or function and both types, like the messages for variables: <code>Type mismatch for 'w': expected float(), got string()</code> and <code>Return type mismatch in 'broken': expected int(), got string()</code>. The spelling of the specs follows the same rules as for variables, so <code>-&gt; int</code> and <code>-&gt; int()</code> are the same. A BigInt fits only a <code>bigint</code> parameter; an ordinary integer fits both <code>int</code> and <code>bigint</code>. A dynamic file also takes a boolean for an <code>int</code> or <code>float</code> parameter (it counts as 0 or 1) and a whole float such as <code>3.0</code> for an <code>int</code> parameter; a strict file refuses the boolean (<code>S0017</code>).</p>
 <p>A reference parameter can carry a spec too. <code>@xs: list[int]</code> binds the caller’s own list, and the element rule of the caller’s variable applies through it:</p>
 <pre><code class="language-ymm">define function add_one(@xs: list[int]): {
    xs.append(1)
@@ -760,7 +807,7 @@ TypeError: Cannot put string() into list()[int()]
 </code></pre>
 <p>If you write a value inside the parentheses of the spec, that value is the starting value of the variable: <code>let a: int(5)</code> is the same as <code>let a: int = 5</code>. The value is checked and converted by the same rules as in a declaration with <code>=</code>, so <code>let b: float(1)</code> is the float <code>1.0</code>, and <code>int(2.5)</code> would be a <code>TypeError</code>. A spec with no value (<code>let later: int</code>) leaves the variable at <code>NoType</code>, and so does <code>let items: list[int]</code>. A typed collection declared this way gets its element rule from the first assignment, as the last lines of the program show. With several names, each spec can carry its own starting value (<code>let a: int(7), b: str("s")</code>), or you give all the values after <code>=</code>.</p>
 <p>If the value is not known yet but you want the variable to be readable, use a union with <code>None</code>: <code>let result: int | None = None</code>.</p>
-<p><strong>In a strict file built natively.</strong> A variable declared without a value and assigned later, <code>let label: str</code>, is native when every path assigns it before anything reads it: an <code>if</code> / <code>elif</code> / <code>else</code> that assigns in all its branches, or a plain assignment after the declaration. Since December 2026 this works for <code>str</code>, <code>float</code> and <code>bool</code>; the program of this section builds natively with <code>ymm -t</code> and prints what the VM prints (file <code>decl_later_str.ymm</code>):</p>
+<p><strong>In a strict file built natively.</strong> A variable declared without a value and assigned later, <code>let label: str</code>, is native when every path assigns it before anything reads it: an <code>if</code> / <code>elif</code> / <code>else</code> that assigns in all its branches, or a plain assignment after the declaration. This works for <code>int</code>, <code>float</code>, <code>bool</code>, <code>str</code> and lists; the program of this section builds natively with <code>ymm -t</code> and prints what the VM prints (file <code>decl_later_str.ymm</code>):</p>
 <pre><code class="language-ymm">#mode=strict
 define function grade(const score: int) -&gt; str: {
    let label: str
@@ -784,7 +831,7 @@ define function main() -&gt; None: {
 10 fail
 0.75 three quarters
 </code></pre>
-<p>A declaration without a value is <em>not</em> native in the other cases: a type other than those three (a union such as <code>int | str</code>, a list), an assignment only inside a loop, or a path that never assigns (<code>if n &gt; 5: { label = "big" }</code> and then a read: the VM prints <code>NoType</code>). <code>--strict-report</code> says <code>strict-native: no: declaration without a value</code>, and <code>ymm -t</code> then builds the program with the old backend, which printed what the VM printed in each of these probes (<code>x2</code> for the loop, <code>1</code> for the union, <code>NoType</code> for the missing path).</p>
+<p>A declaration without a value is <em>not</em> native in the other cases: a union such as <code>int | str</code>, an assignment only inside a loop, or a path that never assigns (<code>if n &gt; 5: { label = "big" }</code> and then a read: the VM prints <code>NoType</code>). <code>--strict-report</code> says <code>strict-native: no: declaration without a value</code>, and <code>ymm -t</code> then builds the program with the old backend.</p>
 <h3 id="4510-typed-const-and-locked-fields"><a class="header" href="#4510-typed-const-and-locked-fields">4.5.10 Typed, const and locked fields</a></h3>
 <p>The same declarations work on the fields of a class. A field declared with a type, with <code>:=</code> or with <code>const</code> is checked on every assignment, through an object (<code>a.balance = ...</code>) and through the class name (<code>Account.created = ...</code>):</p>
 <pre><code class="language-ymm">define class Account: {
@@ -921,8 +968,8 @@ true true false true
 <p><strong>Exercise 4-22.</strong> Write <code>kind(v)</code> that returns <code>"int"</code>, <code>"float"</code>, <code>"text"</code> or <code>"other"</code> with <code>is</code> tests, and call it with <code>3</code>, <code>3.5</code>, <code>"x"</code>, <code>[1]</code> and <code>2 ** 80</code>.</p>
 <p><strong>Exercise 4-23.</strong> Rewrite the second branch of <code>describe</code> with <code>as @n</code> and an in-place change. What does the caller see?</p>
 <h3 id="4513-strict-files"><a class="header" href="#4513-strict-files">4.5.13 Strict files</a></h3>
-<p>A file whose first line is <code>#mode=strict</code> is a <strong>strict</strong> file. In a strict file the compiler wants to know the type of every name before the program runs. The language is the same; strict mode only refuses programs that leave a type open, and it reports a wrong use of a type before the program starts. A program that passes the check runs and prints what it would print without the line.</p>
-<p>The rules in short: every function, method and lambda has a written parameter type and a result type (<code>-&gt; None</code> for no result); every <code>let</code> either gives its type (<code>let x: int = 1</code>) or locks the type of the value with <code>:=</code>; class fields are typed; a bare <code>list</code> or <code>dict</code> needs its element types (<code>list[int]</code>). The checker’s errors have codes that start with <code>S</code>, and <code>ymm explain S0004</code> describes one.</p>
+<p>A file whose first line is <code>#mode=strict</code> is a <strong>strict</strong> file. In a strict file the compiler wants to know the type of every name before the program runs. The language is the same; strict mode only refuses programs that leave a type open, and it reports a wrong use of a type before the program starts. A program that passes the check prints what it would print without the line, except where it uses generics (section 4.5.18) or one of the strict-only types of section 4.5.14.</p>
+<p>The rules in short: every function, method and lambda has a written parameter type and a result type (<code>-&gt; None</code> for no result; a constructor may leave it out); every <code>let</code> either gives its type (<code>let x: int = 1</code>) or locks the type of the value with <code>:=</code>; class fields are typed; a bare <code>list</code> or <code>dict</code> needs its element types (<code>list[int]</code>). The checker’s errors have codes that start with <code>S</code>, and <code>ymm explain S0004</code> describes one.</p>
 <pre><code class="language-ymm">#mode=strict
 
 define class Account: {
@@ -1002,9 +1049,9 @@ error: could not compile strict_bad.ymm (3 errors)
 <p><strong>Exercise 4-24.</strong> Put <code>#mode=strict</code> on the first line of a program from Chapter 1. Read the errors, fix them one at a time, and note how many of them are missing types and how many are real mistakes.</p>
 <h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
 <p><strong>Using a bare <code>int</code> for numbers that may be large.</strong> <code>int</code> rejects a BigInt with a <code>TypeError</code>. Use <code>bigint</code>, or <code>int | bigint</code>, when the value may not fit in 64 bits (4.5.2).</p>
-<p><strong>Typing only one of several names.</strong> <code>let u, v: int = 1, 2</code> types <code>v</code> and leaves <code>u</code> untyped. Write <code>let u: int, v: int = 1, 2</code> (4.5.6).</p>
+<p><strong>Giving one type to names of different types.</strong> <code>let u, v: int = 1, 2</code> types both names. When the types differ, write one after each name: <code>let u: int, v: str = 1, "t"</code> (4.5.6).</p>
 <p><strong>Expecting a typed list to stay typed after a copy.</strong> <code>let ys = xs</code> makes an untyped list. Use <code>@xs</code> when the typing matters (Chapter 5).</p>
-<p><strong>Using a type name that does not exist.</strong> There is no <code>any()</code> (the spec that accepts anything is <code>NoType</code>) and no spec for a class name. The parser says:</p>
+<p><strong>Using a type name that does not exist.</strong> There is no <code>any()</code>: the spec that accepts anything is <code>NoType</code>. A class name is a type (4.5.2); a name that is neither a type nor a class is refused. The parser says:</p>
 <pre><code class="language-ymm">define function main(): {
    let n: any() = 5
    println(n)
@@ -1025,7 +1072,7 @@ error: could not compile typed_unknown.ymm (1 error)
 <p>Exercise 4-28. Write a function <code>safe_div(a: float, b: float) -&gt; float</code> that returns <code>0.0</code> when <code>b</code> is <code>0.0</code>. Call it with integer arguments and look at the type of the result with <code>typeof</code>.</p>
 <p>Exercise 4-29. Define a class <code>Animal</code> and a class <code>Dog</code> that inherits from it. Write <code>let a: Animal = Dog()</code> and <code>let d: Dog = Animal()</code>. Which line fails, and with which error?</p>
 <p><strong>Converting an existing program.</strong> A dynamic program does not have to be rewritten by hand to become a strict one. <code>ymm strictify prog.ymm</code> writes the strict version: the pragma, <code>-&gt; T</code> on every function, <code>name: T</code> on every parameter and a type on every <code>let</code>, with the types learned by running the program. Section 15.4.8 shows it on two programs and lists the options. A file whose first line is <code>#module</code> (section 13.3.9) is converted too, without the probing run, and the <code>#module</code> line stays first.</p>
-<p><strong>Types that only strict files have.</strong> Besides the fixed-width integers, a strict file may use four container types made for the native build: <code>stack_array[T, N]</code> (a fixed array that lives inline), <code>span[T]</code> (a view of a list or array, for parameters), <code>bitset[N]</code> and <code>ordered_map[K, V]</code> (sorted by key). Section 15.4.9 describes them with their checks <code>S0063</code> to <code>S0072</code>.</p>
+<p><strong>Types that only strict files have.</strong> Four container types made for the native build need a strict file: <code>stack_array[T, N]</code> (a fixed array that lives inline), <code>span[T]</code> (a view of a list or array, for parameters), <code>bitset[N]</code> and <code>ordered_map[K, V]</code> (sorted by key). Section 15.4.9 describes them with their checks <code>S0063</code> to <code>S0072</code>. (The fixed-width numbers, <code>int8</code> to <code>uint64</code>, <code>byte</code>, <code>float32</code> and <code>float64</code>, work in every file; see section 4.5.2.)</p>
 <h3 id="4514-tuples-of-any-length-class-values-and-reflection-in-strict-files"><a class="header" href="#4514-tuples-of-any-length-class-values-and-reflection-in-strict-files">4.5.14 Tuples of any length, class values and reflection in strict files</a></h3>
 <p>A tuple type such as <code>tuple[int, str]</code> has one type per position, so its length is part of the type. Many tuples have no fixed length: the result of <code>tuple(xs)</code>, of a generator expression <code>(x * 2 for x in xs)</code>, of a slice, and of methods such as <code>take</code> or <code>sample</code>. Their type is written <code>tuple[int, ...]</code>: any number of elements, all of them <code>int</code>. A fixed tuple goes where a <code>tuple[int, ...]</code> is wanted. The other way round is refused, because the checker cannot know the length.</p>
 <p>A class is a value too. The type <code>class[Shape]</code> holds <code>Shape</code> or any class that inherits from it, and calling the value makes an instance, so <code>kind()</code> has the type <code>Shape</code>. The type <code>class</code> alone holds any class. The reflection values of a class have types as well: <code>__parents__</code> is a <code>tuple[str, ...]</code>, <code>__mro__</code> a <code>list[str]</code>, <code>__var_names__</code> a <code>set[str]</code> (no promised order; <code>__ordered_var_names__</code> is a <code>list[str]</code> in declaration order), and <code>__super__</code> the first parent class.</p>
@@ -1064,7 +1111,7 @@ shape square square
 <p>Moving a <code>tuple[int, ...]</code> into a <code>tuple[int, int]</code> is an error, and <code>ymm</code> says so before the program runs:</p>
 <pre><code class="language-text">error[S0017 type-mismatch]: cannot initialise 'p': found tuple[int, ...], expected tuple[int, int]
 </code></pre>
-<p>The native C++ backend does not translate variables, parameters and fields of type <code>tuple[T, ...]</code>, or the type <code>class[T]</code>, yet. <code>ymm --strict-report -t</code> says so, <code>-t</code> then builds the program with the older backend, and the program runs on the VM as usual. Tuple comprehensions and <code>__parents__</code> / <code>__mro__</code> do build natively.</p>
+<p>The native C++ backend builds variables, parameters, results and fields of type <code>tuple[T, ...]</code> and values of type <code>class[T]</code>, and so tuple comprehensions and <code>__parents__</code> / <code>__mro__</code>. A few uses are still refused. The program above is one case: a tuple written as a literal and stored in a <code>tuple[int, ...]</code> (<code>let const scores: tuple[int, ...] = (3, 1, 2)</code>) is “a value of another type in a store”; <code>tuple([3, 1, 2])</code> builds. When <code>ymm -t</code> falls back to the older backend, it prints a note with the reason, so <code>--strict-report</code> is not needed for that; the program runs as usual.</p>
 <p>The <em>values</em> of an object’s fields are not one type, so the value tables of reflection (Chapter 10) are <code>json</code>: <code>__var_values__</code> (a list), <code>__var_pairs__</code> and <code>__var_reverse_pairs__</code> (dicts), and <code>__variable_pairs__</code>, which is a <code>dict[str, dict[str, json]]</code>. Narrow them with <code>is ... as</code> as in section 4.5.17 before reading inside:</p>
 <pre><code class="language-ymm">#mode=strict
 define class P: {
@@ -1186,12 +1233,12 @@ error: could not compile union_field_bad.ymm (1 error)
 </code></pre>
 <p>Exercise 4-44. Write a strict function that takes <code>int | str</code> and returns its length for a string and its square for an integer. Which narrowing do you need for each branch?</p>
 <h3 id="4516-what-a-strict-file-refuses"><a class="header" href="#4516-what-a-strict-file-refuses">4.5.16 What a strict file refuses</a></h3>
-<p>Section 4.5.13 gave the rules in short. A strict file also refuses some programs that the VM would reject only when it runs them, so that the mistake is reported before the program starts. The checker reports each one with a code that starts with <code>S</code>. Every example below is a complete file, and the output is what <code>ymm</code> prints for it.</p>
+<p>Section 4.5.13 gave the rules in short. A strict file also refuses some programs that the VM would reject only when it runs them, so that the mistake is reported before the program starts. Two of them, <code>S0040</code> and <code>S0041</code>, are rules of strict files only: the VM runs such a program. The checker reports each one with a code that starts with <code>S</code>. Every example below is a complete file, and the output is what <code>ymm</code> prints for it.</p>
 <p><strong>An instance method called on the class (S0039).</strong> A method whose body uses <code>self</code> needs an object. <code>Who.me()</code> has none, so the VM raises <code>AttributeError</code> at run time (Chapter 9, section 9.5), and a strict file does not compile:</p>
 <pre><code class="language-ymm">#mode=strict
 define class Who: {
    #public:
-      define function __construct__() -&gt; None: { let self.n: int = 1 }
+      define function __construct__() -&gt; object: { let self.n: int = 1 }
       define function me() -&gt; int: { return self.n }
    #protected:
    #private:
@@ -1241,7 +1288,7 @@ error: could not compile strict_override_result.ymm (1 error)
 <pre><code class="language-ymm">#mode=strict
 define class C: {
    #public:
-      define function __construct__() -&gt; None: { let self.n: int = 1 }
+      define function __construct__() -&gt; object: { let self.n: int = 1 }
    #protected:
    #private:
 }
@@ -1280,7 +1327,7 @@ define function main() -&gt; None: {
 </code></pre>
 <pre><code class="language-text">1
 </code></pre>
-<p>A constructor is written <code>-&gt; object</code> in a strict file; <code>-&gt; None</code> there is a <code>TypeError</code> on the VM (<code>Return type mismatch in '__construct__': expected None, got object()</code>).</p>
+<p>In a strict file the result of a constructor may be written <code>-&gt; object</code>, <code>-&gt; None</code> or left out; this book writes <code>-&gt; object</code>.</p>
 <p><strong>Names used before their definition (S0018).</strong> At the top level of a strict file a class or function must be defined above the line that inherits it or calls it. The VM raises <code>NameError</code> for the same program:</p>
 <pre><code class="language-ymm">#mode=strict
 define class B: inherits A: {
@@ -1373,7 +1420,7 @@ Program crashed: error code -3010000, process exit status 1
 define class Secret: {
    #public:
    #protected:
-      define function __construct__() -&gt; None: { let self.n: int = 1 }
+      define function __construct__() -&gt; object: { let self.n: int = 1 }
    #private:
 }
 define function main() -&gt; None: {
@@ -1489,7 +1536,7 @@ define function main() -&gt; None: {
 
 error: could not compile json_bad_index.ymm (1 error)
 </code></pre>
-<p>Libraries that read JSON (the <code>json</code> library of section 13.5) declare their results as <code>json</code>, so you narrow what they return instead of casting. The native backend (<code>ymm -t</code>) holds a json value as the VM’s own value: it can pass, print, narrow and read it, but it does not change a json container in place (<code>l.append(x)</code>), keep one in a class field or capture one in a closure. Such a program still runs in the VM.</p>
+<p><code>Json.parse</code> (section 14.17) and libraries that read JSON declare their results as <code>json</code>, so you narrow what they return instead of casting. The native backend (<code>ymm -t</code>) holds a json value as the VM’s own value: it can pass, print, narrow and read it, but it does not change a json container in place (<code>l.append(x)</code>), keep one in a class field or capture one in a closure. Such a program still runs in the VM.</p>
 <h3 id="4518-generic-functions-and-classes"><a class="header" href="#4518-generic-functions-and-classes">4.5.18 Generic functions and classes</a></h3>
 <p>A function or class that does the same for every type is written once, with <strong>type parameters</strong> in square brackets after its name. <code>first[T]</code> works on a list of anything and returns an element of the same type; <code>Stack[T]</code> holds items of one type that the user of the class picks. Generics belong to strict files (section 4.5.13): the checker finds the types, and a wrong use is an error before the program starts.</p>
 <pre><code class="language-ymm">#mode=strict
@@ -1579,7 +1626,7 @@ Stack
 </tbody>
 </table>
 </div>
-<p>A type that cannot be inferred is the older <code>S0023 cannot-infer-type</code>, with a hint to write the type argument. This program has one mistake of each kind; the checker reports every one. <code>a is 5</code> is not a type test, so it gets <code>S0045</code>, while <code>a is int</code> would narrow <code>a</code> (see below):</p>
+<p>A type that cannot be inferred is the older <code>S0023 cannot-infer-type</code>, with a hint to write the type argument. This program has mistakes of four of these kinds, <code>S0042</code> to <code>S0045</code>, and one <code>S0023</code>; the checker reports every one. <code>S0046</code> is shown under “Overloaded generics” below, <code>S0047</code> under “Constraints” and “Method constraints”, and <code>S0058</code> under “Variance is not offered”. <code>a is 5</code> is not a type test, so it gets <code>S0045</code>, while <code>a is int</code> would narrow <code>a</code> (see below):</p>
 <pre><code class="language-ymm">#mode=strict
 
 define function same[T](const a: T, const _b: T) -&gt; T: { return a }
@@ -1667,7 +1714,7 @@ define function main(): {
    |
 12 |    let b = Box[int]("not an int")
    |        ^ only read
-   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const b = ...`; a later write is then an error
    = suggestion: make it const: `let const b`
 12 ~    let const b = Box[int]("not an int")
 
@@ -1675,7 +1722,7 @@ warning: generic_dynamic.ymm (1 warning)
 3 a
 not an int
 </code></pre>
-<p>In the VM the type parameters are erased: a parameter declared <code>T</code> is not checked at run time, a <code>list[T]</code> is a <code>list</code>, and <code>Stack[int]</code> only checks that the value is a <code>Stack</code>. A program that passes the checker prints the same with or without the first line. <code>ymm -t</code> builds one ordinary class or function for each list of type arguments (<code>ymm --emit-cpp</code> shows <code>C_Stack_int</code> and <code>C_Stack_str</code> for the program above), so the code grows with the number of different instances, and all methods of an instance are built, called or not. At run time every instance is still called <code>Stack</code>: <code>__class_name__</code>, error messages and traces never show <code>Stack_int</code>.</p>
+<p>In the VM the type parameters are erased: a parameter declared <code>T</code> is not checked at run time, a <code>list[T]</code> is a <code>list</code>, and <code>Stack[int]</code> only checks that the value is a <code>Stack</code>. A program that passes the checker prints the same with or without the first line, except where an <code>int</code> reaches a <code>T</code> slot of an instance where <code>T</code> is <code>float</code> (“Floats in <code>T</code> slots” below). <code>ymm -t</code> builds one ordinary class or function for each list of type arguments (<code>ymm --emit-cpp</code> shows <code>Stack_int</code> and <code>Stack_str</code> for the program above), so the code grows with the number of different instances, and all methods of an instance are built, called or not. At run time every instance is still called <code>Stack</code>: <code>__class_name__</code>, error messages and traces never show <code>Stack_int</code>.</p>
 <p><strong>Constraints.</strong> Write a constraint after the parameter name, <code>[T: int | float]</code> (a union of allowed types) or <code>[T: Shape]</code> (a class and its subclasses). Each parameter has at most one, <code>[K: str | int, V]</code>. The body of a constrained generic is checked as the constraint: an operation is allowed when it is valid for every allowed type. For <code>int | float</code> that is <code>+ - * / // % **</code>, unary <code>-</code>, <code>&lt; &gt; &lt;= &gt;=</code>, <code>not</code>, conditions and <code>string(x)</code>. For a class bound it is the fields and methods the bound class declares, not what a subclass adds. <code>a + b</code> of two <code>T</code> values is again a <code>T</code>; <code>a + 1</code> has the type <code>int | float</code>, so it does not fit a <code>-&gt; T</code> result.</p>
 <pre><code class="language-text">define function total[T: int | float](const xs: list[T], const start: T) -&gt; T: { ... }
 define function names[S: Shape](const xs: list[S]) -&gt; list[str]: { ... }
@@ -1782,8 +1829,8 @@ error[S0047 generic-bound]: the type argument str for T of 'Acc' is not one of i
 
 error: could not compile generic_bound_bad.ymm (4 errors)
 </code></pre>
-<p><code>S0047 generic-bound</code> is the new code. A literal does not fit a constrained <code>T</code> (<code>let acc: T = 0</code> is refused): on the VM <code>T</code> is erased, so <code>0</code> would stay an <code>int</code> where <code>T</code> is <code>float</code>. Start from a parameter or an element instead. A type test, an index, a call or a <code>for</code> loop on a constrained <code>T</code> is still refused, as is a member the constraint does not have.</p>
-<p><strong>Operator constraints.</strong> A constraint can also say which operators the body needs: <code>[T: has __plus__ and __less__]</code>. The names are the operator methods that a class writes to overload <code>+</code> or <code>&lt;</code> (Chapter 9): <code>__plus__ __minus__ __times__ __divide__ __int_divide__ __modulo__ __power__</code>, the bit operators <code>__bit_and__ __bit_or__ __bit_xor__ __bit_shl__ __bit_shr__</code>, the comparisons <code>__less__ __greater__ __less_eq__ __greater_eq__</code> and <code>__negative__</code> for unary minus. <code>and</code> (or a comma) joins the names; a comma that is outside a <code>has</code> list separates type parameters, so <code>[T: has __plus__ and __less__, U]</code> has two parameters. Inside the body, <code>a op b</code> of two <code>T</code> values is a <code>T</code> (or a <code>bool</code> for a comparison), and so is <code>t += a</code>. A literal does not fit a <code>T</code>.</p>
+<p><code>S0047 generic-bound</code> is the new code. A literal does not fit a constrained <code>T</code> (<code>let acc: T = 0</code> is refused): on the VM <code>T</code> is erased, so <code>0</code> would stay an <code>int</code> where <code>T</code> is <code>float</code>. Start from a parameter or an element instead. An index, a call or a <code>for</code> loop on a constrained <code>T</code> is still refused (a type test is allowed, see “Narrowing a <code>T</code> value” below), as is a member the constraint does not have.</p>
+<p><strong>Operator constraints.</strong> A constraint can also say which operators the body needs: <code>[T: has __plus__ and __less__]</code>. The names are the operator methods that a class writes to overload <code>+</code> or <code>&lt;</code> (Chapter 10, sections 10.5 to 10.7): <code>__plus__ __minus__ __times__ __divide__ __int_divide__ __modulo__ __power__</code>, the bit operators <code>__bit_and__ __bit_or__ __bit_xor__ __bit_shl__ __bit_shr__</code>, the comparisons <code>__less__ __greater__ __less_eq__ __greater_eq__</code> and <code>__negative__</code> for unary minus. <code>and</code> (or a comma) joins the names; a comma that is outside a <code>has</code> list separates type parameters, so <code>[T: has __plus__ and __less__, U]</code> has two parameters. Inside the body, <code>a op b</code> of two <code>T</code> values is a <code>T</code> (or a <code>bool</code> for a comparison), and so is <code>t += a</code>. A literal does not fit a <code>T</code>.</p>
 <p>The check is structural and happens at every point that picks a type argument: the type argument must make <code>a op b</code> valid for two values of that type, and an arithmetic result must be that type again. So <code>int</code> has <code>__plus__</code> and <code>__int_divide__</code> but not <code>__divide__</code> (<code>int / int</code> is a float), <code>float</code> has <code>__divide__</code>, <code>str</code> has <code>__plus__</code> and <code>__less__</code>, and a class has what it defines. <code>__less__</code> is enough for all four comparisons, as it is for a class. One generic then serves numbers, strings and your own classes:</p>
 <pre><code class="language-ymm">#mode=strict
 
@@ -1868,8 +1915,8 @@ error: could not compile generic_has_bad.ymm (2 errors)
 <p><code>S0043</code> says which <code>has</code> to add; <code>S0047</code> says the type argument has no <code>__plus__</code>. A constraint can also name a method with a signature (<code>has size() -&gt; int</code>, see “Method constraints” below); a body that needs the fields or methods of one family of classes can still take a class bound (<code>[S: Shape]</code>). On the native backend nothing is added: for <code>T = Vec</code> the <code>acc + x</code> is the class’s <code>__plus__</code> call, for <code>T = int</code> it is the plain <code>+</code>.</p>
 <p><strong>Named constraints.</strong> A constraint that is used often can be given a name on a line of its own at the top level, anywhere in the file:</p>
 <pre><code class="language-ymm">#mode=strict
-#constraint Num = has __plus__, __minus__
-#constraint Ord = has __less__
+define type Num = has __plus__ and __minus__
+define type Ord = has __less__
 
 define function span[T: Num](const a: T, const b: T) -&gt; T: { return b - a }
 define function spread[T: Num and Ord](const a: T, const b: T) -&gt; T: {
@@ -1885,8 +1932,8 @@ define function main() -&gt; None: {
 <pre><code class="language-text">7 2.5
 5 6
 </code></pre>
-<p><code>#constraint Num = has __plus__, __minus__</code> makes <code>[T: Num]</code> mean exactly <code>[T: has __plus__ and __minus__]</code>, and <code>[T: Num and Ord]</code> joins two <code>has</code> constraints. A named constraint may also be a type constraint (<code>#constraint Small = int | float</code>, <code>#constraint Round = Shape</code>). The name is local to the file, and the order does not matter, because the lines are found before the file is parsed. A second definition of a name is a syntax error, and so is a name that is already a class or a type. An unknown operator name in the <code>has</code> list is reported at the <code>#constraint</code> line. An imported generic carries its constraint written out, so the importing file needs no <code>#constraint</code> line. Version 7 (“Type names”, below) gives such a line a newer spelling, <code>define type</code>; <code>#constraint</code> still works.</p>
-<p><strong>Method constraints.</strong> <code>has</code> also takes a method with its signature: <code>name(parameter types) -&gt; result type</code>. It joins to operator names and to other methods with <code>and</code> (a comma inside a <code>#constraint</code> line), and a named constraint can be joined to anything. This is how a generic function asks for “anything that has a <code>size()</code> that gives an int” without a class bound:</p>
+<p><code>define type Num = has __plus__ and __minus__</code> makes <code>[T: Num]</code> mean exactly <code>[T: has __plus__ and __minus__]</code>, and <code>[T: Num and Ord]</code> joins two <code>has</code> constraints. A named constraint may also be a type constraint (<code>define type Small = int | float</code>, <code>define type Round = Shape</code>). The name is local to the file, and the order does not matter, because the lines are found before the file is parsed. A second definition of a name is a syntax error, and so is a name that is already a class or a type. An unknown operator name in the <code>has</code> list is reported at the <code>define type</code> line. An imported generic carries its constraint written out, so the importing file needs no <code>define type</code> line. (“Type names”, below, has the rest of <code>define type</code>. The older spelling <code>#constraint Num = has __plus__, __minus__</code> still works and prints the hint <code>W0054</code>.)</p>
+<p><strong>Method constraints.</strong> <code>has</code> also takes a method with its signature: <code>name(parameter types) -&gt; result type</code>. It joins to operator names and to other methods with <code>and</code>, and a named <code>has</code> constraint can be joined to other <code>has</code> items. This is how a generic function asks for “anything that has a <code>size()</code> that gives an int” without a class bound:</p>
 <pre><code class="language-ymm">#mode=strict
 
 define class Bag: {
@@ -1917,7 +1964,7 @@ define function total[T: has size() -&gt; int](const xs: list[T]) -&gt; int: {
 
 define function loud[T: has uppered() -&gt; str](const x: T) -&gt; str: { return x.uppered() + "!" }
 
-#constraint Sized = has size() -&gt; int
+define type Sized = has size() -&gt; int
 define function biggest[T: Sized and __plus__](const a: T, const b: T) -&gt; int: { return (a + b).size() }
 
 define function main() -&gt; None: {
@@ -2061,7 +2108,7 @@ define function main() -&gt; None: {
 <pre><code class="language-text">&lt;10&gt; 5.0
 string float
 </code></pre>
-<p><code>map[U]</code> takes a function from <code>T</code> to <code>U</code> and returns a <code>Box[U]</code>; <code>U</code> is <code>str</code> in the first call (inferred from <code>to_str</code>) and <code>float</code> in the second (written). The written form <code>obj.m[...](...)</code> is read as a generic method call only when some method of that name is declared with <code>[...]</code> in the file or in an imported module; otherwise <code>obj.items[0](x)</code> stays an index followed by a call. A method with type parameters cannot be overloaded, and a nested function cannot have them (both <code>S0046</code>). <code>ymm -t</code> adds one ordinary method to the class instance for each list of type arguments, but the program sees the name it wrote: error messages, traces and <code>__function_names__</code> show <code>map</code>, never <code>map_str</code>, on both backends, and <code>__function_names__</code> lists a generic method once however many instances exist. <code>Box[int].__class_name__</code> is <code>Box</code>, and compile-time messages print the source form <code>Stack[int]</code>.</p>
+<p><code>map[U]</code> takes a function from <code>T</code> to <code>U</code> and returns a <code>Box[U]</code>; <code>U</code> is <code>str</code> in the first call (inferred from <code>to_str</code>) and <code>float</code> in the second (written). The written form <code>obj.m[...](...)</code> is read as a generic method call only when some method of that name is declared with <code>[...]</code> in the file or in an imported module; otherwise <code>obj.items[0](x)</code> stays an index followed by a call. A nested function cannot have type parameters (<code>S0046</code>). <code>ymm -t</code> adds one ordinary method to the class instance for each list of type arguments, but the program sees the name it wrote: error messages, traces and <code>__function_names__</code> show <code>map</code>, never <code>map_str</code>, on both backends, and <code>__function_names__</code> lists a generic method once however many instances exist. <code>Box[int].__class_name__</code> is <code>Box</code>, and compile-time messages print the source form <code>Stack[int]</code>.</p>
 <p><strong>Class type arguments from the constructor.</strong> <code>Box(1)</code> is <code>Box[int]</code>, <code>Pair("k", 3)</code> is <code>Pair[str, int]</code> and <code>Box([4, 5])</code> is <code>Box[list[int]]</code>: the checker infers the type arguments from the arguments of the call, when exactly one constructor accepts them and the constructor’s parameters bind every type parameter. A declared type still wins (<code>let t: Box[float] = Box(1)</code>).</p>
 <pre><code class="language-ymm">#mode=strict
 
@@ -2315,7 +2362,7 @@ true false
 </code></pre>
 <p>Three rules come with the test.</p>
 <ul>
-<li><strong>It tests the value, and it costs O(n).</strong> The VM keeps no element types on a list, so the test looks at the elements: all of them for a flat list, the total size for nested ones, and only for this form. <code>x is list</code> is as cheap as before. The test is exact: <code>int</code> is not <code>float</code>, a bigint is not an <code>int8</code>, and an instance of a subclass is a <code>Shape</code>. In a loop over large lists, test once and keep the narrowed name.</li>
+<li><strong>It tests the value, and it costs O(n).</strong> The test does not rely on an element rule of the list, because a list that was not declared with one has none, so it looks at the elements: all of them for a flat list, the total size for nested ones, and only for this form. <code>x is list</code> is as cheap as before. The test is exact: <code>int</code> is not <code>float</code>, a bigint is not an <code>int8</code>, and an instance of a subclass is a <code>Shape</code>. In a loop over large lists, test once and keep the narrowed name.</li>
 <li><strong>An empty collection fails every element test.</strong> <code>widen([])</code> printed <code>mixed or empty</code>, and <code>e is list[int]</code> is <code>false</code> for an empty <code>e</code> while <code>e is list</code> is <code>true</code> and <code>e is not list[int]</code> is <code>true</code>. “Vacuously true” would let an empty list pass <code>list[int]</code> and <code>list[str]</code> alike, and the native backend, which holds a union by the alternative that was chosen when it was bound, could not give the same answer. “Not empty” is the same everywhere.</li>
 <li><strong>Narrowing.</strong> In the true branch a wider member becomes the tested type (<code>list[int | str]</code> that passes <code>list[int]</code> is a <code>list[int]</code>), and a union keeps only the members that can pass (a <code>list[str]</code> member can never pass <code>list[int]</code>). The false branch narrows nothing, since a member that has the right elements still fails when it is empty.</li>
 </ul>
@@ -2738,7 +2785,7 @@ ROWS rows
 </tbody>
 </table>
 </div>
-<p><code>bool</code> is not a <code>Number</code>: it does not fit an <code>int</code> parameter, so a function that takes any number does not take <code>true</code>. <code>str</code> is <code>Ordered</code> and <code>Scalar</code>, not a <code>Number</code>. <code>str</code>, <code>dict</code> and <code>range</code> can be walked by a <code>for</code>, but their element type is not the <code>T</code> of the name, so they are not in <code>Iterable</code>. The program uses a type name with a parameter, a tuple name, <code>Number</code> as a constraint and as a type, <code>Integral</code> in an <code>is</code> test, and <code>not</code>:</p>
+<p><code>bool</code> is not a <code>Number</code>: in a strict file it does not fit an <code>int</code> parameter, so a function that takes any number does not take <code>true</code>. <code>str</code> is <code>Ordered</code> and <code>Scalar</code>, not a <code>Number</code>. <code>str</code>, <code>dict</code> and <code>range</code> can be walked by a <code>for</code>, but their element type is not the <code>T</code> of the name, so they are not in <code>Iterable</code>. The program uses a type name with a parameter, a tuple name, <code>Number</code> as a constraint and as a type, <code>Integral</code> in an <code>is</code> test, and <code>not</code>:</p>
 <pre><code class="language-ymm">#mode=strict
 import Number, Integral from Types
 
@@ -2794,7 +2841,7 @@ error[S0047 generic-bound]: the type argument bool for T of 'twice' is not one o
 
 error: could not compile types_bad.ymm (2 errors)
 </code></pre>
-<p>A name whose right side uses <code>has</code>, <code>not</code> or <code>and</code> is a <em>constraint name</em>. It works in <code>[T: Name]</code> and on the right side of another <code>define type</code>, and nowhere else: <code>let x: Ordered = 3</code> is a syntax error that says so. A type name from a module is imported like a class, <code>import Num from "m.ymm"</code> or <code>import "m.ymm"</code> and then <code>m.Num</code>; a name after <code>#private:</code> in a module cannot be imported. Other limits: a <code>define type</code> is one line; type names are file-wide, so an <code>import</code> inside a block still makes them visible everywhere in the file; a constraint name cannot be joined to a type with <code>and</code> (<code>Number and Ordered</code> is refused: write the <code>has</code> list after the type, or use <code>not</code>); and a type parameter that is limited only by another <code>not</code> is not accepted for the <code>not</code> constraint of another generic, because it could be the excluded type.</p>
+<p>A name whose right side uses <code>has</code>, <code>not</code> or <code>and</code> is a <em>constraint name</em>. It works in <code>[T: Name]</code> and on the right side of another <code>define type</code>, and nowhere else: <code>let x: Ordered = 3</code> is a syntax error that says so. A type name from a module is imported like a class, <code>import Num from "m.ymm"</code> or <code>import "m.ymm"</code> and then <code>m.Num</code>; a name after <code>#private:</code> in a module cannot be imported. Other limits: a <code>define type</code> is one line; type names are file-wide, so an <code>import</code> inside a block still makes them visible everywhere in the file; a constraint name cannot be joined to a type with <code>and</code> (<code>Number and Ordered</code> is refused: write the type alone or the <code>has</code> items alone; only <code>and not X</code> may follow a type); and a type parameter that is limited only by another <code>not</code> is not accepted for the <code>not</code> constraint of another generic, because it could be the excluded type.</p>
 <p><strong><code>#constraint</code> is the old spelling.</strong> <code>#constraint Num = has __plus__, __minus__</code> still works, and means the same as <code>define type Num = has __plus__ and __minus__</code>. The checker prints the hint <code>W0054 old-constraint</code>, which <code>--release</code> does not turn into an error, and <code>ymm fix</code> rewrites the line (commas between <code>has</code> items become <code>and</code>):</p>
 <pre><code class="language-ymm">#mode=strict
 #constraint Num = has __plus__, __minus__
@@ -2819,10 +2866,9 @@ define function main() -&gt; None: {
 warning: old_constraint.ymm (1 warning)
 7
 </code></pre>
-<p><strong>What is still not there.</strong> Variance (refused with <code>S0058</code>); a method constraint with named or default parameters, a required field or a required static method; an element test on a native union member whose elements are wider than the tested type (and an <code>as</code> binding of a list, dict or fixed-width value, which stays native-refused); a <em>dict</em> field returned by a method and put in a list element, dict value, <code>?:</code> branch or <code>and</code> / <code>or</code> operand, natively (<code>ymm -t</code> stops with an error; only list fields are cells); and a module that calls its own generics as <code>m.g()</code> (inside the module the bare <code>g()</code> is the form). A method or function that <em>makes</em> a dict and returns it is native (it was refused before December 2026); only a dict that an object <em>holds</em> and hands out is the limit above. Three details of the two backends:</p>
+<p><strong>What is still not there.</strong> Variance (refused with <code>S0058</code>); a method constraint with named or default parameters, a required field or a required static method; an element test on a native union member whose elements are wider than the tested type (and an <code>as</code> binding of a list, dict or fixed-width value, which stays native-refused); a <em>dict</em> field returned by a method and put in a list element, dict value, <code>?:</code> branch or <code>and</code> / <code>or</code> operand, natively (<code>ymm -t</code> stops with an error; only list fields are cells); and a module that calls its own generics as <code>m.g()</code> (inside the module the bare <code>g()</code> is the form). A method or function that <em>makes</em> a dict and returns it is native (it was refused before December 2026); only a dict that an object <em>holds</em> and hands out is the limit above. Two details of the two backends:</p>
 <ul>
 <li>A literal never fits a constrained <code>T</code>: <code>let acc: T = 0</code> is refused, because <code>T</code> is erased on the VM and <code>0</code> would stay an <code>int</code> where <code>T</code> is <code>float</code>. Start from a parameter or an element instead.</li>
-<li><code>b.items.append(4)</code> on a <code>Box[float]</code> keeps the int on the VM, as shown above.</li>
 <li><code>ymm -t</code> builds a refused program with the old backend, with a reason in <code>ymm --emit-cpp --strict-report</code>, only when the old backend’s output equals the VM’s; when a refused program shares a container the VM shares and the old backend would copy, <code>ymm -t</code> stops with an error (section 5.3.7). The class that both the file and an imported module declare (a native clash of names) is built by the old backend.</li>
 </ul>
 <p>This program (file <code>generic_field_assign.ymm</code>) has a generic class with a method that makes a dict, a list field that is assigned a list the program still holds, and a method that returns the list field into a list literal:</p>
@@ -2853,17 +2899,7 @@ define function main() -&gt; None: {
 [[4, 5, 6, 9], [7]] [4, 5, 6, 9]
 </code></pre>
 <p>The VM prints these lines and so does the program built with <code>ymm -t</code>; <code>--strict-report</code> says <code>strict-native: yes</code>. <code>xs</code> and <code>b.items</code> are one list (the <code>6</code> shows in both), and so are <code>b.get()</code> and <code>both[0]</code>.</p>
-<p>A generic program that the native backend refuses used to run through <code>ymm -t</code> on the old backend. It does so only when the old backend gives what the VM gives. For <code>Holder[list[int]]</code>, whose constructor takes <code>items: list[T]</code> and stores it in a field, <code>--strict-report</code> says <code>strict-native: no: list-of-strings field initialised from a non-literal ...</code>, and <code>ymm -t</code> now stops, because the VM shares the list with the caller and the old backend would copy it (file <code>generic_old_fallback.ymm</code>):</p>
-<pre><code class="language-text">error[unsupported]: `ymm -t` cannot transpile this strict program: a list, dict or set that a name, an element, a field or a method holds is stored in a field (the VM shares it). The strict native backend refuses the program (list-of-strings field initialised from a non-literal (element sharing not probed)) and the old backend that would build it copies what the VM shares, so its output would differ; run it with `ymm generic_old_fallback.ymm`
- --&gt; generic_old_fallback.ymm:4:92
-  |
-4 |       define function __construct__(items: list[T]) -&gt; object: { let self.items: list[T] = items }
-  |                                                                                            ^^^^^
-  = help: run it with `ymm generic_old_fallback.ymm` (the VM supports every construct), or remove this construct
-
-error: could not transpile generic_old_fallback.ymm (1 unsupported construct)
-</code></pre>
-<p>The VM runs the program and prints <code>2</code>. Earlier builds built this program with the old backend; a program of this shape whose list is changed through the field later printed different numbers than the VM, which is the reason for the error (section 5.3.7). A refused generic program of another shape, which the old backend does build equal to the VM, still builds.</p>
+<p>A generic program that the native backend refuses is built by the older backend only when that gives what the VM gives. When the older backend would copy something that the VM shares, <code>ymm -t</code> stops with an error that names the construct, and you run the program with <code>ymm</code> (section 5.3.7). A generic class that stores a list it receives, such as <code>Holder[list[int]]</code> with a constructor <code>items: list[T]</code>, builds natively and prints what the VM prints: a plain parameter is a copy of the caller’s list, so the object holds a list of its own.</p>
 <p>Exercise 4-45. Write a strict generic function <code>last[T](const xs: list[T]) -&gt; T</code> and call it with a <code>list[str]</code> and a <code>list[float]</code>. Then add <code>+</code> to a generic body and read the error.</p>
 <p>Exercise 4-46. Write <code>class Pair[A, B]</code> with fields <code>first</code> and <code>second</code> and a method <code>swap()</code> that returns a <code>Pair[B, A]</code>. Does the checker accept it? What does the result type of <code>swap</code> say about the instance it makes?</p>
 <p>Exercise 4-47. Write <code>largest[T: int | float](const xs: list[T]) -&gt; T</code> and call it with a list of ints and a list of floats. Then call it with a <code>list[str]</code> and read the <code>S0047</code> message.</p>
@@ -2983,7 +3019,7 @@ define function main() -&gt; None: {
 error: could not compile bigint_for_int.ymm (1 error)
 </code></pre>
 <h3 id="4520-a-misspelt-module-function"><a class="header" href="#4520-a-misspelt-module-function">4.5.20 A misspelt module function</a></h3>
-<p>A module’s functions are capitalised (<code>Math.Sqrt</code>, <code>Math.Floor</code>). Writing the name the way other languages do is an easy slip. A strict file reports it before the program runs, as <code>S0020 no-such-member</code>, and the help line names the function you probably meant (file <code>module_typo.ymm</code>):</p>
+<p>The functions of <code>Math</code>, <code>Random</code>, <code>Time</code>, <code>System</code> and <code>Os</code> mostly start with a capital letter (<code>Math.Sqrt</code>, <code>Math.Floor</code>); those of the other modules mostly do not (section 14.1.4). Writing the name the way other languages do is an easy slip. A strict file reports it before the program runs, as <code>S0020 no-such-member</code>, and the help line names the function you probably meant (file <code>module_typo.ymm</code>):</p>
 <pre><code class="language-ymm">#mode=strict
 import Math
 
@@ -3001,7 +3037,7 @@ define function main() -&gt; None: {
 
 error: could not compile module_typo.ymm (1 error)
 </code></pre>
-<p>The error is the same for the VM and for <code>ymm -t</code>, since it comes from the checker. When the module has no function with a similar name, the error has no help line (a call of <code>Math.Nope</code> in section 14.2.12). A function that <em>does</em> exist but has no strict signature yet is a different error, <code>S0027 no-signature</code>. Before December 2026 an unknown name was reported as <code>S0027</code> as well, so a misspelt <code>Math.sqrt</code> looked like a missing signature.</p>
+<p>The error is the same for the VM and for <code>ymm -t</code>, since it comes from the checker. When the module has no function with a similar name, the error has no help line (a call of <code>Math.Nope</code> in section 14.2.12). A function that <em>does</em> exist but has no strict signature yet is a different error, <code>S0027 no-signature</code>.</p>
 
                     </main>
 

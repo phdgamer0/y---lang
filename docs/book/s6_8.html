@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -248,7 +248,7 @@ Program crashed: error code -3020000, process exit status 1
 <pre><code class="language-text">XYZ
 HELLO hello
 </code></pre>
-<p><code>word.upper()</code> changed the variable <code>word</code>; <code>again.upper(%mutate = false)</code> left <code>again</code> alone and returned a new string. Because the default is to change the string, writing <code>let loud = again.upper()</code> would make <code>loud</code> and <code>again</code> the same text, and the compiler warns about it (lint <code>inplace-result</code>, with a copy as the suggestion); pass <code>false</code>, as here, or copy first with <code>($again).upper()</code>. The in-place default is meant for performance when you build strings in loops. The next section shows what that means for literals and copies. <strong>Make passing <code>%mutate = false</code> your habit</strong> unless you really want the change; the twin methods of section 6.8.10 (<code>uppered</code>, <code>trimmed</code>, …) do the same and read better. The methods that take it are <code>upper</code>, <code>lower</code>, <code>capitalize</code>, <code>casefold</code>, <code>center</code>, <code>ljust</code>, <code>rjust</code>, <code>strip</code>, <code>lstrip</code>, <code>rstrip</code>, <code>reverse</code> and <code>sort</code>. Where the method has other optional arguments, <code>mutate</code> comes after them. You can write the flag by position (<code>again.upper(false)</code>) or by name (<code>again.upper(%mutate = false)</code>); the name says what the <code>false</code> means, so the examples use it, and with a name you do not have to fill in the arguments before it (<code>s.center(%width = 9, %mutate = false)</code>).</p>
+<p><code>word.upper()</code> changed the variable <code>word</code>; <code>again.upper(%mutate = false)</code> left <code>again</code> alone and returned a new string. Because the default is to change the string, writing <code>let loud = again.upper()</code> would change <code>again</code> as well as give <code>loud</code> the result, and the compiler warns about it (lint <code>inplace-result</code>, with a copy as the suggestion); pass <code>false</code>, as here, or copy first with <code>($again).upper()</code>. The in-place default is meant for performance when you build strings in loops. The next section shows what that means for literals and copies. <strong>Make passing <code>%mutate = false</code> your habit</strong> unless you really want the change; the twin methods of section 6.8.10 (<code>uppered</code>, <code>trimmed</code>, …) do the same and read better. The methods that take it are <code>upper</code>, <code>lower</code>, <code>capitalize</code>, <code>casefold</code>, <code>center</code>, <code>ljust</code>, <code>rjust</code>, <code>strip</code>, <code>lstrip</code>, <code>rstrip</code>, <code>reverse</code> and <code>sort</code>. Where the method has other optional arguments, <code>mutate</code> comes after them. You can write the flag by position (<code>again.upper(false)</code>) or by name (<code>again.upper(%mutate = false)</code>); the name says what the <code>false</code> means, so the examples use it, and with a name you do not have to fill in the arguments before it (<code>s.center(%width = 9, %mutate = false)</code>).</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -286,7 +286,7 @@ go!
 go!
 LIT LIT
 </code></pre>
-<p><code>let t = s</code> copies the string, so the two variables are independent and a change to one never shows in the other (Chapter 5). Use <code>@s</code> for a reference when you do want two names for one string.</p>
+<p><code>let t = s</code> copies the string, so the two variables are independent and a change to one never shows in the other (Chapter 5). Use <code>@s</code> for a reference when you do want two names for one string. A string inside a list is different: copying the list copies the list only, so <code>b = a</code> of <code>["x"]</code> makes <code>b[0]</code> and <code>a[0]</code> the same string, and <code>b[0].upper()</code> shows in both (section 5.3.5). Assigning to the element, <code>b[0] = "z"</code>, changes only <code>b</code>.</p>
 <pre><code class="language-ymm">define function main(): {
    let a = "ab"
    let b = a
@@ -545,7 +545,7 @@ string.insert() index 9 is out of range for a string of 3
 aaabnn nnbaaa ananab bnana
 ..banana **banana** Banana banana
 </code></pre>
-<p><code>name</code> is a <code>let const</code> and was never changed, <code>word</code> is still <code>"banana"</code>, and every call returned a new string. The twin takes the arguments of the original without the <code>mutate</code> flag. <code>sorted(true)</code> sorts in descending order, as <code>sort(true)</code> does. The 42 twins are in the table; <code>reserve</code> has none, because it only asks for capacity.</p>
+<p><code>name</code> is a <code>let const</code> and was never changed, <code>word</code> is still <code>"banana"</code>, and every call returned a new string. The twin takes the arguments of the original without the <code>mutate</code> flag. <code>sorted(true)</code> sorts in descending order, as <code>sort(true)</code> does. The 41 twins are in the table; <code>reserve</code> has none, because it only asks for capacity.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -569,7 +569,7 @@ aaabnn nnbaaa ananab bnana
 </tbody>
 </table>
 </div>
-<p>The changing methods are kept as they are. A twin is the same call on a copy: the string <code>s.uppered()</code> is what <code>($s).upper()</code> gives. A class of your own may still have a method called <code>sorted()</code> or <code>reversed()</code>; the twin is chosen by the type of the receiver (a string), never by the name alone. The lint <code>inplace-result</code> (section 12.4.18) names the twin in its help line now.</p>
+<p>The changing methods are kept as they are. A twin is the same call on a copy: the string <code>s.uppered()</code> is what <code>($s).upper()</code> gives. A class of your own may still have a method called <code>sorted()</code> or <code>reversed()</code>; the twin is chosen by the type of the receiver (a string), never by the name alone. The lint <code>inplace-result</code> (section 12.4.18) names the twin in its help line.</p>
 <p>A changing method on a <code>const</code> string is an error. In a dynamic file it is a <code>ConstError</code> at run time, and it is the twin that you wanted:</p>
 <pre><code class="language-ymm">define function main(): {
    let const name = "  ann "

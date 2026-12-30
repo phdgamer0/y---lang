@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="611-comprehensions"><a class="header" href="#611-comprehensions">6.11 Comprehensions</a></h2>
-<p>A comprehension builds a collection from another one in a single expression. The three bracket shapes build three types.</p>
+<p>A comprehension builds a collection from another one in a single expression. Three bracket shapes build four types.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -188,7 +188,7 @@
 </tbody>
 </table>
 </div>
-<p>Each form may end with <code>if condition</code> to keep only some of the source elements, and may have more than one <code>for</code> (section 6.11.1). A comprehension runs inside the enclosing function, so it can read the local variables around it (the lambdas of the previous section cannot).</p>
+<p>Each form may end with <code>if condition</code> to keep only some of the source elements, and may have more than one <code>for</code> (section 6.11.1). A comprehension runs inside the enclosing function, so it can read the local variables around it (a lambda sees them only through a capture list, section 6.10.3).</p>
 <pre><code class="language-ymm">define function main(): {
    println([i * i for i in 1...5])
    println([i for i in 1...10 if i % 2 === 0])

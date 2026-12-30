@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -342,7 +342,7 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">[2, 3, 5, 7, 11, 13, 17, 19, 23, 29]
 </code></pre>
-<p>You could not use a counting <code>for</code> loop here, because you do not know how many numbers you will need to test before you have ten primes.</p>
+<p>A <code>while</code> loop reads best here, because the number of passes is not known in advance. A counting loop with the condition <code>length(found) &lt; 10</code> would work too (section 7.6).</p>
 <h3 id="745-common-mistakes"><a class="header" href="#745-common-mistakes">7.4.5 Common mistakes</a></h3>
 <p><strong>Forgetting <code>do</code>.</strong> Shown above.</p>
 <p><strong>Forgetting the update.</strong> If your program prints nothing and never stops, check that something in the loop body moves the condition toward false.</p>

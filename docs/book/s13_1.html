@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -209,7 +209,7 @@ define function main(): {
 </code></pre>
 <p>Notice where the <code>import</code> line sits. Chapter 2 explained that only declarations may appear at the top level of a program, and an import is a declaration. Imports normally come first, before any function, but the language only requires that they appear at the top level (an import inside a function or a block also works and is local to it; see section 13.2.6).</p>
 <h3 id="1311-what-modules-exist"><a class="header" href="#1311-what-modules-exist">13.1.1 What modules exist</a></h3>
-<p>The binary you built contains these modules. Chapter 14, The Standard Library, is the reference for each of them: every function with its signature, its errors and examples.</p>
+<p>The binary you built contains these modules. Chapter 14, The Standard Library, is the reference for each of them except <code>Raylib</code>: every function with its signature, its errors and examples.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -232,6 +232,8 @@ define function main(): {
 <tr><td><code>Collections</code></td><td>Counters and most-common lists, bisection, and the container classes <code>Deque</code>, <code>DefaultDict</code>, <code>OrderedMap</code>, <code>CappedList</code>, <code>BitSet</code> and <code>FixedArray</code></td><td>nothing</td></tr>
 <tr><td><code>Ffi</code></td><td>Call functions of C libraries (<code>extern</code> blocks), allocate and free foreign memory</td><td>libffi; the library you call</td></tr>
 <tr><td><code>Vector</code></td><td>The <code>vector()</code> constructor for n-dimensional vectors</td><td>nothing</td></tr>
+<tr><td><code>Strings</code></td><td>Text helpers that <code>str</code> has no method for (<code>replace_many</code>, <code>split_any</code> and three more; section 14.19.4)</td><td>nothing</td></tr>
+<tr><td><code>Types</code></td><td>Type names written with <code>define type</code> (<code>Number</code>, <code>Integral</code>, <code>Ordered</code> and more; section 4.5.18)</td><td>nothing</td></tr>
 <tr><td><code>Events</code></td><td>Fake keyboard and mouse input</td><td>a graphical desktop (X11 on Linux)</td></tr>
 <tr><td><code>Serial</code></td><td>Serial ports</td><td>a serial device</td></tr>
 <tr><td><code>Socket</code></td><td>TCP and UDP sockets</td><td>an external library file (see section 14.12)</td></tr>
@@ -239,7 +241,7 @@ define function main(): {
 </tbody>
 </table>
 </div>
-<p>The modules marked “nothing” need nothing beyond the <code>ymm</code> binary. <code>Socket</code> and <code>Raylib</code> are not compiled into <code>ymm</code>: they are shared libraries that <code>ymm</code> looks for on disk when you import them (section 13.5).</p>
+<p>The modules marked “nothing” need nothing beyond the <code>ymm</code> binary. <code>Strings</code> and <code>Types</code> are written in y– and live inside it. <code>Socket</code> and <code>Raylib</code> are not compiled into <code>ymm</code>: they are shared libraries that <code>ymm</code> looks for on disk when you import them (section 13.5).</p>
 <p>There is also one built-in function, <code>cppCompile</code>, that is not a module but belongs to the “outside world” group: it compiles a piece of C++ code and calls it. It is covered in section 14.13.</p>
 <h3 id="1312-module-names-are-case-sensitive"><a class="header" href="#1312-module-names-are-case-sensitive">13.1.2 Module names are case sensitive</a></h3>
 <p>Module names start with a capital letter: <code>Math</code>, not <code>math</code>. The comparison is exact. A wrong spelling is a <code>ModuleNotFoundError</code>:</p>

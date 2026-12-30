@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -277,7 +277,7 @@ define function main(): {
 <p>Here the class defined both <code>__bit_and__</code> and a method called <code>__and_equals__</code>. Only <code>__bit_and__</code> was called; the result, a <code>T(2)</code>, is what <code>a.v</code> shows. The single-character compound forms <code>&amp;=</code> and <code>|=</code> belong to the <em>logical</em> operators and have no dunders; <code>^=</code> is the compound <code>xor</code> (Section 10.7.2).</p>
 <h3 id="1072-the-logical-operators-and-or-xor-nand-nor-nxor"><a class="header" href="#1072-the-logical-operators-and-or-xor-nand-nor-nxor">10.7.2 The logical operators: <code>and</code>, <code>or</code>, <code>xor</code>, <code>nand</code>, <code>nor</code>, <code>nxor</code></a></h3>
 <p>The logical operators split into two groups.</p>
-<p><code>and</code>, <code>or</code>, <code>not</code> and their single-character forms <code>&amp;</code>, <code>|</code> and <code>!</code> decide by truthiness and hand back one of their operands. They never call a dunder; to change what an object counts as, define <code>__to_bool__</code> (Section 10.10).</p>
+<p><code>and</code>, <code>or</code> and their single-character forms <code>&amp;</code> and <code>|</code> decide by truthiness and hand back one of their operands. <code>not</code> and <code>!</code> decide by truthiness too, but give a boolean. None of them calls a dunder; to change what an object counts as, define <code>__to_bool__</code> (Section 10.10).</p>
 <pre><code class="language-ymm">define class T: {
    #public:
       define function __construct__(v): { let self.v = v }
@@ -398,6 +398,7 @@ no
 true false
 </code></pre>
 <p><code>bool(v)</code> is <code>false</code>, so <code>not v</code> and <code>!v</code> are <code>true</code>. <code>v xor true</code> is <code>true</code> and <code>v nxor false</code> is <code>true</code>. <code>v and 1</code> hands back <code>v</code> itself, because <code>v</code> is false, and <code>v or 5</code> hands back <code>5</code>; <code>&amp;</code> and <code>|</code> do the same. <code>v nand true</code> and <code>v nor false</code> are <code>true</code>, the <code>if</code> takes the <code>else</code> branch, and the last line, with <code>v</code> on the right, is <code>true false</code> for <code>true xor v</code> and <code>1 nxor v</code>.</p>
+<p><code>==</code> and <code>!=</code> are the exception: they do not call <code>__to_bool__</code> and count every object as truthy, so <code>v == false</code> is <code>false</code> here, although <code>bool(v)</code> is <code>false</code> and <code>v nxor false</code> is <code>true</code>.</p>
 <h3 id="1073-unary-minus-and-bitwise-not"><a class="header" href="#1073-unary-minus-and-bitwise-not">10.7.3 Unary minus and bitwise not</a></h3>
 <p>Two prefix operators have dunders of their own. They take no argument and return the result:</p>
 <div class="table-wrapper">
@@ -606,7 +607,43 @@ C(6) C(5)
 [C(0), C(2)]
 </code></pre>
 <p>The first line shows <code>old</code>, <code>now</code> and <code>c</code> after <code>c++</code> and <code>--c</code>. In <code>println(c++, c)</code> the first argument is the old value and the second the new one (<code>C(5) C(6)</code>), and <code>println(c--, c)</code> goes back down (<code>C(6) C(5)</code>). <code>xs[1]++</code> raised the second object of the list, and the loop lowered both.</p>
-<p>Without the dunder, the forms are a <code>TypeError</code> with the message of the addition or subtraction they stand for (Section 10.5.4).</p>
+<p>Without <code>__increment__</code> the form falls back to <code>__plus_eq__</code> and then to <code>__plus__</code> with the argument 1 (<code>--</code> to <code>__minus_eq__</code> and <code>__minus__</code>). With none of them it is a <code>TypeError</code> with its own message (Section 10.5.4). The same rule covers <code>a += 1</code> and <code>a -= 1</code> on a variable: they mean <code>a++</code> and <code>a--</code>, so a class that has <code>__increment__</code> gets that call and not <code>__plus_eq__</code>:</p>
+<pre><code class="language-ymm">define class OnlyPlus: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __plus__(const k): { return OnlyPlus(self.n + k) }
+      define function __minus__(const k): { return OnlyPlus(self.n - k) }
+      define function __display__(): { return f"OnlyPlus({self.n})" }
+   #private:
+   #protected:
+}
+define class Both: {
+   #public:
+      define function __construct__(): { let self.log = [] }
+      define function __plus_eq__(const k): { self.log.append("plus_eq") }
+      define function __increment__(): { self.log.append("increment") }
+   #private:
+   #protected:
+}
+define function main(): {
+   let p = OnlyPlus(5)
+   p++
+   println(p)
+   p--
+   p--
+   println(p)
+   let b = Both()
+   b += 2
+   b++
+   b += 1
+   println(b.log)
+}
+</code></pre>
+<pre><code class="language-text">OnlyPlus(6)
+OnlyPlus(4)
+["plus_eq", "increment", "increment"]
+</code></pre>
+<p><code>OnlyPlus</code> has no step methods, so <code>p++</code> computed <code>p + 1</code> and <code>p--</code> computed <code>p - 1</code>. In <code>Both</code>, <code>b += 2</code> ran <code>__plus_eq__</code>, because the argument is not 1, while <code>b++</code> and <code>b += 1</code> both ran <code>__increment__</code>.</p>
 <p><strong>A prefix form can start a statement.</strong> A line that begins with <code>++</code> or <code>--</code>, or with an opening parenthesis, starts a new statement; it does not continue the line before it. The prefix form therefore works anywhere a statement can stand:</p>
 <pre><code class="language-ymm">define class C: {
    #public:

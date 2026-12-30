@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -352,9 +352,9 @@ second failure
 <pre><code class="language-text">lam 2
 4 4
 </code></pre>
-<p>The body ran once for the two calls. Writing <code>define lambda cached function</code> is a syntax error.</p>
+<p>The body ran once for the two calls. <code>define lambda cached function</code> gives the same cached lambda; this book writes <code>cached</code> first.</p>
 <h3 id="895-cached-functions-and-recursion-depth"><a class="header" href="#895-cached-functions-and-recursion-depth">8.9.5 Cached functions and recursion depth</a></h3>
-<p>A cached recursive function still recurses: the first call to <code>fib(5000)</code> builds the cache from the bottom up, through 5000 nested calls. The recursion limit of Section 8.10.4 therefore applies to it, and caching does not make deep recursion safe. If you need a deep cached computation, fill the cache in a loop from small arguments upward (call <code>fib(100)</code>, then <code>fib(200)</code>, …), so that each call recurses only a short way.</p>
+<p>A cached recursive function still recurses: the first call to <code>fib(5000)</code> builds the cache from the bottom up, through 5000 nested calls. The recursion limit of Section 8.10.4 therefore applies to it, and caching does not make deep recursion safe. If you need a deep cached computation, fill the cache in a loop from small arguments upward (call <code>fib(100)</code>, then <code>fib(200)</code>, …), so that each call recurses only a short way. A cached function that is called too deep raises <code>RecursionError</code> even when its result is already kept.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 8-30. Write a cached function <code>paths(r, c)</code> that counts the routes from the top left corner of an <code>r</code> by <code>c</code> grid to the bottom right, moving only right or down (<code>paths(1, n)</code> and <code>paths(n, 1)</code> are <code>1</code>; otherwise it is the sum of <code>paths(r - 1, c)</code> and <code>paths(r, c - 1)</code>). Use a global counter to count how many times the body runs for <code>paths(10, 10)</code>. How many would an uncached version run?</p>
 <p>Exercise 8-31. Make a cached function print its argument. Call it twice with the same argument and explain why you see one line.</p>

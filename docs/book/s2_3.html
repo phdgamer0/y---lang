@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -194,7 +194,7 @@
 </ul>
 <h3 id="231-stage-one-the-lexer"><a class="header" href="#231-stage-one-the-lexer">2.3.1 Stage one: the lexer</a></h3>
 <p>The lexer reads your file as a stream of characters and cuts it into tokens. It throws away whitespace and comments (<code>~</code> to the end of a line, or text between backticks), and it records for every token its kind, its text, and the line and column where it began. Those positions are the reason error messages can point to an exact column, long after the lexer has finished.</p>
-<p>The lexer also performs the one piece of text substitution in the language. A <code>&lt;&lt;replace&gt;&gt;</code> declaration defines a macro, and every later occurrence of the target word is replaced by the replacement text before tokens are produced:</p>
+<p>The lexer also handles the directives in <code>&lt;&lt;...&gt;&gt;</code> (section 3.15). <code>&lt;&lt;replace&gt;&gt;</code> defines a macro: every later word that is exactly the target is replaced by the tokens of the replacement text. For example:</p>
 <pre><code class="language-ymm">&lt;&lt;replace&gt;&gt; "SQUARE_LIMIT" with "100"
 
 define function main(): {
@@ -206,7 +206,7 @@ define function main(): {
 SQUARE_LIMIT
 </code></pre>
 <p>The first <code>println</code> sees <code>100 + 1</code>. The second prints the word itself, because the text inside a string literal is not treated as a name and is not replaced. Chapter 3, Lexical Structure and Expressions, covers macros in full. For this chapter the point is the position of the step: macros are resolved by the lexer, so by the time the parser, linter or compiler look at the program the macro no longer exists.</p>
-<p>Lexer errors are of two kinds: a string or block comment that is never closed, and a character that no y– token can start with. The lexer does not stop at the first one. It records the problem in a list, produces what tokens it can, and keeps going, so that the later stages (and you) see as many problems as possible in one run. Here one function has both kinds, on consecutive lines:</p>
+<p>Lexer errors are of three kinds: a string or block comment that is never closed, a character that no y– token can start with, and a number or an escape that is malformed, such as <code>0b102</code>. The lexer does not stop at the first one. It records the problem in a list, produces what tokens it can, and keeps going, so that the later stages (and you) see as many problems as possible in one run. Here one function has the first two kinds, on consecutive lines:</p>
 <pre><code class="language-ymm">define function main(): {
    let s = "never closed
    let t = 3 ? 4
@@ -229,7 +229,7 @@ error[E0010 UnexpectedTokenError]: unexpected character '?'
 
 error: could not compile lexerr.ymm (2 errors)
 </code></pre>
-<p>Both problems are reported, in file order. The unterminated string ends at the end of its own line, so the stray <code>?</code> on the next line is still found. If the lexer had stopped at the first error, you would have fixed the string, run again, and met the <code>?</code> only then.</p>
+<p>Both problems are reported, in file order. No later quote closes the string, so the lexer ends it with its own line and goes on, and the stray <code>?</code> on the next line is still found. (With another quote further down, the string would run up to that quote, because strings may span lines: section 12.3.3.) If the lexer had stopped at the first error, you would have fixed the string, run again, and met the <code>?</code> only then.</p>
 <p>A stray character on its own is reported in the same way:</p>
 <pre><code class="language-ymm">define function main(): {
    let y = 3 ? 4
@@ -249,7 +249,7 @@ error: could not compile stray.ymm (1 error)
 <p>The parser reads the tokens and builds the syntax tree. It knows the grammar of y–: that <code>define function</code> is followed by a name, a parameter list, an optional return type, a colon and a block, that <code>if</code> takes a condition and a body, that an expression such as <code>a + b * c</code> has to be grouped according to the precedence rules (Chapter 3 has the table). If the tokens do not fit the grammar, the parser reports a <code>SyntaxError</code>.</p>
 <p>Two details of the parser matter to you.</p>
 <p><strong>The parser decides what is allowed at the top level.</strong> The rule from section 2.2 is enforced here. When the parser is at the top of the file and finds a token that starts a statement rather than a declaration, it produces the error you saw in <code>top_stmt.ymm</code>.</p>
-<p><strong>The parser keeps going after an error.</strong> A parser that stopped at its first error would make you fix one problem, run again, fix the next, and so on. y– instead records the error, skips ahead to a place where a new statement probably begins (a statement-starting keyword on a later line, outside the braces of the broken statement), and carries on. In one run you get the syntax errors of the whole file. Two rules keep the list useful: only one error is reported per line, because the rest are usually echoes of the first, and at most one hundred errors are shown, followed by a line saying how many more were left out.</p>
+<p><strong>The parser keeps going after an error.</strong> A parser that stopped at its first error would make you fix one problem, run again, fix the next, and so on. y– instead records the error, skips ahead to a place where a new statement probably begins (a statement-starting keyword on a later line, outside the braces of the broken statement), and carries on. In one run you get the syntax errors of the whole file. Two rules keep the list useful: the parser keeps one error for each source line, because the rest are usually echoes of the first (the lexer adds one for each stray character, so a line can have more), and at most one hundred errors are shown, followed by a line saying how many more were left out.</p>
 <pre><code class="language-ymm">define function a(): {
    let x = (1 + 
 }
@@ -323,7 +323,7 @@ error: could not compile typo.ymm (1 error)
 </code></pre>
 <p>The parser’s result is a list of statements, the syntax tree of the whole file. After this point no stage looks at your text again, except to print a source line in an error message. They work from the tree and from the positions stored in it.</p>
 <h3 id="233-stage-three-the-linter"><a class="header" href="#233-stage-three-the-linter">2.3.3 Stage three: the linter</a></h3>
-<p>If the file parsed, the linter looks at the tree. The linter does not change the program and cannot stop it. It looks for code that is legal but suspicious, and it produces <strong>warnings</strong>. There are 49 lints, from <code>unused-variable</code> and <code>undefined-name</code> to <code>use-before-definition</code>, <code>truthiness-comparison</code> and <code>unused-parameter</code>. Each has a code (<code>W0001</code>, <code>W0002</code>, …) that appears in the header of its warning. Chapter 12, Diagnostics and Lints, describes each of them in depth. Here is the idea in one example:</p>
+<p>If the file parsed, the linter looks at the tree. The linter does not change the program. It looks for code that is legal but suspicious, and it produces <strong>warnings</strong>, which do not stop the program, and two errors that do (a function defined twice, a nested function with the name of a global one). There are 54 lints, from <code>unused-variable</code> and <code>undefined-name</code> to <code>use-before-definition</code>, <code>truthiness-comparison</code> and <code>unused-parameter</code>. Each has a code (<code>W0001</code>, <code>W0002</code>, …) that appears in the header of its warning. Chapter 12, Diagnostics and Lints, describes each of them in depth. Here is the idea in one example:</p>
 <pre><code class="language-ymm">define function main(): {
    let unused = 5
    let const n = 3
@@ -369,7 +369,7 @@ Program crashed: error code -3010000, process exit status 1
 <p>The program had three warnings, and then it ran anyway. The warnings arrived first, in the same style as an error but headed <code>warning</code>. Then the program started, reached the line with <code>missing</code>, and the machine itself produced a real <code>NameError</code>. That error is separate from the warning. The linter predicted the problem from the text. The machine confirmed it at run time. (The third warning follows from the bare <code>return</code> on line 5: a <code>return</code> with no value ends the block, so the <code>print</code> below it can never run.)</p>
 <p>Two things follow from this design.</p>
 <p>First, <strong>the linter is a prediction, not a promise.</strong> It looks at the names a file defines and the names a function uses, and it knows about the built-in names. When it sees a use it cannot match with a definition, it warns. It can be wrong in both directions: a program may have a warning and run fine (if, say, a name is added by an <code>import *</code>; the linter notices <code>import *</code> and stops reporting undefined names), and a program may have no warnings and still fail at run time (everything in the next sections is about that). Treat a warning as “look here”, not as a verdict.</p>
-<p>Second, <strong>warnings never stop a program.</strong> If you want a warning-free codebase (and you should), that is a habit you keep, not a rule <code>ymm</code> enforces. There are also lints that are errors in everything but name, such as the check for a <code>break</code> outside a loop. That one is not a lint, it is a compile error, reported in the next stage.</p>
+<p>Second, <strong>a warning never stops a program.</strong> If you want a warning-free codebase (and you should), that is a habit you keep. In a normal run it is not enforced; <code>ymm --release -c file.ymm</code> makes it a rule: it turns every warning into an error (section 1.6.4). The check for a <code>break</code> outside a loop is not a lint: it is a compile error, reported in the next stage.</p>
 <p>The linter runs only if the parse found no errors, because a broken tree could produce misleading warnings.</p>
 <p>Many lints know the correction. A warning of that kind adds a <code>suggestion</code> line and shows the corrected source line under a <code>~</code> gutter. The next program has two such mistakes: <code>==</code> compares <em>truthiness</em> (Chapter 3), so <code>n == 5</code> is the wrong operator for comparing values, and <code>s.upper()</code> changes <code>s</code> itself, because methods work in place and return the receiver (Chapter 5):</p>
 <pre><code class="language-ymm">define function main(): {
@@ -394,7 +394,7 @@ warning[W0022 inplace-result]: 'upper' also changes 's' itself
   |
 5 |    let const t = s.upper()
   |                  ^
-  = help: methods work in place and return the receiver, so 't' and 's' both hold the new value; `($s).upper(...)` works on a copy
+  = help: methods work in place and return the receiver, so 't' and 's' both hold the new value; `($s).upper(...)` works on a copy; a string also has the twin `uppered()`, which returns a new string and leaves 's' alone
   = suggestion: work on a copy: `($s).upper(...)`
 5 ~    let const t = ($s).upper()
 
@@ -416,7 +416,7 @@ lint2.ymm:4: never-changed: make it const: `let const s`
   +    let const s = "abc"
 lint2.ymm: 3 fixes available (dry run: the file is unchanged)
 </code></pre>
-<p>After <code>ymm fix lint2.ymm</code> the file holds <code>if n === 5:</code>, <code>let const t = ($s).upper()</code> and <code>let const s = "abc"</code> (the third fix appears because, once <code>s</code> is no longer changed by the call, nothing writes to it any more), and it runs without warnings. The parentheses and the <code>$</code> in <code>($s).upper()</code> make a deep copy first, so <code>s</code> keeps its value. (Writing <code>$s.upper()</code> without the parentheses is not the same thing.)</p>
+<p>After <code>ymm fix lint2.ymm</code> the file holds <code>if n === 5:</code>, <code>let const t = ($s).upper()</code> and <code>let const s = "abc"</code> (the third fix appears because, once <code>s</code> is no longer changed by the call, nothing writes to it any more), and it runs without warnings. The parentheses and the <code>$</code> in <code>($s).upper()</code> make a deep copy first, so <code>s</code> keeps its value. (Writing <code>$s.upper()</code> without the parentheses is not the same thing.) For a string, the twin method <code>s.uppered()</code> is the short way to the same result (section 6.8.10).</p>
 <p>Every diagnostic has an explanation page. <code>ymm explain</code> alone lists all the error kinds and lints with their codes. <code>ymm explain E0013</code> (or <code>ymm explain NameError</code>, or the name of a lint such as <code>ymm explain unused-variable</code>) prints the page for one of them: what it means, a program that causes it, how to fix it and how to catch it.</p>
 <h3 id="234-stage-four-the-compiler"><a class="header" href="#234-stage-four-the-compiler">2.3.4 Stage four: the compiler</a></h3>
 <p>The compiler walks the syntax tree and produces <strong>bytecode</strong>. Its output is a structure the source calls a <code>Chunk</code>: a list of instruction bytes, a table of constants (the numbers, strings and functions the code mentions), and, for each instruction, the line and column it came from. Every function has its own chunk. The file as a whole has one more chunk, the “main” chunk, which holds the top-level declarations.</p>
@@ -442,10 +442,10 @@ cat add.yb
 <pre><code class="language-text">.function 0
   .name "add"
   .params 2
-    "a" 0 0 0 0 0
+    "a" 0 0 3 0 0
     .default
       .nullchunk
-    "b" 0 0 0 0 0
+    "b" 0 0 3 0 0
     .default
       .nullchunk
   .returnType 0
@@ -464,14 +464,14 @@ cat add.yb
     0007  RETURN @1:1
     .endchunk
 </code></pre>
-<p>Ignore the lines under <code>.function</code> that describe parameters for now (Chapter 15, Tools, Internals and a Final Project, reads <code>.yb</code> files in detail). The part that matters is under <code>.code</code>. The body of <code>add</code> is four real instructions:</p>
+<p>Ignore the lines under <code>.function</code> that describe parameters for now. The third number after each name is 3 here: 1 for <code>const</code>, plus 2 because the compiler proved that the body only reads the parameter (section 16.2.2). Chapter 15, Tools, Internals and a Final Project, reads <code>.yb</code> files in detail. The part that matters is under <code>.code</code>. The body of <code>add</code> is four real instructions:</p>
 <ul>
 <li><code>GET_LOCAL 0</code> pushes the first parameter, <code>a</code>, onto the machine’s stack.</li>
 <li><code>GET_LOCAL 1</code> pushes the second, <code>b</code>.</li>
 <li><code>ADD</code> takes the two top values, adds them, and pushes the result.</li>
 <li><code>RETURN</code> leaves the function and hands back the top value.</li>
 </ul>
-<p>The trailing <code>NOTYPE</code> and <code>RETURN</code> at the end of every function are a safety net: if execution ever falls off the end of the body without a <code>return</code>, the function gives back <code>NoType</code>. The <code>@2:11</code> after each instruction is the line and column in the source that it came from. This is what lets a runtime error say “line 2, column 13” even though the machine is executing bytes, not text.</p>
+<p>The trailing <code>NOTYPE</code> and <code>RETURN</code> at the end of every function are a safety net: if execution ever falls off the end of the body without a <code>return</code>, the VM turns this marker into the function’s default return value, which is <code>None</code> unless the function declares another one (section 8.7.3). The <code>@2:11</code> after each instruction is the line and column in the source that it came from. This is what lets a runtime error say “line 2, column 13” even though the machine is executing bytes, not text.</p>
 <p>Now the part that shows the third promise at work. Here is the second function:</p>
 <pre><code class="language-text">.function 1
   .name "main"
@@ -481,8 +481,8 @@ cat add.yb
     0000  CONSTANT 0 @6:16
     0002  CONSTANT 1 @7:13
     0004  CONSTANT 2 @7:16
-    0006  CONSTANT 1 @0
-    0008  BUILD_RANGE 1 @0
+    0006  CONSTANT 1 @7:13
+    0008  BUILD_RANGE 1 @7:13
     0010  TO_STREAM @7:4
     0011  CONSTANT 0 @7:4
     0013  FOR_ITER 0 20 1 0 0 @7:4
@@ -577,14 +577,26 @@ error: could not compile cerr1.ymm (2 errors, 1 warning)
     0013  CONSTANT 1 @5:9
     0015  ARITH_LOCAL 1 0 @5:6
 </code></pre>
-<p><code>a += 2</code> became a fetch, a constant, an integer add (<code>IADD</code>) and a store. The statement <code>b += 2</code> became one fused instruction, <code>ARITH_LOCAL</code>, which updates the local in place, because the type of <code>b</code> is locked and it can never stop being a number of the right kind. This is one reason Chapter 15’s performance guide says that <code>:=</code> is both a safety feature and a speed feature.</p>
-<p>There is one limit to know about, because it shows that the compiler works on one constant table per function. A function can use at most 65536 entries in its table of names and constants (variable names, numbers, strings and nested functions together). Builds before 2026-12-21 stopped at 256 entries, and a file with 128 top-level declarations hit the limit; a file with 300 top-level <code>let</code> lines, such as <code>top_300.ymm</code> in this chapter’s examples, compiles and runs now (it prints <code>299</code>). The top level of a file still counts as one function for this purpose: every <code>let</code> and <code>define function</code> there adds its name and its value. The compiler uses one-byte table indexes for the first 256 entries and writes a wide prefix instruction (<code>OP_WIDE</code>) in front of an instruction whose index is larger, so a program that stays under 256 entries compiles to the same bytecode as before. Only a compiled file that needs the prefix is written with the newer format version, 5 instead of 1 (section 15.1); everything else keeps version 1. When a function does pass 65536, the compiler stops with <code>error[E0033 RangeError]</code> and points at the declaration that did not fit. Equal constants are stored once, so <code>s += 7</code> written 300 times in a function counts as one constant. A different, smaller limit exists for local variables: 256 alive at the same time in one function (section 1.9.4).</p>
+<p><code>a += 2</code> became a fetch, a constant, an add (<code>IADD</code>) and a store. The statement <code>b += 2</code> became one fused instruction, <code>ARITH_LOCAL</code>, which updates the local in place, because the type of <code>b</code> is locked and it can never stop being a number of the right kind. Chapter 15 measures what this is worth: a few percent in a simple loop, so lock a type for safety first.</p>
+<p>There is one limit to know about, because it shows that the compiler works on one constant table per function. A function can use at most 65536 entries in its table of names and constants (variable names, numbers, strings and nested functions together). Builds before 2026-12-21 stopped at 256 entries, and a file with 128 top-level declarations hit the limit; a file with 300 top-level <code>let</code> lines compiles and runs now. The top level of a file still counts as one function for this purpose: every <code>let</code> and <code>define function</code> there adds its name and its value. The compiler uses one-byte table indexes for the first 256 entries and writes a wide prefix instruction (<code>OP_WIDE</code>) in front of an instruction whose index is larger, so a program that stays under 256 entries compiles to the same bytecode as before. A file that needs the prefix gets a higher format version (section 16.1.3 lists which program gets which number). When a function does pass 65536, the compiler stops with <code>error[E0033 RangeError]</code> and points at the declaration that did not fit. Equal constants are stored once, so <code>s += 7</code> written 300 times in a function counts as one constant. A different, smaller limit exists for local variables: 256 alive at the same time in one function (section 1.9.4).</p>
 <h3 id="235-compile-only-mode"><a class="header" href="#235-compile-only-mode">2.3.5 Compile-only mode</a></h3>
-<p>The compiler can run without running the program afterwards. <code>ymm -c file.ymm</code> writes the bytecode to <code>file.ymc</code>, and <code>-c -h</code> writes the readable <code>file.yb</code>. Then <code>ymm file.ymc</code> runs the compiled file, skipping the lexer, parser, linter and compiler:</p>
+<p>The compiler can run without running the program afterwards. <code>ymm -c file.ymm</code> writes the bytecode to <code>file.ymc</code>, and <code>-c -h</code> writes the readable <code>file.yb</code>. Then <code>ymm file.ymc</code> runs the compiled file, skipping the lexer, parser, linter and compiler. The program <code>trace.ymm</code> has three functions, <code>inner</code>, <code>middle</code> and <code>main</code>, each calling the next, and <code>inner</code> divides by zero when given 0:</p>
+<pre><code class="language-ymm">define function inner(d): {
+   return 10 / d
+}
+define function middle(d): {
+   return inner(d) + 1
+}
+define function main(): {
+   println(middle(2))
+   println(middle(0))
+}
+</code></pre>
+<p>Compile it and run the result:</p>
 <pre><code class="language-bash">ymm -c trace.ymm
 ymm trace.ymc
 </code></pre>
-<p>Every compiled file begins with a header that names its format version, and, for the <code>.yb</code> listing, a <code>.version</code> line and a <code>.source</code> line that records the path, size and hash of the source it was compiled from. A file written by an older <code>ymm</code> is refused with a message that says to recompile it; section 2.3.6 shows what that looks like.</p>
+<p>Every compiled file begins with a header that names its format version, and, for the <code>.yb</code> listing, a <code>.version</code> line and a <code>.source</code> line that records the path, size and hash of the source it was compiled from. A file with a format version that this <code>ymm</code> does not read is refused with a message that says to recompile it; section 2.3.6 shows what that looks like.</p>
 <p>Everything that is checked at compile time is checked by <code>-c</code>: syntax errors, the lints, the compile errors such as <code>break</code> outside a loop. What is not checked is anything that happens at run time. Compare these two programs, each compiled with <code>-c</code>:</p>
 <pre><code class="language-ymm">define function main(): {
    let const d = 0
@@ -629,7 +641,7 @@ error[E0050 DivisionByZeroError]: Division by zero
 
 Program crashed: error code -3400100, process exit status 1
 </code></pre>
-<p>(The <code>trace.ymm</code> program has three functions, <code>inner</code>, <code>middle</code> and <code>main</code>, each calling the next, and <code>inner</code> divides by zero when given 0.) Notice the <code>called from</code> part. It is the call trace: the list of functions that were active when the error happened, innermost first. The machine has this information because it keeps one record, a <strong>frame</strong>, for every active call. The frames are the subject of section 2.3.7.</p>
+<p>The first call, <code>middle(2)</code>, prints <code>6.0</code>; the second one, <code>middle(0)</code>, is the crash. Notice the <code>called from</code> part. It is the call trace: the list of functions that were active when the error happened, innermost first. The machine has this information because it keeps one record, a <strong>frame</strong>, for every active call. The frames are the subject of section 2.3.7.</p>
 <h3 id="236-loading-compiled-files-the-verifier"><a class="header" href="#236-loading-compiled-files-the-verifier">2.3.6 Loading compiled files: the verifier</a></h3>
 <p>A <code>.ymc</code> or <code>.yb</code> file is not source that was checked by the stages above; it is a list of bytes that the VM is about to obey. Bytes can be wrong. A file can be cut short by a full disk, edited by hand, produced by another version of <code>ymm</code>, or damaged in transit. If the VM executed such bytes blindly, a jump to the middle of an instruction or a constant index past the end of a table would not produce a y– error. It would produce a crash of the interpreter itself.</p>
 <p>So loading has two steps in front of the VM. The <strong>loader</strong> reads the file and rebuilds the chunks, and rejects a file with a missing or foreign header, an unknown format version, or a truncated body. Then the <strong>bytecode verifier</strong> examines every chunk before any of it runs. It checks that:</p>
@@ -640,18 +652,18 @@ Program crashed: error code -3400100, process exit status 1
 <li>the stack never underflows: the verifier follows every path through the chunk, counts the values each instruction pushes and pops, and checks that each instruction finds what it needs, that two paths which meet agree on the stack’s depth, and that every local slot an instruction names exists at that point;</li>
 <li>the table of line numbers is exactly as long as the code.</li>
 </ul>
-<p>The verifier is cheap, because it only counts: it never looks at what the values are. It is the reason a damaged file produces a message instead of a crash. It is a structural check, not a proof that the program is correct: a verified program can still divide by zero or add a string to a number, and those are ordinary run-time errors. A file that fails is refused with <code>FATAL ERROR: cannot load</code>, followed by the file’s name and the reason, and the process exits before the VM starts. Here are four damaged copies of the listing of <code>add.ymm</code>. In the first, the constant index of an instruction was changed to one that does not exist, and in the second, a jump target was changed to a place outside the code:</p>
+<p>The verifier is cheap, because it only counts: it never looks at what the values are. It is the reason a damaged file produces a message instead of a crash. It is a structural check, not a proof that the program is correct: a verified program can still divide by zero or subtract a number from a string, and those are ordinary run-time errors. A file that fails is refused with <code>FATAL ERROR: cannot load</code>, followed by the file’s name and the reason, and the process exits before the VM starts. Here are four damaged copies of the listing of <code>add.ymm</code>. In the first, the constant index of an instruction was changed to one that does not exist, and in the second, a jump target was changed to a place outside the code:</p>
 <pre><code class="language-text">FATAL ERROR: cannot load bad3.yb: corrupt bytecode at offset 4: constant index 77 out of range in CONSTANT
 FATAL ERROR: cannot load bad5.yb: corrupt bytecode at offset 33: execution leaves the code (jump target or fall-through past the end)
 </code></pre>
 <p>The third is a binary <code>.ymc</code> file cut off after sixty bytes. The fourth is a <code>.yb</code> file whose <code>.version</code> line was changed to say version 7:</p>
 <pre><code class="language-text">FATAL ERROR: cannot load trunc.ymc: corrupt or truncated file (code size)
-FATAL ERROR: cannot load ver.yb: assembly format version 7 is not supported (this ymm reads version 1): recompile from the .ymm source
+FATAL ERROR: cannot load ver.yb: assembly format version 7 is not supported (this ymm reads versions 1 to 6): recompile from the .ymm source
 </code></pre>
 <p>A file that is not a compiled file at all, such as the text <code>garbage</code> saved as <code>junk.ymc</code>, is turned away by the header check:</p>
 <pre><code class="language-text">FATAL ERROR: cannot load junk.ymc: not a ymm compiled file (missing header); it was made by an older ymm or is damaged: recompile it from the .ymm source with `ymm -c`
 </code></pre>
-<p>Three practical consequences follow. A compiled file is tied to the <code>ymm</code> that wrote it: after you upgrade, recompile. You may hand-edit a <code>.yb</code> listing to experiment (Chapter 15 reads these files), and <code>ymm</code> will refuse the result with a precise message if the edit makes the program structurally impossible. And the verifier runs only on this path: a program compiled from source in the same run never needs it, because the compiler wrote the bytes a moment ago.</p>
+<p>Three practical consequences follow. A compiled file is tied to the <code>ymm</code> that wrote it: after you upgrade, recompile, because the format may have changed. You may hand-edit a <code>.yb</code> listing to experiment (Chapter 15 reads these files), and <code>ymm</code> will refuse the result with a precise message if the edit makes the program structurally impossible. And the verifier runs only on this path: a program compiled from source in the same run never needs it, because the compiler wrote the bytes a moment ago.</p>
 <h3 id="237-stage-five-the-virtual-machine"><a class="header" href="#237-stage-five-the-virtual-machine">2.3.7 Stage five: the virtual machine</a></h3>
 <p>The virtual machine is the part that runs your program. Its design is simple, and understanding it makes several behaviours of y– predictable.</p>
 <p><strong>The stack.</strong> The VM has a single stack of values, a list that grows and shrinks at one end. Instructions take their inputs from the top of the stack and put their results there. <code>GET_LOCAL</code> pushes, <code>ADD</code> pops two and pushes one, <code>CALL</code> consumes a function and its arguments and leaves the result. Local variables also live on this stack: a function’s locals occupy a contiguous run of stack slots, which is why a local can be reached by slot number.</p>

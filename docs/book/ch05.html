@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,13 +174,13 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="chapter-5-ownership-copies-and-references"><a class="header" href="#chapter-5-ownership-copies-and-references">Chapter 5: Ownership, Copies and References</a></h1>
-<p>Every program that has more than one variable has to answer a question: when you write <code>b = a</code>, do <code>a</code> and <code>b</code> now name the same thing, or two separate things that happen to hold the same value? Languages answer this question in different ways, and most of them hide the answer. In Python, <code>b = a</code> aliases a list but “copies” an integer, and you learn which is which by being burned. In C++, <code>b = a</code> copies by default, but <code>b</code> can be a reference, and you learn that from the declaration far away from the line you are reading. In y–, the answer is written on the line itself. There are three forms, and each one has its own symbol:</p>
+<p>Every program that has more than one variable has to answer a question: when you write <code>b = a</code>, do <code>a</code> and <code>b</code> now name the same thing, or two separate things that happen to hold the same value? Languages answer this question in different ways, and most of them hide the answer. In Python, <code>b = a</code> aliases a list but “copies” an integer, and you learn which is which by being burned. In C++, <code>b = a</code> copies by default, but <code>b</code> can be a reference, and you learn that from the declaration far away from the line you are reading. In y–, the line tells you whether you asked for a deep copy or a reference; for a plain use, collections are copied and objects are shared. There are three forms, and each one has its own symbol:</p>
 <ul>
-<li><code>b = a</code> makes a <strong>shallow copy</strong>. It is the default, and it has no symbol.</li>
+<li><code>b = a</code> makes a <strong>shallow copy</strong> of a collection and shares an object of a class. It is the default, and it has no symbol.</li>
 <li><code>b = $a</code> makes a <strong>deep copy</strong>. The <code>$</code> says “copy everything, all the way down”.</li>
 <li><code>b = @a</code> makes a <strong>reference</strong>. The <code>@</code> says “do not copy; let <code>b</code> be another name for <code>a</code>”.</li>
 </ul>
-<p>This chapter explains what each form does to each kind of value, what happens when a reference outlives the thing it points at, how references work as function parameters and return values, how <code>const</code> interacts with all of it, how loop variables fit in, and what all of this costs. It matters because almost every surprising result in a y– program (a list that changed when you did not expect it to, a function that “did nothing”, a variable that suddenly prints <code>NoType</code>) comes from one of these three rules. If you know them well, you can read any y– program and tell, line by line, who can change what.</p>
+<p>This chapter explains what each form does to each kind of value, what happens when a reference outlives the thing it points at, how references work as function parameters and return values, how <code>const</code> interacts with all of it, how loop variables fit in, and what all of this costs. It matters because almost every surprising result in a y– program (a list that changed when you did not expect it to, a function that “did nothing”, a reference that suddenly raises a <code>ReferenceError</code>) comes from one of these three rules. If you know them well, you can read any y– program and tell, line by line, who can change what.</p>
 <p>The chapter leans on one idea that the rest of the book keeps returning to: <strong>a y– program should never hide a copy or an alias</strong>. Chapter 2, How y– Is Designed, gave the philosophy. This chapter gives the mechanics. Collections (lists, dicts and the others) are described in Chapter 6, Collections; here we only use them as examples of values that have an inside. Functions, with all their parameter forms, are the subject of Chapter 8, Functions; here we look at how ownership works in them.</p>
 
                     </main>

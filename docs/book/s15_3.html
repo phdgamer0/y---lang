@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -178,7 +178,7 @@
 <p>Keep three rules in mind while reading:</p>
 <ol>
 <li>Measure before you change anything. The numbers below tell you where to look, not what to do.</li>
-<li>Time several thousand iterations at least. A single call of a fast function takes a few microseconds, and the clock cannot see that.</li>
+<li>Time several thousand iterations at least. A single call of a fast function takes about a tenth of a microsecond, less than the clock can show.</li>
 <li>Most programs are not slow. A program that does its work in 20 milliseconds does not need any of this.</li>
 </ol>
 <h3 id="1531-declaring-types"><a class="header" href="#1531-declaring-types">15.3.1 Declaring types</a></h3>
@@ -212,13 +212,13 @@ define function main(): {
 <pre><code class="language-bash">ymm perf1.ymm
 </code></pre>
 <pre><code class="language-text">14999995 14999995
-dynamic ms: 269
-locked  ms: 250
+dynamic ms: 129
+locked  ms: 103
 </code></pre>
 <p>The typed version is a little faster, not dramatically. That is the honest result, and it matches what section 15.2.4 showed: the compiler already finds the integer fast path in simple loops, so locking the types removes two instructions per iteration, not the whole checking machinery. Where declarations help more is in code the compiler could not infer: values that come from function results, from collections, or from fields. Where they do not help is anywhere you would not have thought of the variable as typed in the first place.</p>
 <p>Use declarations for what they were designed for, which is catching mistakes early (Chapter 4). Treat any speed gain as a bonus.</p>
 <h3 id="1532-copies-references-and-function-calls"><a class="header" href="#1532-copies-references-and-function-calls">15.3.2 Copies, references and function calls</a></h3>
-<p>Chapter 5 told you that handing a list to a function copies it, shallowly. A shallow copy of a list of 200,000 numbers is a real copy of 200,000 values. The next program calls a function 300 times on such a list, once with the plain parameter, once with a <code>@const</code> parameter, which passes a reference.</p>
+<p>Chapter 5 told you that handing a list to a function copies it, shallowly. A shallow copy of a list of 200,000 numbers is a real copy of 200,000 values. The next program calls a function 300 times on such a list, once with the plain parameter, once with a <code>@const</code> parameter, which passes a reference. The function with the plain parameter appends to its list, so the copy cannot be left out.</p>
 <pre><code class="language-ymm">import Time
 
 define function total_copy(items): {
@@ -234,6 +234,7 @@ define function total_ref(@const items): {
 }
 
 define function touch_copy(items): {
+    items.append(0)
     return items[0]
 }
 
@@ -279,19 +280,19 @@ define function main(): {
     println(length(parts), "list appends ms:", (Time.Clock() - t) // 1)
 }
 </code></pre>
-<pre><code class="language-bash">ymm perf2.ymm
+<pre><code class="language-bash">ymm perf2_v2.ymm
 </code></pre>
-<pre><code class="language-text">300 calls, copy arg   ms: 492
+<pre><code class="language-text">300 calls, copy arg   ms: 580
 300 calls, @const arg ms: 0
 19999900000 19999900000
 196418
-plain fib(27) ms: 72
+plain fib(27) ms: 29
 196418
 cached fib(27) ms: 0
-20000 string appends ms: 1
-20000 list appends ms: 6
+20000 string appends ms: 0
+20000 list appends ms: 1
 </code></pre>
-<p>Look at the first two timings. Passing the big list by value costs hundreds of milliseconds for 300 calls (a copy of 200,000 elements each time); passing it as <code>@const</code> costs nothing measurable. The function body is identical. <code>@const</code> also keeps the callee from modifying the list, so you get speed and safety together. For any function that only reads a large collection, take it as <code>@const</code>.</p>
+<p>Look at the first two timings. Passing the big list by value costs hundreds of milliseconds for 300 calls (a copy of 200,000 elements each time); passing it as <code>@const</code> costs nothing measurable. When the body only reads a plain parameter, the VM often skips the copy by itself, so <code>total_copy</code> is as fast as <code>total_ref</code> here; <code>@const</code> guarantees it, and the plain parameter pays for the copy as soon as the body changes the list, as <code>touch_copy</code> does. <code>@const</code> also keeps the callee from modifying the list, so you get speed and safety together. For any function that only reads a large collection, take it as <code>@const</code>.</p>
 <p>The same program shows two more effects.</p>
 <ul>
 <li><strong><code>cached</code> functions.</strong> The recursive <code>fibc</code> is computed in no measurable time, against tens of milliseconds for the plain <code>fibp</code>, because each distinct argument is computed once. The cost is memory (every result is kept) and a lookup per call. Use <code>cached</code> for pure functions, those whose result depends only on their arguments, called many times with repeated arguments.</li>
@@ -335,12 +336,12 @@ define function main(): {
 <pre><code class="language-bash">ymm perf3.ymm
 </code></pre>
 <pre><code class="language-text">for row in rows     ms: 6 60000
-for @const row      ms: 3 60000
+for @const row      ms: 2 60000
 3^2999 as BigInt    ms: 1 1431 digits
-comprehension       ms: 13 50000
-manual loop         ms: 29 50000
+comprehension       ms: 6 50000
+manual loop         ms: 5 50000
 </code></pre>
-<p>The reference loop is faster, but the rows here have only 50 elements, so both are quick. With rows of 50,000 elements the gap would be a thousand times larger. The same program also shows that a list comprehension is faster than the equivalent loop with <code>append</code> (it does not make a call per element), and that 3 to the 2,999th power, a number of 1,431 digits, takes about one millisecond by repeated multiplication.</p>
+<p>The reference loop is faster, but the rows here have only 50 elements, so both are quick. With rows of 50,000 elements the gap would be a thousand times larger. The same program also shows that a list comprehension and the equivalent loop with <code>append</code> take about the same time, and that 3 to the 2,999th power, a number of 1,431 digits, takes about one millisecond by repeated multiplication.</p>
 <h3 id="1533-locals-globals-functions-and-methods"><a class="header" href="#1533-locals-globals-functions-and-methods">15.3.3 Locals, globals, functions and methods</a></h3>
 <p>The last experiment compares where variables live and how code is called.</p>
 <pre><code class="language-ymm">import Time
@@ -394,16 +395,16 @@ define function main(): {
 </code></pre>
 <pre><code class="language-bash">ymm perf4.ymm
 </code></pre>
-<pre><code class="language-text">global counter ms: 127
-local counter  ms: 26 1000000 1000000
-method calls   ms: 537 499999500000
-function calls ms: 123 499999500000
-inline add     ms: 38 499999500000
+<pre><code class="language-text">global counter ms: 73
+local counter  ms: 13 1000000 1000000
+method calls   ms: 246 499999500000
+function calls ms: 55 499999500000
+inline add     ms: 22 499999500000
 </code></pre>
 <p>Read the five lines from the bottom.</p>
 <ul>
 <li><strong>Inline add vs. function call.</strong> Calling a user function costs several times more than doing the operation inline. A call allocates a frame, checks the arguments, and returns a value.</li>
-<li><strong>Function vs. method.</strong> A method call on an instance costs about three times as much as a function call. It must find the method through the class’s resolution order, bind <code>self</code> and <code>obj</code>, and check access rules. Hot loops should call plain functions, or hoist the work out of the loop.</li>
+<li><strong>Function vs. method.</strong> A method call on an instance costs more than four times as much as a function call. It must find the method through the class’s resolution order, bind <code>self</code> and <code>obj</code>, and check access rules. Hot loops should call plain functions, or hoist the work out of the loop.</li>
 <li><strong>Global vs. local.</strong> Updating a global counter costs a few times more than updating a local. A local is a slot index; a global is a lookup by name. Copy a global into a local at the top of a hot function and work on the local.</li>
 </ul>
 <p>None of this means you should avoid methods or functions. A function call costs about a tenth of a microsecond. It means that if a program takes ten seconds, the cause is almost never one slow instruction; it is a loop that runs a hundred million times, and the thing to do is to reduce what happens inside it.</p>
@@ -466,16 +467,16 @@ define function main(): {
 </code></pre>
 <pre><code class="language-bash">ymm perf5.ymm
 </code></pre>
-<pre><code class="language-text">500 copies of a 1 MB string: 21 ms 500000000
+<pre><code class="language-text">500 copies of a 1 MB string: 15 ms 500000000
 500 references to it:        0 ms 500000000
-1,000,000 plain additions:   32 ms 499999500000
-same inside a try:           35 ms 499999500000
-100000 acyclic pairs:        108 ms
-100000 cyclic pairs:         172 ms
+1,000,000 plain additions:   23 ms 499999500000
+same inside a try:           30 ms 499999500000
+100000 acyclic pairs:        70 ms
+100000 cyclic pairs:         133 ms
 </code></pre>
 <ul>
 <li><strong><code>let copy = big</code> copies a string.</strong> Assigning a string to another variable gives the new variable its own text, so that changing one can never change the other (Chapter 5). For a one-megabyte string that is a real copy: 500 of them cost about 15 milliseconds, and 500 references to the same string, <code>@big</code>, cost nothing measurable. If a loop only reads a large string, take a reference, or pass it to a function as <code>@const</code>.</li>
-<li><strong>A <code>try</code> block costs a little, not a lot.</strong> Entering and leaving a handler is two instructions. A million iterations with a <code>try</code> inside took roughly a quarter to a half longer than the same loop without it, in the runs made for this chapter. Use <code>try</code> where an error can happen; there is no need to hoist it out of a hot loop out of fear, and no reason to wrap code that cannot fail.</li>
+<li><strong>A <code>try</code> block costs a little, not a lot.</strong> Entering and leaving a handler is two instructions. A million iterations with a <code>try</code> inside took about a quarter longer than the same loop without it in this run (30 and 23 milliseconds). Use <code>try</code> where an error can happen; there is no need to hoist it out of a hot loop out of fear, and no reason to wrap code that cannot fail.</li>
 <li><strong>Cycles cost a collection.</strong> Creating 100,000 pairs of instances that point at each other took longer than 100,000 pairs that do not, because the VM’s collector has to find them. It does not make them leak or crash. In a native program the pairs are not collected at all before the program ends, so a loop that makes millions of them can use all memory: use <code>weak</code> for the back-pointer. If your design allows a choice between a back-pointer and an index, the index is still cheaper, but a back-pointer is a normal thing to write.</li>
 </ul>
 <h3 id="1535-a-checklist"><a class="header" href="#1535-a-checklist">15.3.5 A checklist</a></h3>
@@ -493,14 +494,14 @@ same inside a try:           35 ms 499999500000
 <tr><td>Building a list</td><td>A comprehension, or <code>append</code>, not <code>list = list + [x]</code> (which makes a new list each time).</td></tr>
 <tr><td>A loop reads a big string again and again</td><td><code>@const</code> parameter or <code>let view = @text</code>, not <code>let copy = text</code>.</td></tr>
 <tr><td>Values from outside (files, input)</td><td>Convert once with <code>int()</code> / <code>float()</code> and keep the typed result.</td></tr>
-<tr><td>Whole program is arithmetic on integers and floats, with no classes</td><td>Consider the transpiler (section 15.4), which ran more than forty times faster than the VM on <code>fib</code> above.</td></tr>
+<tr><td>Most of the time goes into computation</td><td>Consider the transpiler (section 15.4). It builds classes too, and ran about fifteen times faster than the VM on the <code>fib</code> of section 15.4.1.</td></tr>
 <tr><td>Startup time matters</td><td>Compile to <code>.ymc</code> (section 15.1) so the lexer, parser and linter are skipped.</td></tr>
 </tbody>
 </table>
 </div>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 15-13. Write a function that sums a list of one million numbers. Time it with the list passed plain and as <code>@const</code>. Is the difference larger or smaller than for <code>touch_copy</code>? Why?</p>
-<p>Exercise 15-14. Add a second <code>cached</code> function to <code>perf2.ymm</code> that takes two arguments (binomial coefficients, as in the final project) and measure it against the uncached version with <code>choose(26, 13)</code>.</p>
+<p>Exercise 15-13. Write a function that sums a list of one million numbers. Time it with the list passed plain and as <code>@const</code>. Then add <code>items.append(0)</code> to the plain version and time it again. Which timing is different from the other two, and why?</p>
+<p>Exercise 15-14. Add a second <code>cached</code> function to <code>perf2_v2.ymm</code> that takes two arguments (binomial coefficients, as in the final project) and measure it against the uncached version with <code>choose(26, 13)</code>.</p>
 <p>Exercise 15-15. Write the same counter three ways: a global, a local, and a field of an instance updated by a method. Time one million increments of each and rank them.</p>
 <p>Exercise 15-16. Change <code>perf5.ymm</code> so that the cyclic pairs have a <code>__destruct__</code> that does nothing. How much slower does the loop get, and why?</p>
 

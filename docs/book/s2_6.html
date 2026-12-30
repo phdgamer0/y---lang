@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -179,13 +179,13 @@
 <p>Every value the VM handles, whether it sits on the stack, in a variable, inside a list or in a field, is one small fixed-size record. The record has three parts:</p>
 <ul>
 <li>a <strong>type tag</strong> saying what kind of value it is (integer, float, bool, string, list, function, instance, and so on);</li>
-<li>two <strong>flags</strong>, one for “constant” and one for “type-locked” (the <code>let const</code> and <code>:=</code> of section 2.1);</li>
+<li>two <strong>flags</strong>, one for “constant” and one for “type-locked” (the <code>let const</code> and <code>:=</code> of section 2.1), and a third mark that only instances of classes use (see below);</li>
 <li>a <strong>payload</strong>: for an integer, a float or a bool, the number itself, stored directly in the record; for everything else, a pointer to an object in memory, shared among all the records that refer to it.</li>
 </ul>
 <p>This design has consequences you can observe from y– code.</p>
 <p>Numbers and booleans are stored in the value itself. Copying one is copying a few bytes, and no memory is allocated. That is why a loop over integers is fast.</p>
-<p>Strings, lists, tuples, sets, dicts, vectors, functions, classes and instances are objects, and the record holds a pointer to the object. When the VM “copies” such a value, there are two different operations, and this is where the <code>$</code>, <code>@</code> and plain forms of section 2.1.1 come from. A plain pass is a shallow copy: a new top-level object whose elements are the same as before. A <code>$x</code> pass is a deep copy: everything below is duplicated too. An <code>@x</code> pass does not copy at all: it creates a reference to the variable.</p>
-<p>Flags travel with the record, not with the object. That is how the same list can be a constant in one variable and an ordinary one in another: the flag is a property of the variable’s slot.</p>
+<p>Strings, lists, tuples, sets, dicts, vectors, functions, classes and instances are objects, and the record holds a pointer to the object. When the VM “copies” such a value, there are two different operations, and this is where the <code>$</code>, <code>@</code> and plain forms of section 2.1.1 come from. A plain pass of a string, list, tuple, set, dictionary or vector is a shallow copy: a new top-level object whose elements are the same as before. An instance of a class is not copied: both names hold the same object (section 5.2.4). A <code>$x</code> pass is a deep copy: everything below is duplicated too. An <code>@x</code> pass does not copy at all: it creates a reference to the variable.</p>
+<p>Flags travel with the record, not with the object. That is how the same list can be a constant in one variable and an ordinary one in another: the flag is a property of the variable’s slot. An instance of a class is the exception: an object that came from a const name stays const under every other name it is given (section 4.8.2), and its record carries a mark of its own for that. The mark travels with the handle, not with the object, so the object’s other names stay writable.</p>
 <p>Integers are 64 bits wide, and the language protects you from silent overflow in one of two ways, depending on the variable. An ordinary variable simply grows: when an arithmetic result does not fit, the value becomes a BigInt, an object holding a number of any size. A type-locked integer cannot grow, because growing would change its type, and a locked variable never changes type: the overflow is a <code>TypeError</code>. The next program shows the ordinary case (the full story, including <code>BigInt</code> itself and the locks, is in Chapter 4):</p>
 <pre><code class="language-ymm">define function main(): {
    let a = 1

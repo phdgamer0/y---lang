@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -206,6 +206,7 @@ usage: ymm                          start the interactive shell
        ymm -c -h file.ymm           compile to the readable file.yb
        ymm --emit-cpp file.ymm [-o out.cpp]   write the C++ only, do not compile
        ymm -t file.ymm [-o out]     transpile to C++ and build a native executable (default name: file)
+       ymm -t --static file.ymm     the same with the core and the imported libraries linked in: one file that needs no y-- installation
        ymm --quiet file.ymm        no "Program finished successfully" line on stderr (also YMM_QUIET=1)
        ymm --release -c|-t file.ymm warnings are errors; fixed-width overflow wraps instead of raising
        ymm --int-overflow=bigint|raise|wrap --emit-cpp|-t file.ymm   native strict code only: a plain `int` that leaves 64 bits becomes a bigint
@@ -221,13 +222,13 @@ usage: ymm                          start the interactive shell
                                     "max_call_depth" next to the program, or the environment variable YMM_MAX_DEPTH)
        ymm -D NAME[=value] file.ymm define NAME for &lt;&lt;ifdef&gt;&gt; / &lt;&lt;if&gt;&gt; (also ymm.json "defines": {"NAME": value})
        ymm --deterministic=SEED file.ymm   run tasks with seeded scheduling and a virtual clock (SEED..SEED2: one run per seed, report the first failure)
-       ymm --workers=N file.ymm -t   worker threads of a native program that uses tasks (default: hardware threads; the VM and --deterministic use one; YMM_WORKERS overrides at run time)
+       ymm --workers=N -t file.ymm   worker threads of a native program that uses tasks (default: hardware threads; the VM and --deterministic use one; YMM_WORKERS overrides at run time)
        ymm --task-stack=BYTES --task-budget=N --cleanup-grace=SECONDS file.ymm   task value stack (65536), loop turns before another task runs (10000), cleanup limit (5)
        ymm -h, --help               show this help
        ymm --version                show the version
 y-- 1.0.0
 </code></pre>
-<p><code>-t</code> takes <code>-o out</code> to name the executable. <code>--release</code> goes with <code>-c</code> or <code>-t</code>: every warning is an error, and fixed-width integers wrap on overflow instead of raising <code>OverflowError</code> (section 15.4.6). <code>--strict-report -t</code> prints on stderr whether a strict file took the native backend. <code>--int-overflow=bigint|raise|wrap</code> chooses what a plain <code>int</code> does in a native strict build when it leaves 64 bits (section 15.4.7). <code>--quiet</code> (or <code>YMM_QUIET=1</code>) drops the <code>Program finished successfully</code> line (section 1.4.1). <code>ymm strictify</code> converts a dynamic program (section 15.4.8). The strict-only container types are in section 15.4.9. <code>--deterministic</code>, <code>--workers</code>, <code>--task-stack</code>, <code>--task-budget</code> and <code>--cleanup-grace</code> belong to tasks (Chapter 17).</p>
+<p><code>-t</code> takes <code>-o out</code> to name the executable. <code>--release</code> goes with <code>-c</code> or <code>-t</code>: every warning is an error, and fixed-width integers wrap on overflow instead of raising <code>OverflowError</code> (section 15.4.7). <code>--strict-report -t</code> prints on stderr whether a strict file took the native backend. <code>-t --static</code> links the core and the imported libraries into the executable, so it needs no y– installation (section 15.5.4). <code>--int-overflow=bigint|raise|wrap</code> chooses what a plain <code>int</code> does in a native strict build when it leaves 64 bits (section 15.4.7). <code>--quiet</code> (or <code>YMM_QUIET=1</code>) drops the <code>Program finished successfully</code> line (section 1.4.1). <code>ymm strictify</code> converts a dynamic program (section 15.4.8). The strict-only container types are in section 15.4.9. <code>--deterministic</code>, <code>--workers</code>, <code>--task-stack</code>, <code>--task-budget</code> and <code>--cleanup-grace</code> belong to tasks (Chapter 17).</p>
 <p><code>-h</code> alone prints the same help, and <code>ymm</code> with no arguments starts the shell (section 15.6). The words after the script’s path belong to the program. A <code>main</code> with one parameter receives them as one list, empty when there are none; a <code>main</code> with a variadic parameter receives a tuple whose first element is the script’s path; <code>main()</code> receives nothing.</p>
 <pre><code class="language-ymm">#!/usr/bin/env ymm
 define function main(const args): {
@@ -262,133 +263,7 @@ status 1
 </code></pre>
 <p>The code on that line is the one in Appendix C. The process exit status is 1 for every crash; the error code is only in the message.</p>
 <h4 id="diagnostics-codes-explain-and-fix"><a class="header" href="#diagnostics-codes-explain-and-fix">Diagnostics: codes, <code>explain</code> and <code>fix</code></a></h4>
-<p>Every message the checker and the VM print starts with a header that carries a code: <code>error[E0013 NameError]: ...</code> for the error types, <code>warning[W0001 unused-variable]: ...</code> for the lints. The <code>E</code> codes number the error types in the order of Appendix C. The <code>W</code> codes number the lints in the order of Appendix D. Error classes that you define yourself have no code, so their header is <code>error[MyError]: ...</code>.</p>
-<p><code>ymm explain</code> turns a code into a page. With no argument it lists every code. With a code, an error name or a lint name it prints the explanation of that one: what triggers it, an example, how to fix it, and when the lint is a false alarm.</p>
-<pre><code class="language-bash">ymm explain | head -n 4
-ymm explain truthiness-comparison
-</code></pre>
-<pre><code class="language-text">Errors:
-  E0001  Error: the root of every error
-  E0002  InternalError: a bug inside ymm itself
-  E0003  ControlFlowError: break/continue/return used where it cannot apply
-W0018: truthiness-comparison
-Warning (lint)
-In short: `==` or `!=` against a literal compares truthiness, not values.
-
-In y-- `==` and `!=` compare truthiness: both sides are turned into true or false first.
-So `2 == 5` is true, because both numbers are non-zero. `===` and `!==` compare values.
-The lint fires when `==` or `!=` has a literal such as a number, string or None on one
-side, where a value comparison is almost certainly meant.
-
-Example:
-    define function main(): {
-        let x = 2
-        if x == 5: { println("five") }
-    }
-
-ymm says: `==` compares truthiness, not values
-
-How to fix:
-Use the strict operators. `ymm fix file.ymm` applies the rewrite:
-    define function main(): {
-        let x = 2
-        if x === 5: { println("five") }
-    }
-
-False alarm: Comparing truthiness on purpose (`flag == true`) is valid; use `if flag:`
-instead.
-</code></pre>
-<p><code>E0013</code>, <code>NameError</code> and <code>-3010000</code> (the numeric code) all name the same page, and so do <code>W0018</code> and <code>truthiness-comparison</code>.</p>
-<p>A diagnostic that knows the correction says so. It adds a <code>= suggestion:</code> line and the corrected source line, marked with <code>~</code> in the gutter. <code>ymm fix file.ymm</code> applies every such suggestion and rewrites the file; <code>ymm fix --dry-run file.ymm</code> only prints what it would change. Here is a program with four fixable problems:</p>
-<pre><code class="language-ymm">define function main(): {
-    let name = "yaz"
-    let const count = 3
-    let s = "abc"
-    let const t = s.upper()
-    if count == 3: { println(t, s) }
-    println(f"done")
-}
-</code></pre>
-<p>The checker reports each one and the program runs with the wrong result, because <code>s.upper()</code> changes <code>s</code> itself:</p>
-<pre><code class="language-bash">ymm fixme.ymm
-</code></pre>
-<pre><code class="language-text">warning[W0001 unused-variable]: 'name' is never read
- --&gt; fixme.ymm:2:9
-  |
-2 |     let name = "yaz"
-  |         ^^^^
-  = help: remove it, or start its name with '_' if it is unused on purpose
-  = suggestion: mark it as unused on purpose: `_name`
-2 ~     let _name = "yaz"
-
-warning[W0022 inplace-result]: 'upper' also changes 's' itself
- --&gt; fixme.ymm:5:19
-  |
-5 |     let const t = s.upper()
-  |                   ^
-  = help: methods work in place and return the receiver, so 't' and 's' both hold the new value; `($s).upper(...)` works on a copy
-  = suggestion: work on a copy: `($s).upper(...)`
-5 ~     let const t = ($s).upper()
-
-warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
- --&gt; fixme.ymm:6:14
-  |
-6 |     if count == 3: { println(t, s) }
-  |              ^^
-  = help: `x == 3` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
-  = suggestion: compare the values with `===`
-6 ~     if count === 3: { println(t, s) }
-
-warning[W0037 useless-fstring]: this f-string has no `{...}` field
- --&gt; fixme.ymm:7:13
-  |
-7 |     println(f"done")
-  |             ^
-  = help: the `f` prefix does nothing here; remove it, or add the value you meant to insert: f"total: {n}"
-  = suggestion: remove the `f` prefix
-7 ~     println("done")
-
-warning: fixme.ymm (4 warnings)
-ABC ABC
-done
-</code></pre>
-<p>The dry run lists the four rewrites without touching the file, and the real run applies them:</p>
-<pre><code class="language-bash">ymm fix --dry-run fixme.ymm
-ymm fix fixme.ymm
-cat fixme.ymm
-</code></pre>
-<pre><code class="language-text">fixme.ymm:5: inplace-result: work on a copy: `($s).upper(...)`
-  -     let t = s.upper()
-  +     let t = ($s).upper()
-fixme.ymm:6: truthiness-comparison: compare the values with `===`
-  -     if count == 3: { println(t, s) }
-  +     if count === 3: { println(t, s) }
-fixme.ymm:7: useless-fstring: remove the `f` prefix
-  -     println(f"done")
-  +     println("done")
-fixme.ymm:2: unused-variable: mark it as unused on purpose: `_name`
-  -     let name = "yaz"
-  +     let _name = "yaz"
-fixme.ymm: 4 fixes available (dry run: the file is unchanged)
-fixme.ymm: applied 4 fixes
-define function main(): {
-    let _name = "yaz"
-    let count = 3
-    let s = "abc"
-    let t = ($s).upper()
-    if count === 3: { println(t, s) }
-    println("done")
-}
-</code></pre>
-<p>The fixed program is clean, and a second <code>fix</code> finds nothing to do:</p>
-<pre><code class="language-bash">ymm fixme.ymm
-ymm fix fixme.ymm
-</code></pre>
-<pre><code class="language-text">ABC abc
-done
-fixme.ymm: nothing to fix
-</code></pre>
-<p><code>fix</code> rewrites the file in place and keeps no copy, so run it on files under version control, or after <code>--dry-run</code>. Read the rewrites before you accept them: the copy <code>($s).upper()</code> is right when you want to keep <code>s</code>, and wrong when you wanted <code>s</code> changed (then the fix is to call <code>s.upper()</code> as a statement and not store the result).</p>
+<p>Every message the checker and the VM print starts with a header that carries a code: <code>error[E0013 NameError]: ...</code> for the error types, <code>warning[W0001 unused-variable]: ...</code> for the lints, and <code>error[S0001 untyped-declaration]: ...</code> for the checks of strict files. An error class that you define yourself has no code (<code>error[MyError]: ...</code>), and the two lints that are errors, <code>duplicate-definition</code> and <code>nested-function-clash</code>, print only their name. <code>ymm explain CODE</code> prints a page for a code, an error name or a lint name (section 12.2.4), and <code>ymm fix file.ymm</code> applies the suggestions that the diagnostics carry, with <code>--dry-run</code> to look first (section 12.2.5). <code>fix</code> rewrites the file in place and keeps no copy, so run it on files under version control.</p>
 <h3 id="1512-the-two-output-formats"><a class="header" href="#1512-the-two-output-formats">15.1.2 The two output formats</a></h3>
 <p><code>ymm</code> can write the compiled program in two formats.</p>
 <div class="table-wrapper">
@@ -403,7 +278,7 @@ fixme.ymm: nothing to fix
 </table>
 </div>
 <p>The <code>-h</code> flag is only meaningful together with <code>-c</code>. Used with a file and without <code>-c</code>, it is an error (see the common mistakes at the end of the section).</p>
-<p>Both files are written into the current directory, named after the source file’s stem. They are not written next to the source if you run <code>ymm</code> from somewhere else. Both formats hold exactly the same information, and <code>ymm</code> runs either one directly. Each starts with a header that names the format version, so a file from a different version of <code>ymm</code> is recognised and refused instead of being misread (section 15.1.7).</p>
+<p>Both files are written into the current directory, named after the source file’s stem. They are not written next to the source if you run <code>ymm</code> from somewhere else. Both formats hold exactly the same information, and <code>ymm</code> runs either one directly. Each starts with a header that names the format version, so a file with a version that this <code>ymm</code> does not read is refused instead of being misread (section 15.1.7).</p>
 <pre><code class="language-bash">ymm -c sq.ymm
 ymm sq.ymc
 ymm -c -h sq.ymm
@@ -414,7 +289,7 @@ ymm sq.yb
 Successfully compiled to sq.yb
 14
 </code></pre>
-<p>Three things are worth noticing in that output. First, a compiled program prints the same result. Second, the compiler (<code>-c</code>) prints nothing about the program itself; it only reports where it wrote the file. Third, <code>ymm</code> still runs the lexer, parser and linter when you compile, so syntax errors and lint warnings appear at compile time, not when you later run the <code>.ymc</code>. Once you have a <code>.ymc</code> or <code>.yb</code>, none of that work is repeated: running it skips the lexer, the parser, the linter and the compiler, and goes straight to the virtual machine.</p>
+<p>Three things are worth noticing in that output. First, a compiled program prints the same result. Second, the compiler (<code>-c</code>) prints nothing about the program itself; it only reports where it wrote the file. Third, <code>ymm</code> still runs the lexer, parser and linter when you compile, so syntax errors and lint warnings appear at compile time, not when you later run the <code>.ymc</code>. Once you have a <code>.ymc</code> or <code>.yb</code>, none of that work is repeated: running it skips the lexer, the parser, the linter and the compiler, and goes straight to the virtual machine. One exception: a module of your own (<code>import "file.ymm"</code>) is not inside the compiled file. It is read and compiled when the program runs, so ship it together with the <code>.ymc</code> (section 1.6.3).</p>
 <p>Passing <code>-c</code> (or <code>-t</code>) a file that is already compiled is an error:</p>
 <pre><code class="language-bash">ymm -c sq.ymc
 </code></pre>
@@ -424,12 +299,12 @@ Successfully compiled to sq.yb
 <p>Open <code>sq.yb</code>. This is the whole file, unedited.</p>
 <pre><code class="language-text">; Generated by y--lang Assembler
 .version 1
-.source "/home/user/book/examples/ch15/sq.ymm" 187 4800631641865520516
+.source "/home/user/book/examples/ch15/sq.ymm" 193 7449504626989200153
 
 .function 0
   .name "square"
   .params 1
-    "n" 0 0 0 0 0
+    "n" 0 0 3 0 0
     .default
       .nullchunk
   .returnType 2
@@ -507,7 +382,7 @@ Successfully compiled to sq.yb
   .endchunk
 </code></pre>
 <p>A <code>.yb</code> file is a header, a list of functions and the main chunk. Read it from the top.</p>
-<p><strong>The header.</strong> The first line is a comment. The second, <code>.version 1</code>, is the version of the assembly format; the loader refuses a file that has no such line or has another number. The third, <code>.source "..." 187 4800631641865520516</code>, records where the program came from: the absolute path of the <code>.ymm</code> file, its size in bytes and a 64-bit hash of its text. When you run the <code>.yb</code> (or the <code>.ymc</code>, which has the same three facts in its own header), <code>ymm</code> looks at that path. If the file is still there and has the same size and hash, errors quote its source lines as they would for the <code>.ymm</code> itself; if it was edited or deleted, they give only the location (section 15.1.8).</p>
+<p><strong>The header.</strong> The first line is a comment. The second, <code>.version 1</code>, is the version of the format (section 16.1.3 lists the versions); the loader refuses a file that has no such line or has a number it does not know. The third, <code>.source "..." 193 7449504626989200153</code>, records where the program came from: the absolute path of the <code>.ymm</code> file, its size in bytes and a 64-bit hash of its text. When you run the <code>.yb</code> (or the <code>.ymc</code>, which has the same three facts in its own header), <code>ymm</code> looks at that path. If the file is still there and has the same size and hash, errors quote its source lines as they would for the <code>.ymm</code> itself; if it was edited or deleted, they give only the location (section 15.1.8).</p>
 <p><strong>Functions.</strong> Each <code>.function N</code> block describes one function. <code>square</code> is function 0 and <code>main</code> is function 1, in the order in which the compiler met them. Inside a block, the header lines are the function’s metadata.</p>
 <div class="table-wrapper">
 <table>
@@ -517,7 +392,7 @@ Successfully compiled to sq.yb
 <tbody>
 <tr><td><code>.name "square"</code></td><td>The function’s name.</td></tr>
 <tr><td><code>.params 1</code></td><td>The number of parameters, followed by one line per parameter.</td></tr>
-<tr><td><code>"n" 0 0 0 0 0</code></td><td>Parameter name, then five numbers: copy mode (0 shallow, 1 deep, 2 reference), declared type code, <code>const</code> flag, variadic flag, keyword-arguments flag.</td></tr>
+<tr><td><code>"n" 0 0 3 0 0</code></td><td>Parameter name, then five numbers: copy mode (0 shallow, 1 deep, 2 reference), declared type code, <code>const</code> flag, variadic flag, keyword-arguments flag. The <code>const</code> number is 1 for a <code>const</code> parameter, and 2 is added when the body only reads the parameter (so <code>const n</code> here gives 3).</td></tr>
 <tr><td><code>.default</code></td><td>The compiled default value of the parameter; <code>.nullchunk</code> means there is none.</td></tr>
 <tr><td><code>.returnType 2</code></td><td>The declared return type as a number (2 is <code>int()</code> here).</td></tr>
 <tr><td><code>.returnsConst</code>, <code>.isCached</code>, <code>.returnsRef</code></td><td>Flags: <code>const</code> return, <code>cached</code> function, reference return.</td></tr>
@@ -543,7 +418,7 @@ Successfully compiled to sq.yb
 </code></pre>
 <p>Each line has an address (the byte offset of the instruction in the chunk, in decimal, zero padded), a mnemonic, the operand bytes, and a position <code>@line:column</code> that points back to the source. <code>GET_LOCAL 0</code> pushes the local variable in slot 0 (the parameter <code>n</code>) onto the stack. Doing it twice puts <code>n</code> and <code>n</code> on the stack. <code>MUL</code> pops two values and pushes their product. <code>RETURN</code> pops the result and leaves the function. The last two lines are an exit the compiler adds to every function in case control runs off the end of the body (it pushes the no-value marker <code>NoType</code> and returns it). Here they can never run, because the explicit <code>return</code> comes first.</p>
 <p>An instruction that is followed by <code>; text</code> has a comment generated by the assembler. In <code>GET_VAR 3 @7:14  ; range</code> the comment says that constant 3 is the string <code>range</code>. In <code>LOOP 0 21 @7:5  ; -&gt; 13</code> it says that the backward jump lands at address 13. The comments are for you; the loader ignores everything after a <code>;</code>.</p>
-<p><strong>The main chunk.</strong> The <code>.main</code> block is the program’s top level. For <code>sq.ymm</code> it does nothing but define the two functions: <code>CONSTANT 0</code> pushes function 0, <code>DEFINE_VAR 1 0</code> stores it in the global named by constant 1 (<code>"square"</code>). After that, the runner looks for a global called <code>main</code> and calls it. That is why only declarations may appear at the top level of a y– file: the top level compiles to a handful of <code>DEFINE_VAR</code> instructions and nothing else.</p>
+<p><strong>The main chunk.</strong> The <code>.main</code> block is the program’s top level. For <code>sq.ymm</code> it does nothing but define the two functions: <code>CONSTANT 0</code> pushes function 0, <code>DEFINE_VAR 1 0</code> stores it in the global named by constant 1 (<code>"square"</code>). After that, the runner looks for a global called <code>main</code> and calls it. The parser allows only declarations at the top level, so this chunk holds the definitions of functions and classes, the imports and the code of the global initialisers.</p>
 <p>Now read <code>main</code>’s loop, which is the interesting part:</p>
 <pre><code class="language-text">0006  GET_VAR 3 @7:14  ; range
 0008  CALL 2 @7:14
@@ -559,9 +434,9 @@ Successfully compiled to sq.yb
 0030  POP @7:5
 0031  LOOP 0 21 @7:5  ; -&gt; 13
 </code></pre>
-<p>The <code>range(1, 4)</code> call leaves a range object on the stack. <code>TO_STREAM</code> turns it into an iterator, and <code>FOR_ITER</code> is the loop header: it asks the iterator for the next element, stores it in the loop variable’s slot, and jumps past the loop when the iterator is exhausted. The body adds <code>square(i)</code> to <code>total</code>. Notice <code>IADD</code>: the compiler knew that <code>total</code> and the result of <code>square</code>, which was declared <code>-&gt; int()</code>, are integers, so it emitted the integer-specific add instead of the general <code>ADD</code>. Section 15.2 explains why that matters. <code>LOOP</code> jumps back to address 13, the <code>FOR_ITER</code>.</p>
+<p>The <code>range(1, 4)</code> call leaves a range object on the stack. <code>TO_STREAM</code> turns it into an iterator, and <code>FOR_ITER</code> is the loop header: it asks the iterator for the next element, stores it in the loop variable’s slot, and jumps past the loop when the iterator is exhausted. The body adds <code>square(i)</code> to <code>total</code>. Notice <code>IADD</code>: the <code>I</code> stands for “in place”. It is the instruction of <code>+=</code>, and for numbers it does what <code>ADD</code> does (section 16.5.3). <code>LOOP</code> jumps back to address 13, the <code>FOR_ITER</code>.</p>
 <h3 id="1514-the-instruction-set-at-a-glance"><a class="header" href="#1514-the-instruction-set-at-a-glance">15.1.4 The instruction set at a glance</a></h3>
-<p>There are about 140 opcodes. You never need to memorise them, but knowing the families lets you read a <code>.yb</code> file quickly.</p>
+<p>There are about 150 opcodes; section 16.6 lists them all. You never need to memorise them, but knowing the families lets you read a <code>.yb</code> file quickly.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -572,21 +447,21 @@ Successfully compiled to sq.yb
 <tr><td>Variables</td><td><code>DEFINE_VAR</code>, <code>GET_VAR</code>, <code>SET_VAR</code>, <code>GET_LOCAL</code>, <code>SET_LOCAL</code>, <code>SET_LOCAL_POP</code>, <code>DELETE</code>, <code>SET_FLAGS</code></td><td>Globals by name, locals by slot. <code>SET_FLAGS</code> applies <code>const</code> or <code>:=</code> locking to the variable just defined.</td></tr>
 <tr><td>Copies and references</td><td><code>DEEP_COPY</code>, <code>SHALLOW_COPY</code>, <code>REF_LOCAL</code>, <code>REF_VAR</code>, <code>REF_INDEX</code>, <code>REF_PROPERTY</code>, <code>DEFINE_REF</code>, <code>SET_REF</code></td><td>The <code>$</code>, plain and <code>@</code> forms of Chapter 5.</td></tr>
 <tr><td>Arithmetic</td><td><code>ADD</code>, <code>SUB</code>, <code>MUL</code>, <code>DIV</code>, <code>FLOOR_DIV</code>, <code>MOD</code>, <code>POW</code>, <code>NEGATE</code>, <code>INCDEC</code></td><td>General operators; they inspect the operand types at run time.</td></tr>
-<tr><td>Typed arithmetic</td><td><code>IADD</code>, <code>ISUB</code>, <code>IMUL</code>, <code>IDIV</code>, <code>IFLOOR_DIV</code>, <code>IMOD</code>, <code>IPOW</code>, <code>FAST_IADD</code>, <code>FAST_FADD</code>, <code>FAST_SADD</code>, <code>ARITH_LOCAL</code>, <code>INC_LOCAL</code></td><td>The compiler chose these because it could prove the operand types.</td></tr>
-<tr><td>Comparison and logic</td><td><code>EQ</code>, <code>NEQ</code>, <code>STRICT_EQ</code>, <code>STRICT_NEQ</code>, <code>LT</code>, <code>GT</code>, <code>LTE</code>, <code>GTE</code>, <code>NOT</code>, <code>AND</code>, <code>OR</code>, <code>XOR</code>, <code>NAND</code>, <code>NOR</code>, <code>NXOR</code>, <code>IS</code>, <code>IN</code>, <code>IS_IN</code></td><td>One mnemonic per operator of Chapter 3.</td></tr>
+<tr><td>In-place and typed arithmetic</td><td><code>IADD</code>, <code>ISUB</code>, <code>IMUL</code>, <code>IDIV</code>, <code>IFLOOR_DIV</code>, <code>IMOD</code>, <code>IPOW</code>, <code>ARITH_LOCAL</code>, <code>INC_LOCAL</code></td><td>The <code>I</code> forms are the compound assignments (<code>+=</code>, <code>-=</code>, and so on). <code>ARITH_LOCAL</code> and <code>INC_LOCAL</code> are chosen when the compiler knows that the variable is a number.</td></tr>
+<tr><td>Comparison and logic</td><td><code>EQ</code>, <code>NEQ</code>, <code>STRICT_EQ</code>, <code>STRICT_NEQ</code>, <code>LT</code>, <code>GT</code>, <code>LTE</code>, <code>GTE</code>, <code>NOT</code>, <code>AND</code>, <code>OR</code>, <code>XOR</code>, <code>NAND</code>, <code>NOR</code>, <code>NXOR</code>, <code>IS</code>, <code>IN</code>, <code>IS_IN</code></td><td>One mnemonic per operator of Chapter 3; <code>and</code> and <code>or</code> are compiled to jumps, and some of the names (<code>AND</code>, <code>OR</code>, <code>IN</code>) exist but the compiler never writes them (section 16.6).</td></tr>
 <tr><td>Bits</td><td><code>BITWISE_AND</code>, <code>BITWISE_OR</code>, <code>BITWISE_XOR</code>, <code>BITWISE_NOT</code>, <code>BITWISE_SHL</code>, <code>BITWISE_SHR</code></td><td>The bitwise operators.</td></tr>
-<tr><td>Building</td><td><code>BUILD_LIST</code>, <code>BUILD_TUPLE</code>, <code>BUILD_SET</code>, <code>BUILD_DICT</code>, <code>BUILD_VECTOR</code>, <code>BUILD_RANGE</code>, <code>BUILD_SLICE</code>, <code>BUILD_FSTRING</code>, <code>LIST_APPEND</code>, <code>SET_ADD</code>, <code>DICT_SET</code>, <code>LIST_TO_TUPLE</code>, <code>LIST_TO_VECTOR</code></td><td>Pop N values, push one collection or string. The <code>*_APPEND</code>, <code>SET_ADD</code> and <code>DICT_SET</code> forms add one element to the collection a comprehension is building.</td></tr>
+<tr><td>Building</td><td><code>BUILD_LIST</code>, <code>BUILD_LIST_CONST</code>, <code>BUILD_TUPLE</code>, <code>BUILD_SET</code>, <code>BUILD_DICT</code>, <code>BUILD_VECTOR</code>, <code>BUILD_RANGE</code>, <code>BUILD_SLICE</code>, <code>BUILD_FSTRING</code>, <code>LIST_APPEND</code>, <code>SET_ADD</code>, <code>DICT_SET</code>, <code>LIST_TO_TUPLE</code>, <code>LIST_TO_VECTOR</code></td><td>Pop N values, push one collection or string. The <code>*_APPEND</code>, <code>SET_ADD</code> and <code>DICT_SET</code> forms add one element to the collection a comprehension is building.</td></tr>
 <tr><td>Access</td><td><code>GET_INDEX</code>, <code>SET_INDEX</code>, <code>INC_INDEX</code>, <code>GET_PROPERTY</code>, <code>SET_PROPERTY</code>, <code>INC_PROPERTY</code>, <code>INVOKE</code></td><td>Subscripts, fields, method calls.</td></tr>
-<tr><td>Control flow</td><td><code>JUMP</code>, <code>JUMP_IF_FALSE</code>, <code>POP_JUMP_IF_FALSE</code>, <code>JUMP_IF_NOT_LT</code>, <code>LOOP</code>, <code>FOR_ITER</code>, <code>SKIP_ITER</code>, <code>SWITCH_TABLE</code>, <code>BREAK</code>, <code>CONTINUE</code>, <code>SKIP</code></td><td>Jumps are 2-byte offsets; <code>LOOP</code> jumps backwards.</td></tr>
-<tr><td>Calls</td><td><code>CALL</code>, <code>RETURN</code>, <code>OMIT</code>, <code>SUPER</code>, <code>SPREAD_ARG</code>, <code>SPREAD_EXPAND</code></td><td>Calling a function, class or native function. The two <code>SPREAD_</code> instructions implement <code>f(*xs)</code> and <code>f(**d)</code>.</td></tr>
+<tr><td>Control flow</td><td><code>JUMP</code>, <code>JUMP_IF_FALSE</code>, <code>POP_JUMP_IF_FALSE</code>, <code>JUMP_IF_NOT_LT</code>, <code>LOOP</code>, <code>FOR_ITER</code>, <code>SKIP_ITER</code>, <code>SWITCH_TABLE</code>, <code>SKIP</code></td><td>Jumps are 2-byte offsets; <code>LOOP</code> jumps backwards.</td></tr>
+<tr><td>Calls</td><td><code>CALL</code>, <code>RETURN</code>, <code>SUPER</code>, <code>SPREAD_ARG</code>, <code>SPREAD_EXPAND</code></td><td>Calling a function, class or native function. The two <code>SPREAD_</code> instructions implement <code>f(*xs)</code> and <code>f(**d)</code>.</td></tr>
 <tr><td>Classes</td><td><code>CLASS</code>, <code>METHOD</code>, <code>CLASS_FIELD</code></td><td>Building a class object.</td></tr>
-<tr><td>Errors</td><td><code>TRY_ENTER</code>, <code>TRY_EXIT</code>, <code>CATCH</code>, <code>RETHROW</code>, <code>END_FINALLY</code>, <code>THROW</code>, <code>ASSERT</code>, <code>CHECK_TYPE</code></td><td>Exception handling and declared-type checks.</td></tr>
+<tr><td>Errors</td><td><code>TRY_ENTER</code>, <code>TRY_EXIT</code>, <code>CATCH</code>, <code>RETHROW</code>, <code>THROW</code>, <code>CHECK_TYPE</code></td><td>Exception handling and declared-type checks.</td></tr>
 <tr><td>Modules</td><td><code>IMPORT</code></td><td>Import a library by name.</td></tr>
-<tr><td>Housekeeping</td><td><code>POP</code>, <code>DUP</code>, <code>DUP_2</code>, <code>TO_STREAM</code>, <code>DEBUG_NAME</code>, <code>REPL_PRINT</code>, <code>COLON</code>, <code>WIDE</code></td><td>Stack manipulation and REPL support. <code>COLON</code> pairs a key with its value while a dict literal is being built. <code>WIDE hi</code> is a prefix: the name operand of the next instruction is <code>hi * 256 + operand</code>, which lets a function use up to 65536 names and constants. The compiler emits it only when an index passes 255, and a file that contains one is written with format version 5.</td></tr>
+<tr><td>Housekeeping</td><td><code>POP</code>, <code>POP_UNDER</code>, <code>DUP</code>, <code>DUP_2</code>, <code>TO_STREAM</code>, <code>UNPACK_STREAMS</code>, <code>DEBUG_NAME</code>, <code>REPL_PRINT</code>, <code>COLON</code>, <code>WIDE</code></td><td>Stack manipulation and REPL support. <code>COLON</code> pairs a key with its value while a dict literal is being built. <code>WIDE hi</code> is a prefix: the name operand of the next instruction is <code>hi * 256 + operand</code>, which lets a function use up to 65536 names and constants. The compiler emits it only when an index passes 255, and a file that contains one gets a higher format version (section 16.1.3).</td></tr>
 </tbody>
 </table>
 </div>
-<p>Several of the “fast” opcodes are what the changelog calls fused instructions: one opcode doing the work of a short sequence. <code>SET_LOCAL_POP</code> is a store followed by a pop. <code>ARITH_LOCAL</code> is “read a local, do arithmetic with a constant, write it back”. <code>JUMP_IF_NOT_LT</code> fuses a comparison with the jump that tests it. They are why a loop like <code>for let i = 0 if i &lt; n then i++</code> costs only a few instructions per iteration.</p>
+<p>Several of these are fused instructions: one opcode doing the work of a short sequence. <code>SET_LOCAL_POP</code> is a store followed by a pop. <code>ARITH_LOCAL</code> pops a value and adds, subtracts or multiplies it into a local. <code>JUMP_IF_NOT_LT</code> fuses a comparison of a local with an integer written in the source with the jump that tests it. They are why a loop like <code>for let i = 0 if i &lt; 1000 then i++</code> costs only a few instructions per iteration (with <code>i &lt; n</code> the comparison is a plain <code>LT</code> and <code>POP_JUMP_IF_FALSE</code>).</p>
 <h3 id="1515-a-function-with-a-try"><a class="header" href="#1515-a-function-with-a-try">15.1.5 A function with a <code>try</code></a></h3>
 <p>Exception handling is also visible in the bytecode. Here is a program with a function that catches an error and a loop that uses a locked variable.</p>
 <pre><code class="language-ymm">define function ratio(const a: int, const b: int): {
@@ -643,16 +518,17 @@ Successfully compiled to safe.yb
 <pre><code class="language-text">    .code
     0000  CONSTANT 0 @10:18
     0002  SET_FLAGS 2 @10:5
-    0004  CONSTANT 1 @11:18
-    0006  CONSTANT 2 @11:21
-    0008  CONSTANT 3 @11:24
-    0010  BUILD_LIST 3 @11:17
-    0012  GET_LOCAL 1 @12:14
-    0014  TO_STREAM @12:5
-    0015  CONSTANT 0 @12:5
-    0017  FOR_ITER 0 14 1 0 0 @12:5
+    0004  BUILD_LIST_CONST 0 1 @11:17
+    0007  GET_LOCAL 1 @12:20
+    0009  TO_STREAM @12:5
+    0010  CONSTANT 0 @12:5
+    0012  FOR_ITER 0 14 1 0 1 @12:5
+    0018  GET_LOCAL 0 @13:15
+    0020  GET_LOCAL 4 @13:18
+    0022  IADD @13:15
+    0023  SET_LOCAL_POP 0 @13:15
 </code></pre>
-<p><code>SET_FLAGS 2</code> is the <code>:=</code> lock. The constants <code>4</code>, <code>8</code> and <code>15</code> are pushed one at a time and <code>BUILD_LIST 3</code> gathers them. The <code>GET_LOCAL</code> operands show slot numbers: <code>total</code> is slot 0, <code>items</code> is slot 1, and the iterator machinery takes slots 2 and 3, so the loop variable <code>v</code> is slot 4. The <code>FOR_ITER</code> operands are the jump distance, the number of loop variables, and two bit masks that record which loop variables are references (<code>for @v</code>) and which are <code>const</code>.</p>
+<p><code>SET_FLAGS 2</code> is the <code>:=</code> lock. The list <code>[4, 8, 15]</code> is one <code>BUILD_LIST_CONST 0 1</code>: it copies the list constant number 1 of the pool (<code>LIST 3 INT 4 INT 8 INT 15</code>; section 16.5.7). The <code>GET_LOCAL</code> operands show slot numbers: <code>total</code> is slot 0, <code>items</code> is slot 1, and the iterator machinery takes slots 2 and 3, so the loop variable <code>v</code> is slot 4. The <code>FOR_ITER</code> operands are the jump distance, the number of loop variables, and two bit masks that record which loop variables are references (<code>for @v</code>) and which are <code>const</code> (here the last one is 1, because of <code>for const v</code>).</p>
 <h3 id="1516-spread-comprehensions-and-finally-in-the-listing"><a class="header" href="#1516-spread-comprehensions-and-finally-in-the-listing">15.1.6 Spread, comprehensions and <code>finally</code> in the listing</a></h3>
 <p>Three newer features show up as instructions of their own. The first is spread in a call. <code>add3(1, *xs)</code> cannot be a plain <code>CALL 3</code>, because the number of arguments is not known until the list <code>xs</code> is looked at.</p>
 <pre><code class="language-ymm">define function add3(const a, const b, const c): {
@@ -674,23 +550,22 @@ ymm -c -h spread.ymm
 6
 Successfully compiled to spread.yb
 </code></pre>
-<p>The code of the first call, <code>add3(1, *xs)</code>, is:</p>
+<p>The code of the first call, <code>add3(1, *xs)</code>, is (the first line is <code>let xs = [10, 20]</code>):</p>
 <pre><code class="language-text">    .code
-    0000  CONSTANT 0 @6:15
-    0002  CONSTANT 1 @6:19
-    0004  BUILD_LIST 2 @6:14
-    0006  BUILD_LIST 0 @7:13
-    0008  CONSTANT 2 @7:18
-    0010  SPREAD_ARG 0 @7:13
-    0012  GET_LOCAL 0 @7:22
-    0014  SPREAD_ARG 1 @7:13
-    0016  GET_VAR 3 @7:13  ; add3
-    0018  SPREAD_EXPAND 0 @7:13
-    0020  CALL 0 @7:13
-    0022  GET_VAR 4 @7:5  ; println
-    0024  CALL 1 @7:5
+    0000  BUILD_LIST_CONST 0 0 @6:14
+    0003  BUILD_LIST 0 @7:13
+    0005  CONSTANT 1 @7:18
+    0007  SPREAD_ARG 0 @7:13
+    0009  GET_LOCAL 0 @7:22
+    0011  SPREAD_ARG 1 @7:13
+    0013  GET_VAR 2 @7:13  ; add3
+    0015  SPREAD_EXPAND 0 @7:13
+    0017  CALL 0 @7:13
+    0019  GET_VAR 3 @7:5  ; println
+    0021  CALL 1 @7:5
+    0023  POP @7:5
 </code></pre>
-<p>The compiler builds an argument list at run time. <code>BUILD_LIST 0</code> makes it empty. <code>SPREAD_ARG 0</code> appends one value (here the constant <code>1</code>); <code>SPREAD_ARG 1</code> appends every element of the value on the stack (here <code>xs</code>, slot 0). Then <code>GET_VAR</code> pushes the function, and <code>SPREAD_EXPAND 0</code> unpacks the list into separate arguments and rewrites the argument count of the instruction right after it, <code>CALL 0</code>, whose own operand is a placeholder. The pair is one logical instruction, and the verifier of section 15.1.7 treats it so. For <code>f(**d)</code> the kind of <code>SPREAD_ARG</code> is 2 and the dictionary is turned into keyword arguments.</p>
+<p>The compiler builds an argument list at run time. <code>BUILD_LIST 0</code> makes it empty. <code>SPREAD_ARG 0</code> appends one value (here the constant <code>1</code>); <code>SPREAD_ARG 1</code> appends every element of the value on the stack (here <code>xs</code>, slot 0). Then <code>GET_VAR</code> pushes the function, and <code>SPREAD_EXPAND 0</code> unpacks the list into separate arguments and rewrites the argument count of the instruction right after it, <code>CALL 0</code>, whose own operand is a placeholder. The pair is one logical instruction, and the verifier treats it so (section 16.9). For <code>f(**d)</code> the kind of <code>SPREAD_ARG</code> is 2 and the dictionary is turned into keyword arguments.</p>
 <p>The second is a comprehension with more than one <code>for</code>. Each clause is a loop, and each <code>if</code> is a test that skips the append:</p>
 <pre><code class="language-ymm">define function pairs(a, b): {
     return [x * y for x in a for y in b if x !== y]
@@ -713,11 +588,11 @@ Successfully compiled to comp.yb
     0002  GET_LOCAL 0 @2:28
     0004  TO_STREAM @2:12
     0005  CONSTANT 0 @2:12
-    0007  FOR_ITER 0 44 1 128 0 @2:12
+    0007  FOR_ITER 0 44 1 192 0 @2:12
     0013  GET_LOCAL 1 @2:39
     0015  TO_STREAM @2:12
     0016  CONSTANT 0 @2:12
-    0018  FOR_ITER 0 27 1 128 0 @2:12
+    0018  FOR_ITER 0 27 1 192 0 @2:12
     0024  GET_LOCAL 5 @2:44
     0026  GET_LOCAL 8 @2:50
     0028  STRICT_NEQ @2:46
@@ -742,7 +617,7 @@ Successfully compiled to comp.yb
     0058  RETURN @1:1
     .endchunk
 </code></pre>
-<p>Read it as two nested loops. <code>BUILD_LIST 0</code> creates the result. The first <code>FOR_ITER</code> (address 7) walks <code>a</code>, the second (address 18) walks <code>b</code>. The <code>if x !== y</code> clause is <code>STRICT_NEQ</code> and <code>JUMP_IF_FALSE</code>; when it passes, the element expression is computed (<code>MUL</code>) and <code>LIST_APPEND 7</code> adds it to the list that lives 7 slots down the stack. Each <code>LOOP</code> jumps back to its own <code>FOR_ITER</code>. (The filter is written <code>!==</code> on purpose: the loose <code>!=</code> compares truthiness, and two non-zero numbers are loosely equal, so <code>x != y</code> would reject every pair here.)</p>
+<p>Read it as two nested loops. <code>BUILD_LIST 0</code> creates the result. The first <code>FOR_ITER</code> (address 7) walks <code>a</code>, the second (address 18) walks <code>b</code>. The <code>if x !== y</code> clause is <code>STRICT_NEQ</code> and <code>JUMP_IF_FALSE</code>; when it passes, the element expression is computed (<code>MUL</code>) and <code>LIST_APPEND 7</code> adds it to the list that lives 7 slots down the stack. Each <code>LOOP</code> jumps back to its own <code>FOR_ITER</code>. The 192 in both <code>FOR_ITER</code> lines is two special bits of the first mask: 128 means that the element is not copied, because a comprehension never hands out its loop variable, and 64 means that the result may hold the element itself (section 16.5.5). (The filter is written <code>!==</code> on purpose: the loose <code>!=</code> compares truthiness, and two non-zero numbers are loosely equal, so <code>x != y</code> would reject every pair here.)</p>
 <p>The third is <code>finally</code>. The VM has no separate “finally” mechanism that runs after the fact. The compiler copies the <code>finally</code> block to every place where control can leave the <code>try</code>, so that it runs exactly once on every path:</p>
 <pre><code class="language-ymm">define function parse(const text): {
     try: {
@@ -860,7 +735,7 @@ FATAL ERROR: cannot load new.yb: assembly format version 7 is not supported (thi
 </code></pre>
 <p>A <code>.ymc</code> has the same check in binary form, and a file that is not bytecode at all, or is cut short, is refused with a message that names the problem:</p>
 <pre><code class="language-bash">printf 'garbage' &gt; junk.ymc
-head -c 40 sq.ymc &gt; cut.ymc
+head -c 200 sq.ymc &gt; cut.ymc
 ymm junk.ymc
 ymm cut.ymc
 </code></pre>
@@ -896,7 +771,7 @@ ymm b5.yb
 </code></pre>
 <pre><code class="language-text">6
 </code></pre>
-<p>The sum of 1, 2 and 3 is 6, not 14. A change to a constant, as in the first example, is also invisible to it. Values are not typed by the verifier either: an <code>ADD</code> fed two lists is not a corrupt file, it is a runtime <code>TypeError</code>, which the VM reports like any other. So the rule is: a damaged file is refused or fails with an ordinary error, and does not crash the interpreter; a deliberately altered one still does what the new instructions say. Do not run a bytecode file from someone you would not run a program from.</p>
+<p>The sum of 1, 2 and 3 is 6, not 14. A change to a constant, as in the first example, is also invisible to it. Values are not typed by the verifier either: an <code>ADD</code> fed a list and a number is not a corrupt file, it is a runtime <code>TypeError</code>, which the VM reports like any other. So the rule is: a damaged file is refused or fails with an ordinary error, and does not crash the interpreter; a deliberately altered one still does what the new instructions say. Do not run a bytecode file from someone you would not run a program from.</p>
 <h3 id="1518-errors-from-compiled-programs"><a class="header" href="#1518-errors-from-compiled-programs">15.1.8 Errors from compiled programs</a></h3>
 <p>A compiled program knows the line and column of every instruction, and its header remembers which <code>.ymm</code> it came from. When that file is still where it was and has not changed (same size, same hash), an uncaught error shows the source line and the underline exactly as it does for the <code>.ymm</code>.</p>
 <pre><code class="language-ymm">define function pick(items, const i): {
@@ -964,10 +839,11 @@ Program crashed: error code -3080000, process exit status 1
 </thead>
 <tbody>
 <tr><td>magic</td><td>4 bytes</td><td>the bytes <code>Y</code>, <code>M</code>, <code>C</code> and <code>1a</code> (hexadecimal)</td></tr>
-<tr><td>version</td><td>4 bytes</td><td>the format version: 1 for most files, 5 for a file whose code needs the <code>WIDE</code> prefix (section 15.1.4); a reader accepts versions 1 to 6</td></tr>
+<tr><td>version</td><td>4 bytes</td><td>the format version, 1 to 6 (section 16.1.3): 1 for a plain program, 2 for a <code>#mode=strict</code> one, 3 or 4 when the program has <code>spawn</code> or a capture list, 5 or 6 when the code needs the <code>WIDE</code> prefix (section 15.1.4); a reader accepts versions 1 to 6</td></tr>
 <tr><td>source path</td><td>4 bytes, then the text</td><td>the absolute path of the <code>.ymm</code> the file was compiled from</td></tr>
 <tr><td>source size</td><td>8 bytes</td><td>the size of that file in bytes</td></tr>
 <tr><td>source hash</td><td>8 bytes</td><td>a 64-bit hash of its text</td></tr>
+<tr><td>flags</td><td>1 byte</td><td>only in versions 2, 4 and 6: bit 0 strict, bit 1 compiled with <code>--release</code>, bit 2 a module</td></tr>
 </tbody>
 </table>
 </div>
@@ -985,6 +861,7 @@ Program crashed: error code -3080000, process exit status 1
 <tr><td>line count, lines</td><td>4 bytes, then 4 bytes each</td><td>the source line of each code byte</td></tr>
 <tr><td>column count, columns</td><td>4 bytes, then 4 bytes each</td><td>the source column of each code byte</td></tr>
 <tr><td>type spec count, specs</td><td>4 bytes, then strings</td><td>the text of each declared type, in order</td></tr>
+<tr><td>capture count, names</td><td>4 bytes, then strings</td><td>only from version 3 on: the names of the closure captures</td></tr>
 </tbody>
 </table>
 </div>
@@ -996,12 +873,12 @@ Program crashed: error code -3080000, process exit status 1
 <p><code>59 4d 43 1a</code> is <code>YMC</code> and the byte <code>1a</code>. <code>01 00 00 00</code> is version 1. The next four bytes are the length of the source path; on the machine that made this listing the path is 80 bytes long, so the rest of the header ends at offset 12 + 80 + 8 + 8 = 108. Look at the end of the header and the start of the chunk (the offset 92 is where the source size begins for an 80-byte path; yours will differ with the length of your path):</p>
 <pre><code class="language-bash">xxd -s 92 -l 40 sq.ymc
 </code></pre>
-<pre><code class="language-text">0000005c: bb00 0000 0000 0000 8405 e51e 0b45 9f42  .............E.B
+<pre><code class="language-text">0000005c: c100 0000 0000 0000 19f3 5134 fdf4 6167  ..........Q4..ag
 0000006c: 0c00 0000 0000 0601 0000 0206 0300 056f  ...............o
 0000007c: 0400 0000 1100 0100                      ........
 </code></pre>
-<p><code>bb 00 00 00 00 00 00 00</code> is the source size, 187 bytes, the same number as in the <code>.source</code> line of <code>sq.yb</code>. The next eight bytes are the hash. Then <code>0c 00 00 00</code> is the code size, 12 bytes. The 12 bytes of code that follow are <code>00 00</code> (<code>CONSTANT 0</code>), <code>06 01 00</code> (<code>DEFINE_VAR 1 0</code>), <code>00 02</code> (<code>CONSTANT 2</code>), <code>06 03 00</code> (<code>DEFINE_VAR 3 0</code>), <code>05</code> (<code>NOTYPE</code>) and <code>6f</code> (<code>RETURN</code>). That matches the <code>.main</code> block of <code>sq.yb</code>. Then <code>04 00 00 00</code> says there are four constants, and the first begins with the type byte <code>11</code> (hexadecimal, 17 decimal), which is the code for a function.</p>
-<p>The header is what makes upgrades safe. A file from another version of <code>ymm</code> is refused with a message that tells you to recompile; the <code>.ymm</code> is the source of truth, and the compiled files are caches that you can always rebuild. Recompile your bytecode whenever you upgrade <code>ymm</code>.</p>
+<p><code>c1 00 00 00 00 00 00 00</code> is the source size, 193 bytes, the same number as in the <code>.source</code> line of <code>sq.yb</code>. The next eight bytes are the hash. Then <code>0c 00 00 00</code> is the code size, 12 bytes. The 12 bytes of code that follow are <code>00 00</code> (<code>CONSTANT 0</code>), <code>06 01 00</code> (<code>DEFINE_VAR 1 0</code>), <code>00 02</code> (<code>CONSTANT 2</code>), <code>06 03 00</code> (<code>DEFINE_VAR 3 0</code>), <code>05</code> (<code>NOTYPE</code>) and <code>6f</code> (<code>RETURN</code>). That matches the <code>.main</code> block of <code>sq.yb</code>. Then <code>04 00 00 00</code> says there are four constants, and the first begins with the type byte <code>11</code> (hexadecimal, 17 decimal), which is the code for a function.</p>
+<p>The header is what makes upgrades safe. A file whose format version this <code>ymm</code> does not read is refused with a message that tells you to recompile (older versions still load, so recompile after an update to be sure); the <code>.ymm</code> is the source of truth, and the compiled files are caches that you can always rebuild. Recompile your bytecode whenever you upgrade <code>ymm</code>.</p>
 <h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
 <p><strong>Running <code>-h</code> alone.</strong> The flag only modifies <code>-c</code>.</p>
 <pre><code class="language-bash">ymm -h sq.ymm

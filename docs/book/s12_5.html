@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,10 +174,10 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="125-did-you-mean-how-suggestions-are-chosen"><a class="header" href="#125-did-you-mean-how-suggestions-are-chosen">12.5 “Did you mean”: how suggestions are chosen</a></h2>
-<p>Many reports end with a help line of the form <code>did you mean 'total'?</code>. These come from one small function, so they follow one rule, and knowing the rule tells you when to trust a suggestion and when not to. When the lint knows which name to put in, the report also has a <code>suggestion</code> line with the corrected source line, and <code>ymm fix</code> (12.2.5) applies it. A suggestion line is only written for the lints and syntax errors; a runtime <code>AttributeError</code> or <code>NameError</code> has a help line and nothing that <code>fix</code> could apply, since the program is not edited by a run.</p>
+<p>Many reports end with a help line of the form <code>did you mean 'total'?</code>. These come from one small function, so they follow one rule, and knowing the rule tells you when to trust a suggestion and when not to. When the lint knows which name to put in, the report also has a <code>suggestion</code> line with the corrected source line, and <code>ymm fix</code> (12.2.5) applies it. A suggestion line is only written for the lints, the syntax errors and some checks of strict files; a runtime <code>AttributeError</code> or <code>NameError</code> has a help line and nothing that <code>fix</code> could apply, since the program is not edited by a run.</p>
 <p>The function compares the unknown name with a list of candidate names and returns the closest one, if any is close enough. “Closeness” is the <em>edit distance</em>: the smallest number of single-letter edits that turn one word into the other. An edit is one of these four things: insert a letter, delete a letter, replace a letter, or swap two neighbouring letters. Letters are compared without regard to case. The swap counts as a single edit, which is why <code>lenght</code> is one edit away from <code>length</code>.</p>
 <p>Three rules decide whether a candidate is offered.</p>
-<p><strong>The distance must be small enough.</strong> The limit is about one edit for every three letters of the name you wrote. The distance has to be <em>less than</em> the larger of 2 and <code>length / 3 + 1</code> (integer division). That gives this table:</p>
+<p><strong>The distance must be small enough.</strong> The limit is about one edit for every three letters of the name you wrote. For a name of two letters or more, the distance has to be <em>less than</em> the larger of 2 and <code>length / 3 + 1</code> (integer division). A name of one letter never gets a suggestion. That gives this table:</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -193,7 +193,15 @@
 </div>
 <p><strong>The first letter must agree.</strong> A typo seldom changes the first letter of a word, so a candidate that starts with a different letter is never offered, however near it is in spelling. The case of the letters does not matter (<code>Print</code> and <code>print</code> agree), and the only exception is a swap of the first two letters: <code>tiems</code> can be <code>items</code>, because they differ only by that swap.</p>
 <p><strong>The best candidate wins.</strong> The candidate with the smallest distance is offered. A name that is identical to a candidate is never suggested (there would be nothing to suggest). If two candidates are equally near, the first one the checker looked at wins, and since the candidates come from a hash table, which one that is cannot be predicted.</p>
-<p>Here is a program with seven bad names. The output shows the rules at work:</p>
+<p>Here is a program with six bad names, <code>dm1.ymm</code>. The output shows the rules at work:</p>
+<pre><code class="language-ymm">define function main(): {
+   let count = 1
+   let items = [1]
+   Print(count)
+   println(cont, itemz, itms, cnt, cuont)
+}
+</code></pre>
+<p>(The seventh warning, for the unused variable <code>items</code>, is not about a name.)</p>
 <pre><code class="language-text">warning[W0001 unused-variable]: 'items' is never read
  --&gt; dm1.ymm:3:8
   |
@@ -267,7 +275,18 @@ error[E0013 NameError]: Undefined variable 'Print'
 Program crashed: error code -3010000, process exit status 1
 </code></pre>
 <p>The names <code>cont</code> and <code>cuont</code> both suggest <code>count</code>. <code>itemz</code> and <code>itms</code> suggest <code>items</code>. <code>Print</code> suggests <code>print</code>, because case does not matter. And <code>cnt</code> has no suggestion: it is one edit from <code>int</code> (replace <code>c</code> with <code>i</code>), but the first letters differ, so <code>int</code> is not offered, and it is two edits from <code>count</code>, which is more than a three-letter name allows. The fallback help, “define it with <code>let cnt = ...</code>”, is the honest answer: nothing in the program is close to that name.</p>
-<p>A second program probes the edges of the rules. It defines <code>message</code>, <code>total</code>, <code>items</code> and <code>ab</code>, and then uses ten wrong names:</p>
+<p>A second program, <code>dm2.ymm</code>, probes the edges of the rules. It defines <code>message</code>, <code>total</code>, <code>items</code> and <code>ab</code>, and then uses ten wrong names:</p>
+<pre><code class="language-ymm">define function main(): {
+   let const message = "hi"
+   let const total = 1
+   let const items = [1]
+   let const ab = 2
+   println(message, total, items, ab)
+   println(mesage, mesagge, msg)
+   println(essage, Total, tiems, ttoal)
+   println(ax, q, a)
+}
+</code></pre>
 <pre><code class="language-text">warning[W0002 undefined-name]: 'mesage' is not defined
  --&gt; dm2.ymm:7:12
   |
@@ -383,7 +402,7 @@ Program crashed: error code -3010000, process exit status 1
 <tbody>
 <tr><td>lint <code>undefined-name</code></td><td>all globals, all built-in names, and the names declared so far in the current function</td></tr>
 <tr><td>lint <code>unknown-error-type</code></td><td>all built-in error type names and all classes defined in the file</td></tr>
-<tr><td>runtime <code>NameError</code></td><td>every name visible in the running scopes</td></tr>
+<tr><td>runtime <code>NameError</code></td><td>the global and built-in names (not the local variables, so the lint often gives the better hint)</td></tr>
 <tr><td>runtime <code>AttributeError</code> on an instance</td><td>the fields and methods of the object’s class and its ancestors</td></tr>
 <tr><td>runtime <code>AttributeError</code> on a built-in value</td><td>the method names of that type (<code>list</code>, <code>dict</code>, <code>string</code>, …)</td></tr>
 <tr><td><code>AttributeError</code> on a standard module (<code>Math.Sqrtt</code>)</td><td>the members of the module</td></tr>

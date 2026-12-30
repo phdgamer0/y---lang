@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -211,31 +211,7 @@ instance class
 <p><code>total</code> is a <strong>method</strong>: a function that belongs to the class. It reads the fields of the object through <code>self</code>.</p>
 <p><code>Point(3, -4)</code> creates an <strong>object</strong>, also called an <strong>instance</strong>: you call the class like a function, the interpreter creates an empty object of that class, and it passes the arguments to <code>__construct__</code>. The result is stored in <code>p</code>. After that, <code>p.x</code> reads a field and <code>p.total()</code> calls a method on that object. <code>p.x = 10</code> changes a field; the object <code>q</code> is a different object with its own <code>x</code> and <code>y</code>.</p>
 <p>The last line shows how the language names these things. <code>typeof</code> of an object is <code>"instance"</code> and <code>typeof</code> of a class is <code>"class"</code>. Your class’s own name (<code>Point</code>) does not appear in the <code>typeof</code> result; to find out what class an object has, use <code>__class_name__</code> or the <code>is</code> operator (section 9.8.6).</p>
-<p><strong><code>println</code> and <code>print</code>.</strong> The examples in this book write their results with two built-in functions. <code>println(a, b, c)</code> writes its arguments separated by single spaces and then ends the line. <code>print(a, b, c)</code> writes them the same way but stays on the line, so the next write continues where this one stopped. <code>println()</code> with no arguments just ends the current line. Use <code>print</code> when staying on the line is the point: a prompt, a progress mark, a line that you build in several steps. Everything else uses <code>println</code>.</p>
-<pre><code class="language-ymm">define class Counter: {
-   #public:
-      define function __construct__(): { let self.n = 0 }
-      define function tick(): { self.n += 1  return self }
-   #protected:
-   #private:
-}
-define function main(): {
-   let c = Counter()
-   print("ticks:")
-   print(" ")
-   print(c.tick().n, c.tick().n)
-   println()
-   println("done", c.n)
-   println()
-   println("end")
-}
-</code></pre>
-<pre><code class="language-text">ticks: 1 2
-done 2
-
-end
-</code></pre>
-<p><code>print("ticks:")</code> and <code>print(" ")</code> leave the cursor after the space, so the next <code>print</code> continues the same line. That <code>print</code> has two arguments, and they come out separated by a space (<code>1 2</code>). Each <code>c.tick()</code> runs when its argument is evaluated, left to right, which is why the numbers are 1 and 2. The bare <code>println()</code> ends the line; the next <code>println</code> then writes a complete line of its own. The last <code>println()</code> writes an empty line, and <code>end</code> follows it.</p>
+<p>The examples write their results with <code>println</code>, which ends the line, and <code>print</code>, which stays on it (section 1.3.1; section 13.4.1 is the reference).</p>
 <h3 id="912-a-class-is-a-value"><a class="header" href="#912-a-class-is-a-value">9.1.2 A class is a value</a></h3>
 <p><code>Point</code> is not a special syntax element that exists only at compile time. It is a value of type <code>class</code>, stored in a global variable named <code>Point</code>. That has three consequences that you will use later.</p>
 <p>First, you create an object by calling the class, and you can call it through any variable that holds it:</p>
@@ -328,7 +304,7 @@ define function main(): {
 
 error: could not compile ex02.ymm (1 error)
 </code></pre>
-<p>The error points at the word <code>define</code> of the class and does not say which section is missing. Count the labels. Leaving out <code>#protected:</code> gives the same message:</p>
+<p>The error points at the word <code>define</code> of the class and does not say which section is missing. Count the labels. Leaving out <code>#private:</code> gives the same message:</p>
 <pre><code class="language-ymm">define class Point: {
    #public:
    #protected:

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -203,6 +203,34 @@ Cannot unpack 3 values into 2 variables
 3
 </code></pre>
 <p><code>let lo, hi = r</code> unpacks a returned tuple (or list) into one name per element. When the number of names differs from the number of elements the program throws a <code>ValueError</code>. Only tuples and lists unpack this way: a range or a set on the right-hand side is a <code>TypeError</code>. The unpacking <code>let</code> is also the neat way to return two results from a function (Chapter 8, Functions).</p>
+<p>The names get copies of the strings and lists they take out, like <code>let a = xs[0]</code>, while objects are shared (section 5.2.3). The program is <code>c03b_unpack_copy.ymm</code>:</p>
+<pre><code class="language-ymm">define class Box: {
+   #public:
+      define function __construct__(v): { let self.v = v }
+   #protected:
+   #private:
+}
+
+define function main(): {
+   let rows = [[1], [2]]
+   let a, _b = rows
+   a.append(9)
+   println(rows, a)
+   let t = ([1], "x")
+   let c, _s = t
+   c.append(5)
+   println(t, c)
+   let o = [Box(1), Box(2)]
+   let p, _q = o
+   p.v = 7
+   println(o[0].v)
+}
+</code></pre>
+<pre><code class="language-text">[[1], [2]] [1, 9]
+([1], "x") [1, 5]
+7
+</code></pre>
+<p>Changing <code>a</code> leaves <code>rows</code> alone, and the list inside the tuple <code>t</code> stays as it was. Changing a field of the object <code>p</code> shows in <code>o</code>.</p>
 <h3 id="632-immutability"><a class="header" href="#632-immutability">6.3.2 Immutability</a></h3>
 <p>A tuple rejects every change to itself: assigning to an index throws a <code>MutationError</code> (a kind of <code>ConstError</code>, so <code>catch ConstError</code> catches it too), and there is no <code>append</code>, <code>insert</code>, <code>pop</code> or <code>sort</code>. The immutability is deep: a list that you put inside a tuple becomes read-only as well, so <code>t[1].append(4)</code> throws a <code>ConstError</code>. The program below catches the errors by their parent class, <code>ConstError</code>, where it can.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -330,7 +358,7 @@ tuple tuple
 </code></pre>
 <p>A multi-variable <code>let</code> can give all its names one type: <code>let u, v: int = 1, 2</code> declares two integer variables, and assigning a string to either throws a <code>TypeError</code>.</p>
 <h3 id="635-where-tuples-shine"><a class="header" href="#635-where-tuples-shine">6.3.5 Where tuples shine</a></h3>
-<p>Tuples are hashable by value, so they can be dictionary keys and set members, which lists cannot do reliably. A grid coordinate is the classic key.</p>
+<p>Tuples are hashable by value, so they can be dictionary keys and set members. A list can be one too, but the dictionary keeps its own copy of it (section 6.5.6), so a tuple is the better key. A grid coordinate is the classic key.</p>
 <pre><code class="language-ymm">define function main(): {
    let const grid = {(0, 0): "start", (2, 1): "wall"}
    println(grid[(2, 1)])
@@ -376,9 +404,9 @@ Program crashed: error code -3060100, process exit status 1
 </code></pre>
 <p>The fix is either a list, if the data really changes, or a new tuple: <code>point = (10, point[1])</code>.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 6-10. Write <code>divmod(a, b)</code> returning the tuple <code>(a / b, a % b)</code>, then print both parts. (Use integers.)</p>
+<p>Exercise 6-10. Write <code>quotient_and_rest(a, b)</code> returning the tuple <code>(a // b, a % b)</code>, print both parts, and compare the result with the built-in <code>divmod(a, b)</code>. (Use integers.)</p>
 <p>Exercise 6-11. A function returns <code>(name, age)</code>. Write a loop that builds a list of such tuples and prints the name of the oldest person.</p>
-<p>Exercise 6-12. Why can <code>{(1, 2): "a"}</code> be a dictionary but not <code>{[1, 2]: "a"}</code> in a program you would want to keep? Try both and see what the interpreter says, then think about what a mutable key would break.</p>
+<p>Exercise 6-12. Try <code>{(1, 2): "a"}</code> and <code>{[1, 2]: "a"}</code>. Both work. Then read section 6.5.6 and explain why a tuple is still the better key.</p>
 
                     </main>
 

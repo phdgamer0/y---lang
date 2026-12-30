@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -257,7 +257,7 @@ define function main(): {
 Missing required argument 'c'
 Too many arguments: 'add3' takes 3 but 4 were given
 </code></pre>
-<p>The star expands a list, a tuple or any other sequence into one argument per element, in order, at the position where it stands. The expanded arguments count like hand-written ones, so too few or too many raise the usual argument errors. Spreading is the reverse of collecting: <code>*args</code> in a definition gathers arguments into a tuple, and <code>*xs</code> in a call scatters a sequence into arguments. A built-in takes a spread as well (<code>max(*[3, 9, 2])</code> is <code>9</code>).</p>
+<p>The star expands a list, a tuple, a set or a vector into one argument per element, in order, at the position where it stands. The expanded arguments count like hand-written ones, so too few or too many raise the usual argument errors. Spreading is the reverse of collecting: <code>*args</code> in a definition gathers arguments into a tuple, and <code>*xs</code> in a call scatters a sequence into arguments. A built-in takes a spread as well (<code>max(*[3, 9, 2])</code> is <code>9</code>). A range or a string is not spread: <code>f(*(1..4))</code> and <code>f(*"abc")</code> raise a <code>TypeError</code>. Turn it into a list first, <code>f(*list(1..4))</code>.</p>
 <p>A call may expand at most 255 arguments through <code>*</code> and <code>**</code> together. To pass more elements than that, give the function the list itself as one parameter instead of spreading it:</p>
 <pre><code class="language-ymm">define function count(*xs): { return length(xs) }
 define function total(const xs): { return length(xs) }

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -251,7 +251,7 @@ C bob avg 78.0 best 78
 F eli avg 62.0 best 62
 class average 82.83333333333333 upper median 88
 </code></pre>
-<p><code>groups.get_default(g, [])</code> creates the list for a new letter. Its return value is ignored here: the call exists for its effect of storing the empty list under <code>g</code>. (If the key exists it does nothing.) Each group’s marks come from a comprehension that reads <code>scores</code>, which a lambda could not do.</p>
+<p><code>groups.get_default(g, [])</code> creates the list for a new letter. Its return value is ignored here: the call exists for its effect of storing the empty list under <code>g</code>. (If the key exists it does nothing.) Each group’s marks come from a comprehension that reads <code>scores</code>, which a lambda would see only if its capture list named it.</p>
 <h3 id="6153-matrix-multiplication"><a class="header" href="#6153-matrix-multiplication">6.15.3 Matrix multiplication</a></h3>
 <p>A matrix is a list of rows, and each row is a list. The program multiplies two matrices with nested loops and a typed signature, then transposes the result with a comprehension.</p>
 <pre><code class="language-ymm">define function multiply(const a: list[list[int]], const b: list[list[int]]) -&gt; list[list[int]]: {

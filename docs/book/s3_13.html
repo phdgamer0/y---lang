@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -203,11 +203,11 @@
 </div>
 <p>A few notes on the table.</p>
 <p><strong>Comparisons all share one level, and they associate to the left.</strong> <code>==</code> is not looser than <code>&lt;</code>. <code>1 &lt; 2 == true</code> is <code>(1 &lt; 2) == true</code>. This is why <code>a &lt; b &lt; c</code> does not chain (section 3.6.1). The <code>is</code> family sits at the same level, and a shift is allowed on either side of a comparison.</p>
-<p><strong>Logic is looser than bits, and bits are looser than comparisons.</strong> As in C, the bitwise operators bind looser than <code>==</code>, so <code>a &amp;&amp; b == c</code> is a trap in both languages. Unlike C, the logical operators (<code>and</code>, <code>or</code>) sit <em>below</em> the bitwise ones, and <code>xor</code> has a level of its own.</p>
+<p><strong>Logic is looser than bits, and bits are looser than comparisons.</strong> As in C, the bitwise operators bind looser than <code>==</code>, so <code>a &amp;&amp; b == c</code> is a trap in both languages. The logical operators (<code>and</code>, <code>or</code>) sit <em>below</em> the bitwise ones, and <code>xor</code> has a level of its own.</p>
 <p><strong><code>**</code> is tighter than <code>*</code> and than unary minus.</strong> The operands of <code>**</code> are a prefix expression on the left and another power expression on the right, so <code>a * b ** c</code> is <code>a * (b ** c)</code>, <code>2 ** 3 ** 2</code> is <code>2 ** (3 ** 2)</code> and <code>2 ** -1</code> is <code>2 ** (-1)</code>. Unary minus has its own row between <code>*</code> and <code>**</code>: it takes a whole power expression as its operand, so <code>-2 ** 2</code> is <code>-(2 ** 2)</code>, which is -4, and <code>-a * b</code> is <code>(-a) * b</code>.</p>
 <p><strong>The word prefixes are tighter than <code>**</code>.</strong> <code>not</code>, <code>!!</code>, <code>$</code>, <code>@</code>, <code>++</code> and <code>--</code> apply to the term directly after them, which is why <code>not a == b</code> is <code>(not a) == b</code> and <code>not x ** 2</code> is <code>(not x) ** 2</code>. There is no row for unary plus, because there is no unary plus.</p>
 <p><strong>Two places where the parser demands parentheses.</strong> A range directly after <code>is in</code> is refused (<code>x is in 0..10</code> is a syntax error, write <code>x is in (0..10)</code>), because <code>..</code> is looser than <code>is in</code> and the other reading would be wrong. And a conditional expression cannot be a bound of a range, because the bounds of <code>..</code> are <code>or</code> expressions: write <code>a..(b if c else d)</code>.</p>
-<p>The following program checks the table row by row. Each line shows the expression, its value as written, its value with the parentheses the table implies, and then the value you would get if the grouping went the other way. The first two numbers on each line must match; the third differs so that you can see the grouping matters.</p>
+<p>The following program checks the table row by row. Each line shows the expression, its value as written, its value with the parentheses the table implies, and then the value you would get if the grouping went the other way. The first two numbers on each line must match; the third, where there is one, is the other grouping, so that you can see the grouping matters.</p>
 <pre><code class="language-ymm">define function main(): {
    println("1 + 2 * 3       ", 1 + 2 * 3, 1 + (2 * 3), (1 + 2) * 3)
    println("10 - 4 - 3      ", 10 - 4 - 3, (10 - 4) - 3, 10 - (4 - 3))
@@ -246,28 +246,8 @@ true or true xor true   true true false
 1 + 1 .. 2 * 3   [2..6) [2..6)
 1 if false or true else 2 1 1
 </code></pre>
-<p>Line by line: <code>1 + 2 * 3</code> is 7, the same as <code>1 + (2 * 3)</code>, and different from <code>(1 + 2) * 3</code>, which is 9 (level 11 versus 12). <code>10 - 4 - 3</code> and <code>100 / 10 / 5</code> confirm left associativity, <code>2 ** 3 ** 2</code> confirms right associativity, and <code>2 * 3 ** 2</code> confirms that <code>**</code> is tighter than <code>*</code>: 18, 18 and 36. <code>-2 ** 2</code> confirms that <code>**</code> is tighter than unary minus: -4, -4 and 4. <code>1 &lt;&lt; 1 + 1</code> is 4, so <code>+</code> is tighter than <code>&lt;&lt;</code>, and <code>1 &lt; 1 &lt;&lt; 2</code> is true, so <code>&lt;&lt;</code> is tighter than <code>&lt;</code>: the row with a shift on the right of a comparison, which the parser accepts. <code>6 || 1 &amp;&amp; 3</code> is 7, so <code>&amp;&amp;</code> is tighter than <code>||</code>. The next two lines are the same test for <code>^^</code> against <code>&amp;&amp;</code> and <code>||</code> against <code>^^</code>. The three word-operator lines confirm <code>and</code> &gt; <code>xor</code> &gt; <code>or</code>. The range line shows that <code>+</code> and <code>*</code> bind tighter than <code>..</code>, and the last line that <code>or</code> is tighter than the conditional.</p>
-<p>The next program checks comparisons and the interactions that are easiest to get wrong.</p>
-<pre><code class="language-ymm">define function main(): {
-   println(1 + 1 === 2, (1 + 1) === 2)
-   println(1 &lt;&lt; 2 &gt; 3, (1 &lt;&lt; 2) &gt; 3)
-   println(2 &lt; 3 === true, (2 &lt; 3) === true)
-   println(1 &lt; 2 and 2 &lt; 3 or false)
-   let const n = 7
-   println(not n === 5, (not n) === 5, not (n === 5))
-   println(-n + 10, -(n + 10))
-   println(n - 1 is in [6], (n - 1) is in [6])
-}
-</code></pre>
-<pre><code class="language-text">true true
-true true
-true true
-true
-false false true
-3 -17
-true true
-</code></pre>
-<p>On the first three lines, adding parentheses around the left-hand part changes nothing, because arithmetic, shifts and comparisons bind in that order. On the fifth line, the three forms of <code>not n === 5</code> show that <code>not</code> goes with <code>n</code>: <code>not n === 5</code> is <code>false</code>, <code>(not n) === 5</code> is <code>false</code> and <code>not (n === 5)</code> is <code>true</code>. And on the sixth, <code>-n + 10</code> is 3, <code>-(n + 10)</code> is -17.</p>
+<p>Line by line: <code>1 + 2 * 3</code> is 7, the same as <code>1 + (2 * 3)</code>, and different from <code>(1 + 2) * 3</code>, which is 9 (level 11 versus 12). <code>10 - 4 - 3</code> and <code>100 / 10 / 5</code> confirm left associativity, <code>2 ** 3 ** 2</code> confirms right associativity, and <code>2 * 3 ** 2</code> confirms that <code>**</code> is tighter than <code>*</code>: 18, 18 and 36. <code>-2 ** 2</code> confirms that <code>**</code> is tighter than unary minus: -4, -4 and 4. <code>1 &lt;&lt; 1 + 1</code> is 4, so <code>+</code> is tighter than <code>&lt;&lt;</code>, and <code>1 &lt; 1 &lt;&lt; 2</code> is true, so <code>&lt;&lt;</code> is tighter than <code>&lt;</code>: the row with a shift on the right of a comparison, which the parser accepts. <code>6 || 1 &amp;&amp; 3</code> is 7, so <code>&amp;&amp;</code> is tighter than <code>||</code>. The next two lines are the same test for <code>^^</code> against <code>&amp;&amp;</code> and <code>||</code> against <code>^^</code>. <code>-2 * 3</code> is -6 either way. The three word-operator lines confirm <code>and</code> &gt; <code>xor</code> &gt; <code>or</code>. The range line shows that <code>+</code> and <code>*</code> bind tighter than <code>..</code>, and the last line that <code>or</code> is tighter than the conditional.</p>
+<p>Section 3.8.5 runs the comparisons and <code>not</code> against the same table.</p>
 <h3 id="3131-reading-an-expression-with-the-table"><a class="header" href="#3131-reading-an-expression-with-the-table">3.13.1 Reading an expression with the table</a></h3>
 <p>To work out how an expression groups, find the <em>loosest</em> operator in it (the lowest-numbered level in the table). That operator is applied last, and its operands are the expressions on either side. Repeat the procedure on each side. For operators on the same level, group left-to-right unless the level is right associative.</p>
 <p>Take <code>a + b * c ** 2 &gt; d and not e</code>. The loosest operator is <code>and</code> (level 5): the program is <code>(a + b * c ** 2 &gt; d) and (not e)</code>. The left side’s loosest operator is <code>&gt;</code> (level 9), giving <code>(a + b * c ** 2) &gt; d</code>. In that, <code>+</code> (level 11) is loosest: <code>a + (b * c ** 2)</code>. And <code>b * c ** 2</code> is <code>b * (c ** 2)</code>, because <code>**</code> is tighter than <code>*</code>.</p>

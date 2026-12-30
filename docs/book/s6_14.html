@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -191,12 +191,13 @@
 </thead>
 <tbody>
 <tr><td>A stack</td><td>list: <code>append</code>, <code>pop()</code></td><td>both work on the end</td></tr>
-<tr><td>A queue</td><td>list with a head index (see 6.15.1) or <code>pop(0)</code></td><td><code>pop(0)</code> shifts every element, so use a head index for big queues</td></tr>
+<tr><td>A queue</td><td><code>Deque</code> from the module <code>Collections</code> (section 14.19), or a list with a head index (see 6.15.1)</td><td>every end operation of a <code>Deque</code> is O(1); <code>pop(0)</code> on a list shifts every element</td></tr>
 <tr><td>A priority queue</td><td>list with the heap methods</td><td><code>MinHeapPush</code>, <code>MinHeapPop</code></td></tr>
-<tr><td>Count occurrences</td><td>dict with <code>get(k, 0) + 1</code></td><td></td></tr>
+<tr><td>Count occurrences</td><td>dict with <code>get(k, 0) + 1</code>, or <code>DefaultDict</code> (section 14.19)</td><td></td></tr>
 <tr><td>Unique values</td><td>set, or <code>unique()</code> on a list</td><td>the set is faster to search</td></tr>
-<tr><td>Remove duplicates, keep order</td><td><code>unique()</code></td><td><code>set</code> loses order</td></tr>
-<tr><td>Group by a key</td><td>dict of lists</td><td><code>groups[k].append(x)</code></td></tr>
+<tr><td>Remove duplicates, keep order</td><td><code>unique()</code>, or <code>list(set(l))</code></td><td>both keep the first occurrences in order</td></tr>
+<tr><td>Group by a key</td><td>dict of lists, or <code>DefaultDict</code></td><td><code>groups[k].append(x)</code></td></tr>
+<tr><td>Keys kept sorted</td><td><code>OrderedMap</code> (section 14.19)</td><td>a dictionary keeps insertion order, not key order</td></tr>
 <tr><td>2D grid</td><td>list of lists, or dict keyed by tuples</td><td>the dict suits sparse grids</td></tr>
 <tr><td>Fixed set of names</td><td>an Enum (Chapter 10)</td><td></td></tr>
 <tr><td>Position in space</td><td>vector</td><td></td></tr>

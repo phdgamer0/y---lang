@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -289,7 +289,7 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">dog animal
 </code></pre>
-<p>With several parameters, each argument is compared with its own parameter, and the overload that is at least as good for every argument and better for one wins:</p>
+<p>With several parameters, each argument gets a score for its own parameter, the scores of all arguments are added, and the overload with the highest sum wins. An exact type scores highest, then a union that lists the argument’s type, then a type that the argument can be converted to, then an untyped parameter. Only equal sums are ambiguous:</p>
 <pre><code class="language-ymm">define function f(_a, _b): { return "plain" }
 define function f(_a: int(), _b): { return "int first" }
 define function f(_a, _b: int()): { return "int second" }
@@ -313,7 +313,7 @@ error[E0017 TypeError]: Ambiguous call: more than one overload of 'f' fits these
 
 Program crashed: error code -3030000, process exit status 1
 </code></pre>
-<p><code>f("s", 1)</code> and <code>f(1, "s")</code> each have exactly one typed overload that fits, and <code>f("s", "s")</code> falls to the plain one. The last call is different. <code>f(1, 1)</code> fits <code>f(_a: int(), _b)</code> better in the first argument and <code>f(_a, _b: int())</code> better in the second, and neither is better overall. y– does not guess: it raises a <code>TypeError</code> that says the call is ambiguous. The first three lines were printed before the error stopped the program.</p>
+<p><code>f("s", 1)</code> and <code>f(1, "s")</code> each have exactly one typed overload that fits, and <code>f("s", "s")</code> falls to the plain one. The last call is different. <code>f(1, 1)</code> fits <code>f(_a: int(), _b)</code> better in the first argument and <code>f(_a, _b: int())</code> better in the second, and the two sums are equal. y– does not guess when the sums are equal: it raises a <code>TypeError</code> that says the call is ambiguous. The first three lines were printed before the error stopped the program.</p>
 <p>An ambiguous call is an error in the program that makes it, not in the data, so the usual repair is to add an overload for the case that is a tie: here <code>f(_a: int(), _b: int())</code> would be the best match for <code>f(1, 1)</code>, and the ambiguity disappears. A second example of a tie, with mixed conversions:</p>
 <pre><code class="language-ymm">define function f(_a: int(), _b: float()): { return "int, float" }
 define function f(_a: float(), _b: int()): { return "float, int" }
@@ -400,7 +400,7 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">int int float bigint
 </code></pre>
-<p>Third, two definitions with identical parameter lists are not overloads but a redefinition, and the program stops with a <code>NameError</code> (Section 8.2.2). Overloads are told apart by their parameter types and by their number of parameters, not by their return types.</p>
+<p>Third, two definitions with identical parameter lists are not overloads but a mistake, and the program does not start (Section 8.2.2). Overloads are told apart by their parameter types and by their number of parameters, not by their return types.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 8-26. Write overloads <code>show(x: int())</code>, <code>show(x: string())</code> and <code>show(x: list())</code> that each print a different message. Add an untyped fallback.</p>
 <p>Exercise 8-27. Write <code>area(r: float())</code> for circles and <code>area(w: float(), h: float())</code> for rectangles. Call each with integers and explain why they work.</p>

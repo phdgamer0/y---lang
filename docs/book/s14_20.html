@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -187,7 +187,7 @@
 </tbody>
 </table>
 </div>
-<p><code>plus_months</code> cuts the day to the length of the month (31 January plus one month is 28 February, or 29 in a leap year). <code>format(fmt)</code> knows <code>%Y %y %m %d %e %H %I %M %S %f %p %j %a %A %b %B %%</code> with English names; any other letter stays as written. There are constructors for the clock: <code>Time.date_from_days(n)</code>, <code>Time.date_today()</code>, <code>Time.datetime_at(secs)</code>, <code>Time.datetime_now()</code> and <code>Time.datetime_parse(text, fmt)</code> (the same formats as <code>Time.Parse</code>, in UTC).</p>
+<p><code>plus_months</code> cuts the day to the length of the month (31 January plus one month is 28 February, or 29 in a leap year). <code>format(fmt)</code> knows <code>%Y %y %m %d %e %H %I %M %S %f %p %j %a %A %b %B %%</code> with English names, <code>%z</code> (the offset, section 14.20.1) and <code>%Z</code> (the abbreviation of a named zone, empty for a fixed offset); any other letter stays as written. There are constructors for the clock: <code>Time.date_from_days(n)</code>, <code>Time.date_today()</code>, <code>Time.datetime_at(secs)</code>, <code>Time.datetime_now()</code> and <code>Time.datetime_parse(text, fmt)</code> (the same formats as <code>Time.Parse</code>, in UTC).</p>
 <pre><code class="language-ymm">import Time
 import Date, DateTime, TimeDelta from Time
 
@@ -195,15 +195,15 @@ define function main(): {
    let d = Date(2026, 12, 21)
    println(d, d.weekday(), d.day_of_year(), d.is_leap(), d.to_days())
    println(d.plus_days(11), d.plus_months(2), Date(2026, 1, 31).plus_months(1))
-   println(Date(2027, 3, 1) - d, d + TimeDelta(days: 10), d &lt; Date(2027, 1, 1))
+   println(Date(2027, 3, 1) - d, d + TimeDelta(%days = 10), d &lt; Date(2027, 1, 1))
    println(d.iso(), d.format("%A %d %B %Y"), d.format("%a %e %b %y, day %j"))
    try: { Date(2026, 2, 30) } catch ValueError as e do: { println("ValueError:", e.message) }
    let t = DateTime(2026, 12, 21, 13, 5, 9, 250)
    println(t, t.iso(), t.format("%H:%M:%S %p %I"))
-   let const later = t + TimeDelta(hours: 20, minutes: 55)
+   let const later = t + TimeDelta(%hours = 20, %minutes = 55)
    println(later, later - t, (later - t).total_seconds())
    println(t.date(), t.weekday(), t.to_epoch())
-   let span = TimeDelta(days: 1, hours: 2, minutes: 3, seconds: 4)
+   let span = TimeDelta(%days = 1, %hours = 2, %minutes = 3, %seconds = 4)
    println(span, span * 2, -span, span.total_seconds(), span.days_part(), span.seconds_part())
    println(Time.datetime_parse("2026-12-21 06:30:15", "%Y-%m-%d %H:%M:%S"))
 }
@@ -219,7 +219,7 @@ ValueError: Date: day 30 is not in 2026-02
 1 day, 2:03:04 2 days, 4:06:08 -2 days, 21:56:56 93784.0 1 7384
 2026-12-21T06:30:15
 </code></pre>
-<p><code>Date(2026, 2, 30)</code> raised a <code>ValueError</code> that names the month. <code>print</code> of a <code>TimeDelta</code> has the form <code>1 day, 2:03:04</code>, and <code>-span</code> shows how a negative duration is written (<code>-2 days, 21:56:56</code> means minus one day, two hours, three minutes and four seconds). Not covered: named time zones (section 14.20.1 explains the fixed offsets that exist), a time of day without a date, week numbers, and <code>%b</code> when parsing.</p>
+<p><code>Date(2026, 2, 30)</code> raised a <code>ValueError</code> that names the month. <code>print</code> of a <code>TimeDelta</code> has the form <code>1 day, 2:03:04</code>, and <code>-span</code> shows how a negative duration is written (<code>-2 days, 21:56:56</code> means minus one day, two hours, three minutes and four seconds). Not covered: a time of day without a date and week numbers. Named time zones are in section 14.20.2, durations as text in 14.20.3.</p>
 <h3 id="14201-offsets-and-local-time"><a class="header" href="#14201-offsets-and-local-time">14.20.1 Offsets and local time</a></h3>
 <p>A <code>DateTime</code> is <strong>an instant plus a fixed offset</strong>. The fields (<code>year</code> to <code>micro</code>) are the wall clock of that offset, and <code>offset</code> is the number of minutes east of UTC. It is the last constructor argument and its default is <code>0</code>; <code>|offset|</code> must be below 1440, or the constructor raises a <code>ValueError</code>. Every call written for the old UTC-only class still works: an offset of 0 prints as before, with no suffix. Anything that compares or subtracts works on the <strong>instant</strong>, so two values that show different clocks can be equal.</p>
 <div class="table-wrapper">
@@ -252,9 +252,9 @@ define function main(): {
    println(east.hour, west.hour, west.minute, east.utc_offset_minutes(), west.utc_offset_minutes())
    println(east.utc_offset(), west.utc_offset())
    println(east === utc, east - utc, east.to_epoch() === utc.to_epoch())
-   println(east &lt; utc + TimeDelta(minutes: 1), east.to_utc())
+   println(east &lt; utc + TimeDelta(%minutes = 1), east.to_utc())
    println(DateTime(2026, 12, 21, 13, 0, 0, 0, 180) === utc)
-   println(east.plus(TimeDelta(days: 1)).iso())
+   println(east.plus(TimeDelta(%days = 1)).iso())
    println(utc.iso(), "|", utc.iso_offset(), "|", east.iso_offset(), "|", west.iso_offset())
    println(east.format("%Y-%m-%d %H:%M:%S %z"), west.format("%H:%M %z"), utc.format("%H:%M %z"))
    println(west.date(), west.weekday(), DateTime(2026, 12, 21, 23, 30, 0, 0, 180).to_utc().date())
@@ -354,7 +354,83 @@ EST5EDT,M3.2.0,M11.1.0 =&gt; 2026-12-21T05:00:00-05:00 -300 5
 10800 180
 </code></pre>
 <p>The line <code>-14400</code> is <code>Time.UtcOffset(1790000000)</code> while <code>TZ</code> was still the daylight-saving zone: 1790000000 is a date in September 2026, so the offset is -4 hours, not the -5 of the December line above it. After <code>SetEnv("TZ", "XYZ-3")</code>, both <code>UtcOffset</code> and <code>datetime_local_now()</code> give 3 hours (10800 seconds, 180 minutes).</p>
-<p><strong>Not there:</strong> named zones (<code>Europe/Berlin</code>) and a time zone database; seconds in an offset (the local offset is rounded to the minute); <code>Date</code> has no offset. Two <code>DateTime</code> values with different offsets are <code>===</code> when they are the same instant, which is not what <code>a.iso() === b.iso()</code> says: compare instants, not text.</p>
+<p><strong>Not there:</strong> seconds in the offset of a fixed-offset value (the local offset is rounded to the minute; a named zone keeps its offset in seconds, section 14.20.2); <code>Date</code> has no offset. Two <code>DateTime</code> values with different offsets are <code>===</code> when they are the same instant, which is not what <code>a.iso() === b.iso()</code> says: compare instants, not text.</p>
+<h3 id="14202-named-time-zones"><a class="header" href="#14202-named-time-zones">14.20.2 Named time zones</a></h3>
+<p><code>Time.Zone(name)</code> reads the zone file <code>name</code> (for example <code>Europe/Berlin</code>) from the machine’s time zone database: the folder in the environment variable <code>TZDIR</code> if it is set, then <code>/usr/share/zoneinfo</code> and two similar folders. <code>"UTC"</code> needs no file. A name with <code>..</code>, a leading <code>/</code> or a <code>:</code> is a <code>ValueError</code>, and so is a name that no folder has; the message lists the folders that were searched. <code>dt.in_zone(z)</code> shows the same instant on the clock of <code>z</code>, with daylight saving time, and the value keeps its zone.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Member</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Zone(name)</code>, <code>Time.zone_utc()</code>, <code>Time.zone_local()</code>, <code>Time.zone_posix(rule)</code></td><td>a zone from a file, UTC, the machine’s zone (<code>TZ</code>, else <code>/etc/localtime</code>), or a zone made of a POSIX rule alone</td></tr>
+<tr><td><code>z.name()</code>, <code>z.info_at(us)</code>, <code>z.offset_at(us)</code>, <code>z.abbreviation_at(us)</code>, <code>z.is_dst_at(us)</code></td><td>what the zone says at the instant <code>us</code> (microseconds since 1970 UTC); an offset is in seconds east of UTC</td></tr>
+<tr><td><code>dt.in_zone(z)</code></td><td>the same instant in <code>z</code></td></tr>
+<tr><td><code>dt.zone_name()</code>, <code>dt.abbreviation()</code>, <code>dt.is_dst()</code>, <code>dt.utc_offset()</code></td><td>the zone of the value; <code>utc_offset()</code> is exact to the second</td></tr>
+<tr><td><code>Time.datetime_zoned(z, year, month, day, hour, minute, second, micro, pick)</code></td><td>the instant of a wall clock time in <code>z</code> (only the first three arguments are required)</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>dt + delta</code> adds elapsed time and shows the result in the same zone, so the offset can change. A wall clock time can exist twice (the clock is set back) or not at all (the clock jumps forward). The last argument of <code>datetime_zoned</code> is one of the numbers of the enum <code>Time.Pick</code>:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th><code>pick</code></th><th>A time that exists twice</th><th>A time that does not exist</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Pick.EARLIER</code> (the default)</td><td>the first pass (summer time)</td><td>read with the offset from before the change: 02:30 becomes 03:30</td></tr>
+<tr><td><code>Pick.LATER</code></td><td>the second pass</td><td>read with the offset from after the change: 02:30 becomes 01:30</td></tr>
+<tr><td><code>Pick.TRANSITION</code></td><td>the instant of the change</td><td>the instant of the change</td></tr>
+<tr><td><code>Pick.STRICT</code></td><td><code>ValueError</code></td><td><code>ValueError</code></td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-ymm">import Time
+import Zone, Pick, DateTime, TimeDelta from Time
+
+define function main(): {
+   let berlin = Zone("Europe/Berlin")
+   let utc = DateTime(2026, 7, 1, 10, 0, 0, 0)
+   let summer = utc.in_zone(berlin)
+   let winter = DateTime(2026, 12, 21, 10, 0, 0, 0).in_zone(berlin)
+   println(berlin, summer.iso_offset(), summer.zone_name(), summer.abbreviation(), summer.is_dst())
+   println(winter.iso_offset(), winter.abbreviation(), winter.is_dst(), winter.utc_offset())
+   println(summer.format("%H:%M %Z %z"), summer === utc)
+   let first = Time.datetime_zoned(berlin, 2026, 10, 25, 2, 30, 0, 0, Pick.EARLIER)
+   let second = Time.datetime_zoned(berlin, 2026, 10, 25, 2, 30, 0, 0, Pick.LATER)
+   println(first.iso_offset(), second.iso_offset(), second - first)
+   println(Time.datetime_zoned(berlin, 2026, 3, 29, 2, 30, 0, 0).iso_offset())
+   try: { Time.datetime_zoned(berlin, 2026, 3, 29, 2, 30, 0, 0, Pick.STRICT) } catch ValueError as e do: { println("ValueError:", e.message) }
+   try: { Zone("Mars/Base") } catch ValueError as e do: { println("ValueError:", e.message) }
+   let d = DateTime(2026, 3, 28, 12, 0, 0, 0).in_zone(berlin)
+   println(d.iso_offset(), (d + TimeDelta(%days = 1)).iso_offset())
+}
+</code></pre>
+<pre><code class="language-text">Zone(Europe/Berlin) 2026-07-01T12:00:00+02:00 Europe/Berlin CEST true
+2026-12-21T11:00:00+01:00 CET false 1:00:00
+12:00 CEST +0200 true
+2026-10-25T02:30:00+02:00 2026-10-25T02:30:00+01:00 1:00:00
+2026-03-29T03:30:00+02:00
+ValueError: Time.Zone 'Europe/Berlin': the wall clock time does not exist (the clock skips it)
+ValueError: Time.Zone: no zone file for 'Mars/Base' in /usr/share/zoneinfo, /usr/share/lib/zoneinfo, /usr/lib/zoneinfo
+2026-03-28T13:00:00+01:00 2026-03-29T14:00:00+02:00
+</code></pre>
+<p>The 25th of October 2026 is the night the clocks in Berlin go back, so 02:30 happens twice, one hour apart. On 28 March the clocks have not changed yet, and adding one day (24 hours) lands at 14:00 on the 29th, because the clock jumped in between. The text of the <code>Mars/Base</code> error depends on the machine. The zone file is read again at every <code>Zone(...)</code> call.</p>
+<h3 id="14203-durations-as-text"><a class="header" href="#14203-durations-as-text">14.20.3 Durations as text</a></h3>
+<p><code>Time.timedelta_parse(text)</code> reads a duration written as numbers with units, and <code>td.to_text()</code> writes one. The units are <code>ns</code>, <code>us</code>, <code>ms</code>, <code>s</code>, <code>m</code> and <code>h</code>. The parts can come in any order and may have fractions (<code>1h30m</code>, <code>250ms</code>, <code>-1.5s</code>, <code>2h45m</code>, <code>0</code>). One sign in front of the whole text is allowed; spaces, days and <code>inf</code> are not. A fraction of a microsecond is rounded to the nearest microsecond. Any other text is a <code>ValueError</code>. <code>to_text()</code> writes <code>0</code> for no time, <code>ms</code> or <code>us</code> below one second, and above that hours, minutes and seconds with the zero parts left out; hours are not split into days. <code>println</code> of a <code>TimeDelta</code> keeps the long form of section 14.20.</p>
+<pre><code class="language-ymm">import Time
+import TimeDelta from Time
+
+define function main(): {
+   println(Time.timedelta_parse("1h30m"), Time.timedelta_parse("-1.5s").total_seconds(), Time.timedelta_parse("250ms").total_micros())
+   println(TimeDelta(%days = 3, %minutes = 3, %millis = 500).to_text(), TimeDelta(%millis = 250).to_text(), TimeDelta().to_text())
+   try: { Time.timedelta_parse("1 day") } catch ValueError as e do: { println("ValueError:", e.message) }
+}
+</code></pre>
+<pre><code class="language-text">1:30:00 -1.5 250000
+72h3m0.5s 250ms 0
+ValueError: timedelta_parse: a unit (ns us ms s m h) was expected at position 1 of '1 day'
+</code></pre>
 
                     </main>
 

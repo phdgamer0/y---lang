@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="1611-common-mistakes"><a class="header" href="#1611-common-mistakes">16.11 Common mistakes</a></h2>
-<p>Most of the mistakes of the previous sections were caught by the verifier. These five are not caught by the verifier: three are found by the loader or the VM with a message that has to be read carefully, and two are not found at all. Each one is a real file in the <code>examples/ch15/broken</code> folder.</p>
+<p>Most of the mistakes of the previous sections were caught by the verifier. Six mistakes deserve a closer look. The loader refuses three of them, the verifier two, and one is found only when the VM runs the code. Each one is a real file in the <code>examples/ch16/broken</code> folder.</p>
 <p><strong>Pushing the callee before the arguments.</strong> In <code>CALL n</code>, the callee is on top of the stack, after its arguments. If the order is reversed, <code>CALL</code> takes the last argument for the callee.</p>
 <pre><code class="language-bash">ymm m03_order.yb
 </code></pre>
@@ -246,7 +246,7 @@ ymm limit_list_in_call300.ymm
 <pre><code class="language-text">300 0 299
 300
 </code></pre>
-<p>A list of 5000 numbers works too (tested with a generated file). The limit is then the one of the constants of the chunk, 65535 per function (below). The same list of <strong>strings</strong> (<code>limit_strs300.ymm</code>, 300 string literals) is not a list of plain numbers and is refused again:</p>
+<p>A list of 5000 numbers works too (tested with a generated file). The limit is then the one of the constants of the chunk, 65536 per function (below). The same list of <strong>strings</strong> (<code>limit_strs300.ymm</code>, 300 string literals) is not a list of plain numbers and is refused again:</p>
 <pre><code class="language-text">error[E0033 RangeError]: Too many elements or arguments in one expression (limit 255)
  --&gt; limit_strs300.ymm:2:22
   |
@@ -262,11 +262,11 @@ ymm limit_list_in_call300.ymm
    |                                     ^
 </code></pre>
 <p>(The program is <code>limit_nested_calls.ymm</code>; the underline is under the item where the stack ran out.) Build large lists of other things in pieces, with <code>+</code> or with <code>append</code> in a loop, or read them from a file.</p>
-<p><strong>More than 256 constants in one function, with a name among them.</strong> A chunk can address 256 constants with the one-byte <code>CONSTANT</code> and 65535 with <code>CONSTANT_LONG</code>. Instructions that name a global variable or a property (<code>GET_VAR</code>, <code>DEFINE_VAR</code>, <code>GET_PROPERTY</code> and the others) have one byte for the index of the name, and the compiler adds a constant to the pool when it first meets it, so a name that is first used after 256 other constants needs the <code>WIDE</code> prefix of section 16.5.14. The compiler writes it on its own, and the program <code>big/many.ymm</code>, which adds 300 different numbers to a variable and prints it, compiles and runs:</p>
+<p><strong>More than 256 constants in one function, with a name among them.</strong> A chunk can address 256 constants with the one-byte <code>CONSTANT</code> and 65536 with <code>CONSTANT_LONG</code>. Instructions that name a global variable or a property (<code>GET_VAR</code>, <code>DEFINE_VAR</code>, <code>GET_PROPERTY</code> and the others) have one byte for the index of the name, and the compiler adds a constant to the pool when it first meets it, so a name that is first used after 256 other constants needs the <code>WIDE</code> prefix of section 16.5.14. The compiler writes it on its own, and the program <code>big/many.ymm</code>, which adds 300 different numbers to a variable and prints it, compiles and runs:</p>
 <pre><code class="language-text">$ ymm many.ymm
 344850
 </code></pre>
-<p>The limit that is left is the size of the pool: a chunk can hold 65535 constants. A function with more of them (generated code, mostly) stops the compiler with <code>error[E0057 MemoryError]: Too many constants in one chunk (limit 65535)</code>, at the line of the constant that does not fit. That message was seen with a generated function that adds 66000 different numbers; the file is too large to print here.</p>
+<p>The limit that is left is the size of the pool: a chunk can hold 65536 constants, counting the names. A function with more of them (generated code, mostly) stops the compiler with <code>error[E0057 MemoryError]: Too many constants in one chunk (limit 65535)</code>, at the line of the constant that does not fit. The number in the message is one too small: 65536 entries fit. When it is a name that does not fit, the compiler says <code>error[E0033 RangeError]: Too many names and constants in one function (limit 65536 ...)</code>. Both messages were seen with generated functions that add 66000 different numbers; the files are too large to print here.</p>
 <p><strong>More than 256 locals in one function.</strong> A local variable is a stack slot with a one-byte number, and temporaries count too. A function that needs more than 256 at the same time is refused, at the declaration that does not fit, whichever kind of declaration it is. The program <code>big/typedmany.ymm</code> declares 260 typed locals (<code>let v0: int() = 0</code> and so on):</p>
 <pre><code class="language-text">$ ymm typedmany.ymm 2&gt;&amp;1 | grep -A5 '^error'
 error[E0033 RangeError]: Too many local variables in one function (limit 256 at the same time, temporaries count too; 'v256' is the first one over it)

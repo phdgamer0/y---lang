@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -200,15 +200,17 @@
 <tr><td>14.17</td><td><code>Csv</code>, <code>Json</code></td><td>comma-separated text and JSON</td></tr>
 <tr><td>14.18</td><td><code>Itertools</code></td><td>combinations, products, windows</td></tr>
 <tr><td>14.19</td><td><code>Collections</code></td><td>counters, deques, ordered maps, bit sets and other containers</td></tr>
-<tr><td>14.20</td><td><code>Date</code>, <code>DateTime</code>, <code>TimeDelta</code></td><td>calendar dates and durations (members of <code>Time</code>)</td></tr>
+<tr><td>14.19.4</td><td><code>Strings</code></td><td>replacing and splitting text in ways <code>str</code> has no method for</td></tr>
+<tr><td>14.20</td><td><code>Date</code>, <code>DateTime</code>, <code>TimeDelta</code>, <code>Zone</code></td><td>calendar dates, durations and named time zones (members of <code>Time</code>)</td></tr>
 <tr><td>14.21</td><td></td><td>strict mode and native code for these modules</td></tr>
+<tr><td>4.5.18</td><td><code>Types</code></td><td>type names for generic code (<code>Number</code>, <code>Integral</code>, …), described with generics in Chapter 4</td></tr>
 </tbody>
 </table>
 </div>
 <p>Sections 14.15 to 14.21 come after the worked example of 14.14 so that the numbers of the older sections did not change; the new members of the older modules (<code>Regex.span</code>, <code>Os.Walk</code>, <code>Random.Seed</code>, …) are in the section of their module.</p>
 <p>The built-in functions (<code>println</code>, <code>length</code>, <code>sorted</code> and the others of section 13.4) are always there and need no import. Libraries that are not part of <code>ymm</code>, such as Raylib and Socket, are loaded from shared files and are the subject of section 13.5 (Socket is in 14.12).</p>
 <h3 id="1411-how-the-signatures-are-written"><a class="header" href="#1411-how-the-signatures-are-written">14.1.1 How the signatures are written</a></h3>
-<p>The signatures in this chapter use the notation of the strict-mode checker, because that table is the one place where every parameter and result type is written down. <code>num</code> stands for <code>int | float</code>; <code>T?</code> is an optional parameter; <code>*T</code> is a parameter that repeats; <code>-&gt;</code> gives the result. For example <code>Math.Floor(num) -&gt; int</code> says that <code>Floor</code> takes an integer or a float and returns an integer. In a plain file the same functions accept the same values and raise the same errors; the types are simply not checked before the program runs.</p>
+<p>The signatures in this chapter use the notation of the strict-mode checker, because that table is the one place where every parameter and result type is written down. <code>num</code> stands for <code>int</code>, <code>float</code> or <code>bigint</code>; <code>T?</code> is an optional parameter; <code>*T</code> is a parameter that repeats; <code>-&gt;</code> gives the result. For example <code>Math.Floor(num) -&gt; int</code> says that <code>Floor</code> takes an integer or a float and returns an integer. In a plain file the same functions accept the same values and raise the same errors; the types are simply not checked before the program runs. The parameter names in the tables of this chapter are the names that a call accepts, written with a percent sign: <code>Math.MapRange(%x = 5, %in_lo = 0, %in_hi = 10, %out_lo = 0, %out_hi = 100)</code> (section 8.3.3).</p>
 <h3 id="1412-errors-common-to-all-modules"><a class="header" href="#1412-errors-common-to-all-modules">14.1.2 Errors common to all modules</a></h3>
 <p>A module function checks its arguments before it does anything, so the errors have the same shape everywhere:</p>
 <div class="table-wrapper">
@@ -254,7 +256,7 @@ string true
 
 error: could not compile overview_strict.ymm (1 error, 1 warning)
 </code></pre>
-<p>(The program was run with that line included to obtain the message; the line was then removed from the file above, and the warning the compiler printed for the unused variable is left out of the text above.) Strict files build natively with <code>ymm -t</code>; the native program prints the same text as the VM for the program above. Each module section ends with a note on what is typed, and on what a native build does with the module. Modules that need hardware, a display or a network were not run natively in this book.</p>
+<p>(The program was run with that line included to obtain the message; the line was then removed from the file above, and the warning the compiler printed for the unused variable is left out of the text above.) Strict files build natively with <code>ymm -t</code>; the native program prints the same text as the VM for the program above. Each module section ends with a note on what is typed, and on what a native build does with the module. <code>Events</code> and <code>Serial</code> were not run natively in this book.</p>
 <h3 id="1414-members-at-a-glance"><a class="header" href="#1414-members-at-a-glance">14.1.4 Members at a glance</a></h3>
 <div class="table-wrapper">
 <table>
@@ -263,8 +265,8 @@ error: could not compile overview_strict.ymm (1 error, 1 warning)
 </thead>
 <tbody>
 <tr><td><code>Math</code></td><td><code>PI</code>, <code>E</code>, <code>PHI</code>, <code>G</code>, <code>G_EARTH</code>, <code>EPSILON_0</code>, <code>PLANCK_H</code>, <code>TAU</code>, <code>INF</code>, <code>NAN</code>, <code>Abs</code>, <code>Floor</code>, <code>Ceil</code>, <code>Sqrt</code>, <code>Cbrt</code>, <code>Sgn</code>, <code>Sign</code>, <code>Trunc</code>, <code>RadToDeg</code>, <code>DegToRad</code>, <code>MapRange</code>, <code>RoundToPower</code>, <code>ConvertToBase</code>, <code>Sin</code>, <code>Cos</code>, <code>Tan</code>, <code>Sinh</code>, <code>Cosh</code>, <code>Tanh</code>, <code>Arcsin</code>, <code>Arccos</code>, <code>Arctan</code>, <code>Atan2</code>, <code>Arcsinh</code>, <code>Arccosh</code>, <code>Arctanh</code>, <code>Log</code>, <code>Log2</code>, <code>Log10</code>, <code>Exp</code>, <code>Hypot</code>, <code>Clamp</code>, <code>Lerp</code>, <code>Gcd</code>, <code>Lcm</code>, <code>Factorial</code>, <code>IsPrime</code>, <code>Isqrt</code>, <code>Fib</code>, <code>Comb</code>, <code>Perm</code>, <code>Mean</code>, <code>Median</code>, <code>Variance</code>, <code>StdDev</code>, <code>Product</code></td></tr>
-<tr><td><code>Random</code></td><td><code>RandFloat</code>, <code>RandChoice</code>, <code>Shuffle</code>, <code>Sample</code>, <code>Seed</code>, <code>Generator</code></td></tr>
-<tr><td><code>Time</code></td><td><code>Sleep</code>, <code>Now</code>, <code>Clock</code>, <code>Format</code>, <code>Local</code>, <code>Parse</code>, <code>Date</code>, <code>DateTime</code>, <code>TimeDelta</code> (and the helpers <code>date_from_days</code>, <code>date_today</code>, <code>datetime_at</code>, <code>datetime_now</code>, <code>datetime_parse</code>)</td></tr>
+<tr><td><code>Random</code></td><td><code>RandFloat</code>, <code>RandChoice</code>, <code>Shuffle</code>, <code>Sample</code>, <code>Seed</code>, <code>Generator</code> (and the functions <code>choice</code>, <code>shuffle</code>, <code>sample</code> that take a generator, section 14.3.7)</td></tr>
+<tr><td><code>Time</code></td><td><code>Sleep</code>, <code>Now</code>, <code>Clock</code>, <code>Format</code>, <code>Local</code>, <code>Parse</code>, <code>UtcOffset</code>, <code>Date</code>, <code>DateTime</code>, <code>TimeDelta</code>, <code>Zone</code>, <code>Pick</code> (and the helpers <code>date_from_days</code>, <code>date_today</code>, <code>datetime_at</code>, <code>datetime_now</code>, <code>datetime_parse</code>, <code>datetime_parse_iso</code>, <code>datetime_from_micros</code>, <code>datetime_local_now</code>, <code>datetime_zoned</code>, <code>timedelta_parse</code>, <code>zone_utc</code>, <code>zone_local</code>, <code>zone_posix</code>, <code>zone_dirs</code>)</td></tr>
 <tr><td><code>System</code></td><td><code>Exit</code>, <code>Args</code>, <code>Argv</code>, <code>ProcessId</code>, <code>Platform</code>, <code>Color</code>, <code>Beep</code>, <code>ReadKey</code>, <code>stdin</code>, <code>stdout</code>, <code>stderr</code></td></tr>
 <tr><td><code>Os</code></td><td><code>Make</code>, <code>Remove</code>, <code>Exists</code>, <code>ListNames</code>, <code>MkDir</code>, <code>RmDir</code>, <code>Cwd</code>, <code>Cd</code>, <code>Rename</code>, <code>Env</code>, <code>SetEnv</code>, <code>Copy</code>, <code>FileSize</code>, <code>IsDir</code>, <code>IsFile</code>, <code>Walk</code>, <code>Glob</code>, <code>MTime</code>, <code>Direct</code>, <code>Console</code>, <code>Exec</code>, <code>Run</code></td></tr>
 <tr><td><code>FileStream</code></td><td><code>open</code>, <code>safe_open</code>, <code>Path</code>, <code>Permission</code>, <code>Mode</code> (<code>TEXT</code>, <code>BINARY</code>, <code>BUFFERED</code>), <code>Direction</code>, <code>PathOption</code>, <code>Whence</code></td></tr>
@@ -275,8 +277,10 @@ error: could not compile overview_strict.ymm (1 error, 1 warning)
 <tr><td><code>Csv</code>, <code>Json</code></td><td><code>parse</code>, <code>stringify</code></td></tr>
 <tr><td><code>Itertools</code></td><td><code>chain</code>, <code>product</code>, <code>zip_longest</code>, <code>combinations</code>, <code>permutations</code>, <code>windows</code>, <code>group_runs</code></td></tr>
 <tr><td><code>Collections</code></td><td><code>counter</code>, <code>most_common</code>, <code>bisect_left</code>, <code>bisect_right</code>, <code>Deque</code>, <code>DefaultDict</code>, <code>OrderedMap</code>, <code>CappedList</code>, <code>BitSet</code>, <code>FixedArray</code></td></tr>
+<tr><td><code>Strings</code></td><td><code>replace_many</code>, <code>split_any</code>, <code>split_nonempty</code>, <code>longest_common_prefix</code>, <code>longest_common_suffix</code> (section 14.19.4)</td></tr>
 <tr><td><code>Vector</code></td><td><code>vector</code></td></tr>
-<tr><td><code>Events</code></td><td><code>key_down</code>, <code>key_up</code>, <code>key_press</code>, <code>mouse_move</code>, <code>mouse_down</code>, <code>mouse_up</code>, <code>mouse_click</code>, <code>mouse_click_every</code></td></tr>
+<tr><td><code>Types</code></td><td><code>Integral</code>, <code>Floating</code>, <code>Number</code>, <code>Signed</code>, <code>Unsigned</code>, <code>FixedWidth</code>, <code>Scalar</code>, <code>Hashable</code>, <code>Ordered</code>, <code>Iterable</code>, <code>Collection</code>: type names for generic code (section 4.5.18)</td></tr>
+<tr><td><code>Events</code></td><td><code>key_down</code>, <code>key_up</code>, <code>key_press</code>, <code>mouse_move</code>, <code>mouse_down</code>, <code>mouse_up</code>, <code>mouse_click</code>, <code>mouse_click_every</code>, <code>Key</code></td></tr>
 <tr><td><code>Serial</code></td><td><code>open</code></td></tr>
 </tbody>
 </table>

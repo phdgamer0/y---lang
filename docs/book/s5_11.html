@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -253,7 +253,7 @@ warning: loop_copy_default.ymm (1 warning)
 </code></pre>
 <p>The last loop shows how the two marks combine. The outer variable <code>row</code> is a copy of the inner list, so the inner loop’s references point into the copy, and the writes of zero are lost. To reach the real cells, both loops need <code>@</code>.</p>
 <h3 id="5114-objects-in-a-loop"><a class="header" href="#5114-objects-in-a-loop">5.11.4 Objects in a loop</a></h3>
-<p>Since objects are shared by every copy, even a plain loop variable gives you the object itself, and its fields can be changed. What you cannot do with a plain loop variable is <em>replace</em> the element:</p>
+<p>Since objects are shared by every copy, even a plain loop variable gives you the object itself (unless its class defines <code>__copy__</code>, which then makes the copy), and its fields can be changed. What you cannot do with a plain loop variable is <em>replace</em> the element:</p>
 <pre><code class="language-ymm">define class P: {
    #public:
       define function __construct__(n): { let self.n = n }
@@ -404,9 +404,9 @@ c
 
 Program crashed: error code -3030000, process exit status 1
 </code></pre>
-<p>The same error comes from <code>for @c in range(3)</code> and <code>for @c in {1, 2}</code>. To change a string, build a new one and assign it.</p>
+<p>The same error comes from <code>for @c in range(3)</code> and <code>for @c in {1, 2}</code>. To change a string, assign to <code>s[i]</code> or call a method on it.</p>
 <h3 id="5119-comprehensions"><a class="header" href="#5119-comprehensions">5.11.9 Comprehensions</a></h3>
-<p>A list comprehension has its own loop variable, a copy of each element. It cannot write into the source collection, and so it is safe:</p>
+<p>A list comprehension has its own loop variable, and it is not a copy: it is the element itself. Reading it is safe:</p>
 <pre><code class="language-ymm">define function main(): {
    let l = [1, 2, 3]
    let const doubled = [x * 2 for x in l]
@@ -414,6 +414,19 @@ Program crashed: error code -3030000, process exit status 1
 }
 </code></pre>
 <pre><code class="language-text">[1, 2, 3] [2, 4, 6]
+</code></pre>
+<p>A method that works in place (<code>upper</code>, <code>append</code>, <code>sort</code>) changes the source too. Write <code>($w).upper()</code> or the twin <code>w.uppered()</code> when you want a new value and an untouched source:</p>
+<pre><code class="language-ymm">define function main(): {
+   let words = ["a", "b"]
+   let const shouted = [w.upper() for w in words]
+   println(shouted, words)
+   let other = ["a", "b"]
+   let const kept = [w.uppered() for w in other]
+   println(kept, other)
+}
+</code></pre>
+<pre><code class="language-text">["A", "B"] ["A", "B"]
+["A", "B"] ["a", "b"]
 </code></pre>
 <h3 id="51110-leaving-a-loop-with-break"><a class="header" href="#51110-leaving-a-loop-with-break">5.11.10 Leaving a loop with <code>break</code></a></h3>
 <p><code>break</code> ends a loop at once. It is safe in every <code>for ... in</code> form, with plain, <code>@</code> and <code>@const</code> loop variables, and nothing the loop was holding is lost or freed too early. Objects in the collection stay alive and keep their values, and their destructors run only when their owner goes away, not at the <code>break</code>:</p>

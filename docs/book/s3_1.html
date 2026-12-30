@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -176,7 +176,7 @@
                         <h2 id="31-source-text-whitespace-and-statement-boundaries"><a class="header" href="#31-source-text-whitespace-and-statement-boundaries">3.1 Source text, whitespace and statement boundaries</a></h2>
 <p>A y– source file is plain text. The lexer reads it one byte at a time, which has two consequences that come back in later sections: the language itself only understands ASCII characters outside of strings, and a string is a sequence of bytes, not of Unicode characters. Use any editor that saves plain text, and use <code>.ymm</code> as the file extension.</p>
 <h3 id="311-whitespace"><a class="header" href="#311-whitespace">3.1.1 Whitespace</a></h3>
-<p>Spaces, tabs and newlines separate tokens and are otherwise ignored. Indentation has no meaning to the language. The programs in this book indent with three spaces, but a program that used none would behave the same. There is one place where whitespace does matter, and it is inside a token: you cannot put a space inside a number, a name or a multi-character operator. <code>a &lt;= b</code> is a comparison, while <code>a &lt; = b</code> is a syntax error. The reverse is also true. Two things written next to each other with no space may fuse into one token: <code>5--5</code> is not “five minus negative five” but the number 5 followed by the decrement operator <code>--</code>, which the parser then rejects. Section 3.10 shows the exact error.</p>
+<p>Spaces, tabs and newlines separate tokens and are otherwise ignored. Indentation has no meaning to the language. Most programs in this book indent with three spaces, but a program that used none would behave the same. There is one place where whitespace does matter, and it is inside a token: you cannot put a space inside a number, a name or a multi-character operator. <code>a &lt;= b</code> is a comparison, while <code>a &lt; = b</code> is a syntax error. The reverse is also true. Two things written next to each other with no space may fuse into one token: <code>5--5</code> is not “five minus negative five” but the number 5 followed by the decrement operator <code>--</code>, which the parser then rejects. Section 3.10 shows the exact error.</p>
 <h3 id="312-there-is-no-statement-terminator"><a class="header" href="#312-there-is-no-statement-terminator">3.1.2 There is no statement terminator</a></h3>
 <p>In C you end a statement with <code>;</code>. In y– you do not end statements with anything. A statement ends where the parser can see that the next token cannot continue it. That rule is easy to live with, and the examples below show the consequences.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -237,6 +237,41 @@ one two three
 2
 </code></pre>
 <p>The first statement after <code>let total = i</code> is <code>++i</code>, which makes <code>i</code> 6. The parenthesised lambda is called with 6 and prints <code>lambda 6</code>. <code>--i</code> brings <code>i</code> back to 5, so the final line prints <code>5 5</code>. In the last statement the <code>+</code> at the start of the continuation line does continue <code>j</code>, as above, and the result is 2. Only <code>++</code>, <code>--</code> and <code>(</code> get the new-statement treatment; every other operator at the start of a line continues the previous expression.</p>
+<p>Two statements take their value only from their own line: <code>return</code> and <code>skip</code>. A <code>return</code> at the end of a line returns nothing, whatever stands below it; the line below is a new statement. To spread a long result over several lines, start it on the line of the <code>return</code>: <code>return a +</code>, or <code>return (</code>.</p>
+<pre><code class="language-ymm">define function f(): {
+   return
+      42
+}
+
+define function g(): {
+   return 40 +
+      2
+}
+
+define function main(): {
+   println(f())
+   println(g())
+}
+</code></pre>
+<pre><code class="language-text">warning[W0008 unreachable-code]: this code never runs
+ --&gt; layout_return.ymm:3:7
+  |
+3 |       42
+  |       ^^
+  = help: the 'return' on line 2 always leaves the block first
+
+warning[W0016 useless-expression]: this expression has no effect
+ --&gt; layout_return.ymm:3:7
+  |
+3 |       42
+  |       ^^
+  = help: an expression statement is evaluated and thrown away; use its value, or remove it
+
+warning: layout_return.ymm (2 warnings)
+None
+42
+</code></pre>
+<p>The <code>42</code> under the bare <code>return</code> is a statement of its own, which never runs, and <code>ymm</code> warns about it twice. <code>f()</code> returns <code>None</code>, while <code>g()</code> returns 42 because its value starts on the line of the <code>return</code>. Section 8.7.1 treats <code>return</code> in full.</p>
 <p>The semicolon is not an operator and not a separator. It is simply not part of the language, and <code>ymm</code> says so.</p>
 <pre><code class="language-ymm">define function main(): {
    let a = 1;
@@ -254,7 +289,7 @@ error: could not compile layout2.ymm (1 error)
 </code></pre>
 <p>The message has the standard shape of a <code>ymm</code> diagnostic: the kind of error with a code in front of it (<code>E0010</code> here; warnings carry codes such as <code>W0018</code>), a location (<code>file:line:column</code>), the source line with the offending column underlined, and a one-line help that tells you what to write instead. Errors from classes you define yourself have no code, only the class name. When <code>ymm</code> knows the correction it adds a <code>= suggestion:</code> line and shows the corrected source line next to a <code>~</code> in the margin. <code>ymm explain E0010</code> prints a longer page about one code (a name such as <code>UnexpectedTokenError</code> or a lint name works too), and <code>ymm explain</code> alone lists every code. Chapter 12 explains this anatomy in full. Note that <code>ymm</code> refuses to run a program that has a lexical error; nothing in <code>main</code> executes.</p>
 <p><strong>Exercise 3-1.</strong> Write a program that spreads a call to <code>println</code> with five arguments over five lines, and another that puts three <code>let</code> statements on one line. Run both.</p>
-<p><strong>Exercise 3-2.</strong> Take the first example and delete the <code>+</code> at the end of line 6 so that <code>let total = a</code> stands alone. What does <code>total</code> hold, and what happens to the line that starts with <code>b +</code>?</p>
+<p><strong>Exercise 3-2.</strong> Take the first example and delete the <code>+</code> at the end of line 5 so that <code>let total = a</code> stands alone. What does <code>total</code> hold, and what happens to the line that starts with <code>b +</code>?</p>
 
                     </main>
 

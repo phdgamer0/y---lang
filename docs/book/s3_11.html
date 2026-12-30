@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -181,7 +181,7 @@
 <tr><th>Operator</th><th>Meaning</th></tr>
 </thead>
 <tbody>
-<tr><td><code>a is b</code></td><td><code>a</code> and <code>b</code> are the same object (or equal primitives of the same type)</td></tr>
+<tr><td><code>a is b</code></td><td><code>a</code> and <code>b</code> are the same object (or equal numbers, booleans or <code>None</code> of the same type)</td></tr>
 <tr><td><code>a is C</code></td><td><code>a</code> is an instance of the class <code>C</code>, or of a class that inherits from <code>C</code></td></tr>
 <tr><td><code>a is not b</code></td><td>the opposite of either form</td></tr>
 <tr><td><code>a is in c</code></td><td><code>a</code> is a member of collection <code>c</code> (or a substring of string <code>c</code>)</td></tr>
@@ -229,7 +229,7 @@ true false true true false
 true true
 </code></pre>
 <p><code>a is b</code> is <code>false</code> even though <code>b = a</code>: a plain assignment makes a shallow copy (Chapter 5), so <code>b</code> is a different list. <code>a is d</code> is <code>true</code> because <code>d = @a</code> is a reference to the same list. <code>a is c</code> is false (<code>c</code> is a deep copy), but <code>a === c</code> is true: they are equal in value though they are different objects. That is the difference between <code>===</code> and <code>is</code> for collections: <code>===</code> compares contents, <code>is</code> compares identity.</p>
-<p>On the last two lines, <code>1 is 1</code> is <code>true</code>, <code>1 is 1.0</code> is <code>false</code> (different types), <code>"ab" is "ab"</code> is <code>true</code>, and <code>[1] is not [1]</code> is <code>true</code> because each literal creates a new list. <code>true is 1</code> is <code>false</code>: a boolean and an integer are different types.</p>
+<p>On the last two lines, <code>1 is 1</code> is <code>true</code>, <code>1 is 1.0</code> is <code>false</code> (different types), <code>"ab" is "ab"</code> is <code>true</code> (two equal string literals share one object; a string in a variable is an object of its own, so compare text with <code>===</code>), and <code>[1] is not [1]</code> is <code>true</code> because each literal creates a new list. <code>true is 1</code> is <code>false</code>: a boolean and an integer are different types.</p>
 <p><code>is</code> and <code>is not</code> are the correct way to test for <code>None</code> along with <code>===</code>: <code>x is None</code> and <code>x === None</code> are equivalent.</p>
 <h4 id="is-with-a-class-instance-of"><a class="header" href="#is-with-a-class-instance-of"><code>is</code> with a class: instance-of</a></h4>
 <p>When the right operand is a class, <code>is</code> asks whether the left operand is an instance of that class. Instances of subclasses count, because a <code>Dog</code> is an <code>Animal</code>. The answer for any value that is not an instance of the class, including numbers, strings and <code>None</code>, is <code>false</code>, never an error. Chapter 9 explains classes and inheritance; the program below only needs two small ones.</p>
@@ -298,8 +298,8 @@ true true
 <li><strong>List:</strong> some element is strictly equal (<code>===</code>) to <code>a</code>.</li>
 <li><strong>Set:</strong> <code>a</code> is an element.</li>
 <li><strong>Dictionary:</strong> <code>a</code> is a <em>key</em>.</li>
-<li><strong>Range:</strong> <code>a</code> is a number between the bounds that falls on a step.</li>
-<li><strong>Tuple:</strong> an element strictly equal to <code>a</code>. <strong>Vector:</strong> an element with the same numeric value.</li>
+<li><strong>Range:</strong> <code>a</code> is an integer that falls on a step of the range, or a float that lies between the bounds.</li>
+<li><strong>Tuple:</strong> an element strictly equal to <code>a</code>. <strong>Vector:</strong> an element strictly equal to <code>a</code>.</li>
 </ul>
 <pre><code class="language-ymm">define function main(): {
    println(2 is in [1, 2, 3], 5 is in [1, 2, 3], 5 is not in [1, 2, 3])
@@ -329,7 +329,7 @@ true false true
 true true false
 false false
 </code></pre>
-<p><code>2 is in (1, 2, 3)</code> is <code>true</code>, <code>2 is not in (1, 2, 3)</code> is <code>false</code>, and the vector forms behave the same. Elements are found by value, so <code>[1] is in ([1], [2])</code> is true. An empty tuple or vector contains nothing. Membership is strict everywhere, as it is for lists and sets: <code>2.0 is in (1, 2)</code> is false because <code>2.0 === 2</code> is false. Vectors hold numbers and compare by numeric value, so <code>2.0 is in &lt;1, 2&gt;</code> is the one place where the type of the number does not matter.</p>
+<p><code>2 is in (1, 2, 3)</code> is <code>true</code>, <code>2 is not in (1, 2, 3)</code> is <code>false</code>, and the vector forms behave the same. Elements are found by value, so <code>[1] is in ([1], [2])</code> is true. An empty tuple or vector contains nothing. Membership is strict everywhere, as it is for lists and sets: <code>2.0 is in (1, 2)</code> is false because <code>2.0 === 2</code> is false. Vectors follow the same rule: <code>2.0 is in &lt;1, 2&gt;</code> is false and <code>2.0 is in &lt;1.0, 2.0&gt;</code> is true.</p>
 <h3 id="3113-membership-in-ranges-needs-parentheses"><a class="header" href="#3113-membership-in-ranges-needs-parentheses">3.11.3 Membership in ranges needs parentheses</a></h3>
 <p>Because <code>..</code> has lower precedence than <code>is in</code>, this expression does not mean what it looks like.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -357,24 +357,10 @@ false true
 true false
 true
 </code></pre>
-<p>With the parentheses the answers are right. <code>10 is in (0..10)</code> is false because <code>..</code> excludes its end, <code>10 is in (0...10)</code> is true because <code>...</code> includes it, and <code>5 is in (0..10..2)</code> is false because only even numbers lie on that stepped range. Note that <code>2.5 is in (0..10)</code> is <code>true</code>: for non-integers the test only checks that the number lies between the bounds.</p>
+<p>With the parentheses the answers are right. <code>10 is in (0..10)</code> is false because <code>..</code> excludes its end, <code>10 is in (0...10)</code> is true because <code>...</code> includes it, and <code>5 is in (0..10..2)</code> is false because only even numbers lie on that stepped range. Note that <code>2.5 is in (0..10)</code> is <code>true</code>: an integer must lie on a step of the range, but a float only has to lie between the bounds (so <code>3.0 is in (0..10..2)</code> is <code>true</code> too).</p>
 <h3 id="3114-precedence-of-the-is-family"><a class="header" href="#3114-precedence-of-the-is-family">3.11.4 Precedence of the <code>is</code> family</a></h3>
-<p><code>is in</code> is a comparison operator, so its operands are additive expressions: <code>1 + 1 is in xs</code> means <code>(1 + 1) is in xs</code>, and <code>n - 1 is in [6]</code> means <code>(n - 1) is in [6]</code>. And a <code>not</code> in front of it binds first, as section 3.8 showed. Write <code>x is not in items</code>.</p>
-<pre><code class="language-ymm">define function main(): {
-   let const xs = [1, 2, 3]
-   println(2 is in xs and 5 is not in xs)
-   println(5 is not in xs)
-   println(not 5 is in xs)
-   println(not (5 is in xs))
-   println(1 + 1 is in xs)
-}
-</code></pre>
-<pre><code class="language-text">true
-true
-false
-true
-true
-</code></pre>
+<p><code>is in</code> is a comparison operator, so its operands are shift expressions (a sum is one): <code>1 + 1 is in xs</code> means <code>(1 + 1) is in xs</code>, and <code>n - 1 is in [6]</code> means <code>(n - 1) is in [6]</code>. And a <code>not</code> in front of it binds first, as section 3.8 showed. Write <code>x is not in items</code>.</p>
+<p>Section 3.8.5 runs these cases with <code>not</code> in front: <code>not 5 is in xs</code> is false, <code>5 is not in xs</code> and <code>not (5 is in xs)</code> are true.</p>
 <p><strong>Exercise 3-39.</strong> Write a function <code>vowel_count(word)</code> that counts the characters of a string for which <code>ch is in "aeiou"</code>. (Use a <code>for</code> loop over the characters; Chapter 7 shows how.)</p>
 <p><strong>Exercise 3-40.</strong> Make two lists with equal contents. Show that <code>===</code> is true and <code>is</code> is false, then make <code>is</code> true by taking a reference.</p>
 <p><strong>Exercise 3-41.</strong> Check whether <code>3 is in {1: "a", 3: "b"}</code>, then whether <code>"a" is in {1: "a"}</code>. Explain both answers.</p>

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -475,7 +475,7 @@ Instance of 'NoSuper' has no attribute 'x'
 <p><code>Kid</code> calls <code>super().__construct__(x)</code> (the order of the two lines in a constructor is yours to choose; <code>Kid</code> sets its own field first). <code>NoSuper</code> never calls it, so <code>x</code> is never created, and <code>show</code>, which is inherited, fails when it reads <code>self.x</code>. The rule, borrowed from other languages: <strong>a subclass constructor should call the parent constructor, unless it deliberately takes over its job.</strong></p>
 <p>ymm sees the omission before the program runs and prints the <code>missing-super-call</code> warning (lint W0038) at the constructor, with the fix in its help line. <code>ymm explain missing-super-call</code> prints the long form. The program still starts, and the <code>AttributeError</code> appears only when the missing field is read.</p>
 <p>Body declarations (section 9.3.4) are not lost either way: a subclass without its own constructor still gets its declared fields, and a subclass with one gets them before the constructor body starts. And inside an inherited constructor, <code>obj</code> is the class of the object being built, not the class that wrote the constructor (section 9.5.4).</p>
-<p>There is no way to call a parent’s method by naming the class. <code>Parent.__construct__(self, n)</code> does not work: calling a method that uses <code>self</code> on the class itself, with no object, is an error (use <code>super()</code> instead):</p>
+<p>A direct call through the class, <code>Parent.__construct__(self, n)</code>, does not work: a call on the class has no object, and calling a method that uses <code>self</code> that way is an error (use <code>super()</code> instead). A method taken from the class as a value does take the object as its first argument (section 9.5.6):</p>
 <pre><code class="language-ymm">define class Parent: {
    #public:
       define function __construct__(n): { let self.name = n }
@@ -599,7 +599,7 @@ define function main(): {
 <pre><code class="language-text">area = 9
 area() must be overridden
 </code></pre>
-<p><code>NotImplementedError</code> is one of the built-in error types (Chapter 11). A subclass that forgets to override <code>area</code> gets a clear message the first time the method is used. Nothing stops you from creating a plain <code>Shape()</code>; the error appears only when you call <code>area</code>. If you want to rule out plain <code>Shape</code> objects, say in a comment that the class is abstract; the interpreter does not enforce it.</p>
+<p><code>NotImplementedError</code> is one of the built-in error types (Chapter 11). A subclass that forgets to override <code>area</code> gets a clear message the first time the method is used. Nothing stops you from creating a plain <code>Shape()</code>; the error appears only when you call <code>area</code>. If you want to rule out plain <code>Shape</code> objects, put the constructor of <code>Shape</code> under <code>#protected:</code> (section 9.6.8): only subclasses can then be created.</p>
 <h3 id="986-asking-what-class-an-object-has"><a class="header" href="#986-asking-what-class-an-object-has">9.8.6 Asking what class an object has</a></h3>
 <p>Three tools answer the question “what is this object?”.</p>
 <p><code>typeof(x)</code> tells you the kind of value: <code>"instance"</code> for any object and <code>"class"</code> for a class. It does not tell you which class.</p>
@@ -632,6 +632,7 @@ false true
 true
 </code></pre>
 <p><code>d is Animal</code> is true because <code>Dog</code> inherits <code>Animal</code>. The class on the right can be any expression that yields a class, so <code>count_kind</code> works for whichever class it is given. Notice that <code>d is c</code> and <code>d is d</code> have an <em>object</em> on the right: the same operator then asks the identity question of section 9.7 (are these two names for the same object?). <code>is</code> looks at the right operand: a class asks “is this an instance of it”, anything else asks “is this the same value”. Two classes are compared by identity (<code>Dog is Dog</code> is true), since a class is not an instance of anything.</p>
+<p>A caught error is an instance of its own class and of every ancestor class. After <code>try: { throw ValueError, "x" } catch Error as err do: { ... }</code>, the tests <code>err is ValueError</code> and <code>err is Error</code> are true and <code>err is KeyError</code> is false.</p>
 <p><code>x.__class_name__</code> gives the name of the object’s own class as a string, and <code>x.__mro__</code> lists the class names from the object’s class up through its ancestors, which is the way to test for a class by name:</p>
 <pre><code class="language-ymm">define class Animal: { #public: #protected: #private: }
 define class Dog: inherits Animal: { #public: #protected: #private: }

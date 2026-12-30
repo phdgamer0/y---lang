@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -184,7 +184,7 @@
 <tr><td>1</td><td><code>value if condition else other</code></td><td>ternary; the value comes first</td></tr>
 <tr><td>2</td><td><code>a..b</code>, <code>a...b</code>, <code>a..b..step</code></td><td>range; <code>..</code> excludes the end, <code>...</code> includes it; the start may be left out. The bounds are <code>or</code> expressions.</td></tr>
 <tr><td>3</td><td><code>or</code>, <code>nor</code>, <code>|</code></td><td><code>|</code> is the symbolic form of <code>or</code>, except between two sets (union)</td></tr>
-<tr><td>4</td><td><code>xor</code>, <code>nxor</code>, <code>^</code></td><td><code>^</code> is the symbolic form of <code>xor</code></td></tr>
+<tr><td>4</td><td><code>xor</code>, <code>nxor</code>, <code>^</code></td><td><code>^</code> is the symbolic form of <code>xor</code>, except between two sets (symmetric difference)</td></tr>
 <tr><td>5</td><td><code>and</code>, <code>nand</code>, <code>&amp;</code></td><td><code>&amp;</code> is the symbolic form of <code>and</code>, except between two sets (intersection)</td></tr>
 <tr><td>6</td><td><code>||</code></td><td>bitwise or</td></tr>
 <tr><td>7</td><td><code>^^</code></td><td>bitwise xor</td></tr>
@@ -217,20 +217,20 @@
     println(5 if 1 &gt; 2 else 7)
     println([n for n in 1...3])
     println(6 &amp;&amp; 3 == 2)
-    println((6 &amp;&amp; 3) == 2)
+    println((6 &amp;&amp; 3) === 2)
 }
 </code></pre>
-<pre><code class="language-bash">ymm prec3.ymm
+<pre><code class="language-bash">ymm prec3_v2.ymm
 </code></pre>
 <pre><code class="language-text">warning[W0031 redundant-bool-comparison]: comparing with a boolean literal adds nothing
-  --&gt; prec3.ymm:12:19
+  --&gt; prec3_v2.ymm:12:19
    |
 12 |     println(1 &lt; 2 == true)
    |                   ^^
    = help: `==` already compares truthiness: write the condition alone (or `not ...` for the opposite); use `===` to compare the boolean value itself
 
 warning[W0019 bitwise-on-conditions]: `&amp;&amp;` is the bitwise operator
-  --&gt; prec3.ymm:15:15
+  --&gt; prec3_v2.ymm:15:15
    |
 15 |     println(6 &amp;&amp; 3 == 2)
    |               ^^
@@ -239,7 +239,7 @@ warning[W0019 bitwise-on-conditions]: `&amp;&amp;` is the bitwise operator
 15 ~     println(6 &amp; 3 == 2)
 
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
-  --&gt; prec3.ymm:15:20
+  --&gt; prec3_v2.ymm:15:20
    |
 15 |     println(6 &amp;&amp; 3 == 2)
    |                    ^^
@@ -247,16 +247,7 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
    = suggestion: compare the values with `===`
 15 ~     println(6 &amp;&amp; 3 === 2)
 
-warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
-  --&gt; prec3.ymm:16:22
-   |
-16 |     println((6 &amp;&amp; 3) == 2)
-   |                      ^^
-   = help: `x == 2` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
-   = suggestion: compare the values with `===`
-16 ~     println((6 &amp;&amp; 3) === 2)
-
-warning: prec3.ymm (4 warnings)
+warning: prec3_v2.ymm (3 warnings)
 -4
 512
 16
@@ -273,7 +264,7 @@ true
 0
 true
 </code></pre>
-<p>The checker warns about the three lines that are traps (two of them for two reasons) and the program then runs. The warnings are the point of those lines: <code>1 &lt; 2 == true</code> compares with a boolean literal (<code>redundant-bool-comparison</code>), <code>6 &amp;&amp; 3 == 2</code> uses a bitwise operator between what looks like conditions (<code>bitwise-on-conditions</code>), and both <code>== 2</code> comparisons compare truthiness (<code>truthiness-comparison</code>). Each warning shows the suggested rewrite. Do not apply them here: the lines are written this way to show how they parse.</p>
+<p>The checker warns about the two lines that are traps (one of them for two reasons) and the program then runs. The warnings are the point of those lines: <code>1 &lt; 2 == true</code> compares with a boolean literal (<code>redundant-bool-comparison</code>), <code>6 &amp;&amp; 3 == 2</code> uses a bitwise operator between what looks like conditions (<code>bitwise-on-conditions</code>), and its <code>== 2</code> compares truthiness (<code>truthiness-comparison</code>). Line 16, <code>(6 &amp;&amp; 3) === 2</code>, is the form that says what it means and gets no warning. Each warning shows the suggested rewrite. Do not apply them here: the lines are written this way to show how they parse.</p>
 <p>Line by line:</p>
 <ul>
 <li><code>-2 ** 2</code> is <code>-4</code>. The operand of a unary minus is a power, so it is <code>-(2 ** 2)</code>; write <code>(-2) ** 2</code> for <code>4</code>.</li>
@@ -282,8 +273,8 @@ true
 <li><code>1 + 2 &lt;&lt; 1</code> is 6: the shift is looser than <code>+</code>, so it is <code>(1 + 2) &lt;&lt; 1</code>.</li>
 <li><code>1 + 2 * 3</code> is 7.</li>
 <li><code>true or false and false</code> is <code>true</code>: <code>and</code> binds tighter than <code>or</code>.</li>
-<li><code>true | false &amp; false</code> is <code>true</code>: the single-character <code>|</code> and <code>&amp;</code> are other spellings of <code>or</code> and <code>and</code>, with the same precedence (between two sets they are the union and the intersection). The bitwise operators are the doubled forms <code>||</code>, <code>^^</code>, <code>&amp;&amp;</code> and <code>!!</code> (and <code>&lt;&lt;</code>, <code>&gt;&gt;</code>). <code>(1 || 2) ^^ (3 &amp;&amp; 4)</code> is <code>3</code> and so is <code>1 || 2 ^^ 3 &amp;&amp; 4</code>, because <code>&amp;&amp;</code> binds tightest of the three, then <code>^^</code>, then <code>||</code>: that is <code>1 || (2 ^^ (3 &amp;&amp; 4))</code>, which is also 3.</li>
-<li>The bitwise operators bind more loosely than the comparisons, which is the opposite of the order in C. <code>6 &amp;&amp; 3 == 2</code> means <code>6 &amp;&amp; (3 == 2)</code>, that is <code>6 &amp;&amp; false</code>, which is <code>0</code> (a boolean counts as 0 or 1 in bitwise operations too). What a C programmer would mean, <code>(6 &amp;&amp; 3) == 2</code>, needs its parentheses and is <code>true</code>. When you mix bitwise operators with anything else, use parentheses.</li>
+<li><code>true | false &amp; false</code> is <code>true</code>: the single-character <code>|</code> and <code>&amp;</code> are other spellings of <code>or</code> and <code>and</code>, with the same precedence (between two sets they are the union and the intersection, and <code>^</code> is the symmetric difference). The bitwise operators are the doubled forms <code>||</code>, <code>^^</code>, <code>&amp;&amp;</code> and <code>!!</code> (and <code>&lt;&lt;</code>, <code>&gt;&gt;</code>). <code>(1 || 2) ^^ (3 &amp;&amp; 4)</code> is <code>3</code> and so is <code>1 || 2 ^^ 3 &amp;&amp; 4</code>, because <code>&amp;&amp;</code> binds tightest of the three, then <code>^^</code>, then <code>||</code>: that is <code>1 || (2 ^^ (3 &amp;&amp; 4))</code>, which is also 3.</li>
+<li>The bitwise operators bind more loosely than the comparisons, which is the order of C too, with the same trap. <code>6 &amp;&amp; 3 == 2</code> means <code>6 &amp;&amp; (3 == 2)</code>. <code>3 == 2</code> is <code>true</code>, because <code>==</code> compares truthiness and both numbers are non-zero, so the line is <code>6 &amp;&amp; true</code>, that is <code>6 &amp;&amp; 1</code>. The lowest bit of 6 is 0, so the answer is <code>0</code>. What you mean, <code>(6 &amp;&amp; 3) === 2</code>, needs its parentheses and is <code>true</code>. When you mix bitwise operators with anything else, use parentheses.</li>
 <li><code>2 is in [1, 2]</code> is <code>true</code>. There is no bare <code>in</code> operator: <code>2 in [1, 2]</code> is a syntax error. Always write <code>is in</code>.</li>
 <li><code>1 &lt; 2 == true</code> is <code>true</code>: comparisons are on a single level and group from the left, so this is <code>(1 &lt; 2) == true</code>.</li>
 <li><code>5 if 1 &gt; 2 else 7</code> is <code>7</code>.</li>

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -259,7 +259,7 @@ a &gt;&gt; 2  = 3
 </code></pre>
 <p>The first line shifts negative values: <code>a &gt;&gt; 69</code> is exactly -2, and <code>a &gt;&gt; 71</code> is -1. The second line mixes a negative BigInt with small and large operands; the result of <code>a || 1</code> is <code>a + 1</code>, because the lowest bit of <code>a</code> was clear. The third line shows <code>!!x === -x - 1</code> for BigInts (the identity of section 3.9) and a negative operand against a positive BigInt. The last line converts floats at and beyond the 64-bit limit.</p>
 <h3 id="392-what-the-bitwise-operators-reject"><a class="header" href="#392-what-the-bitwise-operators-reject">3.9.2 What the bitwise operators reject</a></h3>
-<p>The bitwise operators work on integers, BigInts and booleans. A boolean counts as 1 or 0, as in all arithmetic (section 3.5.8). Floats, strings and the other types are rejected with a <code>TypeError</code>, and a negative shift count is a <code>ValueError</code>.</p>
+<p>The bitwise operators work on integers, BigInts and booleans. A boolean counts as 1 or 0, as in all arithmetic (section 3.5.8). Floats, strings, lists and the other built-in types are rejected with a <code>TypeError</code>. On two sets <code>&amp;&amp;</code>, <code>||</code> and <code>^^</code> are the set operations (section 6.4.4), and a class can define them (section 10.7.1). A negative shift count is a <code>ValueError</code>.</p>
 <pre><code class="language-ymm">define function main(): {
    println(1 &lt;&lt; -1)
 }
@@ -291,8 +291,7 @@ Program crashed: error code -3030000, process exit status 1
    println(true &amp;&amp; false)
 }
 </code></pre>
-<pre><code class="language-text">0
-warning[W0019 bitwise-on-conditions]: `&amp;&amp;` is the bitwise operator
+<pre><code class="language-text">warning[W0019 bitwise-on-conditions]: `&amp;&amp;` is the bitwise operator
  --&gt; bit7.ymm:2:17
   |
 2 |    println(true &amp;&amp; false)
@@ -302,9 +301,10 @@ warning[W0019 bitwise-on-conditions]: `&amp;&amp;` is the bitwise operator
 2 ~    println(true &amp; false)
 
 warning: bit7.ymm (1 warning)
+0
 </code></pre>
 <p><code>true &amp;&amp; false</code> is <code>1 &amp;&amp; 0</code>, which is 0. The result is the integer 0, not <code>false</code>. It is easy to write a bitwise operator where you meant a logical one, and because booleans are accepted the program does not stop. Remember the rule from section 3.8: words and single symbols are logic, doubled symbols are bits.</p>
-<p>The unary <code>!!</code> is stricter. It accepts only integers, and its message is <code>Bitwise NOT requires an integer</code>:</p>
+<p>The unary <code>!!</code> takes the same operands. Only its message is worded differently: <code>Bitwise NOT requires an integer</code>:</p>
 <pre><code class="language-ymm">define function main(): {
    println(!!1.5)
 }
@@ -331,8 +331,7 @@ Program crashed: error code -3030000, process exit status 1
    println(12 &amp;&amp; 10 == 8)
 }
 </code></pre>
-<pre><code class="language-text">0
-warning[W0019 bitwise-on-conditions]: `&amp;&amp;` is the bitwise operator
+<pre><code class="language-text">warning[W0019 bitwise-on-conditions]: `&amp;&amp;` is the bitwise operator
  --&gt; bit5.ymm:2:15
   |
 2 |    println(12 &amp;&amp; 10 == 8)
@@ -351,8 +350,9 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
 2 ~    println(12 &amp;&amp; 10 === 8)
 
 warning: bit5.ymm (2 warnings)
+0
 </code></pre>
-<p>The two warnings in the output name the traps in this one line: <code>&amp;&amp;</code> is the bitwise operator (<code>bitwise-on-conditions</code>), and <code>10 == 8</code> compares truthiness (<code>truthiness-comparison</code>). <code>12 &amp;&amp; 10 == 8</code> is <code>12 &amp;&amp; (10 == 8)</code>, which is <code>12 &amp;&amp; false</code>. The comparison produces a boolean, the boolean counts as 0, and the answer is 0 whatever the numbers are. The program runs and prints a wrong value. The fix is to put the bitwise expression in parentheses: <code>(12 &amp;&amp; 10) == 8</code>. In practice, always parenthesise bitwise operations that are part of a larger expression. It costs nothing and it keeps you from relying on an order of operations that few people remember.</p>
+<p>The two warnings in the output name the traps in this one line: <code>&amp;&amp;</code> is the bitwise operator (<code>bitwise-on-conditions</code>), and <code>10 == 8</code> compares truthiness (<code>truthiness-comparison</code>). <code>12 &amp;&amp; 10 == 8</code> is <code>12 &amp;&amp; (10 == 8)</code>. Both 10 and 8 are truthy, so <code>10 == 8</code> is <code>true</code>, and the expression is <code>12 &amp;&amp; true</code>, that is <code>12 &amp;&amp; 1</code>. The lowest bit of 12 is 0, so the answer is 0; with 13 it would be 1. The program runs and prints a wrong value. The fix is to put the bitwise expression in parentheses and to compare values: <code>(12 &amp;&amp; 10) === 8</code>. In practice, always parenthesise bitwise operations that are part of a larger expression. It costs nothing and it keeps you from relying on an order of operations that few people remember.</p>
 <p>The shift operators are a level tighter than the comparisons and looser than <code>+</code> and <code>-</code>. That means <code>1 &lt;&lt; 1 + 1</code> is <code>1 &lt;&lt; (1 + 1)</code>, which is 4, and <code>1 + 1 &lt;&lt; 2</code> is <code>(1 + 1) &lt;&lt; 2</code>, which is 8. A shift may stand on either side of a comparison, so <code>mask &lt; 1 &lt;&lt; 2</code> is <code>mask &lt; (1 &lt;&lt; 2)</code> and <code>1 &lt;&lt; 2 &lt; 5</code> is <code>(1 &lt;&lt; 2) &lt; 5</code>.</p>
 <pre><code class="language-ymm">define function main(): {
    let const mask = 1
@@ -374,20 +374,15 @@ warning: bit5.ymm (2 warnings)
 </code></pre>
 <pre><code class="language-ymm">define function main(): {
    println(12 &amp;&amp; 10 == 8)
-   println((12 &amp;&amp; 10) == 8, 12 &amp;&amp; 10 === 8)
+   println((12 &amp;&amp; 10) === 8, 12 &amp;&amp; 10 === 8)
    println(true &amp;&amp; true, false || true, true ^^ true)
    let const mask = 1
    println(mask &lt; 1 &lt;&lt; 2, 1 &lt;&lt; 2 &lt; 5, mask &lt;&lt; 2 &gt; 3)
    println(1 + 1 &lt;&lt; 2, 1 &lt;&lt; 1 + 1, 6 || 1 &amp;&amp; 3, 1 ^^ 3 &amp;&amp; 2)
 }
 </code></pre>
-<pre><code class="language-text">0
-true 0
-1 1 0
-true true true
-8 4 7 3
-warning[W0019 bitwise-on-conditions]: `&amp;&amp;` is the bitwise operator
- --&gt; bit10.ymm:2:15
+<pre><code class="language-text">warning[W0019 bitwise-on-conditions]: `&amp;&amp;` is the bitwise operator
+ --&gt; bit10_v2.ymm:2:15
   |
 2 |    println(12 &amp;&amp; 10 == 8)
   |               ^^
@@ -396,7 +391,7 @@ warning[W0019 bitwise-on-conditions]: `&amp;&amp;` is the bitwise operator
 2 ~    println(12 &amp; 10 == 8)
 
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
- --&gt; bit10.ymm:2:21
+ --&gt; bit10_v2.ymm:2:21
   |
 2 |    println(12 &amp;&amp; 10 == 8)
   |                     ^^
@@ -404,26 +399,17 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   = suggestion: compare the values with `===`
 2 ~    println(12 &amp;&amp; 10 === 8)
 
-warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
- --&gt; bit10.ymm:3:23
-  |
-3 |    println((12 &amp;&amp; 10) == 8, 12 &amp;&amp; 10 === 8)
-  |                       ^^
-  = help: `x == 8` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
-  = suggestion: compare the values with `===`
-3 ~    println((12 &amp;&amp; 10) === 8, 12 &amp;&amp; 10 === 8)
-
 warning[W0019 bitwise-on-conditions]: `&amp;&amp;` is the bitwise operator
- --&gt; bit10.ymm:3:32
+ --&gt; bit10_v2.ymm:3:33
   |
-3 |    println((12 &amp;&amp; 10) == 8, 12 &amp;&amp; 10 === 8)
-  |                                ^^
+3 |    println((12 &amp;&amp; 10) === 8, 12 &amp;&amp; 10 === 8)
+  |                                 ^^
   = help: in y-- `&amp;&amp;` works on the bits of integers and does not short-circuit; the logical operator is `&amp;` (or `and`)
   = suggestion: use the logical operator `&amp;`
-3 ~    println((12 &amp;&amp; 10) == 8, 12 &amp; 10 === 8)
+3 ~    println((12 &amp;&amp; 10) === 8, 12 &amp; 10 === 8)
 
 warning[W0019 bitwise-on-conditions]: `&amp;&amp;` is the bitwise operator
- --&gt; bit10.ymm:4:17
+ --&gt; bit10_v2.ymm:4:17
   |
 4 |    println(true &amp;&amp; true, false || true, true ^^ true)
   |                 ^^
@@ -432,7 +418,7 @@ warning[W0019 bitwise-on-conditions]: `&amp;&amp;` is the bitwise operator
 4 ~    println(true &amp; true, false || true, true ^^ true)
 
 warning[W0019 bitwise-on-conditions]: `||` is the bitwise operator
- --&gt; bit10.ymm:4:32
+ --&gt; bit10_v2.ymm:4:32
   |
 4 |    println(true &amp;&amp; true, false || true, true ^^ true)
   |                                ^^
@@ -441,7 +427,7 @@ warning[W0019 bitwise-on-conditions]: `||` is the bitwise operator
 4 ~    println(true &amp;&amp; true, false | true, true ^^ true)
 
 warning[W0019 bitwise-on-conditions]: `^^` is the bitwise operator
- --&gt; bit10.ymm:4:46
+ --&gt; bit10_v2.ymm:4:46
   |
 4 |    println(true &amp;&amp; true, false || true, true ^^ true)
   |                                              ^
@@ -449,9 +435,14 @@ warning[W0019 bitwise-on-conditions]: `^^` is the bitwise operator
   = suggestion: use the logical operator `^`
 4 ~    println(true &amp;&amp; true, false || true, true ^ true)
 
-warning: bit10.ymm (7 warnings)
+warning: bit10_v2.ymm (6 warnings)
+0
+true 0
+1 1 0
+true true true
+8 4 7 3
 </code></pre>
-<p>The <code>bitwise-on-conditions</code> lint fires when an operand of <code>&amp;&amp;</code>, <code>||</code> or <code>^^</code> is a boolean or a comparison, because that is nearly always a logical operator typed by mistake; the lines with plain numbers (the last two) draw none. In the last program the first two lines repeat the trap: <code>12 &amp;&amp; 10 == 8</code> is 0 and <code>12 &amp;&amp; 10 === 8</code> is 0, while <code>(12 &amp;&amp; 10) == 8</code> is <code>true</code>. The third line uses the bitwise operators on booleans, which give 1 or 0 (<code>true &amp;&amp; true</code> is 1). The fourth shows that shifts, comparisons and arithmetic combine as the table in section 3.13 says. The last line checks the order of the three bitwise levels: <code>6 || 1 &amp;&amp; 3</code> is <code>6 || (1 &amp;&amp; 3)</code>, which is 7, and <code>1 ^^ 3 &amp;&amp; 2</code> is <code>1 ^^ (3 &amp;&amp; 2)</code>, which is 3.</p>
+<p>The <code>bitwise-on-conditions</code> lint fires when an operand of <code>&amp;&amp;</code>, <code>||</code> or <code>^^</code> is a boolean or a comparison, because that is nearly always a logical operator typed by mistake; the lines with plain numbers (the last two) draw none. In the last program the first two lines repeat the trap: <code>12 &amp;&amp; 10 == 8</code> is 0 and <code>12 &amp;&amp; 10 === 8</code> is 0, while <code>(12 &amp;&amp; 10) === 8</code> is <code>true</code>. The third line uses the bitwise operators on booleans, which give 1 or 0 (<code>true &amp;&amp; true</code> is 1). The fourth shows that shifts, comparisons and arithmetic combine as the table in section 3.13 says. The last line checks the order of the three bitwise levels: <code>6 || 1 &amp;&amp; 3</code> is <code>6 || (1 &amp;&amp; 3)</code>, which is 7, and <code>1 ^^ 3 &amp;&amp; 2</code> is <code>1 ^^ (3 &amp;&amp; 2)</code>, which is 3.</p>
 <h3 id="394-a-practical-example-flags"><a class="header" href="#394-a-practical-example-flags">3.9.4 A practical example: flags</a></h3>
 <p>Bit flags are the typical use of these operators. The program below packs three permissions into one integer, sets and tests them, and toggles one. It also uses the compound assignments that come in section 3.14.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -477,11 +468,11 @@ false true
 4
 2
 </code></pre>
-<p><code>flags ||= READ</code> sets a bit, <code>flags &amp;&amp; WRITE</code> tests one (nonzero when it is set), <code>flags ^^= READ</code> toggles one, and the shift assignments multiply and divide by powers of two. The comparison <code>(flags &amp;&amp; WRITE) != 0</code> is parenthesised, and it works for the right reason: <code>!=</code> is loose, but <code>0</code> is falsy and the result of <code>&amp;&amp;</code> is falsy exactly when the bit is clear, so the loose comparison coincides with the strict one in this one case. A safer spelling is <code>!==</code>.</p>
+<p><code>flags ||= READ</code> sets a bit, <code>flags &amp;&amp; WRITE</code> tests one (nonzero when it is set), <code>flags ^^= READ</code> toggles one, and the shift assignments multiply and divide by powers of two. The comparison <code>(flags &amp;&amp; WRITE) !== 0</code> is parenthesised, because <code>!==</code> binds tighter than <code>&amp;&amp;</code>.</p>
 <p><strong>Exercise 3-33.</strong> Write a function <code>is_power_of_two(n)</code> that uses <code>&amp;&amp;</code> and <code>-</code> and no loops.</p>
 <p><strong>Exercise 3-34.</strong> Write a function that counts the number of set bits in an integer using <code>&amp;&amp;</code>, <code>&gt;&gt;</code> and a loop.</p>
 <p><strong>Exercise 3-35.</strong> What is <code>!!0</code>? <code>!!-1</code>? <code>!!255</code>? Check each against the identity <code>!!a === -a - 1</code>.</p>
-<p><strong>Exercise 3-36.</strong> Why does <code>1 &lt; 1 &lt;&lt; 2</code> fail to compile while <code>1 &lt;&lt; 2 &gt; 1</code> does not?</p>
+<p><strong>Exercise 3-36.</strong> Fully parenthesise <code>1 &lt; 1 &lt;&lt; 2</code> and <code>1 &lt;&lt; 2 &gt; 1</code>, and name the rule you used.</p>
 
                     </main>
 

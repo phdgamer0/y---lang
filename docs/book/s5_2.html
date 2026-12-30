@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,10 +174,11 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="52-plain-assignment-is-a-shallow-copy"><a class="header" href="#52-plain-assignment-is-a-shallow-copy">5.2 Plain assignment is a shallow copy</a></h2>
-<p>The default is the form with no symbol, so we start there. It is what you get from <code>let b = a</code>, from <code>b = a</code>, from <code>return a</code> going into a <code>let</code>, from passing <code>a</code> to a function without any mark, from putting <code>a</code> into a loop variable, and so on. The rule is the same everywhere:</p>
+<p>The default is the form with no symbol, so we start there. It is what you get from <code>let b = a</code>, from <code>b = a</code> to a variable, from a returned value that goes into a <code>let</code>, from passing <code>a</code> to a function without any mark, from putting <code>a</code> into a loop variable, and from unpacking (<code>let x, y = pair</code> copies the lists and strings it takes out, section 6.3.1). In those places the rule is:</p>
 <blockquote>
 <p>A plain use of a container value makes a new container of the same kind, holding the same elements.</p>
 </blockquote>
+<p>A store into a field, an element or a dict entry, <code>append</code> and the literals do not copy: they put the same container there. After <code>self.items = xs</code>, <code>d[k] = xs</code>, <code>l.append(xs)</code> or <code>[xs]</code>, the container holds <code>xs</code> itself, and a later change shows in both. Write <code>$xs</code> when you want a separate one. Section 5.3.5 lists these stores in its table.</p>
 <p>“Same elements” means the elements are not themselves copied. We will see why that matters in 5.3. First, we look at what is and is not copied at all.</p>
 <h3 id="521-numbers-booleans-and-none"><a class="header" href="#521-numbers-booleans-and-none">5.2.1 Numbers, booleans and None</a></h3>
 <p>Numbers (<code>int</code>, <code>float</code>), booleans and <code>None</code> are values, not containers. There is nothing inside them to share. A copy of <code>5</code> is <code>5</code>, and changing the copy cannot affect the original, because you cannot change the number 5; you can only store a different number in a variable.</p>
@@ -206,7 +207,7 @@ true false
 </code></pre>
 <p>BigInt values, which Chapter 4 explained, behave like numbers here: <code>big2 += 1</code> builds a new BigInt and stores it in <code>big2</code>; it does not touch <code>big</code>.</p>
 <h3 id="522-strings"><a class="header" href="#522-strings">5.2.2 Strings</a></h3>
-<p>A plain assignment of a string gives the new variable its own copy of the text. Nothing you do to one name, whether you append to it, assign to one of its characters or call a method on it, shows in the other. The expression <code>s += "b"</code> builds a new string and stores it in <code>s</code>, and the test suite has a program written to guard exactly this. Here is a version of it:</p>
+<p>A plain assignment of a string to a variable gives the new variable its own copy of the text. Nothing you do to one name, whether you append to it, assign to one of its characters or call a method on it, shows in the other. The expression <code>s += "b"</code> builds a new string and stores it in <code>s</code>, and the test suite has a program written to guard exactly this. Here is a version of it:</p>
 <pre><code class="language-ymm">define function main(): {
    let s = "a"
    let const t = s
@@ -249,8 +250,8 @@ vz
 <pre><code class="language-text">abc xbc
 abc ABC
 </code></pre>
-<p>Nothing in y– lets one string name change the text another name sees, except a reference, which we will meet in 5.6.</p>
-<p>The same in-place rule has a trap when you store the result of a method. A method such as <code>upper()</code> changes its receiver and returns it, so <code>let up = s.upper()</code> changes <code>s</code> too. The compiler warns with <code>inplace-result</code> and suggests the fix: apply the method to a deep copy, <code>($s).upper()</code>. (<code>$s.upper()</code> is not the same thing; it copies the result, after the change.)</p>
+<p>Nothing in y– lets one string name change the text another name sees, except a reference, which we will meet in 5.6, or a string that sits in a container (5.3.5).</p>
+<p>The same in-place rule has a trap when you store the result of a method. A method such as <code>upper()</code> changes its receiver and returns it, so <code>let up = s.upper()</code> changes <code>s</code> too. The compiler warns with <code>inplace-result</code> and suggests the fix: apply the method to a deep copy, <code>($s).upper()</code>. (<code>$s.upper()</code> is not the same thing; it copies the result, after the change.) A string also has the twin <code>uppered()</code>, which returns a new string and leaves the receiver alone: <code>t.uppered()</code> (section 6.8.10).</p>
 <pre><code class="language-ymm">define function main(): {
    let const s = "abc"
    let const up = ($s).upper()
@@ -266,7 +267,7 @@ abc ABC
   |
 7 |    let const up2 = t.upper()
   |                    ^
-  = help: methods work in place and return the receiver, so 'up2' and 't' both hold the new value; `($t).upper(...)` works on a copy
+  = help: methods work in place and return the receiver, so 'up2' and 't' both hold the new value; `($t).upper(...)` works on a copy; a string also has the twin `uppered()`, which returns a new string and leaves 't' alone
   = suggestion: work on a copy: `($t).upper(...)`
 7 ~    let const up2 = ($t).upper()
 
@@ -274,7 +275,7 @@ warning: string_inplace_result.ymm (1 warning)
 abc ABC
 ABC ABC
 </code></pre>
-<p>The first pair shows the copy: <code>s</code> keeps its text. The second shows the trap, together with the warning.</p>
+<p>The first pair shows the copy: <code>s</code> keeps its text. The second shows the trap, together with the warning, which also names the twin <code>uppered()</code>.</p>
 <h3 id="523-lists-sets-tuples-and-dicts-one-level-is-copied"><a class="header" href="#523-lists-sets-tuples-and-dicts-one-level-is-copied">5.2.3 Lists, sets, tuples and dicts: one level is copied</a></h3>
 <p>These four are copied one level deep by a plain use. The new container is a different object. Adding, removing or replacing an element in one does not change the other.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -348,10 +349,19 @@ define function main(): {
    println(v)
 }
 </code></pre>
-<pre><code class="language-text">&lt;1, 2&gt;
+<pre><code class="language-text">warning[W0048 dropped-mutation]: 'v' is a copy: the change made with an element store is lost when 'by_value' returns
+ --&gt; copy_param_by_value_v2.ymm:1:33
+  |
+1 | define function by_value(v): { v[0] = 100 }
+  |                                 ^ the caller's collection is not changed
+  = help: return it (`return v`) and use the result, take it by reference (`@v`), or keep it in a field
+
+warning: copy_param_by_value_v2.ymm (1 warning)
+&lt;1, 2&gt;
 &lt;100, 2&gt;
 </code></pre>
-<p>The one kind of value that a plain use does <strong>not</strong> copy is an <strong>instance of a class</strong>. A plain assignment makes another name for the same object. Classes are the subject of Chapter 9, Classes and Objects, so we use a very small one here.</p>
+<p>The <code>dropped-mutation</code> warning says that the change made inside <code>by_value</code> is lost.</p>
+<p>Two kinds of value are not copied by a plain use: a <strong>range</strong> (see the end of this section) and an <strong>instance of a class</strong>. For an instance, a plain assignment makes another name for the same object. Classes are the subject of Chapter 9, Classes and Objects, so we use a very small one here.</p>
 <pre><code class="language-ymm">define class Box: {
    #public:
       define function __construct__(v): { let self.v = v }
@@ -385,10 +395,28 @@ define function main(): {
 <tr><td><code>dict</code></td><td>new dict, same keys and values</td><td>new dict, keys and values deep-copied</td></tr>
 <tr><td><code>tuple</code></td><td>new tuple, same elements</td><td>new tuple, each element deep-copied</td></tr>
 <tr><td><code>vector</code></td><td>new vector</td><td>new vector, elements deep-copied</td></tr>
+<tr><td>range</td><td><strong>the same range</strong></td><td>the same range (use <code>r.reverse(false)</code> for a changed copy)</td></tr>
 <tr><td>class instance</td><td><strong>the same object</strong></td><td>new object, each field deep-copied (or the result of <code>__clone__</code>)</td></tr>
 </tbody>
 </table>
 </div>
+<p>A range can be changed in place (<code>reverse()</code> reverses it and returns it), and neither <code>let b = r</code> nor <code>let b = $r</code> makes a new one, so a change through <code>b</code> shows in <code>r</code> and in the deep copy:</p>
+<pre><code class="language-ymm">define function main(): {
+   let r = 0..5
+   let b = r
+   let const c = $r
+   b.reverse()
+   println(r, b, c)
+   println(r is b, r is c)
+   let const d = r.reverse(false)
+   println(r, d)
+}
+</code></pre>
+<pre><code class="language-text">(5..0..-1] (5..0..-1] (5..0..-1]
+true true
+(5..0..-1] [0..5)
+</code></pre>
+<p><code>r.reverse(false)</code> returns a reversed copy and leaves <code>r</code> alone.</p>
 <h3 id="525-assigning-into-an-existing-variable"><a class="header" href="#525-assigning-into-an-existing-variable">5.2.5 Assigning into an existing variable</a></h3>
 <p>All of the above also applies to assignment (without <code>let</code>) as long as the variable is not a reference. <code>b = a</code> for an existing <code>b</code> stores a shallow copy of <code>a</code> in <code>b</code>. If <code>b</code> is a reference, assignment writes <em>through</em> the reference; we deal with that in 5.6.</p>
 <pre><code class="language-ymm">define function main(): {

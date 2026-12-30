@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -181,8 +181,9 @@
 <tr><th>Moment</th><th>Stages</th><th>Kinds of problems found</th></tr>
 </thead>
 <tbody>
-<tr><td>Before</td><td>lexer, parser, linter, compiler (for a <code>.ymc</code> or <code>.yb</code> file: loader and verifier)</td><td>unterminated strings, stray characters, syntax errors, statements at the top level, <code>break</code> outside a loop, a damaged compiled file (all errors that prevent the run); warnings of every lint</td></tr>
-<tr><td>While running</td><td>the virtual machine</td><td>everything else: wrong types, unknown names (the real <code>NameError</code>), bad indexes, division by zero, constant violations, a function defined twice, recursion that is too deep, errors you throw yourself</td></tr>
+<tr><td>Before</td><td>lexer, parser, linter, compiler (for a <code>.ymc</code> or <code>.yb</code> file: loader and verifier)</td><td>unterminated strings, stray characters, syntax errors, statements at the top level, <code>break</code> outside a loop, a function defined twice, a nested function with the name of a global one, a damaged compiled file (all errors that prevent the run); warnings of every lint</td></tr>
+<tr><td>Before, in a strict file</td><td>the strict checker (section 4.5.13)</td><td>a wrong use of a type; the program is refused before it starts</td></tr>
+<tr><td>While running</td><td>the virtual machine</td><td>everything else: wrong types, unknown names (the real <code>NameError</code>), bad indexes, division by zero, constant violations, a class defined twice, recursion that is too deep, errors you throw yourself</td></tr>
 </tbody>
 </table>
 </div>
@@ -249,8 +250,8 @@ Program crashed: error code -3010000, process exit status 1
 <p>There are three reasons, and they are good ones.</p>
 <p>First, y– is dynamic. A variable has no declared type unless you give it one, a function can be passed around as a value, a class can add fields to an instance at any moment, and <code>import *</code> can add names to a program that the linter has not seen. To prove that a name will never exist at run time is, in general, impossible. A tool that refuses to run a program unless it can prove such facts would reject programs that are in fact correct. The linter therefore takes the cautious path of speaking up without refusing.</p>
 <p>Second, many programs have branches that are never taken. If a function contains a rare path that mentions a name defined elsewhere in a way the linter cannot see, you want the program to run, and you want an error only if the rare path is taken.</p>
-<p>Third, it keeps the contract simple. The rule is: <em>syntax errors stop the program, because there is no program; everything else is decided when the code runs.</em> The linter’s warnings are advice on top of that rule.</p>
-<p>If you want certainty rather than advice, the answer is tests (Chapter 11 shows <code>assert</code>, a quick way to write checks) and the habit of treating warnings as errors in your own work.</p>
+<p>Third, it keeps the contract simple. The rule for a plain file is: <em>syntax errors, a few compile errors and a function defined twice stop the program; everything else is decided when the code runs.</em> The linter’s warnings are advice on top of that rule.</p>
+<p>If you want certainty rather than advice, the answer is tests (Chapter 11 shows <code>assert</code>, a quick way to write checks) and the habit of treating warnings as errors in your own work. <code>ymm --release -c file.ymm</code> makes that habit a rule: it turns every warning into an error (section 1.6.4). If you want types checked before the run, put <code>#mode=strict</code> on the first line of the file (section 4.5.13).</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 2-12. Write a program with a function that is never called and contains a division by zero. Run it. Does anything happen? Then add a call to that function and run again.</p>
 <p>Exercise 2-13. Write a program that prints three lines and then raises an error, and run it with <code>2&gt;/dev/null</code> and then with <code>1&gt;/dev/null</code>. Which lines appear in each case?</p>

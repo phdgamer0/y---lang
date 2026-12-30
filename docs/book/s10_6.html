@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -194,7 +194,7 @@
 </div>
 <p>Each must return a value that the program can use as a truth value; return <code>true</code> or <code>false</code>.</p>
 <h3 id="1062-a-look-at--before-overloading-it"><a class="header" href="#1062-a-look-at--before-overloading-it">10.6.2 A look at <code>==</code> before overloading it</a></h3>
-<p>You need one fact from Chapter 3 before you write <code>__equals__</code>. The operator <code>==</code> in y– is the <strong>loose</strong> comparison, and it compares <em>truthiness</em>: two values are <code>==</code> if they are both truthy or both falsy. That is why <code>1 == 2</code> is <code>true</code> and <code>"a" == "b"</code> is <code>true</code>. The strict operator <code>===</code> compares type and value. This program prints a few results:</p>
+<p>You need one fact from Chapter 3 before you write <code>__equals__</code>. The operator <code>==</code> in y– is the <strong>loose</strong> comparison, and it compares <em>truthiness</em>: two values are <code>==</code> if they are both truthy or both falsy. That is why <code>1 == 2</code> is <code>true</code> and <code>"a" == "b"</code> is <code>true</code>. Every object counts as truthy for <code>==</code>: it does not ask <code>__to_bool__</code>. The strict operator <code>===</code> compares type and value. This program prints a few results:</p>
 <pre><code class="language-ymm">define function main(): {
    println(1 == 2, 100 == 250, 3 == 3, "a" == "b", 1.5 == 2.5, 100 === 250)
    let const x = 100
@@ -251,7 +251,7 @@ warning: eqbug2.ymm (5 warnings)
 true true true true true false
 true false false
 </code></pre>
-<p>The compiler knows this trap. Each <code>==</code> on a value that is not a boolean gets a <code>truthiness-comparison</code> warning (code W0018), with the suggestion to use <code>===</code> and the corrected line under it. <code>ymm fix eqbug2.ymm</code> would apply the suggestions and rewrite the file; <code>ymm fix --dry-run eqbug2.ymm</code> only shows them, and <code>ymm explain truthiness-comparison</code> prints a longer page. So inside a comparison dunder, and in nearly all of your own code, use <code>===</code> and <code>!==</code> to compare values. Using <code>==</code> inside <code>__equals__</code> gives wrong answers that look plausible, as the next section shows.</p>
+<p>The compiler knows this trap. Each <code>==</code> with a literal on one side gets a <code>truthiness-comparison</code> warning (code W0018), with the suggestion to use <code>===</code> and the corrected line under it. <code>ymm fix eqbug2.ymm</code> would apply the suggestions and rewrite the file; <code>ymm fix --dry-run eqbug2.ymm</code> only shows them, and <code>ymm explain truthiness-comparison</code> prints a longer page. So inside a comparison dunder, and in nearly all of your own code, use <code>===</code> and <code>!==</code> to compare values. A comparison of two variables or fields, such as <code>x == y</code> above or <code>self.x == o.x</code>, gets no warning. Using <code>==</code> inside <code>__equals__</code> gives wrong answers that look plausible, as Section 10.6.5 shows.</p>
 <h3 id="1063-overloading-all-eight"><a class="header" href="#1063-overloading-all-eight">10.6.3 Overloading all eight</a></h3>
 <pre><code class="language-ymm">define class Money: {
    #public:
@@ -411,7 +411,7 @@ false
 <li><code>a == b</code> is <code>true</code> for every pair of instances, because all instances are truthy. This is a trap: <code>P(1) == P(2)</code> and <code>P(1) == Q(1)</code> are both true.</li>
 <li><code>a === b</code> is true when the two objects have the same class and equal fields. <code>P(1) === P(1)</code> is true, <code>P(1) === P(2)</code> is false, and <code>P(1) === Q(1)</code> is false because the classes differ.</li>
 <li><code>a &lt; c</code> and <code>a &gt; c</code> are a <code>TypeError</code>: <code>Cannot order P objects: the class defines no __less__ or __greater__</code>. There is no default ordering, so <code>sort()</code> on a list of such objects fails the same way.</li>
-<li><code>a + 5</code> is a <code>TypeError</code> (Section 10.5.5); there is no default for arithmetic.</li>
+<li><code>a + 5</code> is a <code>TypeError</code> (Section 10.5.5); there is no default for arithmetic (<code>"text" + p</code> is the one exception: it joins the text of the object, Section 10.4.4).</li>
 </ul>
 <p>For your own value types, then, define <code>__identical__</code> (and <code>__distinct__</code>) when the default field-by-field comparison is not what you want, and define <code>__equals__</code> if you want <code>==</code> to mean something more than “both truthy”.</p>
 <h3 id="1065-common-mistakes"><a class="header" href="#1065-common-mistakes">10.6.5 Common mistakes</a></h3>
@@ -431,7 +431,7 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">true
 </code></pre>
-<p>The amounts are 100 and 250, and the program prints <code>true</code>, because both numbers are truthy. The fix is to write <code>===</code> inside the method, as <code>cmp1.ymm</code> above does.</p>
+<p>The amounts are 100 and 250, and the program prints <code>true</code>, because both numbers are truthy. The fix is to write <code>===</code> inside the method, as the first program of Section 10.6.3 does.</p>
 <p><strong>Defining <code>__less__</code> that returns a number or <code>None</code>.</strong> The result is used as a truth value. A missing <code>return</code> makes every comparison false.</p>
 <h3 id="1066-exercises"><a class="header" href="#1066-exercises">10.6.6 Exercises</a></h3>
 <p>Exercise 10-22. Write a <code>Version</code> class with a major and a minor number and make <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>, <code>===</code> work, defining only <code>__less__</code> and <code>__identical__</code>. Sort a list of versions.</p>

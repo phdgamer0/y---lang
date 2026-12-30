@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -185,8 +185,8 @@
 <li>the <code>FileStream</code> module, command-line arguments through <code>main(args)</code>, and reflection (<code>__function_names__</code>, <code>__variable_names__</code>, <code>__parents__</code>);</li>
 <li>compiling to bytecode and running the result.</li>
 </ul>
-<p>The program is built in six stages. After each stage there is a <code>main</code> that exercises exactly what has been written so far, and the program is run. Every stage file contains all the code of the stages before it, so each one is a complete program you can run; the listings show only what is new. The final program is 436 lines. The code lives in separate files in the book’s examples folder and is concatenated for each stage: <code>p1.ymm</code> through <code>p5.ymm</code>, with a <code>main</code> file per stage (the import in <code>p0.ymm</code> joins them from stage 5 on).</p>
-<p>A word on the design before we start. The calculator has four layers, and each is one stage:</p>
+<p>The program is built in six stages. After each stage there is a <code>main</code> that exercises exactly what has been written so far, and the program is run. Every stage file contains all the code of the stages before it, so each one is a complete program you can run; the listings show only what is new. The final program is 436 lines. The listings are separate files, <code>p0.ymm</code> to <code>p5.ymm</code>, with a <code>main</code> file per stage. A stage is the files joined in that order, <code>p0</code> first (its import is needed from stage 5 on), so you can also type the listings one after the other into one file.</p>
+<p>A word on the design before we start. The calculator has four layers, one stage each; stage 5 adds the entry point and stage 6 measures:</p>
 <ol>
 <li><code>Fraction</code>: exact rational numbers, with operators.</li>
 <li>The lexer: text to tokens, with errors that know their position.</li>
@@ -196,10 +196,10 @@
 <li>Measurement.</li>
 </ol>
 <h3 id="1571-stage-1-exact-fractions"><a class="header" href="#1571-stage-1-exact-fractions">15.7.1 Stage 1: exact fractions</a></h3>
-<p>A fraction is a pair of integers, a numerator and a denominator, kept in lowest terms with the sign carried by the numerator. We need a greatest-common-divisor function to reduce them, and a class that overloads the arithmetic operators so that <code>a + b</code> works on two fractions. Type specs in this chapter are written without the empty parentheses, <code>int</code> and <code>-&gt; int</code>; <code>int()</code> means the same.</p>
+<p>A fraction is a pair of integers, a numerator and a denominator, kept in lowest terms with the sign carried by the numerator. Section 10.15 builds a fuller <code>Fraction</code>; this is a smaller version of it with declared types, and the text explains only what differs. We need a greatest-common-divisor function to reduce them, and a class that overloads the arithmetic operators so that <code>a + b</code> works on two fractions. Type specs in this chapter are written without the empty parentheses, <code>int</code> and <code>-&gt; int</code>; <code>int()</code> means the same.</p>
 <pre><code class="language-ymm">~ tally: exact fraction calculator
 
-define function gcd(a: int, b: int) -&gt; int: {
+define function gcd(a: int | bigint, b: int | bigint) -&gt; int | bigint: {
     while b !== 0 do: {
         let t = a % b
         a = b
@@ -210,7 +210,7 @@ define function gcd(a: int, b: int) -&gt; int: {
 
 define class Fraction: {
     #public:
-        define function __construct__(num: int, den: int = 1): {
+        define function __construct__(num: int | bigint, den: int | bigint = 1): {
             if den === 0: throw DivisionByZeroError, "fraction with denominator 0"
             if den &lt; 0: {
                 num = -num
@@ -254,7 +254,7 @@ define class Fraction: {
 }
 </code></pre>
 <p>Read it in pieces.</p>
-<p><code>gcd</code> is Euclid’s algorithm. Its parameters and return type are declared, so a call with the wrong kind of argument fails immediately and the compiler can choose integer instructions. Note <code>!==</code>: the loop condition <code>b !== 0</code> compares strictly. We will say why in a moment. The <code>%</code> in <code>a % b</code> is a floor remainder; for the non-negative inputs we pass it is the ordinary remainder.</p>
+<p><code>gcd</code> is Euclid’s algorithm. Its parameters and return type are declared as <code>int | bigint</code>: a call with the wrong kind of argument fails immediately, and the numbers may grow past 64 bits. A plain <code>int</code> would not do for an exact calculator, because a typed <code>int</code> never grows into a big integer: <code>2 ^ 100</code> would stop with a <code>TypeError</code> (section 8.9.1). Note <code>!==</code>: the loop condition <code>b !== 0</code> compares strictly. We will say why in a moment. The <code>%</code> in <code>a % b</code> is a floor remainder; for the non-negative inputs we pass it is the ordinary remainder.</p>
 <p>The constructor takes a numerator and a denominator that defaults to 1, so <code>Fraction(4)</code> is the fraction 4/1. It rejects a zero denominator by throwing the built-in <code>DivisionByZeroError</code>, moves a negative sign from the denominator to the numerator, divides both by their gcd, and stores the results in the instance fields <code>num</code> and <code>den</code> (created with <code>let self.x</code>, as Chapter 9 explained). Notice the expression <code>-num if num &lt; 0 else num</code>: the y– ternary puts the value first, the condition second. It computes the absolute value, because our <code>gcd</code> expects non-negative input.</p>
 <p>The dunder methods are the part of Chapter 10 at work. <code>__plus__</code>, <code>__minus__</code>, <code>__times__</code> and <code>__divide__</code> are called for <code>+</code>, <code>-</code>, <code>*</code> and <code>/</code> when the left operand is a <code>Fraction</code>. Each builds a new fraction with the textbook formula, and the constructor reduces it. <code>__equals__</code> is called for <code>==</code>, and <code>__less__</code> for <code>&lt;</code>. The last method turns the value into text. <code>__display__</code> is the one hook that <code>print</code>, <code>string()</code> and f-strings all use (they fall back to <code>__to_string__</code> when there is no <code>__display__</code>), so the rest of the program can write <code>{value}</code> inside an f-string and get <code>5/6</code>, and can apply a format spec to it: <code>{b:&gt;5}</code> pads the text of the fraction to five characters.</p>
 <p>Now the first <code>main</code>:</p>
@@ -284,33 +284,7 @@ sum is 5/6: true, a is 2/3: false
 </code></pre>
 <p>1/2 + 1/3 is 5/6, 1/2 - 1/3 is 1/6, their product is 1/6 and their quotient is 3/2. <code>Fraction(6, -8)</code> was normalised to <code>-3/4</code>, and <code>Fraction(4, 2)</code> to <code>2</code>. The next line shows <code>==</code> working through <code>__equals__</code>: the sum equals 5/6 and 1/2 does not equal 2/3. The last line shows <code>string(a)</code> and the format spec on an instance.</p>
 <h4 id="why--inside-the-class"><a class="header" href="#why--inside-the-class">Why <code>===</code> inside the class</a></h4>
-<p>Look again at <code>__equals__</code>:</p>
-<pre><code class="language-ymm">define function __equals__(const other): {
-    return self.num === other.num and self.den === other.den
-}
-</code></pre>
-<p>It uses <code>===</code>. Chapter 3 explained that <code>==</code> is a loose comparison, and the rule it follows can surprise you: two values are loosely equal when they are both “truthy” or both “falsy”. Every non-zero number is truthy, so <code>3 == 4</code> is <code>true</code>. If we had written <code>==</code> inside <code>__equals__</code>, any two non-zero fractions would compare equal. Here is exactly that mistake, with money in cents:</p>
-<pre><code class="language-ymm">define class Money: {
-    #public:
-        define function __construct__(cents): { let self.cents = cents }
-        define function __equals__(const other): {
-            return self.cents == other.cents
-        }
-    #private:
-    #protected:
-}
-
-define function main(): {
-    let const a = Money(100)
-    let const b = Money(250)
-    println(a == b)
-}
-</code></pre>
-<pre><code class="language-bash">ymm m1.ymm
-</code></pre>
-<pre><code class="language-text">true
-</code></pre>
-<p>One dollar equals two dollars fifty. The class would pass a casual test with equal values and fail in production. Whenever you compare values for sameness, use <code>===</code> and <code>!==</code>, and keep <code>==</code> for the cases in which you actually want the loose rule. The whole of Tally uses the strict forms except where it calls the overloaded <code>==</code> on two fractions.</p>
+<p>The <code>__equals__</code> of <code>Fraction</code> compares with <code>===</code> on purpose. A <code>==</code> there would call two fractions equal whenever both are non-zero, the mistake that section 10.6.5 shows with a <code>Money</code> class. The whole of Tally uses the strict forms except where it calls the overloaded <code>==</code> on two fractions.</p>
 <h3 id="1572-stage-2-errors-tokens-and-the-lexer"><a class="header" href="#1572-stage-2-errors-tokens-and-the-lexer">15.7.2 Stage 2: errors, tokens and the lexer</a></h3>
 <p>Next, the vocabulary of mistakes and the lexer. A lexer turns the text <code>x = 3/4 + 2</code> into a list of tokens: a name, an equals sign, a number, and so on. We define our own error classes first, so every error the calculator raises can say where in the line it happened.</p>
 <pre><code class="language-ymm">
@@ -444,16 +418,16 @@ unexpected character '$' at 4 code 7001
 <p>The parser reads the tokens left to right and computes the answer as it goes. It follows a grammar with one function per precedence level, from loosest to tightest:</p>
 <pre><code class="language-text">statement = IDENT "=" expr END | expr END
 expr      = term   { ("+" | "-") term }
-term      = power  { ("*" | "/") power }
-power     = unary  [ "^" power ]
-unary     = "-" unary | primary
+term      = unary  { ("*" | "/") unary }
+unary     = "-" unary | power
+power     = primary [ "^" unary ]
 primary   = NUMBER | IDENT | IDENT "(" [expr {"," expr}] ")" | "(" expr ")"
 </code></pre>
-<p>Each level calls the next-tighter level for its operands, which is what makes <code>1 + 2 * 3</code> come out as 7. <code>power</code> calls itself for the right side, so <code>2 ^ 3 ^ 2</code> groups to the right, as in mathematics.</p>
+<p>Each level calls the next-tighter level for its operands, which is what makes <code>1 + 2 * 3</code> come out as 7. <code>power</code> takes a <code>unary</code> for its right side, so <code>2 ^ 3 ^ 2</code> groups to the right and <code>2 ^ -2</code> works. The minus binds looser than <code>^</code>: <code>-2 ^ 2</code> is <code>-(2 ^ 2)</code>, which is -4, as in mathematics.</p>
 <pre><code class="language-ymm">
 ~ ---- evaluation ----
 
-define cached function binom(const n: int, k: int) -&gt; int: {
+define cached function binom(const n: int, k: int) -&gt; int | bigint: {
     if k === 0 or k === n: return 1
     return binom(n - 1, k - 1) + binom(n - 1, k)
 }
@@ -525,10 +499,10 @@ define class Parser: {
         }
 
         define function term(): {
-            let left = self.power()
+            let left = self.unary()
             while self.peek().kind === TokenKind.STAR or self.peek().kind === TokenKind.SLASH do: {
                 let op = self.advance()
-                let const right = self.power()
+                let const right = self.unary()
                 if op.kind === TokenKind.STAR: left = left * right
                 else: {
                     if right.num === 0: throw EvalError("division by zero", op.pos)
@@ -539,10 +513,10 @@ define class Parser: {
         }
 
         define function power(): {
-            let base = self.unary()
+            let base = self.primary()
             if self.peek().kind === TokenKind.CARET: {
                 let op = self.advance()
-                let e = self.power()
+                let e = self.unary()
                 if e.den !== 1: throw EvalError("the exponent must be a whole number", op.pos)
                 return fraction_power(base, e.num)
             }
@@ -554,7 +528,7 @@ define class Parser: {
                 self.advance()
                 return Fraction(0) - self.unary()
             }
-            return self.primary()
+            return self.power()
         }
 
         define function primary(): {
@@ -617,7 +591,7 @@ define function evaluate(line: string, vars) -&gt; list: {
 <li><strong><code>binom</code> is a <code>cached</code> function.</strong> The recursive definition of the binomial coefficient, <code>binom(n, k) = binom(n-1, k-1) + binom(n-1, k)</code>, takes exponential time without caching because the same sub-problems recur. With <code>cached</code> each distinct pair is computed once. This is exactly the case for which the keyword exists: a pure function with typed integer parameters, called with repeated arguments.</li>
 <li><strong><code>fraction_power</code></strong> uses a C-style <code>for</code> loop and returns early for negative exponents by inverting the result.</li>
 <li><strong><code>parse_number</code></strong> turns <code>0.75</code> into 75/100 by splitting at the dot, so decimals are exact. A token like <code>1.2.3</code> is rejected with a <code>ParseFailure</code>.</li>
-<li><strong>The <code>Parser</code> class</strong> keeps the token list, the variables and the current position in <strong>private</strong> fields (<code>let private self.tokens = tokens</code>). Only <code>statement</code> is public, and it is the only method the rest of the program calls. All the others sit in the <code>#private:</code> section: <code>peek</code> and <code>advance</code> read the stream (and <code>advance</code> stops at <code>END</code> instead of running off the end), <code>expect</code> is the standard “this token must be here” helper that throws <code>ParseFailure</code> with the position of the offending token, and <code>expr</code>, <code>term</code>, <code>power</code>, <code>unary</code> and <code>primary</code> are the grammar. Methods of the class call each other freely; code outside it that tried <code>parser.peek()</code> would get an <code>AccessError</code>.</li>
+<li><strong>The <code>Parser</code> class</strong> keeps the token list, the variables and the current position in <strong>private</strong> fields (<code>let private self.tokens = tokens</code>). Only <code>statement</code> is public, and it is the only method the rest of the program calls. All the others sit in the <code>#private:</code> section: <code>peek</code> and <code>advance</code> read the stream (and <code>advance</code> stops at <code>END</code> instead of running off the end), <code>expect</code> is the standard “this token must be here” helper that throws <code>ParseFailure</code> with the position of the offending token, and <code>expr</code>, <code>term</code>, <code>unary</code>, <code>power</code> and <code>primary</code> are the grammar. Methods of the class call each other freely; code outside it that tried <code>parser.peek()</code> would get an <code>AccessError</code>.</li>
 <li><strong><code>primary</code> uses <code>switch</code>.</strong> The first two cases end in <code>then do</code>, meaning more cases follow; the third is <code>do</code>, a terminal case; the <code>default</code> is required. The <code>IDENT</code> case is a function call when a <code>(</code> follows, otherwise a variable look-up. Notice <code>tok.text is not in self.vars</code>: <code>is not in</code> is one operator, the negation of <code>is in</code>, so no parentheses and no separate <code>not</code> are needed.</li>
 <li><strong>Division by zero</strong> is caught in two places. The explicit test in <code>term</code> raises our own <code>EvalError</code> with a useful position. A zero that arises elsewhere, such as <code>0 ^ -1</code>, reaches the <code>Fraction</code> constructor, which throws the built-in <code>DivisionByZeroError</code>. The next stage handles both.</li>
 <li><strong><code>call</code></strong> dispatches on the function name and the argument count, and reports unknown combinations with a message that includes both. <code>choose</code> collects the whole-number values of its arguments with a comprehension and a filter, <code>[a.num for a in args if a.den === 1]</code>, refuses a call whose arguments are not all whole, and passes the two numbers to <code>binom</code> as <code>binom(*ints)</code>: the star spreads the list into two arguments.</li>
@@ -842,7 +816,8 @@ define function self_test(): {
     let cases = [
         ["1/2 + 1/3", "5/6"], ["2 ^ 10", "1024"], ["2 ^ -2", "1/4"],
         ["0.75 * 4", "3"], ["-(1 + 2) * 3", "-9"], ["choose(10, 3)", "120"],
-        ["min(1/3, 1/4)", "1/4"], ["1 - 1/2 - 1/4", "1/4"], ["2 * 3 ^ 2", "18"]
+        ["min(1/3, 1/4)", "1/4"], ["1 - 1/2 - 1/4", "1/4"], ["2 * 3 ^ 2", "18"],
+        ["2 ^ 100", "1267650600228229401496703205376"], ["-2 ^ 2", "-4"]
     ]
     for pair in cases do: {
         let const got = string(evaluate(pair[0], {})[1])
@@ -898,7 +873,7 @@ define function main(args): {
 ymm tally.ymm --test
 </code></pre>
 <pre><code class="language-text">usage: tally.ymm &lt;script&gt; | --test | --about
-9 results and 4 errors checked
+11 results and 4 errors checked
 </code></pre>
 <p>Now a script file. This is <code>session.tally</code>:</p>
 <pre><code class="language-text"># prices
@@ -932,8 +907,9 @@ total = 5997/100
 <p>Last, <code>--about</code>. Reflection (Chapter 10) lets a program ask a class what it contains:</p>
 <pre><code class="language-bash">ymm tally.ymm --about
 </code></pre>
-<pre><code class="language-text">Fraction methods: {"protected" : [], "private" : [], "public" : ["__construct__", "__display__", "__divide__", "__equals__", "__less__", "__minus__", "__plus__", "__times__"]}
-Fraction fields: {"protected" : {"class" : [], "instance" : []}, "private" : {"class" : [], "instance" : []}, "public" : {"class" : [], "instance" : ["den", "num"]}}
+<pre><code class="language-text">Fraction methods: {"public" : ["__construct__", "__display__", "__divide__", "__equals__", "__less__", "__minus__", "__plus__", "__times__"], "private" : [], "protected" : []}
+Fraction fields: {"public" : {"instance" : ["den", "num"], "class" : []}, "private" : {"instance" : [], "class" : []}, "protected" : {"instance" : [], "class" : []}}
+Session fields: {"public" : {"instance" : ["vars"], "class" : []}, "private" : {"instance" : ["failures", "lines_run"], "class" : []}, "protected" : {"instance" : [], "class" : []}}
 LexError parents: ("TallyError",)
 Token kinds: ["NUM", "IDENT", "PLUS", "MINUS", "STAR", "SLASH", "CARET", "LPAREN", "RPAREN", "COMMA", "ASSIGN", "END"]
 </code></pre>
@@ -955,7 +931,7 @@ total = 5997/100
   total  = 5997/100
 6 lines, 1 failed
 </code></pre>
-<p>The output is identical to the run from source, and so is an error: the header of <code>tally.ymc</code> remembers <code>tally.ymm</code>, so errors quote the source line as long as that file is unchanged. The bytecode file is 39835 bytes for 436 lines of source. Notice that the transpiler of section 15.4 cannot build Tally: it contains classes, which <code>-t</code> refuses.</p>
+<p>The output is identical to the run from source, and so is an error: the header of <code>tally.ymc</code> remembers <code>tally.ymm</code>, so errors quote the source line as long as that file is unchanged. The bytecode file is 41036 bytes for 436 lines of source. The transpiler of section 15.4 builds Tally as well: <code>ymm -t tally.ymm</code> produces an executable that prints the same lines for <code>session.tally</code>.</p>
 <h3 id="1576-stage-6-measuring"><a class="header" href="#1576-stage-6-measuring">15.7.6 Stage 6: measuring</a></h3>
 <p>A program that works deserves a measurement before anyone guesses at speed. We add <code>import Time</code> and a <code>main</code> that feeds thousands of generated lines through a session.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -1002,7 +978,7 @@ total = 5997/100
 tokenize + parse + evaluate x2000: 310 ms
 Fraction(i, 7) x20000: 27 ms
 </code></pre>
-<p>Lexing takes about a third of the time, the parser and evaluator the rest, and creating a <code>Fraction</code> costs about a microsecond. Tokenising a 27-character line allocates a <code>Token</code> object per token and runs a <code>while</code> loop with string tests per character. Using the guide of section 15.3, the cheapest improvements are: skipping the dictionary construction in <code>tokenize</code> by making <code>symbols</code> a global constant (a global lookup per use costs more than a local, but building a dictionary per call costs more than both), avoiding the creation of tokens for punctuation, or caching <code>evaluate</code> results by line text if the same lines come up repeatedly. None is needed: a tenth of a millisecond per line is far below what a person can type. The exercise is the point of the stage: you now know, for this program, which layer to look at if it ever mattered.</p>
+<p>Lexing takes about a third of the time, the parser and evaluator the rest, and creating a <code>Fraction</code> costs about a microsecond. Tokenising a 27-character line allocates a <code>Token</code> object per token and runs a <code>while</code> loop with string tests per character. Using the guide of section 15.3, the cheapest improvements are: skipping the dictionary construction in <code>tokenize</code> by making <code>symbols</code> a global constant (a global lookup per use costs more than a local, but building a dictionary per call costs more than both), avoiding the creation of tokens for punctuation, or caching <code>evaluate</code> results by line text if the same lines come up repeatedly. The first row of the guide is a candidate too: <code>evaluate</code> and the constructor of <code>Parser</code> take the table of variables as a plain parameter, although they only read it, and <code>@const vars</code> in both parameter lists would rule out any copy. With the 50 variables of this test it made no measurable difference, because the table is small. None is needed: a tenth of a millisecond per line is far below what a person can type. The exercise is the point of the stage: you now know, for this program, which layer to look at if it ever mattered.</p>
 <h3 id="1577-what-the-project-used"><a class="header" href="#1577-what-the-project-used">15.7.7 What the project used</a></h3>
 <div class="table-wrapper">
 <table>
@@ -1025,14 +1001,14 @@ Fraction(i, 7) x20000: 27 ms
 <tr><td><code>main(args)</code></td><td>entry point</td></tr>
 <tr><td>Reflection</td><td><code>--about</code></td></tr>
 <tr><td>Bytecode compilation</td><td><code>ymm -c</code></td></tr>
-<tr><td>Timing with <code>Time.Clock</code></td><td>stages 6 and 7</td></tr>
+<tr><td>Timing with <code>Time.Clock</code></td><td>stage 6</td></tr>
 </tbody>
 </table>
 </div>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 15-26. Add a <code>%</code> operator (remainder of whole numbers) to Tally. Which three places in the program must change: the lexer’s <code>symbols</code>, the <code>TokenKind</code> enum, and which parser level?</p>
 <p>Exercise 15-27. Add the functions <code>max(a, b)</code> and <code>round(x)</code> (to the nearest whole number) to <code>Parser.call</code>. Add the cases to <code>self_test</code>.</p>
-<p>Exercise 15-28. Make <code>vars</code> print the variables in the order they were assigned. (Hint: keep a list of names in <code>Session</code>.)</p>
+<p>Exercise 15-28. Make <code>vars</code> print the variables in the order of their last assignment. (A dictionary keeps the order of the first assignment; what has to change in <code>Session</code>?)</p>
 <p>Exercise 15-29. Teach Tally a <code>print</code> command and a <code>clear</code> command so that a script can show a single value and reset the variables. Where does the new code belong: the parser or the session?</p>
 <p>Exercise 15-30. Replace <code>Fraction</code>’s <code>__plus__</code> and friends so that they also accept a plain whole number on the right (<code>Fraction(1, 2) + 1</code>). Hint: overloads by type are described in Chapter 10.</p>
 <p>Exercise 15-31. Write a <code>--repl</code> switch for Tally that reads lines with <code>input()</code> until the user types <code>quit</code>.</p>

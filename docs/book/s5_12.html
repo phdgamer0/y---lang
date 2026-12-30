@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -182,20 +182,25 @@
 </thead>
 <tbody>
 <tr><td><code>@x</code> (variable)</td><td>creates a small reference object</td><td>constant; independent of the size of <code>x</code></td></tr>
-<tr><td><code>@l[i]</code></td><td>creates a reference holding the list and the index</td><td>constant</td></tr>
+<tr><td><code>@l[i]</code></td><td>creates a reference pointing at the list and the index</td><td>constant</td></tr>
 <tr><td>plain use of an integer, float, bool</td><td>copies one machine word</td><td>constant</td></tr>
 <tr><td>plain use of a string</td><td>copies the bytes of the text</td><td>proportional to the <em>length of the string</em></td></tr>
 <tr><td>plain use of a list, set, tuple, dict</td><td>builds a new container with the same elements</td><td>proportional to the <em>number of elements</em></td></tr>
+<tr><td>a plain parameter that the body only reads</td><td>nothing: the function gets the caller’s own container</td><td>constant</td></tr>
 <tr><td>plain use of a vector</td><td>builds a new vector</td><td>proportional to the <em>number of elements</em></td></tr>
 <tr><td>plain use of an object</td><td>shares it</td><td>constant</td></tr>
 <tr><td><code>$x</code></td><td>builds a new container and recursively copies each element</td><td>proportional to the <em>total size</em> of the structure</td></tr>
 </tbody>
 </table>
 </div>
-<p>The cost of a plain use of a big list is the one that surprises people, because the call looks free. Passing a list of 200,000 numbers to a function, with a plain parameter, copies 200,000 elements. A reference does not. A deep copy visits every element and builds new ones. Here is a measurement of all three, 200 calls each, on a list of 200,000 integers. The functions do nothing with their argument; the time is entirely the cost of passing it.</p>
+<p>The cost of a plain use of a big list is the one that surprises people, because the call looks free. Passing a list of 200,000 numbers to a function that changes its plain parameter copies 200,000 elements. A reference does not. A deep copy visits every element and builds new ones. A plain parameter that the body only reads is not copied at all: the compiler sees that the function cannot change it and hands over the caller’s own list. Here is a measurement of all four, 200 calls each, on a list of 200,000 integers. <code>touch</code> writes to its parameter, so it needs a copy of its own; <code>peek</code> only reads. The functions do next to nothing with their argument; the time is the cost of passing it.</p>
 <pre><code class="language-ymm">import Time
 
-define function touch(l): { return l[0] }
+define function touch(l): {
+   l[0] = 1
+   return l[0]
+}
+define function peek(l): { return l[0] }
 define function touch_deep($l): { return l[0] }
 define function touch_ref(@l): { return l[0] }
 
@@ -209,21 +214,25 @@ define function main(): {
    let const t2 = Time.Clock()
    for let i = 0 if i &lt; 200 then i++ do: { touch_deep(big) }
    let const t3 = Time.Clock()
+   for let i = 0 if i &lt; 200 then i++ do: { peek(big) }
+   let const t4 = Time.Clock()
 
    println("shallow ms", t1 - t0)
    println("ref ms    ", t2 - t1)
    println("deep ms   ", t3 - t2)
+   println("read ms   ", t4 - t3)
 }
 </code></pre>
-<pre><code class="language-text">shallow ms 302.5859375
-ref ms     0.035400390625
-deep ms    953.85595703125
+<pre><code class="language-text">shallow ms 999.9085680004209
+ref ms     0.055100999772548676
+deep ms    2273.3939530001953
+read ms    0.04058399982750416
 </code></pre>
-<p>The numbers depend on the machine and change from run to run, so read them for their proportions and not their values. The proportions are stable: the reference costs next to nothing, the shallow copy costs time proportional to the list length, and the deep copy costs more than the shallow one, because it builds every element again.</p>
+<p>The numbers depend on the machine and change from run to run, so read them for their proportions and not their values. The proportions are stable: the reference and the plain parameter that is only read cost next to nothing, the shallow copy costs time proportional to the list length, and the deep copy costs more than the shallow one, because it builds every element again.</p>
 <p>(The unit is milliseconds, from <code>Time.Clock()</code>; the module is covered in Chapter 14, The Standard Library.)</p>
 <h3 id="5121-the-practical-advice"><a class="header" href="#5121-the-practical-advice">5.12.1 The practical advice</a></h3>
 <ol>
-<li><strong>Pass large containers to read-only functions with <code>@const</code>.</strong> It copies nothing, and the function cannot change the container. This is the y– equivalent of <code>const T &amp;</code> in C++.</li>
+<li><strong>Pass large containers to read-only functions with <code>@const</code>.</strong> It copies nothing, and the function cannot change the container. This is the y– equivalent of <code>const T &amp;</code> in C++. A plain parameter that the body only reads is not copied either, but the compiler decides that, and <code>@const</code> guarantees it.</li>
 <li><strong>Pass containers to functions that modify them with <code>@</code>.</strong> Do not make a copy and return it unless you need the original unchanged too.</li>
 <li><strong>Do not use <code>$</code> in a loop</strong> over big data unless you really need independent data each time.</li>
 <li><strong>Small values do not matter.</strong> Passing an integer or a short list with a plain parameter is cheap. Do not complicate a small function with <code>@</code> for speed.</li>
@@ -241,10 +250,10 @@ deep ms    953.85595703125
 <li><strong>Vectors are copied like lists</strong>, so pass a big vector to a read-only function with <code>@const</code> too. <strong>Objects are shared</strong>, so passing them costs nothing; the question for them is not speed but whether sharing is what you want.</li>
 </ol>
 <h3 id="5122-memory-and-lifetime"><a class="header" href="#5122-memory-and-lifetime">5.12.2 Memory and lifetime</a></h3>
-<p>Under the surface, y– values are reference-counted. When the last name for a heap value goes away, the value is freed at once. A reference does not count as a name: it keeps neither the value nor the container of an element alive. That is why <code>@l[0]</code> in 5.6.6 raised a <code>ReferenceError</code> once the old list was gone. The consequence for your programs is that a long-lived reference to an element of a big list does not hold the list in memory, but something else has to own the list for as long as you use the reference. Chapter 15, Tools, Internals and a Final Project, describes the VM’s memory model in more detail.</p>
+<p>Under the surface, y– values are reference-counted. When the last name for a heap value goes away, the value is freed at once. A reference to an element of a list, a dict or a vector does not count as a name: it keeps neither the value nor the container alive. A reference to a field of an object does keep the object alive. That is why <code>@l[0]</code> in 5.6.6 raised a <code>ReferenceError</code> once the old list was gone. The consequence for your programs is that a long-lived reference to an element of a big list does not hold the list in memory, but something else has to own the list for as long as you use the reference. Chapter 15, Tools, Internals and a Final Project, describes the VM’s memory model in more detail.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 5-35. Reproduce the measurement of 5.12 on lists of 1,000, 100,000 and 1,000,000 elements. How does each of the three costs grow with the size?</p>
-<p>Exercise 5-36. Write a function <code>sum_all(@const l)</code> and another <code>sum_copy(l)</code>. Time each on a list of 500,000 integers. What do you conclude about when <code>@const</code> matters?</p>
+<p>Exercise 5-35. Reproduce the measurement of 5.12 on lists of 1,000, 100,000 and 1,000,000 elements. How does each of the four costs grow with the size?</p>
+<p>Exercise 5-36. Write a function <code>sum_all(@const l)</code> and another <code>sum_copy(l)</code>, and a third, <code>sum_write(l)</code>, that sets <code>l[0] = 0</code> before it adds. Time each on a list of 500,000 integers. What do you conclude about when <code>@const</code> matters?</p>
 
                     </main>
 

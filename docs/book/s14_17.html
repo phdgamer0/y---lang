@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -184,12 +184,13 @@
 <tr><td><code>Csv.parse(text, separator)</code></td><td><code>(str, str?) -&gt; list[list[str]]</code></td><td>the rows, each a list of fields; the separator defaults to <code>,</code></td></tr>
 <tr><td><code>Csv.stringify(rows, separator)</code></td><td><code>(list[list[str]], str?) -&gt; str</code></td><td>the text, with a <code>\n</code> after every row</td></tr>
 <tr><td><code>Json.parse(text)</code></td><td><code>(str) -&gt; json</code></td><td>the value: an object is a <code>dict</code>, an array a <code>list</code>, <code>null</code> is <code>None</code></td></tr>
-<tr><td><code>Json.stringify(value, indent)</code></td><td><code>(json, int?) -&gt; str</code></td><td>compact text; with <code>indent</code> it is spread over lines with that many spaces</td></tr>
+<tr><td><code>Json.stringify(data, indent)</code></td><td><code>(json, int?) -&gt; str</code></td><td>compact text; with <code>indent</code> it is spread over lines with that many spaces</td></tr>
 </tbody>
 </table>
 </div>
 <p><code>Csv.parse</code> understands quoted fields, doubled quotes inside a quoted field, separators and newlines inside quotes, and <code>\r\n</code> line ends. <code>Csv.stringify</code> quotes a field when it needs it. A malformed JSON text is a <code>ValueError</code> that says where it stopped.</p>
-<p><code>Json.parse</code> follows the JSON standard: <code>01</code>, <code>.5</code>, <code>1.</code>, <code>+1</code>, a comma after the last element, a comment and text that is not UTF-8 are errors. A whole number that does not fit an <code>int</code> becomes a <code>bigint</code>, and <code>Json.stringify</code> writes a <code>bigint</code> with all its digits. A key that appears twice keeps its last value. Both functions accept 512 levels of nesting, in a task of a native program too. In a strict file the type <code>json</code> stands for any value <code>Json.parse</code> can return; index it and check it with <code>is</code>, as with any union. <code>Json.stringify</code> writes the fixed-width numbers (<code>int8</code> to <code>uint64</code>, <code>byte</code>, <code>float32</code>, <code>float64</code>) as the plain number with the same value: a <code>uint64</code> above 2^63 keeps all its digits, and a <code>float32</code> prints its shortest text. In a strict file they fit the <code>json</code> type.</p>
+<p><code>Json.parse</code> follows the JSON standard: <code>01</code>, <code>.5</code>, <code>1.</code>, <code>+1</code>, a comma after the last element, a comment and text that is not UTF-8 are errors. A whole number that does not fit an <code>int</code> becomes a <code>bigint</code>, and <code>Json.stringify</code> writes a <code>bigint</code> with all its digits. A key that appears twice keeps its last value. Both functions accept 512 levels of nesting, in a task of a native program too. In a strict file the type <code>json</code> stands for any value <code>Json.parse</code> can return; narrow it first with <code>is dict as d</code>, <code>is list as l</code> or <code>is int as n</code> (section 4.5.17); it cannot be indexed before that.</p>
+<p><code>Json.stringify</code> writes the fixed-width numbers (<code>int8</code> to <code>uint64</code>, <code>byte</code>, <code>float32</code>, <code>float64</code>) as the plain number with the same value: a <code>uint64</code> above 2^63 keeps all its digits, and a <code>float32</code> prints its shortest text. In a strict file they fit the <code>json</code> type.</p>
 <pre><code class="language-ymm">import Json
 
 define function main(): {
@@ -203,6 +204,19 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">[-5,18446744073709551615,0.1,200]
 {"max":18446744073709551615,"f":2.0}
+</code></pre>
+<p>The next program narrows a parsed object to a dictionary and reads one key.</p>
+<pre><code class="language-ymm">#mode=strict
+import Json
+
+define function main() -&gt; None: {
+   let const v: json = Json.parse("{\"a\": 5}")
+   if v is dict as const d: {
+      println(d["a"])
+   }
+}
+</code></pre>
+<pre><code class="language-text">5
 </code></pre>
 <pre><code class="language-ymm">import Csv
 import Json

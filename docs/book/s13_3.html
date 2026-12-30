@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -203,7 +203,7 @@ define class Point: {
    #protected:
 }
 </code></pre>
-<p>A module file follows the same rules as a program: only declarations at the top level. The difference is that a module does not need a <code>main</code>. If you run <code>ymm geometry.ymm</code> directly you get an error about the missing <code>main</code>, but importing it is fine. A file that is only ever imported can also say so with the <code>#module</code> line, and then running it is refused outright; section 13.3.9 shows that and the <code>#private:</code> sections.</p>
+<p>A module file follows the same rules as a program: only declarations at the top level. The difference is that a module does not need a <code>main</code>. If you run <code>ymm geometry.ymm</code> directly you get the warning <code>missing-main</code>, the top-level declarations are carried out, nothing else happens and the exit status is 0; importing it is what the file is for. A file that is only ever imported can also say so with the <code>#module</code> line, and then running it is refused outright; section 13.3.9 shows that and the <code>#private:</code> sections.</p>
 <p>A note on <code>const</code>. At the top level of a file you must write <code>let const SIDES = 4</code>, as in Chapter 4. A bare <code>const SIDES = 4</code> is a syntax error at the top level.</p>
 <p>Now a program that imports the whole file:</p>
 <pre><code class="language-ymm">import "geometry.ymm"
@@ -257,7 +257,7 @@ define function main(): {
 </code></pre>
 <p>So a file import gives you functions and classes alike, whichever of the three forms you choose. The next form brings a class into your program under its own name.</p>
 <h3 id="1331a-giving-a-module-another-name"><a class="header" href="#1331a-giving-a-module-another-name">13.3.1a Giving a module another name</a></h3>
-<p>The only way to alias an imported module is a constant reference: <code>let const d = @geometry</code> makes <code>d</code> another name for the same module, and <code>d</code> can never be changed. Every other way of copying a module is an error. The compiler refuses the ones it can see (<code>let g = geometry</code>, <code>let g = @geometry</code>, <code>g = geometry</code>, <code>f(@geometry)</code>); a module that reaches a copy at run time (passing it by value to a function) raises a <code>TypeError</code>.</p>
+<p>The only way to alias a module imported from a file is a constant reference: <code>let const d = @geometry</code> makes <code>d</code> another name for the same module, and <code>d</code> can never be changed. Every other way of copying a module is an error. The compiler refuses the ones it can see (<code>let g = geometry</code>, <code>let g = @geometry</code>, <code>g = geometry</code>, <code>f(@geometry)</code>); a module that reaches a copy at run time (passing it by value to a function) raises a <code>TypeError</code>. A standard module such as <code>Math</code> has no such rule: <code>let g = Math</code> works and <code>g.Sqrt(4)</code> gives <code>2.0</code>.</p>
 <pre><code class="language-ymm">import "module_alias_lib.ymm"
 define function take(m): { m = 1
    println(typeof(m)) }
@@ -621,7 +621,7 @@ $ ymm ../lookup_app2/find_first.ymm
 </code></pre>
 <pre><code class="language-text">in the working directory
 </code></pre>
-<p>The second rule is the same one applied to a module in a subfolder: <code>sub/user.ymm</code> can import its neighbours by their short names. If <code>sub/user.ymm</code> contains <code>import shout from "util.ymm"</code>, the path <code>util.ymm</code> is tried in <code>sub/</code> first:</p>
+<p>The first rule also holds for a module in a subfolder: <code>sub/user.ymm</code> can import its neighbours by their short names. If <code>sub/user.ymm</code> contains <code>import shout from "util.ymm"</code>, the path <code>util.ymm</code> is tried in <code>sub/</code> first:</p>
 <pre><code class="language-ymm">define function shout(s): {
    return s.upper() + "!"
 }
@@ -688,7 +688,7 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">HI! YO!
 </code></pre>
-<p>Both forms refer to the same module and work side by side. A module can contain only declarations, so loading it never prints anything; it defines functions, classes and variables, and the right-hand side of a top-level <code>let</code> runs once at that moment.</p>
+<p>Both forms refer to the same module and work side by side. A module can contain only declarations, so the only work it does while it loads is to compute the initial values of its top-level <code>let</code>s, once. A function that is called there may print, as in <code>scope_mod.ymm</code> (section 13.2.6).</p>
 <p><strong>Circular imports.</strong> If <code>even.ymm</code> imports <code>odd.ymm</code> and <code>odd.ymm</code> imports <code>even.ymm</code>, neither can finish loading before the other. <code>ymm</code> detects this and raises <code>CircularImportError</code>:</p>
 <pre><code class="language-ymm">import is_odd from "odd.ymm"
 
@@ -1104,7 +1104,7 @@ define function main(): { println(plain_sec.f()) }
 Program crashed: error code -2000100, process exit status 1
 </code></pre>
 <p>The tools know about modules too. <code>ymm strictify</code> keeps a <code>#module</code> first line first, and converts a module without the probing run, since a module cannot run (section 15.4.8). The binding files that <code>y-ffi-gen</code> writes begin with <code>#mode=strict</code>, <code>#module</code> and <code>#public:</code>, since a binding file is imported and never run.</p>
-<p>The new error codes are <code>E0074 ModuleError</code> and <code>S0059</code> to <code>S0062</code> (the table in section 13.6.2 and Appendix C).</p>
+<p>The new error codes are <code>E0074 ModuleError</code> (the table in section 13.6.2) and the checker errors <code>S0059 module-pragma</code>, <code>S0060 module-main</code>, <code>S0061 module-name</code> and <code>S0062 private-name</code>, all described in this section.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 13-5. Write a module <code>strings.ymm</code> with a function <code>shout(s)</code> that returns <code>s.upper() + "!"</code> and a function <code>whisper(s)</code> that returns <code>s.lower() + "..."</code>. Import it in all four ways (dictionary, named, star, and named with a list of two names), calling both functions each time.</p>
 <p>Exercise 13-6. Write a module whose function uses <code>Math.Sqrt</code> and imports <code>Math</code> itself. Import the function by name into a program that does not import <code>Math</code>, and check that it works. Then change the module so that it does not import <code>Math</code>, and read the error.</p>

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -386,7 +386,7 @@ global
 NameError: Undefined variable 'local'
 local
 </code></pre>
-<p><code>inner</code> prints the global <code>G</code>. <code>peek</code> tries to print <code>local</code>, which belongs to <code>main</code>, and fails with a <code>NameError</code>. The linter anticipates it with an <code>undefined-name</code> warning. This is a deliberate choice: a function in y– does not capture the variables around it by itself (the feature that other languages call a closure). It keeps the meaning of every function independent of where it is written. If a nested function needs a value, pass it as a parameter, or name the variables to take in a capture list, <code>define function inner&lt;&lt;local&gt;&gt;(): { ... }</code>. Chapter 8, Functions, shows both and the patterns for working without closures.</p>
+<p><code>inner</code> prints the global <code>G</code>. <code>peek</code> tries to print <code>local</code>, which belongs to <code>main</code>, and fails with a <code>NameError</code>. The linter anticipates it with an <code>undefined-name</code> warning. This is a deliberate choice: a function in y– does not capture the variables around it by itself (the feature that other languages call a closure). It keeps the meaning of every function independent of where it is written. If a nested function needs a value, pass it as a parameter, or name the variables to take in a capture list, <code>define function inner&lt;&lt;local&gt;&gt;(): { ... }</code>. Chapter 8, Functions, shows both (section 8.12.7 for the capture list) and the patterns for working without closures.</p>
 <p>A nested function is local to the function that contains it. Code outside that function cannot call it; the name is a <code>NameError</code> there.</p>
 <pre><code class="language-ymm">define function outer(): {
    define function helper(const x): { return x * 2 }
@@ -408,7 +408,7 @@ warning: nest.ymm (1 warning)
 8
 NameError: Undefined variable 'helper'
 </code></pre>
-<p>A nested function may not reuse the name of a global function. The definition would silently add an overload to the global one, so y– refuses it before the program starts:</p>
+<p>A nested function may not reuse the name of a global function. A reader could not tell which of the two a call means, so y– refuses it before the program starts:</p>
 <pre><code class="language-ymm">define function helper(): { return 1 }
 define function main(): {
    define function helper(): { return 2 }
@@ -420,7 +420,7 @@ define function main(): {
   |
 3 |    define function helper(): { return 2 }
   |                    ^^^^^^
-  = help: rename the nested function; the global one on line 1 would get an extra overload
+  = help: rename the nested function; a call of 'helper' would not say whether it means this one or the global one on line 1
 
 error: could not compile scope_clash.ymm (1 error)
 </code></pre>

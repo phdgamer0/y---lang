@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -176,9 +176,9 @@
                         <h2 id="129-a-debugging-workflow"><a class="header" href="#129-a-debugging-workflow">12.9 A debugging workflow</a></h2>
 <p>Everything above can be turned into a method. It is the order in which I would approach a program that does not work.</p>
 <p><strong>Step 1: read the first message, only the first.</strong> If there are syntax errors, the first one is the only one you can fully trust, since the rest may be echoes. Fix it, and run again. Do this until the file compiles.</p>
-<p><strong>Step 2: read every warning, once, before the program runs.</strong> The lints are run before the first line executes, so you can read them without waiting for a crash. Sort them in your head into three kinds. Some are <em>typos</em> (<code>undefined-name</code> with a suggestion, <code>unknown-error-type</code> with a suggestion): fix them now, because each one is a crash waiting for the right input. Some are <em>stale code</em> (<code>unused-variable</code>, <code>unused-parameter</code>, <code>unused-import</code>, <code>unreachable-code</code>, <code>constant-condition</code>, <code>useless-expression</code>, <code>empty-block</code>): clean them up while you are there. Some are <em>design</em> warnings (<code>empty-catch</code>, <code>shadowed-builtin</code>, <code>shadowed-variable</code>, <code>unreachable-catch</code>, <code>redeclared-variable</code>, <code>missing-super-call</code>): think about each one. Some are <em>wrong answers waiting to happen</em> (<code>truthiness-comparison</code>, <code>bitwise-on-conditions</code>, <code>chained-comparison</code>, <code>float-comparison</code>, <code>inplace-result</code>, <code>loop-variable-reassigned</code>, <code>duplicate-key</code>): the program runs, and the result is not what the text says. A few predict a failure in the next second: <code>missing-main</code> (nothing will run), <code>use-before-definition</code> (the program will stop while loading), <code>argument-count</code>, <code>division-by-zero</code> and <code>const-reassignment</code> (the line will raise an error when it runs), and <code>switch-without-exit</code> and <code>infinite-loop</code> (the program will not stop at all). Treat those as errors. A few stop the program before it starts, and <code>ymm</code> reports them as errors: <code>duplicate-definition</code> of a function and <code>nested-function-clash</code>.</p>
+<p><strong>Step 2: read every warning, once, before the program runs.</strong> The lints are run before the first line executes, so you can read them without waiting for a crash. Sort them in your head into six kinds. Some are <em>typos</em> (<code>undefined-name</code> with a suggestion, <code>unknown-error-type</code> with a suggestion): fix them now, because each one is a crash waiting for the right input. Some are <em>stale code</em> (<code>unused-variable</code>, <code>unused-parameter</code>, <code>unused-import</code>, <code>unreachable-code</code>, <code>constant-condition</code>, <code>useless-expression</code>, <code>empty-block</code>): clean them up while you are there. Some are <em>design</em> warnings (<code>empty-catch</code>, <code>shadowed-builtin</code>, <code>shadowed-variable</code>, <code>unreachable-catch</code>, <code>redeclared-variable</code>, <code>missing-super-call</code>): think about each one. Some are <em>wrong answers waiting to happen</em> (<code>truthiness-comparison</code>, <code>bitwise-on-conditions</code>, <code>chained-comparison</code>, <code>float-comparison</code>, <code>inplace-result</code>, <code>loop-variable-reassigned</code>, <code>duplicate-key</code>): the program runs, and the result is not what the text says. A few predict a failure in the next second: <code>missing-main</code> (nothing will run), <code>use-before-definition</code> (the program will stop while loading), <code>argument-count</code>, <code>division-by-zero</code> and <code>const-reassignment</code> (the line will raise an error when it runs), and <code>switch-without-exit</code> and <code>infinite-loop</code> (the program will not stop at all). Treat those as errors. A few stop the program before it starts, and <code>ymm</code> reports them as errors: <code>duplicate-definition</code> of a function and <code>nested-function-clash</code>.</p>
 <p>Then let the tool do the mechanical part. <code>ymm fix --dry-run file.ymm</code> lists the corrections that it knows, and <code>ymm fix file.ymm</code> applies them. Read the dry run first: a correction such as <code>_name</code> for an unused variable silences the warning, and only you can tell whether the variable should have been removed.</p>
-<p><strong>Step 3: if the program crashes, read the report from the bottom up.</strong> The <code>called from</code> list tells you the path; the title and the first note tell you the kind of failure; the excerpt and the caret tell you the operation. Ask in this order:</p>
+<p><strong>Step 3: if the program crashes, read the report from the top down.</strong> The title and the first note tell you the kind of failure, the caret tells you the operation, and the <code>called from</code> list tells you the path. Ask in this order:</p>
 <ol>
 <li>What kind of error is it? (The bracket in the header, and the first note.) A <code>NameError</code> is a spelling or scope problem; an <code>IndexError</code>, <code>KeyError</code> or <code>AttributeError</code> is a wrong assumption about data; a <code>ConstError</code> or <code>OwnershipError</code> is a broken rule of the language.</li>
 <li>Which operation failed? (The caret.) With two operations on a line, the caret tells you which one.</li>
@@ -186,7 +186,7 @@
 </ol>
 <p><strong>Step 4: fix the cause, not the symptom.</strong> If an <code>IndexError</code> happens in <code>describe([])</code> the cure is not to wrap the call in a <code>try</code>; the cure is to decide what an empty list should mean.</p>
 <p><strong>Step 5: re-run and look at the warning count.</strong> The goal is zero warnings and a correct result. A warning that appears after an edit is a free review of the edit.</p>
-<p>Here is a complete example of the whole process. The program below averages scores.</p>
+<p>Here is a complete example of the whole process. The program below, <code>p01.ymm</code>, averages scores.</p>
 <pre><code class="language-ymm">define function average(values): {
    let total = 0
    for const v in values do: {
@@ -211,7 +211,44 @@ define function main(): {
    println(describe([]))
 }
 </code></pre>
-<p><em>Run it.</em> It reports three warnings and crashes. The warnings point at <code>bst</code>, <code>ZeroDivisionError</code> and the empty catch. The crash is the first of them, a <code>NameError</code> on <code>bst</code>.</p>
+<p><em>Run it.</em> It reports three warnings and crashes with a <code>NameError</code> on <code>bst</code>:</p>
+<pre><code class="language-text">warning[W0002 undefined-name]: 'bst' is not defined
+  --&gt; p01.ymm:12:14
+   |
+12 |       if s &gt; bst: { best = s }
+   |              ^^^ not found in this scope
+   = help: did you mean 'best'?
+   = suggestion: rename it to `best`
+12 ~       if s &gt; best: { best = s }
+
+warning[W0013 unknown-error-type]: 'ZeroDivisionError' is not an error type, so this catch never matches it
+  --&gt; p01.ymm:17:12
+   |
+17 |    } catch ZeroDivisionError do: { }
+   |            ^^^^^^^^^^^^^^^^^
+   = help: did you mean 'DivisionByZeroError'?
+
+warning[W0015 empty-catch]: errors caught here are silently ignored
+  --&gt; p01.ymm:17:6
+   |
+17 |    } catch ZeroDivisionError do: { }
+   |      ^^^^^
+   = help: handle the error, or at least print it: catch ZeroDivisionError as e do: { println(e) }
+
+warning: p01.ymm (3 warnings)
+error[E0013 NameError]: Undefined variable 'bst'
+  --&gt; p01.ymm:12:14  in describe()
+   |
+12 |       if s &gt; bst: { best = s }
+   |              ^^^
+   = note: NameError (code -3010000): a name is not defined
+   = help: declare it first: let bst = ...
+   = called from:
+       main() at p01.ymm:21:12
+
+Program crashed: error code -3010000, process exit status 1
+</code></pre>
+<p><em>Read the warnings.</em> <code>bst</code> is a typo for <code>best</code>, and the suggestion says so. The <code>catch ZeroDivisionError</code> is a Python-ism and is useless, and the empty body hides the very error the author wanted to see. Because the first problem is a typo that crashes the program at once, the author does not even get as far as the dead catch.</p>
 <p><em>Fix the typo.</em> Change <code>bst</code> to <code>best</code> (this version is saved as <code>p03.ymm</code>). Run again:</p>
 <pre><code class="language-ymm">define function average(values): {
    let total = 0
@@ -266,6 +303,34 @@ Program crashed: error code -3080000, process exit status 1
 </code></pre>
 <p>The first lint is gone, the two lints for the catch remain, and the first call prints <code>best 8, average 6.0</code>. The second call, <code>describe([])</code>, now crashes in a different place: <code>scores[0]</code> on an empty list is an <code>IndexError</code>, at line 10, column 21. The trace has one entry, <code>main()</code> at line 22, the call. Notice that the <code>try</code> block never became part of the crash: the failing line is above it. Fixing the typo exposed the real bug, which the typo had been hiding.</p>
 <p><em>Decide what the catch was for.</em> The author wanted to survive an empty list. The catch could never have worked: its name is wrong, its body is empty, and the failing line is not even inside the <code>try</code>. Even if all three were right, the better design is to test first, which is what <code>p02.ymm</code> does.</p>
+<p><em>Repair it.</em> This is <code>p02.ymm</code>, which handles the empty list with an explicit test instead of a catch and is warning-free:</p>
+<pre><code class="language-ymm">define function average(values): {
+   let total = 0
+   for const v in values do: {
+      total += v
+   }
+   return total / length(values)
+}
+
+define function describe(scores): {
+   if length(scores) === 0: { return "no scores" }
+   let best = scores[0]
+   for s in scores do: {
+      if s &gt; best: { best = s }
+   }
+   let const avg = average(scores)
+   return f"best {best}, average {avg}"
+}
+
+define function main(): {
+   println(describe([4, 8, 6]))
+   println(describe([]))
+}
+</code></pre>
+<pre><code class="language-text">best 8, average 6.0
+no scores
+</code></pre>
+<p>No warnings, and the second call to <code>describe</code> returns <code>no scores</code> for the empty list instead of dividing by zero. Notice that the fix is not an error handler: the best way to deal with an expected condition is to test for it. Errors are for the unexpected.</p>
 <p><em>Finish.</em> The program is clean, the output is right, and there is nothing to catch for a case that was handled by a test.</p>
 <h3 id="exercises-for-129"><a class="header" href="#exercises-for-129">Exercises for 12.9</a></h3>
 <p>Exercise 12-58. Take any program you wrote in an earlier chapter and run it. How many warnings do you get? For each one, decide whether it is a typo, stale code or a design warning, and fix it.</p>

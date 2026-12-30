@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -176,14 +176,14 @@
                         <h2 id="1112-summary-of-the-chapter"><a class="header" href="#1112-summary-of-the-chapter">11.12 Summary of the chapter</a></h2>
 <ul>
 <li>Errors are objects. Every built-in error is a class under the root <code>Error</code>, and has <code>message</code>, <code>code</code>, <code>line</code> and <code>col</code> (the last two are 0 until it is thrown).</li>
-<li>The hierarchy is a tree. A <code>catch</code> of a class handles that class and everything below it. Sibling classes do not catch each other.</li>
+<li>The hierarchy is a tree. A <code>catch</code> of a class handles that class and everything below it. Sibling classes do not catch each other. <code>catch Error</code> does not see a task cancellation (<code>CancelledError</code>, <code>DeadlineError</code>, section 17.7).</li>
 <li>Codes are negative and grouped by family. Your own codes should be positive.</li>
 <li><code>throw Type, "message"</code>, <code>throw Type("message", code)</code>, and <code>throw instance</code> are the forms of throw. Only error instances can be thrown.</li>
 <li>A <code>try</code> statement has catch clauses, tested in order, first match wins. Every clause except the last ends in <code>then do:</code>, and the last ends in <code>do:</code>.</li>
 <li><code>catch T as e</code> binds the error for the duration of the block only.</li>
-<li><code>else</code> runs when the <code>try</code> block finished without an error. <code>finally</code> runs exactly once on every path out of the statement: a normal finish, a handled error, an unhandled error, a throw or return in a handler, and <code>return</code>, <code>break</code> and <code>continue</code>. A <code>return</code> in <code>finally</code> swallows a pending error, and a <code>throw</code> in it replaces one.</li>
+<li><code>else</code> runs when the <code>try</code> block finished without an error. <code>finally</code> runs exactly once on every path out of the statement: a normal finish, a handled error, an unhandled error, a throw or return in a handler, and <code>return</code>, <code>break</code> and <code>continue</code>. It does not run when the program calls <code>exit()</code>. A <code>return</code> in <code>finally</code> swallows a pending error, and a <code>throw</code> in it replaces one.</li>
 <li><code>e is IndexError</code> tests an error’s class and ancestry. <code>e.__class_name__</code> is its class name.</li>
-<li>Built-in operations raise the specific class: argument errors, <code>AccessError</code>, <code>DivisionByZeroError</code>, <code>IndexError</code>, <code>KeyError</code>, <code>FileNotFoundError</code> and so on. Nonsense operands raise <code>TypeError</code>; bad conversions raise <code>ValueError</code> or <code>TypeError</code>.</li>
+<li>Built-in operations raise the specific class: argument errors, <code>AccessError</code>, <code>DivisionByZeroError</code>, <code>IndexError</code>, <code>KeyError</code>, <code>FileNotFoundError</code> and so on. Nonsense operands raise <code>TypeError</code>; bad conversions raise <code>ValueError</code>, <code>TypeError</code> or <code>OverflowError</code>.</li>
 <li>An error that was never thrown has <code>line</code> and <code>col</code> equal to 0. An error class that skips <code>super().__construct__</code> has an empty message and its family’s code.</li>
 <li>Errors unwind through function calls to the nearest matching <code>try</code>. An uncaught error ends the program with a report that lists the chain of calls.</li>
 <li>Custom errors inherit any error class. Call <code>super().__construct__(message, code)</code> in their constructors.</li>

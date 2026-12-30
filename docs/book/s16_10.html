@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -297,7 +297,7 @@ Successfully compiled to sumsq.yb
 14
 patched
 </code></pre>
-<p>The new instructions are <code>CONSTANT 6</code>, <code>GET_VAR 5</code> (<code>println</code>), <code>CALL 1</code> and <code>POP</code>. The constant was added at the end of the pool, so no index changed. The new addresses (0043 to 0049) are the real ones, but the <code>NOTYPE</code> and the <code>RETURN</code> below them still show their old addresses, 0043 and 0044, in the file. That does not matter, because the loader ignores addresses. It would matter if you wanted to read the file again with confidence.</p>
+<p>The new instructions are <code>CONSTANT 6</code>, <code>GET_VAR 5</code> (<code>println</code>), <code>CALL 1</code> and <code>POP</code>. The constant was added at the end of the pool, so no index changed. The new addresses (0043 to 0049) are the real ones, but the <code>RETURN</code> below them still shows its old address, 0044, in the file. That does not matter, because the loader ignores addresses. It would matter if you wanted to read the file again with confidence.</p>
 <h3 id="16103-patching-a-binary-file"><a class="header" href="#16103-patching-a-binary-file">16.10.3 Patching a binary file</a></h3>
 <p>A <code>.ymc</code> can be patched with a hex editor or with <code>dd</code>. It is more work, because you have to find the bytes, and it is limited to changes that keep the size of the file the same. The chunk is stored as a code size, the code bytes, a constant count and then the constants (section 15.1.9). An integer constant is a type byte (2 for <code>INT</code>), a flag byte for const (0) and eight bytes of value, little-endian. The price 12 therefore looks like <code>02 00 0c 00 00 00 00 00 00 00</code> somewhere in the file. Look for it.</p>
 <pre><code class="language-bash">xxd -s 432 -l 16 price.ymc

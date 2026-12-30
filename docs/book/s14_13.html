@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="1413-calling-c-cppcompile-and-the-ffi"><a class="header" href="#1413-calling-c-cppcompile-and-the-ffi">14.13 Calling C++ (cppCompile and the FFI)</a></h2>
-<p>This section has two parts. <code>cppCompile</code> compiles a body of C++ on the fly (14.13.1 to 14.13.5). The <code>extern</code> declaration calls the functions of an existing C library, a <code>.so</code>, <code>.dylib</code> or <code>.dll</code>, with no C++ and no compiler (14.13.6 to 14.13.9). Use <code>extern</code> when the library already exists, and <code>cppCompile</code> for a hot loop you write yourself.</p>
+<p>This section has two parts. <code>cppCompile</code> compiles a body of C++ on the fly (14.13.1 to 14.13.5). The <code>extern</code> declaration calls the functions of an existing C library, a <code>.so</code>, <code>.dylib</code> or <code>.dll</code>, with no C++ and no compiler (14.13.6 to 14.13.11). Use <code>extern</code> when the library already exists, and <code>cppCompile</code> for a hot loop you write yourself.</p>
 <p><code>cppCompile</code> is a built-in function, not a module: nothing needs importing. It compiles a body of C++ with the system’s <code>g++</code> into a shared library, loads it, runs it with values from your program and returns a y– value. It exists for the rare hot loop where bytecode is too slow.</p>
 <p>The example program <code>julian.ymm</code> uses it to compute a fractal. The machine needs <code>g++</code>, and the first call with new code takes seconds.</p>
 <h3 id="14131-reference"><a class="header" href="#14131-reference">14.13.1 Reference</a></h3>
@@ -186,8 +186,8 @@
 <tr><th>Parameter</th><th>Type</th><th>Meaning</th></tr>
 </thead>
 <tbody>
-<tr><td><code>code</code></td><td><code>str</code></td><td>the body of a C++ function that must <code>return</code> a value; lines that start with <code>#include</code> are moved to the top of the generated file</td></tr>
-<tr><td><code>sample_result</code></td><td>any value</td><td>a value of the type you expect back; it decides the type of the result. <code>None</code> accepts what C++ returns</td></tr>
+<tr><td><code>code</code></td><td><code>str</code></td><td>the body of a C++ function; without a <code>return</code> the result is <code>None</code>; lines that start with <code>#include</code> are moved to the top of the generated file</td></tr>
+<tr><td><code>sample_result</code></td><td>any value</td><td>a value of the kind you expect back. It does not convert a scalar; it turns a returned list into a vector, a set or a tuple. <code>None</code> accepts what C++ returns</td></tr>
 <tr><td><code>args</code></td><td><code>dict</code></td><td>maps a C++ variable name to a y– value; each entry becomes a variable of that name in the code</td></tr>
 <tr><td><code>header_path</code></td><td><code>str</code>, optional</td><td>a header that declares <code>Value</code>; when left out <code>ymm</code> looks for <code>include/ylang/objects.hpp</code> next to the binary, in the directory named by <code>YLANG_HOME</code>, in <code>~/.yenv</code> and in the current directory</td></tr>
 </tbody>
@@ -263,7 +263,7 @@ true
 n=7
 3
 </code></pre>
-<p>The sample for a dict result is a non-empty dict (<code>{"a": 0}</code>), because an empty container cannot be typed.</p>
+<p>The sample only says which kind of value you want back: a list becomes a vector, a dict a map. <code>[]</code> and <code>{}</code> work as samples. The C++ types of the <code>args</code> entries come from their values, so an empty container there is refused.</p>
 <h3 id="14133-errors"><a class="header" href="#14133-errors">14.13.3 Errors</a></h3>
 <p>The arguments are checked before anything is compiled:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -286,16 +286,28 @@ Cannot deduce deep C++ type from empty container
 <tbody>
 <tr><td>fewer than 3 or more than 4 arguments</td><td><code>MissingArgumentError</code>, <code>TooManyArgumentsError</code></td></tr>
 <tr><td><code>code</code> not a string, or <code>args</code> not a dict</td><td><code>TypeError</code></td></tr>
-<tr><td>an empty list, dict or set in <code>args</code> or as the sample</td><td><code>TypeError</code> (<code>Cannot deduce deep C++ type from empty container</code>)</td></tr>
+<tr><td>an empty list, dict or set in <code>args</code></td><td><code>TypeError</code> (<code>Cannot deduce deep C++ type from empty container</code>)</td></tr>
 <tr><td>a value with no C++ type (for example <code>None</code>)</td><td><code>TypeError</code></td></tr>
 <tr><td>the y– headers cannot be found</td><td><code>FileNotFoundError</code>, help: pass the header path as the 4th argument</td></tr>
-<tr><td>the code has no <code>return</code></td><td>the compiler rejects it: <code>RuntimeError</code> <code>C++ FFI Compilation failed!</code></td></tr>
 <tr><td><code>g++</code> rejects the code</td><td><code>RuntimeError</code> <code>C++ FFI Compilation failed!</code>; the compiler’s own messages are printed first</td></tr>
 <tr><td>the library cannot be loaded, or has no entry</td><td><code>RuntimeError</code></td></tr>
 </tbody>
 </table>
 </div>
-<p>A compile error looks like this (the compiler’s messages name a temporary file whose name changes, so only the final lines are shown; the command is <code>ymm cppcompile_failure.ymm | grep RuntimeError</code>):</p>
+<p>A compile error looks like this (the compiler’s messages name a temporary file whose name changes, so only the final lines are shown; the program is <code>cppcompile_failure.ymm</code> and the command is <code>ymm cppcompile_failure.ymm 2&gt;&amp;1 | grep RuntimeError</code>):</p>
+<pre><code class="language-ymm">define function main(): {
+   try: {
+      cppCompile("return nope_not_declared + 1;", 0, {"n": 1})
+   } catch RuntimeError as e do: {
+      println(e.__class_name__, e.message)
+   }
+   try: {
+      cppCompile("return 1;", 0, {"h": 1}, "/no/such/header.hpp")
+   } catch Error as e do: {
+      println(e.__class_name__, e.message)
+   }
+}
+</code></pre>
 <pre><code class="language-text">RuntimeError C++ FFI Compilation failed!
 RuntimeError C++ FFI Compilation failed!
 </code></pre>
@@ -319,7 +331,7 @@ define function main() -&gt; None: {
 
 error: could not compile cppcompile_strict.ymm (1 error)
 </code></pre>
-<p>The suggestion in the message is the intended route: put the call in a file without <code>#mode=strict</code> and import it. The checker refuses it, so a strict (and therefore native) program never contains it; run such programs in the VM.</p>
+<p>The suggestion in the message is the intended route: put the call in a file without <code>#mode=strict</code> and import it. The checker refuses it, so a strict program never contains it. A dynamic file that calls it runs in the VM, and <code>ymm -t</code> can build it with the ordinary backend (section 15.4).</p>
 <p>Typed foreign functions for libraries written in C++ (the library kit, <code>liby-&lt;name&gt;.so</code>) are another facility; see section 13.5 and <code>docs/libraries.md</code>. For a C library that already exists, the replacement the message of <code>S0013</code> speaks of is <code>extern</code> (section 14.13.6).</p>
 <h3 id="14136-extern-calling-a-c-library"><a class="header" href="#14136-extern-calling-a-c-library">14.13.6 <code>extern</code>: calling a C library</a></h3>
 <p>An <code>extern</code> block declares functions of a shared library, in y– types, and the declaration is the only description of the C function there is, so it is checked as a signature. No wrapper is written and no compiler runs. The functions of the block are <code>const</code> names in the scope of the block, like names brought in by <code>import x from y</code>.</p>

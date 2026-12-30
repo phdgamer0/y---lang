@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -233,7 +233,7 @@ V(1, 2)
 V(2, 0)
 V(36, 64)
 </code></pre>
-<p>Notice <code>3 * a</code>. The left operand is an integer, the right operand is the object, so the VM called <code>a.__r_times__(3)</code>. Without <code>__r_times__</code> in the class, <code>3 * a</code> would not do what you want (Section 10.5.3). Notice also <code>V(3.0, 4.0)</code> for <code>a / 2</code>: the division of two integers in y– is a float division, and <code>string()</code> writes a whole float with its <code>.0</code> (Chapter 4). A real class would format the numbers itself.</p>
+<p>Notice <code>3 * a</code>. The left operand is an integer, the right operand is the object, so the VM called <code>a.__r_times__(3)</code>. Without <code>__r_times__</code> in the class, <code>3 * a</code> is a <code>TypeError</code> (Section 10.5.5). Notice also <code>V(3.0, 4.0)</code> for <code>a / 2</code>: the division of two integers in y– is a float division, and <code>string()</code> writes a whole float with its <code>.0</code> (Chapter 4). A real class would format the numbers itself.</p>
 <h3 id="1052-reverse-operators-in-detail"><a class="header" href="#1052-reverse-operators-in-detail">10.5.2 Reverse operators in detail</a></h3>
 <p>A reverse dunder receives the <strong>left</strong> operand, and the object is <code>self</code>. For a commutative operation such as <code>+</code> or <code>*</code>, the body can be the same as the normal one. For <code>-</code>, <code>/</code>, <code>//</code>, <code>%</code> and <code>**</code>, the order matters, and the reverse method has to compute <code>left OP self</code>, not <code>self OP left</code>:</p>
 <pre><code class="language-ymm">define class V: {
@@ -411,7 +411,7 @@ define function main(): {
   plus_eq 1
 4
 </code></pre>
-<p>The method printed its message, changed <code>self.n</code>, and returned nothing, so <code>a</code> still holds the same object: <code>a.n</code> is 3, and <code>alias</code>, the other name for the object, sees 3 as well (<code>a is alias</code> is <code>true</code>). The literal <code>1</code> on the right of <code>+=</code> is no exception; the second call, <code>a += 1</code>, ran the method too and <code>a.n</code> is 4. The same holds for a list element and for a field:</p>
+<p>The method printed its message, changed <code>self.n</code>, and returned nothing, so <code>a</code> still holds the same object: <code>a.n</code> is 3, and <code>alias</code>, the other name for the object, sees 3 as well (<code>a is alias</code> is <code>true</code>). The literal <code>1</code> on the right of <code>+=</code> runs <code>__plus_eq__</code> here because the class has no <code>__increment__</code>: <code>a += 1</code> and <code>a -= 1</code> on a variable mean <code>a++</code> and <code>a--</code>, and they call <code>__increment__</code> or <code>__decrement__</code> when the class has them (Section 10.7.4). The second call, <code>a += 1</code>, ran the method and <code>a.n</code> is 4. The same holds for a list element and for a field:</p>
 <pre><code class="language-ymm">define class Acc: {
    #public:
       define function __construct__(n): { let self.n = n }
@@ -535,6 +535,7 @@ define function main(): {
    try: { println(p - 1) } catch Error as e do: { println(e) }
    try: { println(p * 2) } catch Error as e do: { println(e) }
    try: { println(p / 2) } catch Error as e do: { println(e) }
+   try: { println(3 * p) } catch Error as e do: { println(e) }
    try: { println(p + q) } catch Error as e do: { println(e) }
    try: { println(p &lt; q) } catch Error as e do: { println(e) }
    try: { println(p == q) } catch Error as e do: { println(e) }
@@ -553,6 +554,7 @@ define function main(): {
 TypeError: Unsupported operand types for -: P and int()
 TypeError: Unsupported operand types for *: P and int()
 TypeError: Unsupported operand types for /: P and int()
+TypeError: Unsupported operand types for *: int() and P
 TypeError: Unsupported operand types for +: P and P
 TypeError: Cannot order P objects: the class defines no __less__ or __greater__
 true
@@ -566,7 +568,7 @@ TypeError: Cannot cast '&lt;P instance&gt;' to int
 true
 TypeError: Object is not iterable
 </code></pre>
-<p>Read the output in order. <code>p + 1</code>, <code>p - 1</code>, <code>p * 2</code>, <code>p / 2</code> and <code>p + q</code> all threw <code>TypeError: Unsupported operand types for ...</code>, naming the operator and both operand types; the unary operators name the operator and the one type. The comparison <code>p &lt; q</code> is a <code>TypeError</code> that says <code>Cannot order P objects: the class defines no __less__ or __greater__</code>. <code>p == q</code> and <code>p === q</code> are both <code>true</code> for two empty objects (Section 10.6.4). <code>-p</code> is <code>TypeError: Unsupported operand type for unary -: P</code>, and <code>length(p)</code> is a <code>TypeError</code>, <code>p[0]</code> is a <code>TypeError</code>, calling <code>p()</code> is a <code>NotCallableError</code> (a kind of <code>TypeError</code>), <code>1 is in p</code> is <code>false</code>, <code>int(p)</code> is a <code>TypeError</code>, <code>bool(p)</code> is <code>true</code>, and <code>for x in p</code> is a <code>TypeError</code>.</p>
+<p>Read the output in order. <code>p + 1</code>, <code>p - 1</code>, <code>p * 2</code>, <code>p / 2</code>, <code>3 * p</code> and <code>p + q</code> all threw <code>TypeError: Unsupported operand types for ...</code>, naming the operator and both operand types; the unary operators name the operator and the one type. The comparison <code>p &lt; q</code> is a <code>TypeError</code> that says <code>Cannot order P objects: the class defines no __less__ or __greater__</code>. <code>p == q</code> and <code>p === q</code> are both <code>true</code> for two empty objects (Section 10.6.4). <code>-p</code> is <code>TypeError: Unsupported operand type for unary -: P</code>, and <code>length(p)</code> is a <code>TypeError</code>, <code>p[0]</code> is a <code>TypeError</code>, calling <code>p()</code> is a <code>NotCallableError</code> (a kind of <code>TypeError</code>), <code>1 is in p</code> is <code>false</code>, <code>int(p)</code> is a <code>TypeError</code>, <code>bool(p)</code> is <code>true</code>, and <code>for x in p</code> is a <code>TypeError</code>.</p>
 <p>The errors are the ones to expect when a class is meant to take part in arithmetic and you forgot an operation. The silent results (<code>is in</code>, <code>bool</code>) are defaults, covered in their own sections. When you write a class that supports some operators, test the ones you do not support too: they should fail, and they do.</p>
 <h3 id="1056-dunders-are-for-objects-only"><a class="header" href="#1056-dunders-are-for-objects-only">10.5.6 Dunders are for objects only</a></h3>
 <p>Dunders are consulted only when one of the operands is an instance. Adding two integers, two strings or two lists never looks for a dunder, so you cannot change what <code>1 + 2</code> means, and there is no cost to numeric code in having the feature.</p>

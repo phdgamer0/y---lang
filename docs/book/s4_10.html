@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -183,7 +183,7 @@
 <tbody>
 <tr><td><code>let x</code></td><td>declare, value is <code>NoType</code></td><td></td><td>4.1.2</td></tr>
 <tr><td><code>let x = v</code></td><td>declare, any type, changeable</td><td>none</td><td>4.1.1</td></tr>
-<tr><td><code>let a, b = 1, 2</code></td><td>declare several</td><td>syntax error if counts differ</td><td>4.1.3</td></tr>
+<tr><td><code>let a, b = 1, 2</code></td><td>declare several; <code>let a, b = xs</code> takes a list or tuple apart</td><td>syntax error if the counts of names and values differ; <code>ValueError</code> or <code>TypeError</code> when <code>xs</code> does not fit</td><td>4.1.3</td></tr>
 <tr><td><code>let x := v</code></td><td>lock to the type of <code>v</code></td><td><code>TypeError</code></td><td>4.4</td></tr>
 <tr><td><code>let a, b := 1, 2</code></td><td>lock each name to its value’s type</td><td><code>TypeError</code></td><td>4.4.5</td></tr>
 <tr><td><code>let x: T = v</code></td><td>check <code>v</code>, lock to <code>T</code> (written <code>int</code> or <code>int()</code>)</td><td><code>TypeError</code></td><td>4.5</td></tr>
@@ -192,7 +192,7 @@
 <tr><td><code>let x: list[T] = v</code></td><td>restrict the elements</td><td><code>TypeError</code></td><td>4.5.4</td></tr>
 <tr><td><code>let const x = v</code></td><td>nothing reachable through <code>x</code> can change</td><td><code>ConstError</code></td><td>4.8</td></tr>
 <tr><td><code>delete x</code></td><td>set <code>x</code> to <code>NoType</code>, run <code>__destruct__</code></td><td></td><td>4.7</td></tr>
-<tr><td><code>delete xs[i]</code>, <code>delete d[k]</code>, <code>delete obj.f</code></td><td>remove the element, key or field</td><td><code>KeyError</code>, <code>IndexError</code>; <code>ConstError</code> on const</td><td>4.7.1</td></tr>
+<tr><td><code>delete xs[i]</code>, <code>delete d[k]</code>, <code>delete obj.f</code></td><td>remove the element, key or field</td><td><code>KeyError</code>, <code>IndexError</code>, <code>AttributeError</code>; <code>ConstError</code> on const</td><td>4.7.1</td></tr>
 </tbody>
 </table>
 </div>
@@ -207,7 +207,7 @@
 <tr><td><code>float(x)</code></td><td>float</td><td>integers, booleans and numeric strings; <code>ValueError</code> for other strings</td></tr>
 <tr><td><code>bool(x)</code></td><td><code>true</code> or <code>false</code></td><td>the truthiness table of 4.2.3; <code>"false"</code> converts to <code>false</code></td></tr>
 <tr><td><code>string(x)</code></td><td>string</td><td>floats use the shortest round-trip form (<code>1.5</code>, <code>2.0</code>)</td></tr>
-<tr><td><code>list(x)</code></td><td>list</td><td>characters, elements or keys; a copy for a list</td></tr>
+<tr><td><code>list(x)</code></td><td>list</td><td>characters, elements or keys; a copy for a list (deep for a const list)</td></tr>
 <tr><td><code>typeof(x)</code></td><td>type name</td><td><code>integer</code>, <code>float</code>, <code>boolean</code>, <code>string</code>, <code>None</code>, <code>NoType</code>, …</td></tr>
 </tbody>
 </table>
@@ -220,11 +220,15 @@
 </thead>
 <tbody>
 <tr><td><code>NameError</code></td><td>a name is used that was never declared, or is out of scope</td></tr>
-<tr><td><code>ConstError</code></td><td>a const value, or a type-locked field, would be changed</td></tr>
-<tr><td><code>TypeError</code></td><td>a value does not fit a declared type or a <code>:=</code> lock, or a conversion cannot be done</td></tr>
+<tr><td><code>ConstError</code></td><td>a const value or a const field would be changed</td></tr>
+<tr><td><code>TypeError</code></td><td>a value does not fit a declared type or a <code>:=</code> lock, of a variable or of a field, or a conversion cannot be done</td></tr>
 <tr><td><code>ValueError</code></td><td><code>int()</code> or <code>float()</code> cannot read a string</td></tr>
 <tr><td><code>DivisionByZeroError</code></td><td><code>/</code>, <code>//</code> or <code>%</code> with a zero divisor</td></tr>
-<tr><td><code>OwnershipError</code></td><td>a reference rule was broken (Chapter 5)</td></tr>
+<tr><td><code>OverflowError</code></td><td>a value does not fit the 64 bits of an <code>int</code> or the range of a fixed-width type (sections 4.3.1, 4.4.2, 4.5.2)</td></tr>
+<tr><td><code>KeyError</code></td><td><code>delete d[k]</code> or <code>d[k]</code> names a key that is not there</td></tr>
+<tr><td><code>IndexError</code></td><td><code>delete xs[i]</code> or <code>xs[i]</code> names an index outside the list</td></tr>
+<tr><td><code>AttributeError</code></td><td><code>delete obj.f</code> names a field the object does not have</td></tr>
+<tr><td><code>ReferenceError</code></td><td>a reference is used after its target was deleted</td></tr>
 </tbody>
 </table>
 </div>

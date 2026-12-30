@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="1419-collections"><a class="header" href="#1419-collections">14.19 Collections</a></h2>
-<p><code>Collections</code> has two kinds of members: functions over lists and dictionaries, and classes for containers that the language does not have built in. The classes are written in y– and built into <code>ymm</code>, so the VM and a native build run the same text and print the same. A class of the module is reached as <code>Collections.Deque[int]()</code>, or imported by name: <code>import Deque, BitSet from Collections</code>.</p>
+<p><code>Collections</code> has two kinds of members: functions over lists and dictionaries, and classes for containers that a dynamic file does not have built in. The classes are written in y– and built into <code>ymm</code>, so the VM and a native build run the same text and print the same. A class of the module is reached as <code>Collections.Deque[int]()</code>, or imported by name: <code>import Deque, BitSet from Collections</code>.</p>
 <h3 id="14191-functions"><a class="header" href="#14191-functions">14.19.1 Functions</a></h3>
 <div class="table-wrapper">
 <table>
@@ -184,7 +184,7 @@
 <tbody>
 <tr><td><code>counter(items)</code></td><td><code>(list[T]) -&gt; dict[T, int]</code></td><td>how often each item occurs, in order of first appearance</td></tr>
 <tr><td><code>most_common(counts, n)</code></td><td><code>(dict[T, int], int?) -&gt; list[tuple[T, int]]</code></td><td>the <code>(item, count)</code> pairs, largest count first (ties keep first-seen order); <code>n</code> limits the number</td></tr>
-<tr><td><code>bisect_left(sorted, x)</code>, <code>bisect_right(sorted, x)</code></td><td><code>(list[T], T) -&gt; int</code></td><td>where <code>x</code> would go in a sorted list, before or after equal items</td></tr>
+<tr><td><code>bisect_left(items, value)</code>, <code>bisect_right(items, value)</code></td><td><code>(list[T], T) -&gt; int</code></td><td>where <code>x</code> would go in a sorted list, before or after equal items</td></tr>
 </tbody>
 </table>
 </div>
@@ -369,14 +369,44 @@ define function main() -&gt; None: {
    let b := BitSet(8)
    b[3] = true
    let const day := Date(2026, 12, 21)
-   let const later := day + TimeDelta(days: 10)
+   let const later := day + TimeDelta(%days = 10)
    let g := Random.Generator(7)
    println(d, b, later, g.below(100))
 }
 </code></pre>
 <pre><code class="language-text">Deque([3, 4, 5]) 0b00001000 2026-12-31 93
 </code></pre>
-<p>The native backend refuses a few uses of the generic classes where it would have to share a list between a container and the program: <code>DefaultDict[K, list[V]]</code> with an in-place change of an element read back (<code>groups[1].append("x")</code>), <code>OrderedMap</code> with a list or string value where the program keeps the result of <code>m[k]</code>, and a <code>Deque</code> of lists with the same pattern. It says so, and the VM runs them. Classes with a destructor cannot be imported from a module natively, which is why <code>Process.Child</code> has a <code>close()</code> and no destructor.</p>
+<p>The native backend refuses a few uses of the generic classes where it would have to share a list between a container and the program: <code>DefaultDict[K, list[V]]</code> with an in-place change of an element read back (<code>groups[1].append("x")</code>), <code>OrderedMap</code> with a list or string value where the program keeps the result of <code>m[k]</code>, and a <code>Deque</code> of lists with the same pattern. It says so, and the VM runs them. In a strict file look first at the native types <code>stack_array</code>, <code>bitset</code> and <code>ordered_map</code> (section 15.4.9): they are much faster natively than the classes of <code>Collections</code>. Classes with a destructor cannot be imported from a module natively, which is why <code>Process.Child</code> has a <code>close()</code> and no destructor.</p>
+<h3 id="14194-the-module-strings"><a class="header" href="#14194-the-module-strings">14.19.4 The module Strings</a></h3>
+<p><code>Strings</code> holds functions for what <code>str</code> has no method for. They are written in y–, work on characters like the <code>str</code> methods, and are functions, not methods: <code>Strings.replace_many(...)</code>, or import them by name.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Function</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>replace_many(text, {"old": "new", ...}) -&gt; str</code></td><td>all replacements in one pass: read left to right, the longest key that matches at a place wins, and a replacement is never searched again, so <code>{"a": "b", "b": "a"}</code> swaps. An empty key is ignored</td></tr>
+<tr><td><code>split_any(text, seps, skip_empty = false) -&gt; list[str]</code></td><td>cut at every character of <code>seps</code>; <code>skip_empty = true</code> drops the empty parts</td></tr>
+<tr><td><code>split_nonempty(text, sep) -&gt; list[str]</code></td><td><code>text.split(sep)</code> without the empty parts</td></tr>
+<tr><td><code>longest_common_prefix(items)</code>, <code>longest_common_suffix(items)</code></td><td>of a whole list of strings (<code>""</code> for an empty list)</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-ymm">import replace_many, split_any, split_nonempty, longest_common_prefix, longest_common_suffix from Strings
+
+define function main(): {
+   println(replace_many("a-b-c", {"a": "b", "b": "a", "-": "+"}))
+   println(split_any("a,b;;c d", ",; "), split_any("a,b;;c d", ",; ", true))
+   println(split_nonempty("a,,b,", ","))
+   println(longest_common_prefix(["interview", "internet", "interval"]), longest_common_suffix(["walking", "talking", "king"]), longest_common_prefix([]) === "")
+}
+</code></pre>
+<pre><code class="language-text">b+a+c
+["a", "b", "", "c", "d"] ["a", "b", "c", "d"]
+["a", "b"]
+inter king true
+</code></pre>
+<p>All of them have typed signatures, so a strict file can use them and <code>ymm -t</code> builds them.</p>
 
                     </main>
 

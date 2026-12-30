@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -234,13 +234,13 @@ define function main(): {
 Program crashed: error code -3020000, process exit status 1
 </code></pre>
 <h3 id="1363-built-in-functions"><a class="header" href="#1363-built-in-functions">13.6.3 Built-in functions</a></h3>
-<p><code>println</code>, <code>print</code>, <code>input</code>, <code>int</code>, <code>float</code>, <code>bool</code>, <code>string</code>, <code>bigint</code>, <code>list</code>, <code>set</code>, <code>tuple</code>, <code>dict</code>, <code>range</code>, <code>pair</code>, <code>typeof</code>, <code>length</code>, <code>isConst</code>, <code>isLocked</code>, <code>sum</code>, <code>max</code>, <code>min</code>, <code>swap</code>, <code>abs</code>, <code>round</code>, <code>clamp</code>, <code>divmod</code>, <code>sorted</code>, <code>reversed</code>, <code>enumerate</code>, <code>zip</code>, <code>any</code>, <code>all</code>, <code>chr</code>, <code>ord</code>, <code>repr</code>, <code>exit</code>, <code>cppCompile</code>, and <code>vector</code> after <code>import Vector</code>.</p>
+<p><code>println</code>, <code>print</code>, <code>eprintln</code>, <code>eprint</code>, <code>input</code>, <code>int</code>, <code>float</code>, <code>bool</code>, <code>string</code>, <code>bigint</code>, <code>list</code>, <code>set</code>, <code>tuple</code>, <code>dict</code>, <code>range</code>, <code>pair</code>, <code>typeof</code>, <code>length</code>, <code>isConst</code>, <code>isLocked</code>, <code>sum</code>, <code>max</code>, <code>min</code>, <code>swap</code>, <code>abs</code>, <code>round</code>, <code>clamp</code>, <code>divmod</code>, <code>sorted</code>, <code>reversed</code>, <code>enumerate</code>, <code>zip</code>, <code>any</code>, <code>all</code>, <code>chr</code>, <code>ord</code>, <code>repr</code>, <code>exit</code>, <code>cppCompile</code>, and <code>vector</code> after <code>import Vector</code>. The names that need no import and are not in this list are <code>bytes</code> (section 14.9.8), the fixed-width constructors from <code>int8</code> to <code>uint64</code>, <code>float32</code> and <code>float64</code>, and the task names of section 17.1.5.</p>
 <h3 id="1364-pitfalls-checklist"><a class="header" href="#1364-pitfalls-checklist">13.6.4 Pitfalls checklist</a></h3>
 <ol>
 <li>The import order is <code>import names from Module</code>, never the Python order.</li>
-<li>Module names, and their member names, are case sensitive and start with a capital letter (<code>Regex.match</code> is the exception: its names are lower case).</li>
+<li>Module names start with a capital letter, and names are case sensitive. Most members of <code>Math</code>, <code>Random</code>, <code>Time</code>, <code>System</code> and <code>Os</code> start with a capital letter too; those of the other modules are lower case (<code>FileStream.open</code>, <code>Json.parse</code>, <code>Regex.match</code>). The table in section 14.1.4 lists them.</li>
 <li>File imports are looked up next to the importing file first, then in the working directory, need the <code>.ymm</code> ending, and are loaded once.</li>
-<li>A module’s functions run in the module’s own scope: they see their file’s imports, functions and variables, never the importing program’s. Pass values in as arguments. A dictionary or star import gives you copies of the module’s values, not a live view, and the names it creates are const.</li>
+<li>A module’s functions run in the module’s own scope: they see their file’s imports, functions and variables, never the importing program’s. Pass values in as arguments. The module name reads the module’s current values (<code>counter.count</code>), and nothing can be assigned through it. A star import copies plain variables once; such a copy can be assigned, and that does not change the module (section 13.3.4).</li>
 <li>Classes from files can be imported by name, through the dictionary (<code>shape.Box(3, 4)</code>) or with a star import.</li>
 <li>Compare strings with <code>===</code>.</li>
 <li>Every standard function checks its arguments and raises a specific error; catch <code>IOError</code> to handle every file-system failure of <code>Os</code> and <code>FileStream</code> at once.</li>

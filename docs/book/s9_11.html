@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -178,9 +178,9 @@
 <li>A class is declared with <code>define class Name: { ... }</code> and must contain all three labels <code>#public:</code>, <code>#protected:</code> and <code>#private:</code>, each followed by methods and field declarations. A class is a value; calling it creates an object, and an object prints as <code>&lt;Name instance&gt;</code> unless the class says otherwise.</li>
 <li><code>__construct__</code> is the constructor. Its return value is ignored. A class without one inherits its parent’s, and a class with neither takes no arguments. Body-level <code>let self.x = ...</code> declarations run for every new object, also in subclasses and in classes without a constructor.</li>
 <li><code>self</code> is the object a method was called on; <code>obj</code> is the class of that object, even inside inherited methods and constructors. Both are implicit and reserved. <code>obj.__super__</code> is the parent of the object’s own class, and <code>super()</code> also works in methods called on the class.</li>
-<li>Instance fields are created with <code>let self.name = value</code>. Class fields are declared with a plain <code>let</code> in the body and shared by all objects. Writing through an object creates an instance field; write <code>ClassName.field</code> for a counter shared by a whole hierarchy. <code>obj.field += 1</code> gives each class its own.</li>
+<li>Instance fields are created with <code>let self.name = value</code>. Class fields are declared with a plain <code>let</code> in the body and shared by all objects. Writing <code>object.name = v</code> writes the class field when the class or a parent has one of that name, and creates an instance field otherwise; write <code>ClassName.field</code> for a counter shared by a whole hierarchy. <code>obj.field += 1</code> gives each class its own.</li>
 <li>Fields declared with <code>:=</code>, a type annotation or <code>const</code> are enforced on every assignment, from outside and inside the class.</li>
-<li>Access control is enforced everywhere: methods, constructors, instance fields and class fields, through objects and through the class name. A violation raises <code>AccessError</code>. A field takes the level of the section it is written in, or an explicit <code>let private</code> / <code>let protected</code> / <code>let public</code>, and never changes level afterwards. A parent’s methods may use the parent’s private fields on subclass instances.</li>
+<li>Access control is enforced for every call, read and write that names the member: methods, constructors, instance fields and class fields, through objects and through the class name. A violation raises <code>AccessError</code>. Operators and reflection look past the labels (sections 9.6 and 10.1.3). A field takes the level of the section it is written in, or an explicit <code>let private</code> / <code>let protected</code> / <code>let public</code>, and never changes level afterwards. A parent’s methods may use the parent’s private fields on subclass instances.</li>
 <li>Objects are handles: assignment and passing share the object, <code>$obj</code> makes a deep copy (also for objects inside lists, tuples and dictionaries). <code>is</code> compares identity, <code>===</code> compares class and fields, <code>==</code> compares truthiness. <code>x is SomeClass</code> is the instance-of test.</li>
 <li>A method read off an object (<code>let g = t.get</code>) is a bound method that remembers the object. A method can have any number of overloads.</li>
 <li><code>let const obj = Class()</code> makes the whole object constant; the check runs when a field is changed.</li>

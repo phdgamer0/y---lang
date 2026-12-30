@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="168-writing-bytecode-by-hand"><a class="header" href="#168-writing-bytecode-by-hand">16.8 Writing bytecode by hand</a></h2>
-<p>Writing a program in bytecode is slower than writing it in y–, and nobody should do it for real work. It is worth doing a few times, for the same reason a pilot flies a plane without the autopilot a few times: you find out what the autopilot has been doing. After this section you will know which parts of a <code>.yb</code> file are boilerplate, which parts carry the program, how to compute jump offsets, and what the stack must look like at each point. All programs in this section are real files from the book’s <code>examples/ch15/hand</code> folder, and every one of them loads, passes the verifier and runs with the current <code>ymm</code>.</p>
+<p>Writing a program in bytecode is slower than writing it in y–, and nobody should do it for real work. It is worth doing a few times, for the same reason a pilot flies a plane without the autopilot a few times: you find out what the autopilot has been doing. After this section you will know which parts of a <code>.yb</code> file are boilerplate, which parts carry the program, how to compute jump offsets, and what the stack must look like at each point. All programs in this section are real files from the book’s <code>examples/ch16/hand</code> folder, and every one of them loads, passes the verifier and runs with the current <code>ymm</code>.</p>
 <h3 id="1681-the-rules-of-the-game"><a class="header" href="#1681-the-rules-of-the-game">16.8.1 The rules of the game</a></h3>
 <p>Everything needed to write a program fits on one page.</p>
 <ol>
@@ -408,7 +408,7 @@ total: 4
 </div>
 <p>Two offsets are the whole difficulty. First the exit: the conditional jump is at address 9, an instruction that takes three bytes, so the next instruction is at 12. The target is address 29, so the offset is 29 - 12 = 17, written <code>0 17</code>. Second the loop: <code>LOOP</code> is at address 26 and takes three bytes, so the instruction pointer is at 29 when <code>LOOP</code> jumps, and the offset is 29 - 4 = 25, written <code>0 25</code>. A backward jump subtracts its offset from the address after it.</p>
 <p>Notice also that the stack depth is 2 before the test and 2 after the jump back, so the verifier is satisfied at address 4, the one place where two paths join (the first entry and the jump back). If you had made a mistake in the body and left a value on the stack, the verifier would say so, and the message is in section 16.9.</p>
-<p>This is a longer path than the compiler would produce. The compiler would turn <code>i = i + 1</code> into the two-instruction <code>INC_LOCAL</code>, and would not need a separate <code>LTE</code> and <code>POP_JUMP_IF_FALSE</code> at the top. These are optimizations, not requirements: the program works without them. The unfused instructions are the ones to learn first, and the fused instructions can be added when you know why each is there.</p>
+<p>This is a longer path than the compiler would produce for a loop of the shape that it fuses. If the loop were written <code>while i &lt; 11</code> with <code>i += 1</code>, the compiler would use <code>JUMP_IF_NOT_LT</code> at the top and the two-instruction <code>INC_LOCAL</code> for the step, and it would not need a separate <code>LTE</code> and <code>POP_JUMP_IF_FALSE</code>. These are optimizations, not requirements: the program works without them. The unfused instructions are the ones to learn first, and the fused instructions can be added when you know why each is there.</p>
 <h3 id="1685-a-function-with-a-call-and-recursion"><a class="header" href="#1685-a-function-with-a-call-and-recursion">16.8.5 A function with a call, and recursion</a></h3>
 <p>A function takes its arguments as its first slots, as section 16.3.4 explained. This program defines <code>fact</code> and calls it from <code>main</code>.</p>
 <pre><code class="language-text">.function 0
@@ -562,7 +562,7 @@ total: 4
 <pre><code class="language-text">9
 big
 </code></pre>
-<p><code>larger(a, b)</code> returns the greater of its two arguments. It has two parameters, and it is simple enough to be read at a glance: compare <code>a &gt; b</code>, jump over the first <code>return</code> if the test is false, return <code>a</code>, otherwise fall through to the second <code>return</code>, <code>b</code>. The final <code>NOTYPE</code>/<code>RETURN</code> pair is not reachable but is required: without it the verifier would complain that execution may run off the end of the code.</p>
+<p><code>larger(a, b)</code> returns the greater of its two arguments. It has two parameters, and it is simple enough to be read at a glance: compare <code>a &gt; b</code>, jump over the first <code>return</code> if the test is false, return <code>a</code>, otherwise fall through to the second <code>return</code>, <code>b</code>. The final <code>NOTYPE</code>/<code>RETURN</code> pair cannot be reached. The compiler always writes it as a safety net; the verifier does not need it here, because both paths end in a <code>RETURN</code>.</p>
 <p><code>main</code> uses the <code>if</code>/<code>else</code> statement shape. This is the same pattern as in 16.7.1, with the <code>else</code> in a single <code>JUMP</code>.</p>
 <div class="table-wrapper">
 <table>

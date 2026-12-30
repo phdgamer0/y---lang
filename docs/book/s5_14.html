@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -180,7 +180,7 @@
 <li>The data is a dict from name to count. The update function takes the dict itself by reference and indexes into it; a function that adjusts one entry could equally take <code>@stock[name]</code> (5.6.4).</li>
 <li>Reports only read. They take <code>@const</code> so that no copy is made and the function cannot change the inventory.</li>
 <li>A snapshot is a deep copy (<code>$</code>), since the program wants the stock counts unaffected by later changes.</li>
-<li>A tally of low items uses a reference parameter to accumulate, which is the safe replacement for a closure.</li>
+<li>A tally of low items uses a reference parameter to accumulate, the visible way to share a variable with a helper.</li>
 </ol>
 <pre><code class="language-ymm">define function report(@const stock): {
    let names = ["apple", "pear", "plum"]
@@ -237,7 +237,7 @@ apple 5
 pear 2
 plum 9
 </code></pre>
-<p>Walk through the decisions in the code. <code>report</code> and <code>count_low</code> declare <code>@const stock</code>, so they can neither copy nor change the dict. <code>restock</code> declares <code>@stock</code> and modifies it; the calls write <code>@stock</code>, so anyone reading <code>main</code> sees which calls may change the inventory (<code>restock</code>) and which cannot (<code>report</code>, which could not change it anyway, but the reader sees the mark either way). <code>count_low</code> has a third parameter, <code>@total</code>, so it can add to the caller’s counter without a return value and without a closure.</p>
+<p>Walk through the decisions in the code. <code>report</code> and <code>count_low</code> declare <code>@const stock</code>, so they can neither copy nor change the dict. <code>restock</code> declares <code>@stock</code> and modifies it; the calls write <code>@stock</code>, so anyone reading <code>main</code> sees which calls may change the inventory (<code>restock</code>) and which cannot (<code>report</code>, which could not change it anyway, but the reader sees the mark either way). <code>count_low</code> has a third parameter, <code>@total</code>, so it can add to the caller’s counter without a return value and without a capture list.</p>
 <p>The snapshot is <code>$stock</code>. If it had been <code>let snapshot = stock</code>, the dict would have been copied one level deep and the values (integers) would still be independent, so for this particular dict a plain assignment would work too. We use <code>$</code> anyway because the intent is a full snapshot, and because it keeps working if the values later become lists. The last restore, <code>stock = $snapshot</code>, replaces the contents of the variable with a fresh deep copy of the snapshot, so that snapshot stays usable for a second undo.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 5-37. Extend the inventory so that the values are lists of batch sizes instead of counts. Which of the copies in the program must now be <code>$</code> and which can stay plain? Write a test that fails if the snapshot is shallow.</p>

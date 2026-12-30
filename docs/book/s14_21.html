@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="1421-strict-mode-and-native-code-for-the-new-modules"><a class="header" href="#1421-strict-mode-and-native-code-for-the-new-modules">14.21 Strict mode and native code for the new modules</a></h2>
-<p><code>Process</code>, <code>Hash</code>, <code>Encoding</code>, <code>Csv</code>, <code>Json</code>, <code>Itertools</code>, <code>Collections</code> and the new members of <code>Regex</code>, <code>Os</code>, <code>System</code>, <code>Time</code>, <code>Random</code> and <code>Math</code> all have typed signatures, so a <code>#mode=strict</code> file checks them, and a strict program that uses them builds with <code>ymm -t</code> and prints what the VM prints (<code>stdlib2_strict.ymm</code> in section 14.19.3 is one). The signatures were read from the checker for this chapter: calling a function with no arguments in a strict file prints the signature in the error.</p>
+<p><code>Process</code>, <code>Hash</code>, <code>Encoding</code>, <code>Csv</code>, <code>Json</code>, <code>Itertools</code>, <code>Collections</code>, <code>Strings</code> and the new members of <code>Regex</code>, <code>Os</code>, <code>System</code>, <code>Time</code>, <code>Random</code> and <code>Math</code> all have typed signatures, so a <code>#mode=strict</code> file checks them, and a strict program that uses them builds with <code>ymm -t</code> and prints what the VM prints (<code>stdlib2_strict.ymm</code> in section 14.19.3 is one). The signatures were read from the checker for this chapter: calling a function with no arguments in a strict file prints the signature in the error.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 14-29. Use <code>Regex.named</code> to read a log line such as <code>2026-12-21 06:30:15 ERROR disk full</code> into its date, time, level and message, and print them in a different order.</p>
 <p>Exercise 14-30. Use <code>Regex.split</code> to split a line on any run of commas, semicolons and spaces, and <code>Regex.replace_with</code> to double every number in a text.</p>

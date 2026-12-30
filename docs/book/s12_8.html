@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -176,13 +176,13 @@
                         <h2 id="128-writing-warning-free-code"><a class="header" href="#128-writing-warning-free-code">12.8 Writing warning-free code</a></h2>
 <p>A program that runs with no warnings is a program in which the checker found nothing to say. That is a useful state to keep: if every file you write is clean, a new warning is always news, never noise. This section collects the habits that keep a program clean.</p>
 <p><strong>Declare names before you use them, and keep them in the narrowest block.</strong> A variable that is only needed inside a loop belongs inside the loop. A variable that is used after an <code>if</code> must be declared before the <code>if</code>. Both rules prevent <code>undefined-name</code> and make the <code>unused-variable</code> warnings meaningful.</p>
-<p><strong>Pass values in; do not reach out.</strong> A nested function or a lambda cannot see the locals around it. The cure is the parameter. Do not look for a way around the lint, since the lint is telling the truth about the language.</p>
+<p><strong>Pass values in; do not reach out.</strong> A nested function or a lambda does not see the locals around it by itself. Pass the value as a parameter, or name it in a capture list, <code>function&lt;&lt;x&gt;&gt;(...)</code> (section 8.12.7). Do not look for another way around the lint, since the lint is telling the truth about the language.</p>
 <p><strong>Declare what never changes as <code>const</code>.</strong> A variable, parameter or loop variable that the program only reads gets a <code>never-changed</code> warning (12.4.21). Write <code>let const x = ...</code>, <code>const x</code> in a parameter list or <code>for const v in ...</code>, or let <code>ymm fix</code> do it. Keep a plain <code>let</code> where the warning is a false alarm.</p>
 <p><strong>Prefix deliberately unused names with <code>_</code>.</strong> In a destructuring such as <code>let a, _b = pair</code>, a reader sees at once that the second value is deliberately ignored.</p>
 <p><strong>Handle errors; do not swallow them.</strong> An <code>empty-catch</code> is a warning for a good reason. If you do not know what to do about an error, print it or let it propagate. Catch specific classes, put the most specific one first, and use only names that exist.</p>
 <p><strong>Do not name variables, functions or parameters after built-ins.</strong> Use <code>items</code> instead of <code>list</code>, <code>total</code> instead of <code>sum</code>, <code>count</code> instead of <code>length</code>, <code>text</code> instead of <code>string</code>. The rule covers globals, function names and parameters too.</p>
 <p><strong>Give the file a <code>main</code>, and write it in lower case.</strong> <code>missing-main</code> is the first warning for a file that was never started on purpose.</p>
-<p><strong>Define every function once.</strong> A second <code>define function area(w, h)</code> with the same parameters stops the program. Use different parameter lists for overloads, and different names for everything else.</p>
+<p><strong>Define every function once.</strong> A second <code>define function area(w, h)</code> with the same number of parameters and the same types (the names do not count) is refused, and the program does not start. Use different parameter lists for overloads, and different names for everything else.</p>
 <p><strong>End every <code>case</code> with <code>break</code> or <code>return</code>.</strong> Each body of a <code>switch</code> is run again until the switched value changes or the body leaves.</p>
 <p><strong>Write statements that do something.</strong> A line that is only a name, a number or an operation (<code>total + 1</code>) is <code>useless-expression</code>. Assign it, test it, or call it.</p>
 <p><strong>Order your globals.</strong> A global <code>let</code> that calls a function needs that function defined above it. Declare each variable once per scope, and use <code>=</code> to change it afterwards.</p>
@@ -191,99 +191,9 @@
 <p><strong>Keep signatures honest.</strong> Remove a parameter that the body never reads (<code>unused-parameter</code>), or start its name with <code>_</code>. Remove an import that nothing uses (<code>unused-import</code>), give an inner variable a name of its own instead of hiding an outer one (<code>shadowed-variable</code>), and let a function return a value on every path or on none (<code>inconsistent-return</code>).</p>
 <p><strong>Delete dead code.</strong> Version control remembers it for you. An <code>unreachable-code</code> warning is a message from the past: it says a decision was changed and the old code was left behind.</p>
 <p><strong>Run <code>ymm -c</code> before you hand a file over.</strong> It checks every function, where a run checks only the ones that happen to execute.</p>
-<p>Here is a small program that has all the faults at once, and the warnings it produces:</p>
-<pre><code class="language-text">warning[W0002 undefined-name]: 'bst' is not defined
-  --&gt; p01.ymm:12:14
-   |
-12 |       if s &gt; bst: { best = s }
-   |              ^^^ not found in this scope
-   = help: did you mean 'best'?
-   = suggestion: rename it to `best`
-12 ~       if s &gt; best: { best = s }
-
-warning[W0013 unknown-error-type]: 'ZeroDivisionError' is not an error type, so this catch never matches it
-  --&gt; p01.ymm:17:12
-   |
-17 |    } catch ZeroDivisionError do: { }
-   |            ^^^^^^^^^^^^^^^^^
-   = help: did you mean 'DivisionByZeroError'?
-
-warning[W0015 empty-catch]: errors caught here are silently ignored
-  --&gt; p01.ymm:17:6
-   |
-17 |    } catch ZeroDivisionError do: { }
-   |      ^^^^^
-   = help: handle the error, or at least print it: catch ZeroDivisionError as e do: { println(e) }
-
-warning: p01.ymm (3 warnings)
-error[E0013 NameError]: Undefined variable 'bst'
-  --&gt; p01.ymm:12:14  in describe()
-   |
-12 |       if s &gt; bst: { best = s }
-   |              ^^^
-   = note: NameError (code -3010000): a name is not defined
-   = help: declare it first: let bst = ...
-   = called from:
-       main() at p01.ymm:21:12
-
-Program crashed: error code -3010000, process exit status 1
-</code></pre>
-<p>Read the three warnings. <code>bst</code> is a typo for <code>best</code>, and the suggestion says so. The <code>catch ZeroDivisionError</code> is a Python-ism and is useless, and the empty body hides the very error the author wanted to see. Because the first problem is a typo that crashes the program at once, the author does not even get as far as the dead catch.</p>
-<p>The listing of <code>p01.ymm</code> is:</p>
-<pre><code class="language-ymm">define function average(values): {
-   let total = 0
-   for const v in values do: {
-      total += v
-   }
-   return total / length(values)
-}
-
-define function describe(scores): {
-   let best = scores[0]
-   for s in scores do: {
-      if s &gt; bst: { best = s }
-   }
-   let const avg = average(scores)
-   try: {
-      return f"best {best}, average {avg}"
-   } catch ZeroDivisionError do: { }
-}
-
-define function main(): {
-   println(describe([4, 8, 6]))
-   println(describe([]))
-}
-</code></pre>
-<p>And here is the repaired version, <code>p02.ymm</code>, which handles the empty list with an explicit test instead of a catch and is warning-free:</p>
-<pre><code class="language-ymm">define function average(values): {
-   let total = 0
-   for const v in values do: {
-      total += v
-   }
-   return total / length(values)
-}
-
-define function describe(scores): {
-   if length(scores) === 0: { return "no scores" }
-   let best = scores[0]
-   for s in scores do: {
-      if s &gt; best: { best = s }
-   }
-   let const avg = average(scores)
-   return f"best {best}, average {avg}"
-}
-
-define function main(): {
-   println(describe([4, 8, 6]))
-   println(describe([]))
-}
-</code></pre>
-<pre><code class="language-text">best 8, average 6.0
-no scores
-</code></pre>
-<p>No warnings, and the second call to <code>describe</code> returns <code>no scores</code> for the empty list instead of dividing by zero. Notice that the fix is not an error handler: the best way to deal with an expected condition is to test for it. Errors are for the unexpected.</p>
+<p>Section 12.9 walks through a small program that has three of these faults, from the first run to the repaired version.</p>
 <h3 id="1281-when-the-lint-is-wrong"><a class="header" href="#1281-when-the-lint-is-wrong">12.8.1 When the lint is wrong</a></h3>
-<p>A lint is a heuristic. Here is a summary of every false alarm and every blind spot found in this chapter. Knowing them is as important as knowing the lints.</p>
+<p>A lint is a heuristic. Here is a summary of every false alarm and every blind spot found in this chapter. The four lints that Chapters 8, 10, 14 and 17 describe are not in the table. Knowing them is as important as knowing the lints.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -294,31 +204,31 @@ no scores
 <tr><td><code>undefined-name</code></td><td>none found</td><td>switched off entirely by <code>import *</code></td></tr>
 <tr><td><code>unreachable-code</code></td><td>none found</td><td>code after a loop that never ends, after a <code>try</code> whose every path returns, or after a call that always throws: only <code>return</code>, <code>throw</code>, <code>break</code>, <code>continue</code> and an <code>if</code> whose branches all leave count</td></tr>
 <tr><td><code>unreachable-catch</code></td><td>none found</td><td>catches in different <code>try</code> statements; a class that comes from another file (its parents are unknown)</td></tr>
-<tr><td><code>unknown-error-type</code></td><td>none found</td><td>none found</td></tr>
+<tr><td><code>unknown-error-type</code></td><td>a class created at run time, or one whose module <code>ymm</code> cannot see</td><td>switched off by <code>import *</code> and by <code>import "file.ymm"</code></td></tr>
 <tr><td><code>empty-catch</code></td><td>a catch that holds only a comment, written on purpose</td><td>a catch whose body does nothing useful, such as a lone assignment to a dead variable</td></tr>
 <tr><td><code>self-assignment</code></td><td>none found</td><td>only a plain <code>=</code> is compared (<code>a += a</code> is a real doubling); a target with a call in its index is never compared</td></tr>
-<tr><td><code>self-comparison</code></td><td>a deliberate <code>x != x</code> (for example as a NaN test in a language where that works)</td><td><code>x + 0 == x + 0</code>, <code>b[0] == b[0]</code>, or any non-name expression</td></tr>
-<tr><td><code>constant-condition</code></td><td>none found</td><td><code>1 === 1</code>, <code>x or true</code>, <code>not false</code>, <code>None</code>; a <code>do ... while false</code> and a ternary are never checked</td></tr>
-<tr><td><code>shadowed-builtin</code></td><td>none found</td><td>the names the checker does not know as built-ins (<code>str</code>, <code>len</code>, <code>type</code>, <code>vector</code>)</td></tr>
-<tr><td><code>missing-main</code></td><td>none found</td><td>none found</td></tr>
+<tr><td><code>self-comparison</code></td><td>a deliberate <code>x !== x</code> as a NaN test (<code>x.is_nan()</code> gives no warning)</td><td><code>x + 0 == x + 0</code>, <code>b[0] == b[0]</code>, or any non-name expression</td></tr>
+<tr><td><code>constant-condition</code></td><td>a temporary <code>if false:</code> that switches code off</td><td><code>1 === 1</code>, <code>x or true</code>, <code>not false</code>, <code>None</code>; a <code>do ... while false</code> and a ternary are never checked</td></tr>
+<tr><td><code>shadowed-builtin</code></td><td>replacing a built-in on purpose, or a function that only adds a case to a built-in (an overload)</td><td>the names the checker does not know as built-ins (<code>str</code>, <code>len</code>, <code>type</code>, <code>vector</code>)</td></tr>
+<tr><td><code>missing-main</code></td><td>a file written only to be imported</td><td>none found</td></tr>
 <tr><td><code>duplicate-definition</code></td><td>none found</td><td>duplicates inside a class body, and nested functions (the program then stops with a <code>NameError</code> when the class or the function is created)</td></tr>
 <tr><td><code>switch-without-exit</code></td><td>none found</td><td>a body that stores the same value again (<code>n = n</code>) counts as a change</td></tr>
 <tr><td><code>useless-expression</code></td><td>none found</td><td>a ternary, an f-string or a comprehension used as a statement; a call whose result is dropped</td></tr>
 <tr><td><code>use-before-definition</code></td><td>none found</td><td>a call on an expression (<code>fns[0](1)</code>), a method call, or a call hidden inside another function that the initialiser calls</td></tr>
-<tr><td><code>redeclared-variable</code></td><td>none found</td><td>a second <code>let a, b = ...</code> that unpacks a name that is already taken</td></tr>
-<tr><td><code>truthiness-comparison</code></td><td>none found</td><td>a comparison of two non-literal operands (<code>x == y</code>)</td></tr>
+<tr><td><code>redeclared-variable</code></td><td>none found</td><td>none found</td></tr>
+<tr><td><code>truthiness-comparison</code></td><td>comparing truthiness on purpose (<code>flag == true</code>)</td><td>a comparison of two non-literal operands (<code>x == y</code>)</td></tr>
 <tr><td><code>bitwise-on-conditions</code></td><td>none found</td><td><code>&amp;&amp;</code> or `</td></tr>
 <tr><td><code>chained-comparison</code></td><td>none found</td><td>a chain of <code>==</code> or <code>===</code></td></tr>
-<tr><td><code>float-comparison</code></td><td>none found</td><td>a float variable compared with another; whole-number literals (<code>x === 1.0</code>)</td></tr>
+<tr><td><code>float-comparison</code></td><td>a value that was stored and never calculated (<code>let x = 0.5</code>), which is exact</td><td>a float variable compared with another; whole-number literals (<code>x === 1.0</code>)</td></tr>
 <tr><td><code>redundant-bool-comparison</code></td><td>none found</td><td><code>=== true</code>, which is a different test and is allowed</td></tr>
 <tr><td><code>duplicate-condition</code></td><td>none found</td><td>the same test written another way (<code>5 &lt; n</code> for <code>n &gt; 5</code>)</td></tr>
 <tr><td><code>duplicate-case</code></td><td>none found</td><td>none found</td></tr>
 <tr><td><code>unused-result</code></td><td>none found</td><td>your own functions, methods (<code>xs.sorted()</code>, <code>s.split(",")</code>), and built-ins missing from the lint’s list</td></tr>
-<tr><td><code>inplace-result</code></td><td>none found</td><td>a receiver that is a field or an element (<code>self.items.sort()</code>), and an assignment (<code>u = xs.reverse()</code>)</td></tr>
-<tr><td><code>unused-parameter</code></td><td>none found</td><td>parameters of methods and constructors</td></tr>
+<tr><td><code>inplace-result</code></td><td><code>let t = s.upper()</code> when both <code>t</code> and <code>s</code> should hold the new value</td><td>a receiver that is a field or an element (<code>self.items.sort()</code>), and an assignment (<code>u = xs.reverse()</code>)</td></tr>
+<tr><td><code>unused-parameter</code></td><td>a parameter that a callback or an override must have (prefix it with <code>_</code>)</td><td>parameters of methods and constructors</td></tr>
 <tr><td><code>unused-import</code></td><td>none found</td><td>none found</td></tr>
-<tr><td><code>shadowed-variable</code></td><td>none found</td><td>a loop variable that hides an outer variable</td></tr>
-<tr><td><code>const-reassignment</code></td><td>none found</td><td>an assignment to a constant of another function or a field</td></tr>
+<tr><td><code>shadowed-variable</code></td><td>shadowing on purpose in a small block</td><td>a loop variable that hides an outer variable</td></tr>
+<tr><td><code>const-reassignment</code></td><td>none found</td><td>a field, and <code>x++</code> on a constant</td></tr>
 <tr><td><code>loop-variable-reassigned</code></td><td>none found</td><td>an update of the loop variable with <code>x += 1</code> or <code>x++</code>: only a plain <code>=</code> is reported</td></tr>
 <tr><td><code>empty-block</code></td><td>an <code>if</code> whose own body is empty but whose <code>else</code> has a body</td><td>an empty function body</td></tr>
 <tr><td><code>duplicate-key</code></td><td>none found</td><td>keys that are not literals</td></tr>
@@ -327,12 +237,19 @@ no scores
 <tr><td><code>constant-assert</code></td><td>none found</td><td><code>assert false</code>, which is deliberate</td></tr>
 <tr><td><code>division-by-zero</code></td><td>none found</td><td>a variable that holds 0</td></tr>
 <tr><td><code>negative-step-range</code></td><td>none found</td><td><code>range(5, 1)</code></td></tr>
-<tr><td><code>infinite-loop</code></td><td>none found</td><td>a loop whose condition is never false but is not the literal <code>true</code></td></tr>
-<tr><td><code>inconsistent-return</code></td><td>none found</td><td>a path that falls off the end of the function</td></tr>
+<tr><td><code>infinite-loop</code></td><td>a server loop that is meant to run for ever</td><td>a loop whose condition is never false but is not the literal <code>true</code></td></tr>
+<tr><td><code>inconsistent-return</code></td><td>a search that returns <code>None</code> on purpose</td><td>a path that falls off the end of the function</td></tr>
 <tr><td><code>return-in-finally</code></td><td>none found</td><td>none found</td></tr>
 <tr><td><code>argument-count</code></td><td>none found</td><td>calls through a value (<code>let g = f</code>, <code>g(1, 2, 3)</code>), method calls</td></tr>
-<tr><td><code>missing-super-call</code></td><td>none found</td><td>none found</td></tr>
+<tr><td><code>missing-super-call</code></td><td>a parent whose constructor needs no setup</td><td>none found</td></tr>
 <tr><td><code>nested-function-clash</code></td><td>none found</td><td>none found</td></tr>
+<tr><td><code>never-changed</code></td><td>an object that changes itself when it is called, whose class is in another file</td><td>a variable that is only looped over, or handed to a function of your own</td></tr>
+<tr><td><code>removed-file-name</code></td><td>none found</td><td>a receiver whose type is not known (a parameter without a written type, a mixed list); a file with a type problem of its own</td></tr>
+<tr><td><code>unmutated-ref-capture</code></td><td>none found</td><td>a captured name that the body passes on or calls a method on that is not known to be read-only counts as changed</td></tr>
+<tr><td><code>dropped-mutation</code></td><td>none found</td><td>a parameter that is also read for another purpose, returned, stored, passed on or captured</td></tr>
+<tr><td><code>float-int-lookup</code></td><td>none found</td><td>a file that is not strict</td></tr>
+<tr><td><code>hidden-overload</code></td><td>none found</td><td>none found</td></tr>
+<tr><td><code>old-constraint</code></td><td>none found</td><td>none found</td></tr>
 </tbody>
 </table>
 </div>

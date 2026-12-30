@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -181,9 +181,10 @@
 <li>the empty string <code>""</code>,</li>
 <li>empty collections (<code>[]</code>, <code>{}</code>, <code>{,}</code>, <code>()</code>, <code>&lt;&gt;</code>) and empty ranges,</li>
 <li><code>None</code>,</li>
+<li><code>NoType</code>, the value of a variable that was never assigned,</li>
 <li><code>false</code>.</li>
 </ul>
-<p>Everything else is <strong>truthy</strong>. In particular the string <code>"0"</code>, the string <code>"false"</code> and a string made of a space are all truthy, a list that holds one zero, <code>[0]</code>, is truthy, and any non-zero number is truthy, including negative numbers.</p>
+<p>Every other value is truthy, except an object whose class decides otherwise with <code>__to_bool__</code> (section 10.10); an empty <code>bytes</code> is falsy too. In particular the string <code>"0"</code>, the string <code>"false"</code> and a string made of a space are all truthy, a list that holds one zero, <code>[0]</code>, is truthy, and any non-zero number is truthy, including negative numbers.</p>
 <pre><code class="language-ymm">define function main(): {
    let samples = [0, 0.0, 1, -3, 0.25, "", "0", "false", " ", [], [0], {,}, {0}, (,), (0,), None, true, false, 0..0, 0..1, &lt;&gt;, &lt;0&gt;]
    for const s in samples do: {
@@ -191,7 +192,15 @@
    }
 }
 </code></pre>
-<pre><code class="language-text">integer 0 -&gt; false
+<pre><code class="language-text">warning[W0042 negative-step-range]: this range is empty
+ --&gt; truth1.ymm:2:112
+  |
+2 | ...les = [0, 0.0, 1, -3, 0.25, "", "0", "false", " ", [], [0], {,}, {0}, (,), (0,), None, true, false, 0..0, 0..1, &lt;&gt;, &lt;0&gt;]
+  |                                                                                                        ^
+  = help: an exclusive range with equal bounds is always empty; use 0...0 to include the value
+
+warning: truth1.ymm (1 warning)
+integer 0 -&gt; false
 float 0.0 -&gt; false
 integer 1 -&gt; true
 integer -3 -&gt; true
@@ -213,14 +222,6 @@ range [0..0) -&gt; false
 range [0..1) -&gt; true
 vector &lt;&gt; -&gt; false
 vector &lt;0&gt; -&gt; true
-warning[W0042 negative-step-range]: this range is empty
- --&gt; truth1.ymm:2:112
-  |
-2 |    let samples = [0, 0.0, 1, -3, 0.25, "", "0", "false", " ", [], [0], {,}, {0}, (,), (0,), None, true, false, 0..0, 0..1, &lt;&gt;, &lt;0&gt;]
-  |                                                                                                                ^
-  = help: an exclusive range with equal bounds is always empty; use 0...0 to include the value
-
-warning: truth1.ymm (1 warning)
 </code></pre>
 <p>Read down the right-hand column. The expression <code>not not s</code> converts any value to a boolean (the first <code>not</code> turns it into the opposite boolean, the second flips it back). The program prints the <code>typeof</code> first so you can tell the cases apart when the value itself prints as nothing at all. The empty range prints with its bounds, <code>[0..0)</code>; <code>ymm</code> warns that it is empty, which is the point of the line.</p>
 <p>Programmers who come from C find these rules familiar, apart from the collections. If you come from Python they are exactly what you know, apart from the fact that Python also treats <code>0.0</code> as false (y– does as well).</p>
@@ -232,7 +233,15 @@ warning: truth1.ymm (1 warning)
    }
 }
 </code></pre>
-<pre><code class="language-text">integer 0 falsy
+<pre><code class="language-text">warning[W0031 redundant-bool-comparison]: comparing with a boolean literal adds nothing
+ --&gt; eq4.ymm:4:43
+  |
+4 |       println(typeof(v), v, "truthy" if v == true else "falsy")
+  |                                           ^^
+  = help: `==` already compares truthiness: write the condition alone (or `not ...` for the opposite); use `===` to compare the boolean value itself
+
+warning: eq4.ymm (1 warning)
+integer 0 falsy
 float 0.0 falsy
 integer 1 truthy
 integer -1 truthy
@@ -248,14 +257,6 @@ set {0} truthy
 None None falsy
 boolean true truthy
 boolean false falsy
-warning[W0031 redundant-bool-comparison]: comparing with a boolean literal adds nothing
- --&gt; eq4.ymm:4:43
-  |
-4 |       println(typeof(v), v, "truthy" if v == true else "falsy")
-  |                                           ^^
-  = help: `==` already compares truthiness: write the condition alone (or `not ...` for the opposite); use `===` to compare the boolean value itself
-
-warning: eq4.ymm (1 warning)
 </code></pre>
 <p>This confirms that <code>v == true</code> means “v is truthy”. It is, in fact, the only thing <code>== true</code> can mean. You almost never need to write it; <code>if v:</code> has the same effect.</p>
 <h3 id="382-the-seven-logical-operators"><a class="header" href="#382-the-seven-logical-operators">3.8.2 The seven logical operators</a></h3>
@@ -270,13 +271,13 @@ warning: eq4.ymm (1 warning)
 <tr><td><code>or</code></td><td><code>|</code></td><td>true if at least one is truthy</td><td>yes</td></tr>
 <tr><td><code>not</code></td><td><code>!</code></td><td>the opposite truth value (unary)</td><td>n/a</td></tr>
 <tr><td><code>xor</code></td><td><code>^</code></td><td>true if exactly one is truthy</td><td>no</td></tr>
-<tr><td><code>nand</code></td><td></td><td><code>not (a and b)</code></td><td>yes</td></tr>
-<tr><td><code>nor</code></td><td></td><td><code>not (a or b)</code></td><td>yes</td></tr>
+<tr><td><code>nand</code></td><td></td><td><code>not (a and b)</code></td><td>no</td></tr>
+<tr><td><code>nor</code></td><td></td><td><code>not (a or b)</code></td><td>no</td></tr>
 <tr><td><code>nxor</code></td><td></td><td>true if both are truthy or both falsy</td><td>no</td></tr>
 </tbody>
 </table>
 </div>
-<p>The symbols are alternate spellings of the same tokens: the lexer turns <code>&amp;</code> into <code>and</code>, <code>|</code> into <code>or</code>, <code>^</code> into <code>xor</code> and <code>!</code> into <code>not</code>. There is one exception: <code>|</code> and <code>&amp;</code> between two set values such as <code>{1, 2}</code> are the union and the intersection (section 6.4.4), and the right side is then evaluated as well. With any other operands they behave exactly like <code>or</code> and <code>and</code>. The doubled symbols <code>&amp;&amp;</code>, <code>||</code>, <code>^^</code> and <code>!!</code> are something else; they are the <em>bitwise</em> operators of section 3.9. The two sets are easy to confuse. Remember it as: words and single symbols are logic, doubled symbols are bits.</p>
+<p>The symbols are alternate spellings of the same tokens: the lexer turns <code>&amp;</code> into <code>and</code>, <code>|</code> into <code>or</code>, <code>^</code> into <code>xor</code> and <code>!</code> into <code>not</code>. There is one exception, sets: between two sets <code>|</code>, <code>&amp;</code> and <code>^</code> are the union, the intersection and the symmetric difference, the right side is evaluated as well, and a set on the left needs a set on the right (section 6.4.4). With any other operands they behave exactly like <code>or</code>, <code>and</code> and <code>xor</code>. The doubled symbols <code>&amp;&amp;</code>, <code>||</code>, <code>^^</code> and <code>!!</code> are something else; they are the <em>bitwise</em> operators of section 3.9. The two sets are easy to confuse. Remember it as: words and single symbols are logic, doubled symbols are bits.</p>
 <p>Here is the full truth table for the six binary operators, produced by the language itself.</p>
 <pre><code class="language-ymm">define function main(): {
    println("A     B     and   or    xor   nand  nor   nxor")
@@ -295,7 +296,7 @@ true true true true false false false true
 </code></pre>
 <p>Reading the rows: <code>nand</code> is true except when both are true; <code>nor</code> is true only when both are false; <code>nxor</code> is the opposite of <code>xor</code>, which is the same as “the two values are the same truth value” (compare section 3.7, where <code>==</code> computes exactly this).</p>
 <h3 id="383-short-circuiting"><a class="header" href="#383-short-circuiting">3.8.3 Short-circuiting</a></h3>
-<p><code>and</code> and <code>or</code> stop as soon as the answer is known. If the left operand of <code>and</code> is falsy, the right operand is never evaluated. If the left operand of <code>or</code> is truthy, the right operand is never evaluated. <code>nand</code> and <code>nor</code> are different: they always evaluate both operands, like <code>xor</code> and <code>nxor</code>, because an object on either side may define the operator’s hook (<code>__nand__</code> or <code>__nor__</code> for a left operand, <code>__r_nand__</code> or <code>__r_nor__</code> for a right one) and decide the result itself (Chapter 8, Classes). The program makes this visible by having the operands print when they are evaluated.</p>
+<p><code>and</code> and <code>or</code> stop as soon as the answer is known. If the left operand of <code>and</code> is falsy, the right operand is never evaluated. If the left operand of <code>or</code> is truthy, the right operand is never evaluated. <code>nand</code> and <code>nor</code> are different: they always evaluate both operands, like <code>xor</code> and <code>nxor</code>, because an object on either side may define the operator’s hook (<code>__nand__</code> or <code>__nor__</code> for a left operand, <code>__r_nand__</code> or <code>__r_nor__</code> for a right one) and decide the result itself (Chapter 10, section 10.7.2). The program makes this visible by having the operands print when they are evaluated.</p>
 <pre><code class="language-ymm">define function yes(const tag): {
    println("  evaluated", tag)
    return true
@@ -487,7 +488,7 @@ false
 true
 true
 </code></pre>
-<p>The fourth line, <code>not 5 is in xs</code>, is <code>false</code>, even though 5 is not in the list, because it tests whether the boolean <code>false</code> is in the list. The correct spellings are <code>5 is not in xs</code> and <code>not (5 is in xs)</code>.</p>
+<p>The third line, <code>not 5 is in xs</code>, is <code>false</code>, even though 5 is not in the list, because it tests whether the boolean <code>false</code> is in the list. The correct spellings are <code>5 is not in xs</code> and <code>not (5 is in xs)</code>.</p>
 <p><strong>Exercise 3-29.</strong> Without running it, work out the value of <code>1 and 2 or 3</code>, <code>0 and 2 or 3</code>, <code>0 or 0 and 3</code>, <code>(0 or 0) and 3</code>. Then run it.</p>
 <p><strong>Exercise 3-30.</strong> Write <code>max_of_two(a, b)</code> using only <code>and</code>, <code>or</code> and comparisons, no <code>if</code> and no ternary. (Hint: the result of <code>and</code>/<code>or</code> is an operand.)</p>
 <p><strong>Exercise 3-31.</strong> Write a function <code>implies(p, q)</code> (“if p then q”) using only the operators of this section.</p>

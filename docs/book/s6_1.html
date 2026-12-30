@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -220,7 +220,7 @@ list tuple set dictionary vector range string
 </tbody>
 </table>
 </div>
-<p>“Ordered” here means that elements have positions you can index with numbers. Sets and dictionaries do not promise any order, and you should never write a program that depends on the order in which they print. Sections 6.4 and 6.5 show what the order looks like in practice and why you should ignore it.</p>
+<p>“Ordered” here means that elements have positions you can index with numbers. Sets and dictionaries have no positions you can index, but they keep insertion order: they print and loop in the order in which the entries were added (sections 6.4.1 and 6.5.2).</p>
 <h3 id="612-the-empty-collections"><a class="header" href="#612-the-empty-collections">6.1.2 The empty collections</a></h3>
 <p>There is a literal for each empty collection, and they are easy to confuse. Braces with nothing inside are an empty <em>dictionary</em>, not an empty set. An empty set is written <code>{,}</code> and an empty tuple is written <code>()</code>; <code>(,)</code> means the same. A tuple with one element needs a trailing comma, otherwise the parentheses are only grouping.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -248,7 +248,7 @@ list tuple set dictionary
 <pre><code class="language-text">() tuple 0 true
 </code></pre>
 <h3 id="613-the-conversion-functions"><a class="header" href="#613-the-conversion-functions">6.1.3 The conversion functions</a></h3>
-<p>Five built-in functions build collections from other values: <code>list</code>, <code>tuple</code>, <code>set</code>, <code>dict</code> and <code>pair</code>. Called with no arguments they make an empty collection. Called with several arguments they make a collection of those arguments. Called with one argument that is a collection (or a string), they convert it.</p>
+<p>Five built-in functions build collections from other values: <code>list</code>, <code>tuple</code>, <code>set</code>, <code>dict</code> and <code>pair</code>. Called with no arguments, <code>list</code>, <code>tuple</code>, <code>set</code> and <code>dict</code> make an empty collection. <code>list</code>, <code>tuple</code> and <code>set</code> called with several arguments make a collection of those arguments, and called with one argument that is a collection (or a string) they convert it. <code>dict</code> takes <code>key : value</code> arguments (<code>dict("a": 1)</code>) or <code>pair</code> objects; any other argument, also another dictionary, is a <code>TypeError</code>, so copy a dictionary with <code>$d</code> or <code>d.copy()</code>. <code>pair</code> takes exactly two containers.</p>
 <pre><code class="language-ymm">define function main(): {
    println(list(), tuple(), set(), dict())
    println(list(1, 2, 3), tuple(1, 2), set(1, 1, 2))
@@ -283,8 +283,8 @@ list tuple set dictionary
 [7]
 [1, 2, 3]
 </code></pre>
-<p>So <code>list(a)</code> is a quick way to copy the outer list of <code>a</code>, and <code>list("abc")</code> is the list of characters of the string (the string method <code>chars()</code>, section 6.8, gives the same result). The copy is shallow: inner lists are shared. A constant list copies the same way: <code>list(c)</code> of a <code>let const c = [1, 2]</code> is an independent, changeable list. For an independent copy use <code>$</code> (Chapter 5). Slicing with <code>l[:]</code> also copies. With two or more arguments, <code>list</code> collects the arguments themselves, so <code>list([1], [2])</code> is <code>[[1], [2]]</code>.</p>
-<p>Dictionaries are built with <code>dict(pair(keys, values))</code>. <code>pair</code> takes two containers and zips them: the first is the keys, the second the values. Duplicate keys are dropped (the first occurrence wins), and the result is as long as the shorter of the two. In a strict file the result has the type <code>pair[K, V]</code>, which is only meant to be passed to <code>dict(...)</code> (section 4.5.19).</p>
+<p>So <code>list(a)</code> is a quick way to copy the outer list of <code>a</code>, and <code>list("abc")</code> is the list of characters of the string (the string method <code>chars()</code>, section 6.8, gives the same result). The copy is shallow: the inner lists of an ordinary list are shared. A constant list is the exception: <code>list(c)</code> of a <code>let const c</code> is copied all the way down, and the result is an independent, changeable list (section 4.8.3). For an independent copy of an ordinary list use <code>$</code> (Chapter 5). Slicing with <code>l[:]</code> also copies. With two or more arguments, <code>list</code> collects the arguments themselves, so <code>list([1], [2])</code> is <code>[[1], [2]]</code>.</p>
+<p>Dictionaries are built with <code>dict(pair(keys, values))</code>. <code>pair</code> takes two containers and zips them: the first is the keys, the second the values. Repeated keys are removed from the first container before the values are matched by position, so the values after a repeated key move up by one: <code>dict(pair([1, 1, 2], [5, 6, 7]))</code> is <code>{1 : 5, 2 : 6}</code>, not <code>{1 : 5, 2 : 7}</code>. Do not pass keys that may repeat; use a loop or a dictionary comprehension instead. The result is as long as the shorter of the two. In a strict file the result has the type <code>pair[K, V]</code>, which is only meant to be passed to <code>dict(...)</code> (section 4.5.19).</p>
 <pre><code class="language-ymm">define function main(): {
    let const d = dict(pair(["x", "y"], [1, 2]))
    println(d)
@@ -298,10 +298,11 @@ list tuple set dictionary
 {1 : 5, 2 : 6}
 {"a" : 1, "b" : 2}
 </code></pre>
+<p>The third line has two entries, not three, and <code>2</code> got the value <code>6</code>.</p>
 <p><code>pair</code> produces an ordinary value of its own type: <code>typeof</code> reports <code>pair</code> and <code>length</code> counts the entries. Its printed form is <code>&lt;Paired Object at ...&gt;</code> followed by a memory address, so you rarely print it; only <code>dict</code> knows how to consume it. Most programs write a dictionary literal instead.</p>
 <h3 id="614-equality-and-membership"><a class="header" href="#614-equality-and-membership">6.1.4 Equality and membership</a></h3>
 <p>Chapter 3, Lexical Structure and Expressions, covers the operators in full. For collections three facts matter.</p>
-<p><code>===</code> compares type and contents, deeply. Two lists are strictly equal when they have the same elements in the same order. Two sets are strictly equal when they have the same members, regardless of order. The one place where two types count as equal is a BigInt and an <code>int</code> of the same value (<code>let r: bigint = 0</code> gives <code>r === 0</code>, and a dict or set holds one key for <code>5</code> and for a BigInt <code>5</code>; section 4.2.1).</p>
+<p><code>===</code> compares type and contents, deeply. Two lists are strictly equal when they have the same elements in the same order. Two sets are strictly equal when they have the same members, regardless of order. There are two exceptions to “same type”. A BigInt and an <code>int</code> of the same value count as equal (<code>let r: bigint = 0</code> gives <code>r === 0</code>, and a dict or set holds one key for <code>5</code> and for a BigInt <code>5</code>; section 4.2.1). The components of two vectors are compared as numbers (section 6.6.6); a list does not do this, and <code>[1, 2] === [1.0, 2.0]</code> is false.</p>
 <p><code>==</code> is <em>loose</em>: it asks whether both sides are equally truthy. For a number, “truthy” means non-zero. For a non-empty collection it means true. So <code>==</code> says <code>[1] == [2]</code> is true. The compiler knows this is rarely what you mean and warns whenever <code>==</code> or <code>!=</code> has a literal such as a number or a string on one side (the lint <code>truthiness-comparison</code>, code W0018). The program below deliberately uses <code>==</code> to show both the answers and the warnings.</p>
 <pre><code class="language-ymm">define function main(): {
    println([1, 2] === [1, 2], [1, 2] === [1, 2, 3], [1, 2] === [2, 1])
@@ -357,7 +358,7 @@ false false true
 <tr><td>dict</td><td><code>x</code> is a key</td></tr>
 <tr><td>tuple</td><td>some element is strictly equal to <code>x</code></td></tr>
 <tr><td>vector</td><td>some element is strictly equal to <code>x</code> (<code>2.0 is in &lt;1, 2&gt;</code> is false: the elements are ints)</td></tr>
-<tr><td>range</td><td><code>x</code> is a number in the range, on a step</td></tr>
+<tr><td>range</td><td>an int that lies on a step of the range; a float only has to lie between the bounds (section 3.11.3)</td></tr>
 </tbody>
 </table>
 </div>
@@ -378,7 +379,7 @@ true false
 true false false
 true
 </code></pre>
-<p><code>is in</code> also works on tuples and vectors. For a tuple, as for a list and a set, it is strict like <code>===</code>: <code>2.0 is in (1, 2)</code> is false because <code>2.0</code> is a float and the elements are ints. A vector holds numbers and compares them like <code>===</code> too, so <code>2.0 is in &lt;1, 2&gt;</code> is false (the elements are ints) and <code>2.0 is in &lt;1.0, 2.0&gt;</code> is true. <code>is in</code> never compares an int with a float. Dictionary membership tests keys only. To test for a value, use <code>d.values()</code> and search that list. A range written inline after <code>is in</code> needs parentheses: <code>3 is in (1...5)</code>, because <code>..</code> and <code>...</code> bind looser than <code>is in</code> (section 6.7).</p>
+<p><code>is in</code> also works on tuples and vectors. For a tuple, as for a list and a set, it is strict like <code>===</code>: <code>2.0 is in (1, 2)</code> is false because <code>2.0</code> is a float and the elements are ints. A vector is strict as well, so <code>2.0 is in &lt;1, 2&gt;</code> is false (the elements are ints) and <code>2.0 is in &lt;1.0, 2.0&gt;</code> is true. Apart from ranges, <code>is in</code> never compares an int with a float: <code>7.5 is in (0..100..5)</code> is true, because for a float the bounds decide, while <code>7 is in (0..100..5)</code> is false. Dictionary membership tests keys only. To test for a value, use <code>d.values()</code> and search that list. A range written inline after <code>is in</code> needs parentheses: <code>3 is in (1...5)</code>, because <code>..</code> and <code>...</code> bind looser than <code>is in</code> (section 6.7).</p>
 <pre><code class="language-ymm">define function main(): {
    let const t = (1, 2, 3)
    println(2 is in t, 7 is in t, 7 is not in t)

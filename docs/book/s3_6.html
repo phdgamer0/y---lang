@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -189,7 +189,7 @@ true false true false
 true false true true
 true true
 </code></pre>
-<p>Numbers compare by value, and integers, floats, BigInts and booleans compare with each other: <code>1 &lt; 1.5</code> is true. Strings compare by byte value, one byte after another, so <code>"Z" &lt; "a"</code> is true (capital Z is byte 90, lower-case a is byte 97), <code>"a" &lt; "B"</code> is false, and <code>"10" &lt; "9"</code> is true because <code>1</code> comes before <code>9</code>. A string that is a prefix of another is smaller: <code>"abc" &lt; "abd"</code>, <code>"abc" &gt; "ab"</code>, <code>"" &lt; "a"</code>. Lists and vectors compare element by element, with shorter ones smaller if all earlier elements are equal.</p>
+<p>Numbers compare by value, and integers, floats, BigInts and booleans compare with each other: <code>1 &lt; 1.5</code> is true. Strings compare by byte value, one byte after another, so <code>"Z" &lt; "a"</code> is true (capital Z is byte 90, lower-case a is byte 97), <code>"a" &lt; "B"</code> is false, and <code>"10" &lt; "9"</code> is true because <code>1</code> comes before <code>9</code>. A string that is a prefix of another is smaller: <code>"abc" &lt; "abd"</code>, <code>"abc" &gt; "ab"</code>, <code>"" &lt; "a"</code>. Lists compare element by element, with shorter ones smaller if all earlier elements are equal. Vectors are ordered by their magnitude: <code>&lt;0, 9&gt; &lt; &lt;1, 0&gt;</code> is false, because 9.0 is more than 1.0.</p>
 <p>What if the types do not match? You get a <code>TypeError</code>. A comparison between values that have no order is a mistake in the program, so it stops the program, or it is caught by the code that expects it.</p>
 <pre><code class="language-ymm">define function main(): {
    try: {
@@ -216,13 +216,7 @@ true true
    println(1 === "a", 1 == "a", "a" === "a")
 }
 </code></pre>
-<pre><code class="language-text">1: Cannot order int() and string()
-2: Cannot order string() and int()
-3: Cannot order None and int()
-4: Cannot order list() and tuple()
-true false true
-false true true
-warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+<pre><code class="language-text">warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   --&gt; cmp2.ymm:23:25
    |
 23 |    println(1 === "a", 1 == "a", "a" === "a")
@@ -232,24 +226,30 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
 23 ~    println(1 === "a", 1 === "a", "a" === "a")
 
 warning: cmp2.ymm (1 warning)
+1: Cannot order int() and string()
+2: Cannot order string() and int()
+3: Cannot order None and int()
+4: Cannot order list() and tuple()
+true false true
+false true true
 </code></pre>
 <p>The messages have the form <code>Cannot order &lt;left&gt; and &lt;right&gt;</code>, with the types named. A string and an integer are never ordered, <code>None</code> is not ordered against anything, and a list is not ordered against a tuple. The last two lines show two things that are not errors. A boolean is a number here, as everywhere in arithmetic (<code>true &lt; 2</code> is true, <code>1 &lt; true</code> is false). And <code>==</code> and <code>===</code> never raise an error: they accept any pair of values, and <code>1 == "a"</code> is true, and <code>ymm</code> warns about it, because both sides are truthy (section 3.7).</p>
-<p>Tuples are ordered by their first element only: when the first elements are equal, neither tuple is the smaller, whatever follows. Lists compare element by element, and the shorter one is smaller when all earlier elements are equal. Sets compare by inclusion: <code>a &lt; b</code> is true when <code>a</code> is a proper subset of <code>b</code>, and <code>a &lt;= b</code> when it is a subset. Two sets that each hold something the other lacks are not ordered, so <code>&lt;</code>, <code>&gt;</code> and <code>&lt;=</code> are all false for them.</p>
+<p>Tuples are ordered by their first element only: when the first elements are equal, neither tuple is the smaller, whatever follows. (Sorting is different: <code>sort</code> also looks at the later elements to break ties, so <code>[(1, "b"), (1, "a")]</code> sorts to <code>[(1, "a"), (1, "b")]</code>.) Lists compare element by element, and the shorter one is smaller when all earlier elements are equal. Sets compare by inclusion: <code>a &lt; b</code> is true when <code>a</code> is a proper subset of <code>b</code>, and <code>a &lt;= b</code> when it is a subset. Two sets that each hold something the other lacks are not ordered, so <code>&lt;</code>, <code>&gt;</code> and <code>&lt;=</code> are all false for them.</p>
 <pre><code class="language-ymm">define function main(): {
    println((1, 2) &lt; (1, 3), (1, 3) &lt; (1, 2), (1, 2) &lt; (1, 2, 0), (1, 2) &lt;= (1, 2))
    println({1} &lt; {1, 2}, {1, 2} &lt; {1}, {1} &lt;= {1}, {1, 2} &gt;= {1})
    println({1, 2} &lt; {2, 3}, {1, 2} &gt; {2, 3}, {1, 2} &lt;= {2, 3})
    println((2, 1) &lt; (10,), ("b", 1) &gt; ("a", 9))
-   println(&lt;1, 2&gt; &lt; &lt;1, 3&gt;, &lt;1, 3&gt; &lt; &lt;1, 2&gt;)
+   println(&lt;1, 2&gt; &lt; &lt;1, 3&gt;, &lt;1, 3&gt; &lt; &lt;1, 2&gt;, &lt;0, 9&gt; &lt; &lt;1, 0&gt;)
 }
 </code></pre>
 <pre><code class="language-text">false false false true
 true false true true
 false false false
 true true
-true false
+true false false
 </code></pre>
-<p>The first line orders tuples: <code>(1, 2) &lt; (1, 3)</code> is false and so is the reverse, because the first elements are equal and the rest is not looked at. <code>(1, 2) &lt; (1, 2, 0)</code> is false for the same reason, and <code>&lt;=</code> is true. The second line is subset testing, and the third shows two sets, <code>{1, 2}</code> and <code>{2, 3}</code>, for which every comparison is false. The fourth line shows that the first element decides: <code>(2, 1) &lt; (10,)</code> because 2 &lt; 10, whatever follows. Vectors compare element by element, like lists.</p>
+<p>The first line orders tuples: <code>(1, 2) &lt; (1, 3)</code> is false and so is the reverse, because the first elements are equal and the rest is not looked at. <code>(1, 2) &lt; (1, 2, 0)</code> is false for the same reason, and <code>&lt;=</code> is true. The second line is subset testing, and the third shows two sets, <code>{1, 2}</code> and <code>{2, 3}</code>, for which every comparison is false. The fourth line shows that the first element decides: <code>(2, 1) &lt; (10,)</code> because 2 &lt; 10, whatever follows. Vectors are ordered by their magnitude, not by their first component: <code>&lt;0, 9&gt; &lt; &lt;1, 0&gt;</code> is false, because the length of the first is 9 and the length of the second is 1.</p>
 <h3 id="361-comparisons-do-not-chain"><a class="header" href="#361-comparisons-do-not-chain">3.6.1 Comparisons do not chain</a></h3>
 <p>In mathematics <code>1 &lt; x &lt; 10</code> means “x is between 1 and 10”. In Python it does too. In y– it does not, because comparison operators are left associative like <code>+</code>: <code>a &lt; b &lt; c</code> means <code>(a &lt; b) &lt; c</code>, which compares a boolean with a number.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -261,12 +261,7 @@ true false
    println(0 &lt; x and x &lt; 10)
 }
 </code></pre>
-<pre><code class="language-text">true
-false
-true
-true
-true
-warning[W0020 chained-comparison]: a chained comparison does not test a range
+<pre><code class="language-text">warning[W0020 chained-comparison]: a chained comparison does not test a range
  --&gt; cmp3.ymm:2:18
   |
 2 |    println(1 &lt; 2 &lt; 3)
@@ -288,6 +283,11 @@ warning[W0020 chained-comparison]: a chained comparison does not test a range
   = help: `a &lt; b &lt; c` is `(a &lt; b) &lt; c`: the true/false result of the first comparison is compared with c; write `a &lt; b &amp; b &lt; c`
 
 warning: cmp3.ymm (3 warnings)
+true
+false
+true
+true
+true
 </code></pre>
 <p><code>1 &lt; 2 &lt; 3</code> happens to be <code>true</code>: the first comparison gives <code>true</code>, which counts as 1, and <code>1 &lt; 3</code> holds. The next two lines show that this is luck. <code>3 &gt; 2 &gt; 1</code> is <code>false</code>, because <code>true &gt; 1</code> is <code>1 &gt; 1</code>, and <code>1 &lt; 3 &lt; 2</code> is <code>true</code>, because <code>true &lt; 2</code> is <code>1 &lt; 2</code>, although 3 is not less than 2. A chain like that gives an answer, never an error, and rarely the answer you meant. Write the two comparisons and join them with <code>and</code>: <code>0 &lt; x and x &lt; 10</code>. The only reliable form is the last two lines. <code>ymm</code> does not trust the first three lines either: each gets a <code>chained-comparison</code> warning, “a chained comparison does not test a range”.</p>
 <h3 id="362-bigints-in-comparisons"><a class="header" href="#362-bigints-in-comparisons">3.6.2 BigInts in comparisons</a></h3>
@@ -309,23 +309,18 @@ true true true
 1.1805916207174113e+21 float
 </code></pre>
 <p><code>a</code> is 2 to the power 70, about 1.18e21. Every comparison above is exact: <code>a &lt; b</code>, <code>a &gt; 5</code>, <code>-a &lt; 5</code>, and the comparisons with floats (<code>a &gt; 1.5</code>, <code>a &lt; 2.0 ** 80</code>, <code>a &gt;= 1e21</code>). <code>2 ** 70 &lt; 2 ** 71</code> is true whether the operands are variables or constants. <code>a === 2 ** 70</code> is true: two BigInts with the same value are strictly equal. <code>a == b</code> is true as well, because <code>==</code> only compares truthiness and both are non-zero (section 3.7). The last line converts the BigInt to a float, which keeps only about 16 digits.</p>
-<p>Comparisons between an integer and a float are exact too, also where a float can no longer tell neighbouring integers apart. A float carries 53 bits of precision, so above <code>2 ** 53</code> (9007199254740992) it skips odd integers: the integer 9007199254740993 does not exist as a float and rounds to 9007199254740992.0. <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> and <code>&gt;=</code> do not round the integer. They compare the real values, so the integer 9007199254740993 is greater than the float 9007199254740992.0. The same holds for BigInts and for <code>is in</code> on a vector (Chapter 6, Collections).</p>
-<pre><code class="language-ymm">import Vector
-
-define function main(): {
+<p>Comparisons between an integer and a float are exact too, also where a float can no longer tell neighbouring integers apart. A float carries 53 bits of precision, so above <code>2 ** 53</code> (9007199254740992) it skips odd integers: the integer 9007199254740993 does not exist as a float and rounds to 9007199254740992.0. <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> and <code>&gt;=</code> do not round the integer. They compare the real values, so the integer 9007199254740993 is greater than the float 9007199254740992.0. The same holds for BigInts.</p>
+<pre><code class="language-ymm">define function main(): {
    let const big = 9007199254740993
    let const f = 9007199254740992.0
    println(big &gt; f, big &lt; f, big &gt;= f, big &lt;= f)
    println(float(big) === f)
-   let const v = vector(9007199254740993, 2)
-   println(f is in v, big is in v)
 }
 </code></pre>
 <pre><code class="language-text">true false true false
 true
-false true
 </code></pre>
-<p>The first line is the exact answer: <code>big</code> is larger than <code>f</code>, so <code>&gt;</code> and <code>&gt;=</code> hold. The second line shows what rounding would have done: <code>float(big)</code> is the float 9007199254740992.0, equal to <code>f</code>. The vector holds the integer 9007199254740993, so <code>f is in v</code> is false, although the two numbers are equal after rounding, and <code>big is in v</code> is true. The equality operator <code>==</code> is not part of this: it still compares truthiness only (section 3.7), so <code>big == f</code> is true for the reason that both numbers are non-zero.</p>
+<p>The first line is the exact answer: <code>big</code> is larger than <code>f</code>, so <code>&gt;</code> and <code>&gt;=</code> hold. The second line shows what rounding would have done: <code>float(big)</code> is the float 9007199254740992.0, equal to <code>f</code>. The equality operator <code>==</code> is not part of this: it still compares truthiness only (section 3.7), so <code>big == f</code> is true for the reason that both numbers are non-zero.</p>
 <p><strong>Exercise 3-21.</strong> In a program, compare <code>2 ** 60</code> with <code>float(2 ** 60) + 1.0</code> using <code>&lt;</code>, <code>&gt;</code> and <code>===</code>. Explain the three answers.</p>
 <p><strong>Exercise 3-22.</strong> Sort three strings by hand using only <code>&lt;</code> and <code>if</code>. What happens with mixed case?</p>
 <p><strong>Exercise 3-23.</strong> Write a function <code>between(x, low, high)</code> that returns true when <code>low &lt;= x</code> and <code>x &lt;= high</code>.</p>

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -176,107 +176,9 @@
                         <h2 id="156-the-repl-in-depth"><a class="header" href="#156-the-repl-in-depth">15.6 The REPL in depth</a></h2>
 <p>Running <code>ymm</code> with no arguments starts the interactive shell, the REPL (read, evaluate, print, loop). Chapter 1 used it for a first look. This section covers how it differs from running a file, because several of the rules of Chapter 2 are relaxed there.</p>
 <h3 id="1561-what-the-shell-does"><a class="header" href="#1561-what-the-shell-does">15.6.1 What the shell does</a></h3>
-<p>The banner lists the three special commands:</p>
-<pre><code class="language-text">y-- 1.0.0 Interactive Shell
-Type 'exit' to quit.
-Type 'ts' to toggle output suppression.
-Type 'clear' to clear the screen.
-</code></pre>
-<p>On a terminal the prompt is <code>&gt;&gt;&gt;</code>, and <code>...</code> when a statement is not finished. The line editor provides history (up and down arrows), editing keys, and syntax colouring of what you type. In the transcripts below the input is piped to <code>ymm</code> rather than typed, so the prompts and colours do not appear, but the evaluation is identical. Each line of output starting with <code>-&gt;</code> is the value of an expression the shell evaluated for you.</p>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Command</th><th>Effect</th></tr>
-</thead>
-<tbody>
-<tr><td><code>exit</code> or <code>quit</code></td><td>Leave the shell.</td></tr>
-<tr><td><code>ts</code></td><td>Toggle the printing of expression values (the <code>-&gt;</code> lines). It still prints what <code>print</code> and <code>println</code> print.</td></tr>
-<tr><td><code>clear</code></td><td>Clear the terminal.</td></tr>
-</tbody>
-</table>
-</div>
-<p>The special commands are only recognised when they are the entire line and you are not in the middle of a multi-line statement.</p>
+<p>Section 1.5 teaches the shell: the banner and its three commands (<code>exit</code>, <code>ts</code> and <code>clear</code>), the <code>&gt;&gt;&gt;</code> and <code>...</code> prompts, input over several lines, the <code>-&gt;</code> line that shows the value of an expression, and the fact that an error never ends the session. This section adds only what differs from a file.</p>
 <h3 id="1562-a-session"><a class="header" href="#1562-a-session">15.6.2 A session</a></h3>
-<p>Here is a session, in the form of a file of lines that is fed to the shell. The program <code>repl1.txt</code> is shown first, then what the shell printed for it.</p>
-<pre><code class="language-text">let x = 5
-x * 2
-let names = ["ada", "bob"]
-names
-define function twice(n): {
-    return n * 2
-}
-twice(21)
-x = twice(x)
-x
-if x &gt; 5: {
-    println("big")
-}
-println("hi")
-define class Dot: {
-    #public:
-        define function __construct__(a): { let self.a = a }
-    #private:
-    #protected:
-}
-let d = Dot(3)
-d.a
-d.b
-x +
-    1
-x * )
-import Math
-Math.Sqrt(2)
-ts
-x
-ts
-x
-exit
-</code></pre>
-<pre><code class="language-bash">ymm &lt; repl1.txt
-</code></pre>
-<pre><code class="language-text">y-- 1.0.0 Interactive Shell
-Type 'exit' to quit.
-Type 'ts' to toggle output suppression.
-Type 'clear' to clear the screen.
--&gt; 10
--&gt; ["ada", "bob"]
--&gt; 42
--&gt; 10
-big
-hi
--&gt; 3
-error[E0015 AttributeError]: Instance of 'Dot' has no attribute 'b'
- --&gt; &lt;input&gt;:1:2
-  |
-1 | d.b
-  |  ^
-  = note: AttributeError (code -3020000): an object has no such field or method
-
--&gt; 11
-error[E0008 SyntaxError]: Expected expression
- --&gt; &lt;input&gt;:1:5
-  |
-1 | x * )
-  |     ^ found ')'
-
--&gt; 1.4142135623730951
-output suppression enabled
-output suppression disabled
--&gt; 10
-Exiting the interactive shell...
-</code></pre>
-<p>Go through the output.</p>
-<ul>
-<li><code>let x = 5</code> produced no output. A statement that is not an expression does not print anything.</li>
-<li><code>x * 2</code> printed <code>-&gt; 10</code>. An expression statement has its value printed, in the form you would write it in a program: strings have their quotes, so <code>-&gt; ["ada", "bob"]</code> is a list of two strings and <code>-&gt; "now text"</code> (in the next transcript) is a string. A number, a list and a string are no longer easy to confuse.</li>
-<li><code>define function twice</code> spans three lines. The shell notices the open <code>{</code> and keeps reading until the braces balance. It does the same for unclosed parentheses and square brackets, and for an expression that is plainly unfinished: <code>x +</code> at the end of a line continues on the next line, so <code>x +</code> followed by <code>    1</code> evaluated to <code>-&gt; 11</code>.</li>
-<li><code>x = twice(x)</code> printed nothing, because an assignment is a statement. The following <code>x</code> shows <code>-&gt; 10</code>: the variable was assigned 5 * 2.</li>
-<li><code>println("hi")</code> printed <code>hi</code> and nothing else. <code>println</code> is a call, but the shell does not echo the <code>None</code> it returns, so no <code>-&gt; None</code> clutters the output.</li>
-<li>The class definition and the variable <code>d</code> persisted from line to line. Everything you define stays defined until you leave.</li>
-<li>The error for <code>d.b</code> was reported with the same format as in a file, with the location <code>&lt;input&gt;:1:2</code>, and the shell carried on. An error in the shell never ends the session. A line that can never be completed, such as <code>x * )</code>, is reported at once as a syntax error.</li>
-<li><code>import Math</code> worked, and <code>Math.Sqrt(2)</code> printed <code>-&gt; 1.4142135623730951</code>, the shortest text that reads back as the same float.</li>
-<li>After <code>ts</code>, <code>x</code> printed nothing, because the value printing was turned off. After a second <code>ts</code>, <code>-&gt; 10</code> came back.</li>
-</ul>
+<p>In the transcripts below the input is a file of lines that is piped into the shell (<code>ymm &lt; repl2.txt</code>), so the prompts and the colours do not appear, but the evaluation is the same as at a terminal. Section 1.5 shows complete sessions of this kind.</p>
 <h3 id="1563-how-the-shell-differs-from-a-file"><a class="header" href="#1563-how-the-shell-differs-from-a-file">15.6.3 How the shell differs from a file</a></h3>
 <p>Three rules of the language are relaxed for the shell.</p>
 <ol>

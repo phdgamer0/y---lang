@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -201,7 +201,7 @@ PI inside a string stays PI
 </code></pre>
 <p><code>PI</code> is replaced by <code>3.14159</code>, <code>AREA</code> by <code>PI * 2</code> (and the <code>PI</code> in the replacement is itself replaced, so macros expand recursively), <code>begin</code> and <code>end</code> stand for <code>{</code> and <code>}</code> so the function body is written in a Pascal-like way, and <code>SHOW</code> is a whole statement. A few things to note from this program:</p>
 <ul>
-<li>A macro applies to <strong>words</strong> (identifiers). <code>PI</code> inside the string <code>"PI inside a string stays PI"</code> is not changed, because strings are not words.</li>
+<li>A macro applies to <strong>words</strong> (identifiers). <code>PI</code> inside the string <code>"PI inside a string stays PI"</code> is not changed, because strings are not words. A macro is not replaced inside the braces of an f-string either: <code>f"{PI}"</code> fails with a <code>NameError</code>. Use <code>println(PI)</code>, or put the value in a variable first.</li>
 <li><code>PIE</code>, a different identifier that begins with the same letters, is not touched either. The replacement takes only whole words.</li>
 <li>The directive sits at the top level, before use. It is not a statement and does not need a function.</li>
 <li>The text in the replacement is ordinary y– source. Since it is wrapped in double quotes, it cannot contain a double quote; use single quotes for strings in a replacement, as <code>SHOW</code> does. There is no escape.</li>
@@ -306,9 +306,7 @@ define function main(): {
    println(DEBUG)
 }
 </code></pre>
-<pre><code class="language-text">value: 42
-false
-warning[W0009 constant-condition]: this if condition is always false
+<pre><code class="language-text">warning[W0009 constant-condition]: this if condition is always false
  --&gt; macro7.ymm:6:7
   |
 6 |    if DEBUG: {
@@ -316,6 +314,8 @@ warning[W0009 constant-condition]: this if condition is always false
   = help: the body never runs; remove it or fix the condition
 
 warning: macro7.ymm (1 warning)
+value: 42
+false
 </code></pre>
 <p><code>LOG</code> stands for the function <code>println</code>. <code>DEBUG</code> stands for <code>false</code>, which makes the <code>if</code> condition constant, and the <code>constant-condition</code> lint says so. Most of the time a <code>let const</code> variable (Chapter 4) is a better constant than a macro, because it respects scope and is visible in error messages. Use a macro when you need a replacement that is not a value: a keyword spelling, a snippet of syntax, a conditional-compilation switch.</p>
 <p>A macro that refers to itself, directly or through another macro, cannot be expanded. <code>ymm</code> detects the cycle at the point of use and names the chain.</p>
@@ -365,7 +365,7 @@ define function main(): {
 
 error: could not compile macro_import_missing.ymm (1 error)
 </code></pre>
-<p>This is text pasting, not the <code>import</code> statement of Chapter 12: the pasted code is part of the importing file, shares its names, and is not a module. The line numbers of a message about pasted code are the line numbers inside the pasted file (a lexer error adds a note that names the file).</p>
+<p>This is text pasting, not the <code>import</code> statement of Chapter 13 (section 13.2): the pasted code is part of the importing file, shares its names, and is not a module. The line numbers of a message about pasted code are the line numbers inside the pasted file (a lexer error adds a note that names the file).</p>
 <h3 id="3155-conditional-text-with-if-and-ifdef"><a class="header" href="#3155-conditional-text-with-if-and-ifdef">3.15.5 Conditional text with <code>&lt;&lt;if&gt;&gt;</code> and <code>&lt;&lt;ifdef&gt;&gt;</code></a></h3>
 <p>The lexer can also drop text before the parser sees it, as <code>#if</code> does in C. <code>&lt;&lt;if&gt;&gt; condition</code>, <code>&lt;&lt;elif&gt;&gt; condition</code>, <code>&lt;&lt;else&gt;&gt;</code> and <code>&lt;&lt;endif&gt;&gt;</code> keep the first branch whose condition holds and throw the others away, so a dropped branch may hold anything, even code that is not valid y–. Conditions may be nested. A condition is written on the line of the directive and uses only literals (int, float, bool, str), <code>&lt;&lt;replace&gt;&gt;</code> macro names, <code>-D</code> values, the comparisons <code>===</code>, <code>!==</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> and <code>&gt;=</code>, <code>and</code>, <code>or</code>, <code>not</code>, arithmetic and parentheses. Anything else (a variable, a call, <code>==</code>) is a compile error with the position of the offending word.</p>
 <p><code>&lt;&lt;ifdef&gt;&gt; NAME</code> … <code>&lt;&lt;endifdef&gt;&gt;</code> (with an optional <code>&lt;&lt;else&gt;&gt;</code>) keeps its text when <code>NAME</code> is defined: when it is a <code>&lt;&lt;replace&gt;&gt;</code> name given earlier in this file or in a pasted one, or a <code>-D</code> name (below). <code>&lt;&lt;ifndef&gt;&gt;</code> is the opposite.</p>

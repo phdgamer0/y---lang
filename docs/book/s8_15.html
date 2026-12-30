@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -184,16 +184,16 @@
 <tr><td>Where</td><td>At the top level of a file, or nested inside another function. Order in the file does not matter.</td></tr>
 <tr><td>Parameters</td><td>Positional, with defaults (<code>b = 2</code>), type specs (<code>x: int()</code>), <code>const</code>, <code>@</code> (reference), <code>$</code> (deep copy), <code>*args</code> (tuple), <code>**kwargs</code> (dict).</td></tr>
 <tr><td>Defaults</td><td>Evaluated on every call that needs them. May read globals and earlier parameters. A default list is fresh each time.</td></tr>
-<tr><td>Arguments</td><td>Positional first, then <code>name = value</code>. <code>omit</code> skips an argument that has a default. <code>f(*xs)</code> spreads a sequence, <code>f(**d)</code> a dict. Errors: <code>MissingArgumentError</code>, <code>TooManyArgumentsError</code>, <code>UnknownArgumentError</code>.</td></tr>
-<tr><td>Passing</td><td>Plain parameters get a shallow copy. <code>@x</code> in the definition always binds the caller’s variable. <code>@</code> at the call turns a plain parameter into a reference. <code>$x</code> is always a deep copy.</td></tr>
+<tr><td>Arguments</td><td>Positional first, then <code>%name = value</code>. <code>omit</code> skips an argument that has a default. <code>f(*xs)</code> spreads a sequence, <code>f(**d)</code> a dict. Errors: <code>MissingArgumentError</code>, <code>TooManyArgumentsError</code>, <code>UnknownArgumentError</code>.</td></tr>
+<tr><td>Passing</td><td>Plain parameters get a shallow copy (objects are shared, not copied). <code>@x</code> in the definition binds the caller’s variable when the function is called by its name; a method call, or a call through a variable or a lambda, needs <code>@</code> at the call too. <code>@</code> at the call turns a plain parameter into a reference. <code>$x</code> is always a deep copy.</td></tr>
 <tr><td>Return</td><td><code>return value</code>, or fall off the end for the default return value (<code>None</code>, or the value in <code>-&gt; int(5)</code>). One value only.</td></tr>
 <tr><td><code>-&gt;</code></td><td>Return type, checked and converted. A scalar spec acts as a cast, except that an <code>int()</code> return never takes a BigInt. Collection specs are checked strictly. <code>@</code> and <code>const</code> may precede the type.</td></tr>
-<tr><td>Overloading</td><td>Same name, different parameter types or counts. Best match: exact (a union that lists the argument’s type counts, one rank below the single type), then castable, then untyped. Ties are an “Ambiguous call” <code>TypeError</code>. The same parameter list twice is a <code>NameError</code>. A bool fits <code>int()</code> and <code>float()</code>; a BigInt fits only <code>bigint()</code>.</td></tr>
+<tr><td>Overloading</td><td>Same name, different parameter types or counts. Best match: exact (a union that lists the argument’s type counts, one rank below the single type), then castable, then untyped. With several parameters the scores of all arguments are added; equal sums are an “Ambiguous call” <code>TypeError</code>. The same parameter list twice is a compile error (<code>duplicate-definition</code>), and the program does not start. A bool fits <code>int()</code> and <code>float()</code>; a BigInt fits only <code>bigint()</code>.</td></tr>
 <tr><td><code>cached</code></td><td>Memoizes by argument values. Use for pure, expensive functions. No way to clear. Errors are not cached.</td></tr>
 <tr><td>Recursion</td><td>Allowed and common. At most 20,000 nested calls by default (<code>ymm --max-depth N</code> changes it), then <code>RecursionError</code>. No tail-call optimization.</td></tr>
 <tr><td>Lambdas</td><td><code>define lambda function(...)</code>. Stored, passed, or called in place: any expression can be called.</td></tr>
-<tr><td>Closures</td><td>None. Functions see their own locals and globals only. Use parameters, data structures or <code>__call__</code> objects.</td></tr>
-<tr><td><code>main</code></td><td><code>main()</code> gets nothing. <code>main(args)</code> gets a list of the words after the script path. <code>main(*args)</code> gets a tuple with the script path first. Return value ignored.</td></tr>
+<tr><td>Closures</td><td>Nothing is captured by itself. A capture list takes what it names: <code>function&lt;&lt;x, $y, @z, @const w&gt;&gt;(...)</code>; <code>*</code>, <code>@*</code> and <code>$*</code> take every name that the body uses.</td></tr>
+<tr><td><code>main</code></td><td><code>main()</code> gets nothing. <code>main(args)</code> gets one list of the words after the script path; later parameters take their defaults. <code>main(*args)</code> gets a tuple with the script path first. Return value ignored.</td></tr>
 </tbody>
 </table>
 </div>

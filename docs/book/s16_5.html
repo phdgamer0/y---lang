@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,9 +174,9 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="165-a-tour-of-the-instruction-set"><a class="header" href="#165-a-tour-of-the-instruction-set">16.5 A tour of the instruction set</a></h2>
-<p>The table of section 16.6 has 150 opcodes (numbered 0 to 144 and 157 to 161) and the prefix <code>WIDE</code> (162), which section 16.5.14 describes. That sounds like a great many, but they fall into a dozen groups, and most programs use fewer than forty of them. This section goes through the groups one by one, with listings that the compiler really produced. Section 16.6 then gives the complete table with every operand and stack effect, so you can look up anything you meet. Throughout, a stack is written with its top on the right, and <code>[a b -&gt; c]</code> means “pops <code>b</code> (the top) and <code>a</code>, pushes <code>c</code>”.</p>
+<p>The table of section 16.6 has 152 opcodes (numbered 0 to 144, 157 to 161, 163 and 164) and the prefix <code>WIDE</code> (162), which section 16.5.14 describes. That sounds like a great many, but they fall into a dozen groups, and most programs use fewer than forty of them. This section goes through the groups one by one, with listings that the compiler really produced. Section 16.6 then gives the complete table with every operand and stack effect, so you can look up anything you meet. Throughout, a stack is written with its top on the right, and <code>[a b -&gt; c]</code> means “pops <code>b</code> (the top) and <code>a</code>, pushes <code>c</code>”.</p>
 <h3 id="1651-constants-and-stack-housekeeping"><a class="header" href="#1651-constants-and-stack-housekeeping">16.5.1 Constants and stack housekeeping</a></h3>
-<p><code>CONSTANT k</code> pushes constant number <code>k</code> of the current chunk. <code>CONSTANT_LONG hi lo</code> does the same with a 2-byte index, for chunks with more than 256 constants. The compiler switches to the long form on its own, as the next program shows. It adds 300 numbers one after another, each a separate constant, inside a function that needs no name lookup beyond its first 256 constants (the reason for that care is explained at the end of section 16.11).</p>
+<p><code>CONSTANT k</code> pushes constant number <code>k</code> of the current chunk. <code>CONSTANT_LONG hi lo</code> does the same with a 2-byte index, for chunks with more than 256 constants. The compiler switches to the long form on its own, as the next program shows. It adds 300 numbers one after another, each a separate constant.</p>
 <pre><code class="language-bash">ymm t_many.ymm
 ymm -c -h t_many.ymm
 grep -c CONSTANT_LONG t_many.yb
@@ -297,7 +297,7 @@ Successfully compiled to glob.yb
 0030  NOTYPE @14:1
 0031  RETURN @14:1
 </code></pre>
-<p><code>let counter = 10</code> is <code>CONSTANT 0</code> and <code>DEFINE_VAR 1 0</code>: push 10, create a global named by constant 1 with flags 0. <code>let const LIMIT = 3</code> is the same with flags 1. The line <code>DEFINE_REF 4 12 1</code> is <code>let alias = @counter</code> at the top level. A reference to a global has no value to push, so <code>DEFINE_REF</code> does everything itself: it names the new variable (constant 4, <code>alias</code>), says which kind of reference it is (12 is the opcode number of <code>REF_VAR</code>, a reference to a global variable) and names the target (constant 1, <code>counter</code>). The VM has a second form, <code>DEFINE_REF name 13</code>, whose sub-instruction <code>REF_INDEX</code> takes a list and an index from the stack, for a top-level <code>let e = @xs[0]</code>. The compiler of this release does not write that form correctly (it puts the instructions for the list and the index in the wrong place), so a top-level reference to an element does not work; a reference to an element inside a function is fine, as section 16.5.9 shows. <code>SET_REF</code> is the counterpart of <code>DEFINE_REF</code> for an existing variable. Inside functions, references are made differently (section 16.5.9).</p>
+<p><code>let counter = 10</code> is <code>CONSTANT 0</code> and <code>DEFINE_VAR 1 0</code>: push 10, create a global named by constant 1 with flags 0. <code>let const LIMIT = 3</code> is the same with flags 1. The line <code>DEFINE_REF 4 12 1</code> is <code>let alias = @counter</code> at the top level. A reference to a global has no value to push, so <code>DEFINE_REF</code> does everything itself: it names the new variable (constant 4, <code>alias</code>), says which kind of reference it is (12 is the opcode number of <code>REF_VAR</code>, a reference to a global variable) and names the target (constant 1, <code>counter</code>). The VM has a second form, <code>DEFINE_REF name 13</code>, whose sub-instruction <code>REF_INDEX</code> takes a list and an index from the stack, for a top-level <code>let e = @xs[0]</code>. For <code>let e = @xs[0]</code> the compiler pushes the list and the index first (<code>GET_VAR</code> and <code>CONSTANT</code>) and then writes <code>DEFINE_REF n 13</code>, where <code>n</code> is the constant that holds the name <code>e</code>. A reference to an element inside a function is made differently, as section 16.5.9 shows. <code>SET_REF</code> is the counterpart of <code>DEFINE_REF</code> for an existing variable. Inside functions, references are made differently (section 16.5.9).</p>
 <p>Local variables with a declared type or a <code>:=</code> lock carry a few more instructions. A declared type becomes <code>CHECK_TYPE spec name</code>: <code>spec</code> is an index into the chunk’s <code>.typespec</code> list and <code>name</code> is a constant used in the error message. It leaves the value on the stack. A <code>:=</code> or a <code>const</code> becomes <code>SET_FLAGS flags</code>, with the same two flags as <code>DEFINE_VAR</code>, applied to the top of the stack. The program below shows both, and the error that <code>CHECK_TYPE</code> gives when the value does not fit.</p>
 <pre><code class="language-ymm">define function main(): {
     let age: int() = 30
@@ -315,7 +315,7 @@ ymm -c -h t_typed.ymm
   |
 3 |     let mode := 5
   |         ^^^^ only read
-  = help: a variable that is only read can be `let const mode = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const mode = ...`; a later write is then an error
   = suggestion: make it const: `let const mode`
 3 ~     let const mode := 5
 
@@ -334,7 +334,7 @@ warning[W0044 never-changed]: 'mode' is never changed
   |
 3 |     let mode := 5
   |         ^^^^ only read
-  = help: a variable that is only read can be `let const mode = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const mode = ...`; a later write is then an error
   = suggestion: make it const: `let const mode`
 3 ~     let const mode := 5
 
@@ -425,7 +425,7 @@ Successfully compiled to t_arith.yb
 0041  IADD @5:7
 0042  SET_LOCAL_POP 1 @5:7
 </code></pre>
-<p>Each of the six operators in the first <code>println</code> is one instruction, with its two operands pushed just before it (<code>GET_LOCAL 0</code>, <code>CONSTANT 2</code>, <code>SUB</code>). The last expression, <code>2 + 3 * 4</code>, is a single <code>CONSTANT 4</code>. The compiler <strong>folds constants</strong>: when both operands of an operator are literals, it computes the result itself, and the file contains only the answer. Constant 4 is <code>INT 14</code>. Folding goes through whole expressions, so a literal expression of any depth costs one instruction. A variable blocks folding, even a variable that the program never changes (<code>a</code> above is read at run time, so <code>a - 2</code> is a <code>SUB</code>). Folding stops at a divisor of zero: the compiler leaves <code>10 / 0</code> as a <code>DIV</code> and the VM raises the error when it runs, as section 16.10 shows.</p>
+<p>Each of the five operators on <code>a</code> in the first <code>println</code> is one instruction, with its two operands pushed just before it (<code>GET_LOCAL 0</code>, <code>CONSTANT 2</code>, <code>SUB</code>). The last expression, <code>2 + 3 * 4</code>, is a single <code>CONSTANT 4</code>. The compiler <strong>folds constants</strong>: when both operands of an operator are literals, it computes the result itself, and the file contains only the answer. Constant 4 is <code>INT 14</code>. Folding goes through whole expressions, so a literal expression of any depth costs one instruction. A variable blocks folding, even a variable that the program only reads: after <code>let x = 3</code>, the expression <code>x - 2</code> is a <code>SUB</code>. A <code>let const</code> with a constant value is folded: after <code>let const y = 3</code>, the expression <code>y - 2</code> is the constant 1. Folding stops at a divisor of zero: the compiler leaves <code>10 / 0</code> as a <code>DIV</code> and the VM raises the error when it runs, as section 16.10 shows.</p>
 <p>Now the part that is easy to misread. The instructions <code>IADD</code>, <code>ISUB</code>, <code>IMUL</code>, <code>IDIV</code>, <code>IFLOOR_DIV</code>, <code>IMOD</code> and <code>IPOW</code> look like integer-only versions, but the <strong>I stands for “in place”</strong>. The compiler uses them for the compound assignments <code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code>, <code>//=</code>, <code>%=</code> and <code>**=</code>. They do what <code>ADD</code> does for numbers. They differ for the two kinds of value that can be changed in place: a string is extended without making a copy, and an object gets a chance to define <code>__plus_eq__</code> and its relatives. In the listing, <code>s += "y"</code> is <code>GET_LOCAL 1</code>, <code>CONSTANT 6</code>, <code>IADD</code>, <code>SET_LOCAL_POP 1</code>. Notice that <code>a -= 1</code> is not an <code>ISUB</code> at all: it is <code>GET_LOCAL 0</code>, <code>INCDEC 0</code>, <code>SET_LOCAL_POP 0</code>, because subtracting 1 is compiled as a decrement. <code>INCDEC flags</code> adds or subtracts 1 from the top of the stack: bit 0 set means increment, and bit 1 set means that the old value is kept below the new one (a postfix <code>x++</code> used as an expression). Section 16.5.11 comes back to it.</p>
 <p>The comparison and logic operators are in the next program.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -445,7 +445,7 @@ Successfully compiled to t_arith.yb
   |
 2 |     let a = 3
   |         ^ only read
-  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const a = ...`; a later write is then an error
   = suggestion: make it const: `let const a`
 2 ~     let const a = 3
 
@@ -454,7 +454,7 @@ warning[W0044 never-changed]: 'b' is never changed
   |
 3 |     let b = 4
   |         ^ only read
-  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const b = ...`; a later write is then an error
   = suggestion: make it const: `let const b`
 3 ~     let const b = 4
 
@@ -463,7 +463,7 @@ warning[W0044 never-changed]: 'l' is never changed
   |
 4 |     let l = [3, 5]
   |         ^ only read
-  = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const l = ...`; a later write is then an error
   = suggestion: make it const: `let const l`
 4 ~     let const l = [3, 5]
 
@@ -508,7 +508,7 @@ true false
 0062  CALL 2 @6:5
 0064  POP @6:5
 </code></pre>
-<p>Two things stand out. First, <code>a === b</code> is <code>STRICT_EQ</code> and <code>a !== b</code> is <code>STRICT_NEQ</code>. The loose <code>==</code> and <code>!=</code> are <code>EQ</code> and <code>NEQ</code>. They are different instructions, as Chapter 3 said they should be. Second, <code>and</code> and <code>or</code> are not instructions at all, although the enum has <code>AND</code> and <code>OR</code> (see section 16.5.11). They are compiled to <strong>short-circuit jumps</strong>. For <code>a &lt; b and b &lt; 9</code>:</p>
+<p>Two things stand out. First, <code>a === b</code> is <code>STRICT_EQ</code> and <code>a !== b</code> is <code>STRICT_NEQ</code>. The loose <code>==</code> and <code>!=</code> are <code>EQ</code> and <code>NEQ</code>. They are different instructions, as Chapter 3 said they should be. Second, <code>and</code> and <code>or</code> are not instructions at all, although the enum has <code>AND</code> and <code>OR</code> (see section 16.5.13). They are compiled to <strong>short-circuit jumps</strong>. For <code>a &lt; b and b &lt; 9</code>:</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -522,9 +522,10 @@ true false
 </tbody>
 </table>
 </div>
-<p>For <code>or</code> the code is the mirror image: <code>JUMP_IF_FALSE</code> jumps to the right operand and a <code>JUMP</code> skips it when the left operand was already true. <code>not</code> is the one-operand <code>NOT</code>. The <code>nand</code> and <code>nor</code> operators have a further wrinkle: they need to test whether the left side is an object, because an object may define the operator itself. <code>JUMP_IF_NOT_OBJECT hi lo</code> is “jump unless the value on top is an instance, leaving it on the stack”. It exists for them and for <code>switch</code> (section 16.5.4), where it protects the objects that define <code>__identical__</code>.</p>
+<p>For <code>or</code> the code is the mirror image: <code>JUMP_IF_FALSE</code> jumps to the right operand and a <code>JUMP</code> skips it when the left operand was already true. <code>not</code> is the one-operand <code>NOT</code>. The <code>nand</code> and <code>nor</code> operators always evaluate both operands, like <code>xor</code> and <code>nxor</code>, and end in one instruction, <code>NAND</code> or <code>NOR</code>. <code>JUMP_IF_NOT_OBJECT hi lo</code> is “jump unless the value on top is an instance, leaving it on the stack”. The compiler uses it for <code>switch</code> (section 16.5.4), where it protects the objects that define <code>__identical__</code>.</p>
+<p>The operators <code>|</code>, <code>&amp;</code> and <code>^</code> on two sets are the union, the intersection and the symmetric difference, and have instructions of their own: <code>SET_OR</code>, <code>SET_AND</code> and <code>SET_XOR</code> (159 to 161). On other values <code>|</code> and <code>&amp;</code> work like <code>or</code> and <code>and</code>, so the compiler first writes a short-circuit jump: <code>JUMP_SET_OR hi lo</code> and <code>JUMP_SET_AND hi lo</code> (157 and 158) leave the left value on the stack and jump over the right operand when the left value alone is the result, that is a truthy value that is not a set for <code>|</code> and a falsy one for <code>&amp;</code>. A set goes on to the right operand, and <code>SET_OR</code> or <code>SET_AND</code> joins the two. For <code>a | b</code> the code is <code>GET_LOCAL</code>, <code>JUMP_SET_OR</code>, <code>GET_LOCAL</code>, <code>SET_OR</code>. <code>a ^ b</code> has no jump, only <code>SET_XOR</code>.</p>
 <h3 id="1654-jumps"><a class="header" href="#1654-jumps">16.5.4 Jumps</a></h3>
-<p>Five instructions move the instruction pointer. All have a 2-byte offset (section 16.4.3).</p>
+<p>Seven instructions are plain jumps with a 2-byte offset (section 16.4.3).</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -536,6 +537,8 @@ true false
 <tr><td><code>POP_JUMP_IF_FALSE</code></td><td>pop the top of the stack; jump forward if it was false</td></tr>
 <tr><td><code>LOOP</code></td><td>jump backward, always</td></tr>
 <tr><td><code>JUMP_IF_NOT_OBJECT</code></td><td>jump forward unless the top of the stack (not popped) is an instance</td></tr>
+<tr><td><code>JUMP_SET_OR</code></td><td>for <code>a | b</code>: jump forward when the left value (not popped) alone is the result; see section 16.5.3</td></tr>
+<tr><td><code>JUMP_SET_AND</code></td><td>for <code>a &amp; b</code>: the same for <code>&amp;</code></td></tr>
 </tbody>
 </table>
 </div>
@@ -585,7 +588,7 @@ Successfully compiled to ifelse.yb
 0032  RETURN @1:1
 </code></pre>
 <p>Read it as a map. <code>POP_JUMP_IF_FALSE 0 6</code> at 0005 skips the <code>then</code> part when <code>n &gt; 0</code> is false (target 14). The <code>then</code> part is <code>CONSTANT 1</code>, <code>RETURN</code>, and then a <code>JUMP 0 17</code> to 31, the end of the whole chain, which can never run here because of the <code>RETURN</code>, but which the compiler writes anyway. At 14 the <code>elif</code> repeats the pattern with <code>n &lt; 0</code>. At 28 is the <code>else</code> part. At 31 is the end of the function. Every branch of an <code>if</code> ends with a jump to the end except the last, which falls through to it.</p>
-<p>A conditional expression <code>a if c else b</code> is the same pattern with <code>JUMP_IF_FALSE</code> and <code>POP</code>s, in <code>t_logic.yb</code> at addresses 0080 to 0095. A <code>switch</code> is a table: <code>SWITCH_TABLE minConst count e0 e1 ...</code> looks at the value on top of the stack; if it is an integer in the range from the integer constant <code>minConst</code> up to <code>minConst + count - 1</code>, it jumps to the entry for that value, and otherwise it falls through past the table. The compiler uses it only when every case is an integer literal in a small dense range. Here is the one from section 7.9, with its listing.</p>
+<p>A conditional expression <code>a if c else b</code> is the same pattern with <code>JUMP_IF_FALSE</code> and <code>POP</code>s, in <code>t_logic.yb</code> at addresses 0080 to 0095. A <code>switch</code> is a table: <code>SWITCH_TABLE minConst count e0 e1 ...</code> looks at the value on top of the stack; if it is an integer in the range from the integer constant <code>minConst</code> up to <code>minConst + count - 1</code>, it jumps to the entry for that value, and otherwise it falls through past the table. The compiler uses it when every case is an integer that it knows (a literal, a <code>let const</code> with an integer value, a member of an enum defined earlier in the file, or arithmetic on these) and the largest and the smallest differ by at most 254 (and the function’s constant pool still has fewer than 255 entries). Here is one like those of section 7.9, with its listing.</p>
 <pre><code class="language-ymm">define function main(): {
     let s = 2
     switch s: {
@@ -612,7 +615,7 @@ ymm -c -h t_switch.ymm
   |
 2 |     let s = 2
   |         ^ only read
-  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const s = ...`; a later write is then an error
   = suggestion: make it const: `let const s`
 2 ~     let const s = 2
 
@@ -623,7 +626,7 @@ warning[W0044 never-changed]: 's' is never changed
   |
 2 |     let s = 2
   |         ^ only read
-  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const s = ...`; a later write is then an error
   = suggestion: make it const: `let const s`
 2 ~     let const s = 2
 
@@ -675,7 +678,7 @@ Successfully compiled to t_switch.yb
 </code></pre>
 <p><code>SWITCH_TABLE 1 2 0 45 0 57</code> at 0004 has the minimum in constant 1 (<code>INT 1</code>), two entries, and the offsets 45 and 57. The entry for case 1 is the two bytes at addresses 7 and 8, and its target is the end of the entry plus its offset: 7 + 2 + 45 = 54, the body of <code>case 1</code>. The entry for case 2 is at 9, so its target is 9 + 2 + 57 = 68. A value that is not an integer of the table falls through to 0011. There the compiler has put a guard, <code>JUMP_IF_NOT_OBJECT 0 26</code>: if the value is not an object, it jumps to 0040, the <code>default</code> branch. If the value is an object, it may have its own <code>__identical__</code> method (Chapter 10), and a table cannot ask it. So the guard lets an object continue into a copy of the plain comparison chain (<code>GET_LOCAL 1</code>, <code>CONSTANT</code>, <code>STRICT_EQ</code>, <code>JUMP_IF_FALSE</code> for each case in the order of the source), which calls the method. A hit in the table costs nothing extra; only a miss pays for the guard. The compiler puts <code>default</code> after the chain, then each case. After a body, <code>POP</code> removes the switched value and <code>LOOP 0 52</code> jumps back to address 2, the <code>GET_LOCAL</code> that evaluates the value again. That is the “repeat until you leave” rule of Chapter 7, made visible: a <code>switch</code> is a loop, and <code>break</code> is the <code>JUMP</code> to address 82, past the end.</p>
 <h3 id="1655-loops-and-iteration"><a class="header" href="#1655-loops-and-iteration">16.5.5 Loops and iteration</a></h3>
-<p>The compiler has three shapes for loops. A <code>while</code> loop with a simple condition compiles to the fused <code>JUMP_IF_NOT_LT</code> at the top and a <code>LOOP</code> at the bottom. The loop below uses it three ways: the counting loop, the <code>do</code>/<code>while</code> and the loop over a range.</p>
+<p>The compiler has three shapes for loops. A <code>while</code> loop with a simple condition compiles to the fused <code>JUMP_IF_NOT_LT</code> at the top and a <code>LOOP</code> at the bottom. The program below has one loop of each shape: a counting loop, which uses the fused jump, a <code>do</code>/<code>while</code> and a loop over a range.</p>
 <pre><code class="language-ymm">define function main(): {
     for let k = 0 if k &lt; 3 then k++ do: {
         println(k)
@@ -732,7 +735,7 @@ Successfully compiled to t_loops.yb
 0018  LOOP 0 19 @2:5  ; -&gt; 2
 0021  POP @2:5
 </code></pre>
-<p>The counting loop is <code>for let k = 0 if k &lt; 3 then k++ do: {...}</code>. The local <code>k</code> is slot 0 (the <code>CONSTANT 0</code> at 0000). Address 0002 is <code>JUMP_IF_NOT_LT 0 1 0 14</code>: slot 0 against constant 1 (<code>INT 3</code>); if not less, jump to 2 + 5 + 14 = 21, the exit. The body is <code>println(k)</code>. At 0014 comes the step, <code>INC_LOCAL 0</code> with its <code>SET_LOCAL_POP 0</code>. At 0018 <code>LOOP 0 19</code> jumps back to 0002 (18 + 3 - 19 = 2). At 0021, the <code>POP</code> removes <code>k</code>. Everything about a counting loop is in these five instructions, and no part of them allocates anything. That is why the performance guide of Chapter 15 tells you to write simple counting loops: they compile to the shortest possible code.</p>
+<p>The counting loop is <code>for let k = 0 if k &lt; 3 then k++ do: {...}</code>. The local <code>k</code> is slot 0 (the <code>CONSTANT 0</code> at 0000). Address 0002 is <code>JUMP_IF_NOT_LT 0 1 0 14</code>: slot 0 against constant 1 (<code>INT 3</code>); if not less, jump to 2 + 5 + 14 = 21, the exit. The body is <code>println(k)</code>. At 0014 comes the step, <code>INC_LOCAL 0</code> with its <code>SET_LOCAL_POP 0</code>. At 0018 <code>LOOP 0 19</code> jumps back to 0002 (18 + 3 - 19 = 2). At 0021, the <code>POP</code> removes <code>k</code>. Everything about a counting loop is in these five instructions, and no part of them allocates anything.</p>
 <p>The <code>do</code>/<code>while</code> loop has no test at the top. The body comes first, at 0024, the test follows (<code>GT</code>, then <code>JUMP_IF_FALSE</code> to leave), and the <code>LOOP</code> goes back to 0024.</p>
 <pre><code class="language-text">0022  CONSTANT 1 @5:13
 0024  GET_LOCAL 0 @7:11
@@ -746,7 +749,7 @@ Successfully compiled to t_loops.yb
 0039  LOOP 0 18 @6:5  ; -&gt; 24
 0042  POP @6:5
 </code></pre>
-<p>The test for <code>n &gt; 0</code> is not a <code>JUMP_IF_NOT_LT</code>, because <code>&gt;</code> is not <code>&lt;</code>. A general condition is <code>POP_JUMP_IF_FALSE</code> for an <code>if</code> or <code>while</code> and <code>JUMP_IF_FALSE</code> plus a <code>POP</code> here. The compiler uses the fused <code>JUMP_IF_NOT_LT</code> only when it can prove the shape: a local variable on the left, a numeric literal on the right.</p>
+<p>The test for <code>n &gt; 0</code> is not a <code>JUMP_IF_NOT_LT</code>, because <code>&gt;</code> is not <code>&lt;</code>. A general condition is <code>POP_JUMP_IF_FALSE</code> for an <code>if</code> or <code>while</code> and <code>JUMP_IF_FALSE</code> plus a <code>POP</code> here. The compiler uses the fused <code>JUMP_IF_NOT_LT</code> only when it can prove the shape: a local variable on the left, an integer literal on the right.</p>
 <p><strong>The for-each loop.</strong> <code>for x in collection</code> is the most elaborate loop, because the machine must keep an iterator and a position. Look at the whole loop over a range.</p>
 <pre><code class="language-text">0050  CONSTANT 4 @10:14
 0052  CONSTANT 5 @10:18
@@ -766,11 +769,11 @@ Successfully compiled to t_loops.yb
 0080  NOTYPE @1:1
 0081  RETURN @1:1
 </code></pre>
-<p>The setup is four instructions: the collection is pushed (here a <code>BUILD_RANGE</code> made from the two ends), <code>TO_STREAM</code> turns it into an iterable stream, and <code>CONSTANT 0</code> pushes the integer 0, the current position. Now the stack holds <code>[n, stream, 0]</code> (<code>n</code> is slot 0 from the earlier <code>let n = 3</code>; the stream is slot 1, the position slot 2). At 0061 comes the loop header.</p>
+<p>The setup is six instructions: start, end and step are pushed (three <code>CONSTANT</code>s), <code>BUILD_RANGE</code> makes the range, <code>TO_STREAM</code> turns it into an iterable stream, and <code>CONSTANT 0</code> pushes the integer 0, the current position. Now the stack holds <code>[n, stream, 0]</code> (<code>n</code> is slot 0 from the earlier <code>let n = 3</code>; the stream is slot 1, the position slot 2). At 0061 comes the loop header.</p>
 <pre><code class="language-text">FOR_ITER 0 14 1 0 0
 </code></pre>
 <p>The five operands are a 2-byte exit offset, the number of streams (1), a reference mask and a const mask. The instruction looks at the position on top of the stack. If the stream has an element at that position, <code>FOR_ITER</code> pushes it, which makes it a new local (slot 3, read by <code>GET_LOCAL 3</code>), and adds 1 to the position. If the stream is used up, it jumps to the exit with the stack unchanged. The body runs, then a <code>POP</code> removes the loop variable (0074), and <code>LOOP 0 17</code> goes back to the header. At the exit (0078) two <code>POP</code>s remove the position and the stream.</p>
-<p>The masks are bit sets over the streams, bit <code>i</code> for stream <code>i</code>. A bit in the first mask asks for a reference to the element (<code>for @v in xs</code>) instead of a copy. A bit in the second mask makes the element const (<code>for @const v in xs</code>). The value 128 in the first mask is a special bit that means “do not copy”, used by comprehensions, whose loop variable is never seen outside. A loop over several collections at once, <code>for a, b in xs, ys</code>, has a stream count of 2 and pushes two values per step. A loop over a dictionary with two variables, <code>for k, v in d</code>, uses <code>UNPACK_DICT</code> to split the dictionary into a list of keys and a list of values and then loops over those two streams with a count of 2. The <code>UNPACK_DICT_REF</code> form is used when the value variable is a reference (<code>for k, @v in d</code>). The next program has one loop of each kind.</p>
+<p>The masks are bit sets over the streams, bit <code>i</code> for stream <code>i</code>. A bit in the first mask asks for a reference to the element (<code>for @v in xs</code>) instead of a copy. A bit in the second mask makes the element const (<code>for @const v in xs</code>). The bit 128 in the first mask means “do not copy”. Comprehensions set it, because their loop variable is never seen outside; they set the bit 64 as well when the result may hold the element itself (section 16.5.7). A loop over several collections at once, <code>for a, b in xs, ys</code>, has a stream count of 2 and pushes two values per step. A loop over rows with several variables, <code>for name, age, active in rows</code>, starts with <code>UNPACK_STREAMS 3</code>: it takes the list of 3-element tuples and pushes three lists, one per variable, and the loop then runs over those three streams with a count of 3. (The unpacking <code>let a, b = f()</code> is the instruction <code>UNPACK_N 2</code>: a tuple or list of exactly two elements is replaced by its two elements, and any other length is a <code>ValueError</code>.) A loop over a dictionary with two variables, <code>for k, v in d</code>, uses <code>UNPACK_DICT</code> to split the dictionary into a list of keys and a list of values and then loops over those two streams with a count of 2. The <code>UNPACK_DICT_REF</code> form is used when the value variable is a reference (<code>for k, @v in d</code>). The next program has one loop of each kind.</p>
 <pre><code class="language-ymm">import * from Math
 
 define function main(): {
@@ -899,7 +902,7 @@ true true
 </code></pre>
 <p>The <code>continue</code> at 0020 is <code>POP</code>, <code>LOOP 0 18</code> (back to 6, the header). The <code>break</code> at 0035 is <code>POP</code> and <code>JUMP 0 14</code>, to 53, which is the exit, where the position and the stream are popped. Both jump to the same loop header or exit that the normal flow uses.</p>
 <h3 id="1656-calls-and-returns"><a class="header" href="#1656-calls-and-returns">16.5.6 Calls and returns</a></h3>
-<p><code>CALL n</code> pops the callee and calls it with the <code>n</code> values below it. <code>INVOKE name n</code> is the method-call form: it expects the receiver below its <code>n</code> arguments and looks the method up by the name in a constant. <code>RETURN</code> pops the result and leaves the frame. Section 16.3.4 described all three in detail.</p>
+<p><code>CALL n</code> pops the callee and calls it with the <code>n</code> values below it. <code>INVOKE name n</code> is the method-call form: it expects the receiver below its <code>n</code> arguments and looks the method up by the name in a constant. <code>RETURN</code> pops the result and leaves the frame. Section 16.3.4 described <code>CALL</code> and <code>RETURN</code> in detail; section 16.7.5 traces an <code>INVOKE</code>.</p>
 <p>Calls with default values, variadic parameters and keyword arguments all use the same <code>CALL</code>. The decision about which argument goes where is made by the VM when the call runs, not by the compiler. Here is a function with a default, a rest parameter and four kinds of call.</p>
 <pre><code class="language-ymm">define function show(const a, const b = 2, *rest): {
     println(a, b, rest)
@@ -955,10 +958,10 @@ Successfully compiled to t_args.yb
 0057  NOTYPE @5:1
 0058  RETURN @5:1
 </code></pre>
-<p><code>show(1)</code> is <code>CONSTANT</code>, <code>GET_VAR</code>, <code>CALL 1</code>: one argument, and <code>show</code> expects up to three. The VM sees the shortfall, runs the default chunk of <code>b</code> (which pushes 2) and builds an empty tuple for the rest parameter. <code>show(%b = 9, %a = 8)</code> makes two <strong>named-argument packs</strong>. For each one the compiler pushes the name as a string constant and the value, and calls the hidden built-in function <code>__kwp</code> (<code>GET_VAR 7</code>, <code>CALL 2</code>), which returns the pack. Then <code>show</code> is called with 2 arguments. The VM sees packs, and binds them to the parameters by name. (The old bare form <code>show(b = 9, a = 8)</code> is a <code>COLON</code> pair, <code>[key value -&gt; pair]</code>; for your own functions the VM still reads such a pair as a name, and the compiler warns, Chapter 8, section 8.3.3.) <code>show(*xs)</code> cannot be a plain <code>CALL</code>, because the compiler does not know how many elements <code>xs</code> has. It builds an argument list in a list object (<code>BUILD_LIST 0</code>), adds <code>xs</code> to it with <code>SPREAD_ARG 1</code> (kind 1 means “append every element”), pushes the callee, and then <code>SPREAD_EXPAND 0</code> pours the list’s elements onto the stack and <strong>writes their number into the operand of the <code>CALL</code> that follows</strong>. The <code>CALL 0</code> in the file has a placeholder count, which the VM replaces just before it executes. This is the one place where the VM changes the code it is running. The verifier knows it and refuses any file in which another instruction jumps into the middle of such a pair. A spread argument list is limited to 255 elements, the largest count that fits in <code>CALL</code>’s operand.</p>
+<p><code>show(1)</code> is <code>CONSTANT</code>, <code>GET_VAR</code>, <code>CALL 1</code>: one argument, and <code>show</code> expects up to three. The VM sees the shortfall, runs the default chunk of <code>b</code> (which pushes 2) and builds an empty tuple for the rest parameter. <code>show(%b = 9, %a = 8)</code> makes two <strong>named-argument packs</strong>. For each one the compiler pushes the name as a string constant and the value, and calls the hidden built-in function <code>__kwp</code> (<code>GET_VAR 7</code>, <code>CALL 2</code>), which returns the pack. Then <code>show</code> is called with 2 arguments. The VM sees packs, and binds them to the parameters by name. (The old bare form <code>show(b = 9, a = 8)</code> is a <code>COLON</code> pair, <code>[key value -&gt; pair]</code>; for your own functions the VM still reads such a pair as a name, and the compiler warns, Chapter 8, section 8.3.3.) <code>show(*xs)</code> cannot be a plain <code>CALL</code>, because the compiler does not know how many elements <code>xs</code> has. It builds an argument list in a list object (<code>BUILD_LIST 0</code>), adds <code>xs</code> to it with <code>SPREAD_ARG 1</code> (kind 1 means “append every element”), pushes the callee, and then <code>SPREAD_EXPAND 0</code> pours the list’s elements onto the stack and <strong>writes their number into the operand of the <code>CALL</code> that follows</strong>. The <code>CALL 0</code> in the file has a placeholder count, which the VM replaces just before it executes. Apart from the fast forms that the VM puts over an opcode when a chunk first runs (section 16.6), this is the only place where the VM changes the code it is running. The verifier knows it and refuses any file in which another instruction jumps into the middle of such a pair. A spread argument list is limited to 255 elements, the largest count that fits in <code>CALL</code>’s operand.</p>
 <p>Method calls and class constructors have extra hidden parameters, <code>self</code> and <code>obj</code>. They are discussed with the classes, in 16.5.8.</p>
 <h3 id="1657-collections-indexing-and-comprehensions"><a class="header" href="#1657-collections-indexing-and-comprehensions">16.5.7 Collections, indexing and comprehensions</a></h3>
-<p><code>BUILD_LIST n</code>, <code>BUILD_TUPLE n</code>, <code>BUILD_SET n</code> and <code>BUILD_VECTOR n</code> pop <code>n</code> values and push the collection. <code>BUILD_DICT n</code> pops <code>n</code> pairs, each made earlier by <code>COLON</code>. <code>BUILD_RANGE flags</code> pops start, end and step and pushes a range; bit 0 of the flags says the start is included and bit 1 that the end is. <code>BUILD_SLICE</code> pops start, end and step (with <code>NONE</code> for an omitted part) and pushes a slice object. <code>BUILD_FSTRING n</code> pops <code>n</code> pieces, some constant text and some values, and joins them into a string. The count in these is one byte, so an instruction cannot build more than 255 values at once. The compiler of this release does not split a longer literal; section 16.11 shows what it does instead. A list literal of two or more plain numbers is the exception: it is one instruction, <code>BUILD_LIST_CONST hi lo</code>, with the index of a list constant of the chunk, and pushes a new list with copies of the constant’s elements (section 16.11 shows the effect on the limit of 255 items; the instruction appears in <code>.yb</code> listings as, for example, <code>0000  BUILD_LIST_CONST 0 0 @2:19</code> for a list of 300 numbers).</p>
+<p><code>BUILD_LIST n</code>, <code>BUILD_TUPLE n</code>, <code>BUILD_SET n</code> and <code>BUILD_VECTOR n</code> pop <code>n</code> values and push the collection. <code>BUILD_DICT n</code> pops <code>n</code> pairs, each made earlier by <code>COLON</code>. <code>BUILD_RANGE flags</code> pops start, end and step and pushes a range; bit 0 of the flags says the start is included and bit 1 that the end is. <code>BUILD_SLICE</code> pops start, end and step (with <code>NONE</code> for an omitted part) and pushes a slice object. <code>BUILD_FSTRING n</code> pops <code>n</code> pieces, some constant text and some values, and joins them into a string. The count in these is one byte, so an instruction cannot build more than 255 values at once. The compiler of this release does not split a longer literal; section 16.11 shows what it does instead. A list literal of two or more plain numbers is the exception: it is one instruction, <code>BUILD_LIST_CONST hi lo</code>, with the index of a list constant of the chunk, and pushes a new list with copies of the constant’s elements (section 16.11 shows the effect on the limit of 255 items; the instruction appears in <code>.yb</code> listings as, for example, <code>0000  BUILD_LIST_CONST 0 0 @2:19</code> for a list of 300 numbers). The literal on the right of <code>is in</code>, as in <code>x is in (1, 2, 3)</code>, becomes a constant too (a <code>LIST</code>, <code>TUPLE</code> or <code>SET</code> constant, whichever the source wrote), and <code>IS_IN_CONST hi lo neg</code> tests the value on top of the stack against it. The last operand is 1 for <code>is not in</code> and 0 for <code>is in</code>.</p>
 <p><code>GET_INDEX</code> is <code>[base index -&gt; value]</code>, <code>SET_INDEX</code> is <code>[base index value -&gt; value]</code>. Slicing is a <code>GET_INDEX</code> whose index is a slice object. The program below uses most of them.</p>
 <pre><code class="language-ymm">define function main(): {
     let v = &lt;1, 2, 3&gt;
@@ -981,7 +984,7 @@ ymm -c -h t_coll.ymm
   |
 2 |     let v = &lt;1, 2, 3&gt;
   |         ^ only read
-  = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const v = ...`; a later write is then an error
   = suggestion: make it const: `let const v`
 2 ~     let const v = &lt;1, 2, 3&gt;
 
@@ -990,7 +993,7 @@ warning[W0044 never-changed]: 't' is never changed
   |
 5 |     let t = l[0]
   |         ^ only read
-  = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const t = ...`; a later write is then an error
   = suggestion: make it const: `let const t`
 5 ~     let const t = l[0]
 
@@ -999,7 +1002,7 @@ warning[W0044 never-changed]: 's' is never changed
   |
 9 |     let s = {x * 2 for x in [1, 2]}
   |         ^ only read
-  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const s = ...`; a later write is then an error
   = suggestion: make it const: `let const s`
 9 ~     let const s = {x * 2 for x in [1, 2]}
 
@@ -1008,19 +1011,19 @@ warning[W0044 never-changed]: 'm' is never changed
    |
 10 |     let m = {k: k + 1 for k in [1, 2]}
    |         ^ only read
-   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const m = ...`; a later write is then an error
    = suggestion: make it const: `let const m`
 10 ~     let const m = {k: k + 1 for k in [1, 2]}
 
 warning: t_coll.ymm (4 warnings)
-&lt;1, 2, 3&gt; [10, 99, 30] 10 {"b" : 2, "a" : 1} [99, 30] a
-{4, 2} {2 : 3, 1 : 2}
+&lt;1, 2, 3&gt; [10, 99, 30] 10 {"a" : 1, "b" : 2} [99, 30] a
+{2, 4} {1 : 2, 2 : 3}
 warning[W0044 never-changed]: 'v' is never changed
  --&gt; t_coll.ymm:2:9
   |
 2 |     let v = &lt;1, 2, 3&gt;
   |         ^ only read
-  = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const v = ...`; a later write is then an error
   = suggestion: make it const: `let const v`
 2 ~     let const v = &lt;1, 2, 3&gt;
 
@@ -1029,7 +1032,7 @@ warning[W0044 never-changed]: 't' is never changed
   |
 5 |     let t = l[0]
   |         ^ only read
-  = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const t = ...`; a later write is then an error
   = suggestion: make it const: `let const t`
 5 ~     let const t = l[0]
 
@@ -1038,7 +1041,7 @@ warning[W0044 never-changed]: 's' is never changed
   |
 9 |     let s = {x * 2 for x in [1, 2]}
   |         ^ only read
-  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const s = ...`; a later write is then an error
   = suggestion: make it const: `let const s`
 9 ~     let const s = {x * 2 for x in [1, 2]}
 
@@ -1047,7 +1050,7 @@ warning[W0044 never-changed]: 'm' is never changed
    |
 10 |     let m = {k: k + 1 for k in [1, 2]}
    |         ^ only read
-   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const m = ...`; a later write is then an error
    = suggestion: make it const: `let const m`
 10 ~     let const m = {k: k + 1 for k in [1, 2]}
 
@@ -1101,7 +1104,7 @@ Successfully compiled to t_coll.yb
 0069  BUILD_LIST_CONST 0 10 @9:29
 0072  TO_STREAM @9:13
 0073  CONSTANT 5 @9:13
-0075  FOR_ITER 0 14 1 128 0 @9:13
+0075  FOR_ITER 0 14 1 192 0 @9:13
 0081  GET_LOCAL 7 @9:14
 0083  CONSTANT 11 @9:18
 0085  MUL @9:16
@@ -1115,7 +1118,7 @@ Successfully compiled to t_coll.yb
 0097  BUILD_LIST_CONST 0 12 @10:32
 0100  TO_STREAM @10:13
 0101  CONSTANT 5 @10:13
-0103  FOR_ITER 0 16 1 128 0 @10:13
+0103  FOR_ITER 0 16 1 192 0 @10:13
 0109  GET_LOCAL 8 @10:14
 0111  GET_LOCAL 8 @10:17
 0113  CONSTANT 13 @10:21
@@ -1127,8 +1130,8 @@ Successfully compiled to t_coll.yb
 0123  POP @10:13
 0124  SHALLOW_COPY @10:5
 </code></pre>
-<p>Look at the <code>{x * 2 for x in [1, 2]}</code> set comprehension. <code>BUILD_SET 0</code> makes the empty set (slot 4). The loop machinery is the same as for a plain loop, and the first mask is 128, because the loop variable need not be copied. The element <code>x * 2</code> is computed, and <code>SET_ADD 4</code> adds it to the set. The operand 4 is the distance: counting from the top of the stack after the element has been popped, the set is the 4th value from the top. The stack at that moment is <code>[set, stream, position, x]</code>, so the set is 4 down. <code>LIST_APPEND</code> and <code>DICT_SET</code> take the same distance operand. The distance depends on the loop’s hidden slots, and the verifier checks that it is not zero and that the stack is deep enough.</p>
-<p><code>LIST_TO_TUPLE</code> and <code>LIST_TO_VECTOR</code> convert a finished list: the compiler builds a tuple or vector comprehension as a list and converts it.</p>
+<p>Look at the <code>{x * 2 for x in [1, 2]}</code> set comprehension. <code>BUILD_SET 0</code> makes the empty set (slot 4). The loop machinery is the same as for a plain loop, and the first mask is 192, the bits 128 and 64: the loop variable need not be copied (128), and the result may hold the element itself, a dictionary’s key (64). The element <code>x * 2</code> is computed, and <code>SET_ADD 4</code> adds it to the set. The operand 4 is the distance: counting from the top of the stack after the element has been popped, the set is the 4th value from the top. The stack at that moment is <code>[set, stream, position, x]</code>, so the set is 4 down. <code>LIST_APPEND</code> and <code>DICT_SET</code> take the same distance operand. The distance depends on the loop’s hidden slots, and the verifier checks that it is not zero and that the stack is deep enough.</p>
+<p><code>LIST_TO_TUPLE</code> converts a finished list: the compiler builds a tuple comprehension as a list and converts it. (<code>LIST_TO_VECTOR</code> is the same step for a vector.)</p>
 <h3 id="1658-classes-objects-and-properties"><a class="header" href="#1658-classes-objects-and-properties">16.5.8 Classes, objects and properties</a></h3>
 <p>A class is built by the main chunk, one instruction per piece, and then stored in a global like any value. The class lives on the stack while it is being built, and each building instruction leaves it there.</p>
 <div class="table-wrapper">
@@ -1328,7 +1331,7 @@ Successfully compiled to refs.yb
 0051  CALL 1 @17:5
 0053  POP @17:5
 </code></pre>
-<p>Every <code>let</code> whose value is not a literal number, boolean, list, dictionary, set, vector or lambda is followed by <code>SHALLOW_COPY</code>, as you have seen after <code>let s = "x"</code> and after <code>GET_INDEX</code> in the listings of this chapter. <code>SHALLOW_COPY</code> pops a value and pushes a copy of it. For numbers, booleans and <code>None</code> the copy is the value itself, so the instruction just clears the flags. <code>DEEP_COPY</code> is <code>$x</code>: at 0027 and 0029, <code>GET_LOCAL 2</code> followed by <code>DEEP_COPY</code> makes <code>let c = $l</code>.</p>
+<p>Every <code>let</code> is followed by <code>SHALLOW_COPY</code>, unless its value is a literal (a number, a boolean, a list, tuple, dictionary, set or vector), a lambda, or is written with <code>@</code> or <code>$</code>. You have seen the copy after <code>let s = "x"</code> and after <code>GET_INDEX</code> in the listings of this chapter. A <code>:=</code> binding gets <code>BIND_ALIAS</code> in its place, which is the same except that a vector is shared. <code>SHALLOW_COPY</code> pops a value and pushes a copy of it. For numbers, booleans and <code>None</code> the copy is the value itself, so the instruction just clears the flags. <code>DEEP_COPY</code> is <code>$x</code>: at 0027 and 0029, <code>GET_LOCAL 2</code> followed by <code>DEEP_COPY</code> makes <code>let c = $l</code>.</p>
 <p><code>let r = @x</code> has no <code>GET_LOCAL</code>. It is <code>REF_LOCAL 0</code> at 0002, which pushes a <strong>reference</strong> to slot 0. <code>r</code> is slot 1, a slot that holds a reference. <code>r = 5</code> at 0004 and 0006 is <code>CONSTANT 1</code> and <code>SET_LOCAL_POP 1</code>, and this works on the target, because <code>SET_LOCAL</code> and <code>GET_LOCAL</code> see through a reference: assigning to a slot that holds a reference assigns to what it refers to. <code>REF_LOCAL</code> of a slot that is already a reference passes the reference on.</p>
 <p><code>let e = @l[1]</code> is the list (the literal <code>[1, 2, 3]</code> is one <code>BUILD_LIST_CONST</code> at 0008), the index and <code>REF_INDEX</code>, which pushes a reference to element 1. <code>bump(@x)</code> at 0020 is <code>REF_LOCAL 0</code> as the argument, so <code>bump</code> receives a reference and its <code>n += 1</code> changes <code>x</code>. <code>REF_VAR n</code> is the same for a global variable. <code>REF_PROPERTY n</code> is for a field.</p>
 <p><code>delete c</code> is <code>REF_LOCAL 4</code> at 0030 and <code>DELETE</code> at 0032: a reference to the variable, and the instruction that empties what it refers to (the variable keeps its slot and now holds <code>NoType</code>; the list that was in it is released). <code>DELETE</code> pushes <code>None</code>, so a <code>POP</code> follows. The slot stays on the stack, which is the reason why <code>delete</code> leaves the name valid, as Chapter 4 explained.</p>
@@ -1478,6 +1481,17 @@ Successfully compiled to tfret.yb
 0048  RETURN @1:1
 </code></pre>
 <p>The value to return is computed (<code>CONSTANT 0</code> at 0005), <code>TRY_EXIT</code> removes the handler (0007), the cleanup runs (0008 to 0014), and only then does <code>RETURN</code> execute (0015). That is the third copy of the <code>println("cleanup")</code> code: the first is on this path, the second is the normal path at 0017, and the third is the handler for errors at 0032. The second and the third copy end with a call of <code>__shield_end()</code> (<code>GET_VAR 3</code>, <code>CALL 0</code>, <code>POP</code>), which the compiler adds at the end of a <code>finally</code> block; the copy on the <code>return</code> path has none. It matters only for cancelled tasks (Chapter 17). The output shows <code>cleanup</code> before <code>1</code>, as it must.</p>
+<p>When the <code>try</code> body has locals of its own at the <code>return</code>, they must die before the cleanup runs, and the value to return sits on top of them. <code>POP_UNDER n</code> removes the <code>n</code> slots below the top and keeps the top. In <code>popunder.ymm</code>, <code>f</code> is <code>try: { let x = 5  return x + 1 } finally do: { println("cleanup") }</code>. Its first instructions are:</p>
+<pre><code class="language-text">0000  TRY_ENTER 0 39 0 0 @2
+0005  CONSTANT 0 @3:17
+0007  GET_LOCAL 0 @4:16
+0009  CONSTANT 1 @4:20
+0011  ADD @4:18
+0012  TRY_EXIT @4:9
+0013  POP_UNDER 1 @4:9
+0015  CONSTANT 2 @6:17  ; cleanup
+</code></pre>
+<p><code>x</code> is the slot that <code>POP_UNDER 1</code> removes, and the sum stays for the <code>RETURN</code> that follows the cleanup.</p>
 <p><code>THROW</code> is <code>[value type -&gt; ]</code>. The type is a name string: <code>throw ValueError, "bad"</code> pushes the message and then the string <code>ValueError</code>. The form <code>throw MyError("too big", 7)</code> creates the instance with a normal call and then pushes an empty string as the type, which means “the value is already an error object”. In <code>risky</code>, the function that throws, the compiler writes <code>CONSTANT 4</code>, the empty string, and then <code>THROW</code>.</p>
 <pre><code class="language-text">0008  CONSTANT 1 @9:23  ; too big
 0010  CONSTANT 2 @9:34
@@ -1487,7 +1501,7 @@ Successfully compiled to tfret.yb
 0018  THROW @9:9
 0019  JUMP 0 0 @8:5  ; -&gt; 22
 </code></pre>
-<p>An <code>assert</code> is the same instruction: it is compiled as a conditional jump around a <code>THROW</code> of an <code>AssertionError</code> (0083 to 0097). The opcode <code>ASSERT</code> is not used.</p>
+<p>An <code>assert</code> is the same instruction: it is compiled as a conditional jump around a <code>THROW</code> of an <code>AssertionError</code> (0093 to 0107). The opcode <code>ASSERT</code> is not used.</p>
 <p>The instruction <code>END_FINALLY</code> is part of the VM, together with a second offset in <code>TRY_ENTER</code> for a handler that runs <code>finally</code> code, but the compiler of this release never uses either, because it copies the <code>finally</code> code as shown. Section 16.5.13 lists what is left.</p>
 <h3 id="16511-the-fused-and-super-instructions"><a class="header" href="#16511-the-fused-and-super-instructions">16.5.11 The fused and super instructions</a></h3>
 <p>Several instructions exist only because certain statements are so common that it pays to do their work in one step. Chapter 15 called them fused instructions. Here they are with their expansions.</p>
@@ -1573,7 +1587,7 @@ Successfully compiled to arith.yb
 0069  CONSTANT 0 @14:13
 </code></pre>
 <p><code>n += 3</code> on the plain local <code>n</code> is <code>GET_LOCAL 0</code>, <code>CONSTANT 1</code>, <code>IADD</code>, <code>SET_LOCAL_POP 0</code> (0002 to 0007). <code>k += 2</code> on the type-locked <code>k</code> is <code>CONSTANT 2</code> and <code>ARITH_LOCAL 2 0</code> (0039 and 0041): slot 2, kind 0. Notice also <code>n -= 1</code> at 0009, which is again an <code>INCDEC 0</code>, and <code>n += 1</code> at 0022, which is <code>INC_LOCAL</code>. The list literal <code>[1, 2]</code> at 0055 is a <code>BUILD_LIST_CONST 0 7</code>, one instruction that copies a list constant (section 16.11). The compound assignment <code>a[0] += 5</code> at the end (0058 to 0068) shows <code>DUP_2</code>: after <code>GET_LOCAL 3</code> and <code>CONSTANT 0</code> the stack holds the list and the index, <code>DUP_2</code> copies both, <code>GET_INDEX</code> consumes the copies and leaves the old element, the constant 5 is added with <code>IADD</code>, and <code>SET_INDEX</code> uses the original list and index, which are still on the stack, to store the sum. A final <code>POP</code> discards the value that the store leaves.</p>
-<p><code>INC_LOCAL</code> has a peculiarity that the verifier checks: it must be followed by a <code>SET_LOCAL_POP</code> for the same job. When the local holds an integer or a float, <code>INC_LOCAL</code> increments it in place and the VM <strong>skips</strong> the <code>SET_LOCAL_POP</code> that follows. When it holds anything else (a string, a BigInt, an object with <code>__increment__</code>), <code>INC_LOCAL</code> computes the new value by the general path and leaves it on the stack, and the <code>SET_LOCAL_POP</code> stores it. That is why the pair always travels together, as in <code>INC_LOCAL 0</code> and <code>SET_LOCAL_POP 0</code> in the counting loop above.</p>
+<p><code>INC_LOCAL</code> has a peculiarity that the verifier checks: it must be followed by a <code>SET_LOCAL_POP</code> for the same slot. Whatever the local holds, <code>INC_LOCAL</code> stores the new value itself and the VM skips the <code>SET_LOCAL_POP</code>. The pair stays in the file because the verifier insists on it, as in <code>INC_LOCAL 0</code> and <code>SET_LOCAL_POP 0</code> in the counting loop above.</p>
 <h3 id="16512-imports"><a class="header" href="#16512-imports">16.5.12 Imports</a></h3>
 <p><code>IMPORT n</code> pops <code>n</code> symbol names and then the module name, and pushes the imported members: <code>n</code> values for <code>n</code> names, or one value (the module) when <code>n</code> is 0. After it, one <code>DEFINE_VAR</code> per value stores them in the globals, in reverse order, because the last value is on top. A star import, <code>import * from Math</code>, is <code>IMPORT 1</code> with the single name <code>*</code>, and the VM makes every member of the module available itself. The compiler still writes a <code>DEFINE_VAR</code> after it, as for the other forms. The main chunk of the program <code>t_multi.ymm</code> of section 16.5.5 begins with a star import:</p>
 <pre><code class="language-text">0000  CONSTANT 0 @1  ; Math
@@ -1620,48 +1634,44 @@ Successfully compiled to t_import.yb
 </code></pre>
 <p><code>import Math</code> is <code>CONSTANT 0</code> (the name <code>Math</code>), <code>IMPORT 0</code>, <code>DEFINE_VAR 0 1</code>: the module object is stored in the global <code>Math</code>, const, so it cannot be replaced. <code>import Sqrt, Abs from Math</code> pushes the module name and the two member names and runs <code>IMPORT 2</code>. The two functions come back in order, and the two <code>DEFINE_VAR</code>s store them in reverse. Their second operand is 32: bit 5 says “this is a named import”, and when the value is a function or a class, the VM makes the new global const, so an imported function cannot be replaced by an assignment (<code>Sqrt = 1</code> is a <code>ConstError</code>). A module that is a <code>.ymm</code> file is imported with a string ending in <code>.ymm</code>, and the VM loads and compiles it at that moment, so a <code>.ymc</code> or a <code>.yb</code> of the importing program still needs the imported source file next to it when it runs. Chapter 13 describes the search rules. An import inside a function or block is the same instruction with bit 7 of its count set. The VM then loads the module without touching the global table and leaves the values on the stack, where the compiler has already given them local slots; the const flag of a function, class or whole-module name travels with the value.</p>
 <h3 id="16513-opcodes-that-exist-but-never-run"><a class="header" href="#16513-opcodes-that-exist-but-never-run">16.5.13 Opcodes that exist but never run</a></h3>
-<p>Not every name in the enum is a working instruction. Four groups are worth knowing about, because a hand-written file can use them and a reader of the VM’s source will find them.</p>
+<p>Not every name in the enum is a working instruction. Five groups are worth knowing about, because a reader of the VM’s source will find them.</p>
 <ol>
 <li><code>FAST_IADD</code>, <code>FAST_ISUB</code>, <code>FAST_IMUL</code>, <code>FAST_IDIV</code>, <code>FAST_FADD</code>, <code>FAST_FSUB</code>, <code>FAST_FMUL</code>, <code>FAST_FDIV</code> and <code>FAST_SADD</code> are type-specialised arithmetic. The VM implements them, but the compiler of this release never emits them, because the type guesses behind them were not reliable. They check their operands: a value of the wrong kind raises a <code>TypeError</code> (<code>FAST_IADD needs two int operands</code>), and a division by zero raises <code>DivisionByZeroError</code>. Nothing in the compiler needs them, so there is little reason to write them by hand.</li>
-<li><code>AND</code>, <code>OR</code>, <code>IN</code>, <code>INCREMENT</code>, <code>DECREMENT</code>, <code>PRE_INCREMENT</code>, <code>PRE_DECREMENT</code>, <code>MULTI_SET</code>, <code>BUILD_FILE</code>, <code>BREAK</code>, <code>CONTINUE</code>, <code>SKIP</code>, <code>OMIT</code> and <code>ASSERT</code> are placeholders. If the VM reaches one it raises <code>InternalError</code>, “Optimized or unimplemented OpCode was executed!”. The verifier treats them as instructions after which execution does not continue, so a placeholder may stand at the very end of a function without a <code>RETURN</code> after it.</li>
+<li><code>AND</code>, <code>OR</code>, <code>IN</code>, <code>INCREMENT</code>, <code>DECREMENT</code>, <code>PRE_INCREMENT</code>, <code>PRE_DECREMENT</code>, <code>MULTI_SET</code>, <code>BUILD_FILE</code>, <code>OMIT</code> and <code>ASSERT</code> are placeholders. The compiler never writes them, and the loader refuses a file that has one, before anything runs: <code>corrupt bytecode at offset N: instruction AND is not used in compiled files</code>.</li>
+<li><code>BREAK</code>, <code>CONTINUE</code> and <code>SKIP</code> are early-exit marks. A program that uses <code>spawn</code> has them (format version 3 and up). The compiler writes <code>SKIP</code> before the <code>RETURN</code> of every <code>return</code>, and <code>BREAK</code> and <code>CONTINUE</code> around the <code>POP</code>s of a <code>break</code> or <code>continue</code> that leaves locals behind. They are marks for the values that an early exit drops, so that a task handle among them cancels its task. They change nothing on the stack.</li>
 <li><code>CTLE_TICK</code> is the loop counter of the compile-time evaluator, an internal optimisation that tries to run simple loops during compilation. It never appears in a saved file.</li>
 <li><code>REPL_PRINT</code> and <code>DEBUG_NAME</code> serve the interactive shell and the debugger. <code>REPL_PRINT</code> pops the value of a top-level expression and prints it as <code>-&gt; value</code>. <code>DEBUG_NAME</code> attaches a variable name to the top of the stack in debug builds. In an ordinary build, it does nothing.</li>
 </ol>
-<p>Running a placeholder looks like this. This is <code>hello.yb</code> with the <code>POP</code> replaced by <code>AND</code>.</p>
+<p>A placeholder in a file is refused at load. This is <code>hello.yb</code> with the <code>POP</code> replaced by <code>AND</code>.</p>
 <pre><code class="language-bash">ymm e22_and.yb
 </code></pre>
-<pre><code class="language-text">Hello from bytecode
-error[E0002 InternalError]: Optimized or unimplemented OpCode was executed!
- --&gt; e22_and.ymm  in main()
-  = note: InternalError (code -1100000): a bug inside ymm itself
-
-Program crashed: error code -1100000, process exit status 1
+<pre><code class="language-text">FATAL ERROR: cannot load e22_and.yb: corrupt bytecode at offset 6: instruction AND is not used in compiled files
 </code></pre>
-<p>The error is an <code>InternalError</code>, which the language reference describes as “a bug inside ymm itself”. Here it is the result of feeding the machine an instruction that it does not implement.</p>
+<p>The refusal comes from the verifier, which runs for every <code>.yb</code> and <code>.ymc</code> file before the program starts. Nothing of the program runs, not even the line that <code>hello.yb</code> prints first.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 16-14. Compile <code>define function main(): { let i = 0 while i &lt; 3 do: { i += 1 } }</code>. Find the <code>JUMP_IF_NOT_LT</code> and decode its three operands. To which address does it jump when the loop is over?</p>
 <p>Exercise 16-15. Compile a function that contains <code>let x = 1</code> and then <code>let y = x + 2 * 3</code>. How many instructions does <code>y</code>’s initialiser take? Which part was folded?</p>
-<p>Exercise 16-16. In the <code>for k in 1...3</code> listing, why does the loop variable have slot 3, and what would its slot be if <code>let n = 3</code> had not come before the loop?</p>
+<p>Exercise 16-16. In the <code>for i in 1...2</code> listing, why does the loop variable have slot 3, and what would its slot be if <code>let n = 3</code> had not come before the loop?</p>
 <p>Exercise 16-17. Compile a <code>for</code> loop that uses <code>for @v in xs</code>. Which mask of <code>FOR_ITER</code> changes, and to what value?</p>
 <p>Exercise 16-18. Why does the compiler write the code of a <code>finally</code> block twice? What would a <code>return</code> inside the <code>try</code> need if it were written only once?</p>
 <p>Exercise 16-19. Write a class with a <code>#private:</code> method and look at the <code>METHOD</code> instructions in the main chunk. Which operand tells the VM that the method is private?</p>
 <h3 id="16514-wide-names-past-the-255th-constant"><a class="header" href="#16514-wide-names-past-the-255th-constant">16.5.14 <code>WIDE</code>: names past the 255th constant</a></h3>
-<p><code>CONSTANT_LONG</code> solves the problem of reaching a constant past the 255th, but the instructions that name a global or a property (<code>GET_VAR</code>, <code>SET_VAR</code>, <code>DEFINE_VAR</code>, <code>REF_VAR</code>, <code>GET_PROPERTY</code>, <code>SET_PROPERTY</code>, <code>REF_PROPERTY</code>, <code>INC_PROPERTY</code>, <code>INVOKE</code>, <code>DEBUG_NAME</code>, <code>CLASS_FIELD</code> and <code>CHECK_TYPE</code>) have one byte for the constant that holds the name. A function whose name constants reach past 255 needs a prefix. <code>WIDE hi</code> followed by one of these instructions makes the index of the name <code>hi × 256 + operand</code>. The prefix is opcode 165 (<code>a5</code> in the binary file); the compiler writes it only when an index passes 255, so a program that does not need it is byte for byte what it was without the prefix.</p>
-<p>The program <code>big/many.ymm</code> adds 300 different numbers to a variable and then prints it, so <code>println</code> is first met after 300 other constants:</p>
+<p><code>CONSTANT_LONG</code> solves the problem of reaching a constant past the 255th, but the instructions that name a global or a property (<code>GET_VAR</code>, <code>SET_VAR</code>, <code>DEFINE_VAR</code>, <code>REF_VAR</code>, <code>GET_PROPERTY</code>, <code>SET_PROPERTY</code>, <code>REF_PROPERTY</code>, <code>INC_PROPERTY</code>, <code>INVOKE</code>, <code>DEBUG_NAME</code>, <code>CLASS_FIELD</code>, <code>CHECK_TYPE</code>, <code>DEFINE_REF</code>, <code>SET_REF</code> and <code>CATCH</code>) have one byte for the constant that holds the name. A function whose name constants reach past 255 needs a prefix. <code>WIDE hi</code> followed by one of these instructions makes the index of the name <code>hi × 256 + operand</code>. The prefix is opcode 162 (<code>a2</code> in the binary file); the compiler writes it only when an index passes 255, so a program that does not need it is byte for byte what it was without the prefix.</p>
+<p>The program <code>big/many.ymm</code> adds 300 different numbers to a variable and then prints it, so <code>println</code> is first met after 301 other constants (the starting 0 and the 300 numbers):</p>
 <pre><code class="language-text">$ ymm many.ymm ; ymm -c -h many.ymm ; grep -c WIDE many.yb ; grep WIDE many.yb
 344850
 Successfully compiled to many.yb
 1
     2149  WIDE 1 7 45 @303:5
 </code></pre>
-<p>The only <code>WIDE</code> is in front of the <code>GET_VAR</code> of <code>println</code>. In <code>WIDE 1 7 45</code>, the <code>1</code> is the high byte, and <code>7 45</code> is the instruction it wraps, written as numbers: opcode 7 is <code>GET_VAR</code> and <code>45</code> its operand. The name is constant <code>1 × 256 + 45 = 301</code>. The prefix costs two bytes: the instruction takes 4 bytes (addresses 2149 to 2153 in the listing) where a plain <code>GET_VAR 45</code> would take 2.</p>
+<p>The only <code>WIDE</code> is in front of the <code>GET_VAR</code> of <code>println</code>. In <code>WIDE 1 7 45</code>, the <code>1</code> is the high byte, and <code>7 45</code> is the instruction it wraps, written as numbers: opcode 7 is <code>GET_VAR</code> and <code>45</code> its operand. The name is constant <code>1 × 256 + 45 = 301</code>, the 302nd constant of the function. The prefix costs two bytes: the instruction takes 4 bytes (addresses 2149 to 2152 in the listing) where a plain <code>GET_VAR 45</code> would take 2.</p>
 <p>A file with <code>WIDE</code> has a higher format version, 5 or 6 (section 16.1.3). The verifier checks the prefix. <code>WIDE</code> must be followed by an instruction that has a name operand, and the wide index must be in range:</p>
 <pre><code class="language-text">$ ymm w01_wide_plain.yb ; ymm w02_wide_operands.yb ; ymm w03_wide_index.yb
 FATAL ERROR: cannot load w01_wide_plain.yb: corrupt bytecode at offset 2149: OP_WIDE before an instruction without a name operand
 FATAL ERROR: cannot load w02_wide_operands.yb: wrong number of operands in .yb file: 2149  WIDE 1 7 @303:5
 FATAL ERROR: cannot load w03_wide_index.yb: corrupt bytecode at offset 2149: constant index 506 out of range in GET_VAR
 </code></pre>
-<p>The three files are <code>many.yb</code> with the line <code>WIDE 1 7 45</code> changed to <code>WIDE 1 2</code> (the wrapped instruction <code>TRUE</code> has no name operand), to <code>WIDE 1 7</code> (the operand is missing) and to <code>WIDE 1 7 250</code> (index 506, but the function has only 301 constants).</p>
+<p>The three files are <code>many.yb</code> with the line <code>WIDE 1 7 45</code> changed to <code>WIDE 1 2</code> (the wrapped instruction <code>TRUE</code> has no name operand), to <code>WIDE 1 7</code> (the operand is missing) and to <code>WIDE 1 7 250</code> (index 506, but the function has only 302 constants).</p>
 
                     </main>
 

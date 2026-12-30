@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,12 +174,12 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="96-access-control-in-practice"><a class="header" href="#96-access-control-in-practice">9.6 Access control in practice</a></h2>
-<p>Section 9.2 gave the idea of the three access levels. This section gives the rules the interpreter applies and the error you get when you break them. The rules are the same for methods, constructors, instance fields and class fields: <strong>a member that is not public can be used only from inside the class (private) or from the class and its subclasses (protected), and every violation raises an <code>AccessError</code>.</strong> The check is made when the code runs, on every use, and it cannot be switched off.</p>
+<p>Section 9.2 gave the idea of the three access levels. This section gives the rules the interpreter applies and the error you get when you break them. The rules are the same for methods, constructors, instance fields and class fields: <strong>a member that is not public can be used only from inside the class (private) or from the class and its subclasses (protected), and every violation raises an <code>AccessError</code>.</strong> The check is made when the code runs, on every use, and it cannot be switched off. Two things look past the labels: an operator finds its magic method in any section (section 10.1.3), and the reflection properties list private names and values (section 10.14.1).</p>
 <h3 id="961-methods"><a class="header" href="#961-methods">9.6.1 Methods</a></h3>
 <p>A method has the access level of the section it is written in. When code calls <code>object.method(...)</code> the interpreter checks the level against <em>where the call is written</em>, meaning the method that is currently running:</p>
 <ul>
 <li>A <strong>public</strong> method may be called from anywhere.</li>
-<li>A <strong>protected</strong> method may be called from the methods of the class that defines it and of its subclasses.</li>
+<li>A <strong>protected</strong> method may be called from the methods of the class that defines it and of its subclasses. A method of a parent may also call it when it overrides a protected method that the parent has.</li>
 <li>A <strong>private</strong> method may be called only from the methods of the class that defines it.</li>
 </ul>
 <p>Code in <code>main</code> or in an ordinary function is outside every class, so it can call public methods only.</p>
@@ -277,7 +277,7 @@ Cannot access protected field 'd' of 'F'
 Cannot access private field 'b' of 'F'
 {"public" : {"instance" : ["a"], "class" : []}, "private" : {"instance" : ["b"], "class" : []}, "protected" : {"instance" : ["c", "d"], "class" : []}}
 </code></pre>
-<p><code>a</code> is public: the constructor is under <code>#public:</code> and the <code>let</code> has no tag. <code>b</code> and <code>c</code> carry tags, so they are private and protected. <code>d</code> is created by <code>helper</code>, which sits under <code>#protected:</code>, so <code>d</code> is protected. Reads and writes from outside are both refused. The reflection property <code>__variable_names__</code> (Chapter 10) lists the fields by level and agrees.</p>
+<p><code>a</code> is public: the constructor is under <code>#public:</code> and the <code>let</code> has no tag. <code>b</code> and <code>c</code> carry tags, so they are private and protected. <code>d</code> is created by <code>helper</code>, which sits under <code>#protected:</code>, so <code>d</code> is protected. Reads and writes from outside are both refused. In a strict file such a use from outside is a compile error, <code>S0021 access-violation</code>, instead of a run-time <code>AccessError</code>. The reflection property <code>__variable_names__</code> (Chapter 10) lists the fields by level and agrees.</p>
 <p>Body declarations follow the same rule:</p>
 <pre><code class="language-ymm">define class Safe: {
    #public:
@@ -436,7 +436,7 @@ define function main(): {
 refused: Cannot access private field 'balance' of 'Account'
 70
 </code></pre>
-<p>The balance can never go negative: the only code that can change it is <code>deposit</code> and <code>withdraw</code>, and <code>withdraw</code> checks. Notice the method is called <code>get_balance</code> and not <code>balance</code>: a field and a method share one namespace on an object, so a method named like the field would hide it and a call <code>a.balance()</code> would fail with <code>Object is not callable</code>. A common convention that avoids the clash is a leading underscore for private data (<code>_balance</code>) and a plain name for the accessor method (<code>balance()</code>).</p>
+<p>The balance can never go negative: the only code that can change it is <code>deposit</code> and <code>withdraw</code>, and <code>withdraw</code> checks. Notice the method is called <code>get_balance</code> and not <code>balance</code>: a field and a method share one namespace on an object, and the field is found first, so it would hide a method of the same name: a call <code>a.balance()</code> would fail with <code>'balance' is a field of Account holding int(), not a callable</code>. A common convention that avoids the clash is a leading underscore for private data (<code>_balance</code>) and a plain name for the accessor method (<code>balance()</code>).</p>
 <h3 id="966-class-fields"><a class="header" href="#966-class-fields">9.6.6 Class fields</a></h3>
 <p>Class fields follow the label of the section they are declared in, and the check applies whether you reach the field through an object or through the class name:</p>
 <pre><code class="language-ymm">define class Store: {
@@ -497,8 +497,8 @@ define class Kid: inherits Base: {
    #public:
       define function go(): { return self.step() }
       define function go_private(): { return self.helper() }
-      define function step(): { return 2 }
    #protected:
+      define function step(): { return 2 }
    #private:
 }
 define function main(): {

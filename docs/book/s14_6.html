@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -181,7 +181,7 @@
 </code></pre>
 <pre><code class="language-text">&lt;4, 6&gt;
 </code></pre>
-<p>The <code>Vector</code> module exists for one reason: it adds the function <code>vector(...)</code>, which builds a vector from computed values, for example in a loop, where a literal cannot be written. Import the name from the module:</p>
+<p>The <code>Vector</code> module exists for one reason: it adds the function <code>vector(...)</code>. A literal takes expressions too (<code>&lt;x, y + 1&gt;</code>); use the function when the components come from a list, <code>vector(*xs)</code> (section 8.6.1), or from an object (<code>vector(obj)</code>, below). Import the name from the module:</p>
 <pre><code class="language-ymm">import Vector
 
 define function main(): {
@@ -190,7 +190,7 @@ define function main(): {
    println(a + b, a - b, a * 2)
    println(a.dot(b), a.cross(b), a.dimension())
    println(vector(3, 4).magnitude(), vector(3, 4).unitVec())
-   println(vector(1, 2) == vector(1, 2))
+   println(vector(1, 2) === vector(1, 2))
    println(vector(1.5, 2.5))
 }
 </code></pre>
@@ -210,10 +210,11 @@ true
 <tbody>
 <tr><td><code>vector(x, y, ...)</code></td><td>numbers to <code>vector[int]</code> or <code>vector[float]</code></td><td>a vector with one component per argument</td></tr>
 <tr><td><code>vector()</code></td><td><code>vector[float]</code></td><td>the 3-dimensional zero vector <code>&lt;0.0, 0.0, 0.0&gt;</code></td></tr>
+<tr><td><code>vector(obj)</code></td><td>the result of <code>obj.__to_vector__()</code></td><td>a vector from an object whose class has <code>__to_vector__</code> (section 10.10)</td></tr>
 </tbody>
 </table>
 </div>
-<p>Every argument must be an <code>int</code> or a <code>float</code>. If all are ints the vector holds ints; one float makes every component a float (<code>vector(1, 2.5)</code> is <code>&lt;1.0, 2.5&gt;</code>). A bool, a string, <code>None</code> or a list is a <code>TypeError</code>, and an int that does not fit in 64 bits is an <code>OverflowError</code>. There is no limit on the number of components.</p>
+<p>Every argument must be an <code>int</code> or a <code>float</code>. If all are ints the vector holds ints; one float makes every component a float (<code>vector(1, 2.5)</code> is <code>&lt;1.0, 2.5&gt;</code>). A bool, a string, <code>None</code> or a list is a <code>TypeError</code>, and an int that does not fit in 64 bits is an <code>OverflowError</code>. One call takes at most 255 arguments, written or spread (<code>vector(*xs)</code> with a longer list is an error), so one call makes at most 255 components; <code>expand</code> adds more.</p>
 <pre><code class="language-ymm">import Vector
 
 define function main(): {
@@ -237,8 +238,8 @@ Vector arguments must be numbers
 Vector arguments must be numbers
 an int element of a vector must fit 64 bits (a result outgrew the int range)
 </code></pre>
-<p>The module has no members of its own besides the function, so <code>import Vector</code> gives you <code>vector</code>. The named form <code>import vector from Vector</code> and the star form <code>import * from Vector</code> run the same way:</p>
-<pre><code class="language-ymm">import Vector
+<p>The module has no members of its own besides the function, so <code>import Vector</code> gives you <code>vector</code>. The named form <code>import vector from Vector</code> gives it as well. The star form <code>import * from Vector</code> brings it in too. The named form:</p>
+<pre><code class="language-ymm">import vector from Vector
 
 define function main(): {
    println(vector(3, 4))
@@ -281,7 +282,7 @@ define function main(): {
 <tr><td><code>cross(other)</code></td><td><code>(vector[int]) -&gt; float | vector[int]</code>, <code>(vector[U]) -&gt; float | vector[float]</code></td><td>two 3-D vectors give a vector; two 2-D vectors give the number <code>x1*y2 - y1*x2</code>; other sizes are a <code>ValueError</code></td></tr>
 <tr><td><code>projectOnto(other)</code></td><td><code>(vector[U]) -&gt; vector[float]</code></td><td><code>MathError</code> when <code>other</code> is the zero vector; projecting the zero vector gives zero</td></tr>
 <tr><td><code>vector_reversal()</code></td><td><code>() -&gt; self</code></td><td>in place: reverses the components</td></tr>
-<tr><td><code>expand(n)</code></td><td><code>(int) -&gt; self</code></td><td>in place: appends <code>n</code> zeros; negative <code>n</code> is a <code>ValueError</code>, a float is a <code>TypeError</code></td></tr>
+<tr><td><code>expand(n)</code></td><td><code>(int) -&gt; self</code></td><td>in place: appends <code>n</code> zeros (<code>0</code> in an int vector, <code>0.0</code> in a float vector); negative <code>n</code> is a <code>ValueError</code>, a float is a <code>TypeError</code></td></tr>
 <tr><td><code>shrink(n)</code></td><td><code>(int) -&gt; self</code></td><td>in place: removes the last <code>n</code> components; the vector must keep at least one</td></tr>
 <tr><td><code>All_Of(f)</code>, <code>Any_Of(f)</code>, <code>None_Of(f)</code>, <code>One_Of(f)</code></td><td><code>(function[(T) -&gt; bool]) -&gt; bool</code></td><td>all, any, none, or exactly one component satisfies <code>f</code></td></tr>
 <tr><td><code>find(f)</code></td><td><code>(function[(T) -&gt; bool]) -&gt; T | None</code></td><td>the first component for which <code>f</code> is true</td></tr>
@@ -293,6 +294,7 @@ define function main(): {
 </div>
 <p>There is no <code>sorted</code>, <code>append</code> or <code>pop</code> on a vector: its length changes only through <code>expand</code> and <code>shrink</code>.</p>
 <h3 id="1464-dot-cross-length-and-projection"><a class="header" href="#1464-dot-cross-length-and-projection">14.6.4 Dot, cross, length and projection</a></h3>
+<p>Section 6.6 teaches vectors with the same operators and methods; this section and 14.6.6 repeat its programs with the strict signatures in mind.</p>
 <pre><code class="language-ymm">import Vector
 
 define function main(): {
@@ -353,13 +355,13 @@ define function main(): {
 &lt;1, 2, 0, 0&gt;
 &lt;9, 2, 0&gt; 0 &lt;9, 2&gt;
 &lt;1, 2&gt; &lt;1, 2, 0&gt;
-&lt;1.5, 2.0, 0&gt;
+&lt;1.5, 2.0, 0.0&gt;
 Vector cannot be shrunk below 1 dimension
 Cannot expand by negative amount
 expand() needs an int argument, got float()
 Vector index out of range
 </code></pre>
-<p>After <code>v.vector_reversal()</code>, both <code>v</code> and <code>r</code> show <code>&lt;3, 2, 1&gt;</code> because <code>r</code> is <code>v</code>. <code>w.expand(2)</code> grew <code>w</code> itself. To keep the original, copy first with <code>$</code> (<code>c = $u</code> above: <code>u</code> stays <code>&lt;1, 2&gt;</code>). An in-place <code>expand</code> on a float vector appends an integer zero, so the components of <code>vector(1.5, 2).expand(1)</code> print as <code>&lt;1.5, 2.0, 0&gt;</code>. <code>shrink</code> refuses to produce an empty vector, and <code>v[3]</code> on a three-component vector is an <code>IndexError</code>.</p>
+<p>After <code>v.vector_reversal()</code>, both <code>v</code> and <code>r</code> show <code>&lt;3, 2, 1&gt;</code> because the method changed <code>v</code> itself and <code>r</code> is a copy of the result. <code>w.expand(2)</code> grew <code>w</code> itself. To keep the original, copy first with <code>$</code> (<code>c = $u</code> above: <code>u</code> stays <code>&lt;1, 2&gt;</code>). An in-place <code>expand</code> on a float vector appends <code>0.0</code>, so <code>vector(1.5, 2).expand(1)</code> prints as <code>&lt;1.5, 2.0, 0.0&gt;</code>. <code>shrink</code> refuses to produce an empty vector, and <code>v[3]</code> on a three-component vector is an <code>IndexError</code>.</p>
 <h3 id="1466-functional-methods-and-operators"><a class="header" href="#1466-functional-methods-and-operators">14.6.6 Functional methods and operators</a></h3>
 <pre><code class="language-ymm">import Vector
 

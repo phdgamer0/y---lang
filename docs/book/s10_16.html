@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="1016-reference-every-magic-method"><a class="header" href="#1016-reference-every-magic-method">10.16 Reference: every magic method</a></h2>
-<p>This table lists every name in the language’s magic-method list, in the order of the language’s own table, with the operation it belongs to, the number of arguments the VM passes (after <code>self</code> and <code>obj</code>), and the section that tests it. Every name is a method you define unless the last column says “property”. All the names marked “called” were seen running in a program of this chapter; the four marked “never” were tested and are never called by an operator.</p>
+<p>This table lists every magic-method name, in the order of the language’s own table (<code>__delete__</code> and the two <code>__ordered_</code> properties are not in it, and are placed where they belong), with the operation it belongs to, the number of arguments the VM passes (after <code>self</code> and <code>obj</code>), and the section that tests it. Every name is a method you define unless the last column says “property”. All the names marked “called” were seen running in a program of this chapter.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -183,7 +183,7 @@
 <tbody>
 <tr><td><code>__construct__</code></td><td><code>Class(args)</code></td><td>the call arguments</td><td>yes (10.2.1)</td></tr>
 <tr><td><code>__destruct__</code></td><td>the last reference goes, scope end, <code>delete</code>, program end, GC</td><td>0</td><td>yes (10.3)</td></tr>
-<tr><td><code>__copy__</code></td><td>storing an object that is already held, with <code>let</code></td><td>0</td><td>yes (10.2.2)</td></tr>
+<tr><td><code>__copy__</code></td><td>every plain binding of an object that is already held (<code>let</code>, <code>=</code>, an argument, a field or element store, <code>append</code>, a loop variable)</td><td>0</td><td>yes (10.2.2)</td></tr>
 <tr><td><code>__clone__</code></td><td>a deep copy reaches an instance</td><td>0</td><td>yes (10.2.3)</td></tr>
 <tr><td><code>__ref__</code></td><td><code>@x</code></td><td>0</td><td>yes (10.2.2)</td></tr>
 <tr><td><code>__mro__</code></td><td><code>x.__mro__</code></td><td></td><td>property (10.14.4)</td></tr>
@@ -249,6 +249,7 @@
 </table>
 </div>
 <p>The newer reflection properties <code>__variable_names__</code>, <code>__variable_pairs__</code>, <code>__parents__</code>, <code>__class_name__</code> and <code>__super__</code> are not in the language’s table of method names, and they are properties as well (Section 10.14).</p>
+<p><code>and</code>, <code>or</code>, <code>not</code>, <code>&amp;</code>, <code>|</code> and <code>!</code> have no method (give the class <code>__to_bool__</code> to change what truthiness means), and unary plus does not exist.</p>
 <p>The comparison dunders have no <code>__r_</code> forms. When a number is on the left (<code>1 &lt; t</code>), the VM asks the object the mirrored question: <code>1 &lt; t</code> calls <code>t.__greater__(1)</code>, <code>1 &lt;= t</code> calls <code>t.__greater_eq__(1)</code>, and <code>1 == t</code> calls <code>t.__equals__(1)</code>. One program calls every operator dunder of the table with an object on each side, and prints the name that answered:</p>
 <pre><code class="language-ymm">define class T: {
    #public:
@@ -315,6 +316,8 @@ define function main(): {
    println("t % 1:", t % 1, "| 1 % t:", 1 % t)
    println("t xor 1:", t xor 1, "| 1 xor t:", 1 xor t)
    println("t nxor 1:", t nxor 1, "| 1 nxor t:", 1 nxor t)
+   println("t nand 1:", t nand 1, "| 1 nand t:", 1 nand t)
+   println("t nor 1:", t nor 1, "| 1 nor t:", 1 nor t)
    println("t &amp;&amp; 1:", t &amp;&amp; 1, "| 1 &amp;&amp; t:", 1 &amp;&amp; t)
    println("t || 1:", t || 1, "| 1 || t:", 1 || t)
    println("t ^^ 1:", t ^^ 1, "| 1 ^^ t:", 1 ^^ t)
@@ -353,42 +356,42 @@ define function main(): {
 }
 </code></pre>
 <pre><code class="language-text">warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
-  --&gt; table1.ymm:71:25
+  --&gt; table1_v2.ymm:73:25
    |
-71 |    println("t == 1:", t == 1, "| 1 == t:", 1 == t)
+73 |    println("t == 1:", t == 1, "| 1 == t:", 1 == t)
    |                         ^^
    = help: `x == 1` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
    = suggestion: compare the values with `===`
-71 ~    println("t == 1:", t === 1, "| 1 == t:", 1 == t)
+73 ~    println("t == 1:", t === 1, "| 1 == t:", 1 == t)
 
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
-  --&gt; table1.ymm:71:46
+  --&gt; table1_v2.ymm:73:46
    |
-71 |    println("t == 1:", t == 1, "| 1 == t:", 1 == t)
+73 |    println("t == 1:", t == 1, "| 1 == t:", 1 == t)
    |                                              ^^
    = help: `x == 1` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
    = suggestion: compare the values with `===`
-71 ~    println("t == 1:", t == 1, "| 1 == t:", 1 === t)
+73 ~    println("t == 1:", t == 1, "| 1 == t:", 1 === t)
 
 warning[W0018 truthiness-comparison]: `!=` compares truthiness, not values
-  --&gt; table1.ymm:72:25
+  --&gt; table1_v2.ymm:74:25
    |
-72 |    println("t != 1:", t != 1, "| 1 != t:", 1 != t)
+74 |    println("t != 1:", t != 1, "| 1 != t:", 1 != t)
    |                         ^^
    = help: `x != 1` only asks whether both sides are truthy or both falsy (`2 != 5` is false); `!==` compares the values
    = suggestion: compare the values with `!==`
-72 ~    println("t != 1:", t !== 1, "| 1 != t:", 1 != t)
+74 ~    println("t != 1:", t !== 1, "| 1 != t:", 1 != t)
 
 warning[W0018 truthiness-comparison]: `!=` compares truthiness, not values
-  --&gt; table1.ymm:72:46
+  --&gt; table1_v2.ymm:74:46
    |
-72 |    println("t != 1:", t != 1, "| 1 != t:", 1 != t)
+74 |    println("t != 1:", t != 1, "| 1 != t:", 1 != t)
    |                                              ^^
    = help: `x != 1` only asks whether both sides are truthy or both falsy (`2 != 5` is false); `!==` compares the values
    = suggestion: compare the values with `!==`
-72 ~    println("t != 1:", t != 1, "| 1 != t:", 1 !== t)
+74 ~    println("t != 1:", t != 1, "| 1 != t:", 1 !== t)
 
-warning: table1.ymm (4 warnings)
+warning: table1_v2.ymm (4 warnings)
 t + 1: plus | 1 + t: r_plus
 t - 1: minus | 1 - t: r_minus
 t * 1: times | 1 * t: r_times
@@ -398,6 +401,8 @@ t ** 1: power | 1 ** t: r_power
 t % 1: modulo | 1 % t: r_modulo
 t xor 1: xor | 1 xor t: r_xor
 t nxor 1: nxor | 1 nxor t: r_nxor
+t nand 1: nand | 1 nand t: r_nand
+t nor 1: nor | 1 nor t: r_nor
 t &amp;&amp; 1: bit_and | 1 &amp;&amp; t: r_bit_and
 t || 1: bit_or | 1 || t: r_bit_or
 t ^^ 1: bit_xor | 1 ^^ t: r_bit_xor
@@ -421,7 +426,7 @@ negative invert
 %= modulo_eq
 </code></pre>
 <p>Each line has the object on the left and then on the right. The arithmetic, bitwise and logic rows show the plain name on the left and the <code>r_</code> name on the right. The comparison rows show that the same name answers on both sides for <code>==</code>, <code>!=</code>, <code>===</code> and <code>!==</code>, and the mirrored one for the order operators (<code>1 &lt; t</code> is <code>greater</code>, <code>1 &lt;= t</code> is <code>greater_eq</code>). The last lines show unary minus (<code>negative</code>: the <code>__negative__</code> of the class is asked first, Section 10.7.3), <code>!!</code> (<code>invert</code>), and the seven compound assignments.</p>
-<p>The four warnings at the top come from the two <code>==</code> and the two <code>!=</code> lines of the program, which are there on purpose: they are the lines that call <code>__equals__</code> and <code>__distinct__</code>, and the compiler cannot know that the left operand is an object that defines them.</p>
+<p>The four warnings at the top come from the two <code>==</code> and the two <code>!=</code> lines of the program, which are there on purpose: they are the lines that call <code>__equals__</code> and <code>__differs__</code>, and the compiler cannot know that the left operand is an object that defines them.</p>
 <p>The reflection names are properties that you read (<code>obj.__mro__</code>), not methods you call. A class cannot define a method with one of these names; the class is rejected when it is created, and the program does not start:</p>
 <pre><code class="language-ymm">define class Odd: {
    #public:

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -175,7 +175,7 @@
                     <main>
                         <h2 id="95-methods"><a class="header" href="#95-methods">9.5 Methods</a></h2>
 <h3 id="951-defining-and-calling-methods"><a class="header" href="#951-defining-and-calling-methods">9.5.1 Defining and calling methods</a></h3>
-<p>A method is a function defined inside a section of a class. The syntax is the same as for any function (Chapter 8), and the same parameter features work: defaults, types, <code>@</code> and <code>$</code> markers, variadics, keywords, return types. What differs is that every method automatically receives two extra things that you do not declare:</p>
+<p>A method is a function defined inside a section of a class. The syntax is the same as for any function (Chapter 8), and the same parameter features work: defaults, types, <code>@</code> and <code>$</code> markers, variadics, keywords, return types. One thing differs: for a method, a <code>@</code> parameter binds the caller’s variable only when the call writes <code>@</code> as well (section 5.8.1; Chapter 8, section 8.4.3). The other difference is that every method automatically receives two extra things that you do not declare:</p>
 <ul>
 <li><strong><code>self</code></strong>, the object the method was called on;</li>
 <li><strong><code>obj</code></strong>, the class of that object.</li>
@@ -417,7 +417,7 @@ define function main(): {
 27
 </code></pre>
 <p><code>Util.area(2)</code> is <code>3 * 2 * 2</code>. The same method can also be called on an object: <code>u.area(3)</code>. There is no separate <code>static</code> keyword. Whether a method is “static” depends only on whether it uses <code>self</code>.</p>
-<p>If you call a method that does use <code>self</code> on the class, <code>self</code> is <code>None</code>, and reading a field of <code>None</code> fails. The call stops with an error that names the field. The same program shows what the argument errors of a constructor look like:</p>
+<p>If you call a method that does use <code>self</code> on the class, there is no object, and the call stops with an <code>AttributeError</code> that names the method. The same program shows what the argument errors of a constructor look like:</p>
 <pre><code class="language-ymm">define class T: {
    #public:
       define function __construct__(v): { let self.v = v }
@@ -472,8 +472,8 @@ define function main(): {
 100
 Missing required argument 'self'
 </code></pre>
-<p><code>let g = t.get</code> stores a bound method. Calling <code>g()</code> runs <code>get</code> on <code>t</code>, and the object is the very same one, not a copy: after <code>add(2)</code> has changed <code>t.v</code>, <code>g()</code> reports the new value. A bound method can be passed to another function (<code>call_it(t.get)</code>) or put in a list next to others (<code>fs</code>), which makes it the way to hand “this behaviour of this object” to code that knows nothing about the class. That matters in y–, because there are no closures: a lambda cannot capture a local variable such as <code>t</code> (Chapter 8), but <code>t.get</code> captures <code>t</code>.</p>
-<p>A method read from the <em>class</em>, as in <code>T.get</code>, is a plain function value that expects the object as its first argument: <code>let h = T.get</code> then <code>h(t)</code> runs <code>get</code> on <code>t</code>. Calling <code>T.get()</code> with no object runs the method with no <code>self</code>, which is the mistake described in section 9.5.5.</p>
+<p><code>let g = t.get</code> stores a bound method. Calling <code>g()</code> runs <code>get</code> on <code>t</code>, and the object is the very same one, not a copy: after <code>add(2)</code> has changed <code>t.v</code>, <code>g()</code> reports the new value. A bound method can be passed to another function (<code>call_it(t.get)</code>) or put in a list next to others (<code>fs</code>), which makes it the way to hand “this behaviour of this object” to code that knows nothing about the class. That matters in y–, because nothing is captured by itself: a lambda sees no local variable such as <code>t</code> unless a capture list hands it one (Chapter 8, section 8.12.7), but <code>t.get</code> carries <code>t</code> with no list.</p>
+<p>A method read from the <em>class</em>, as in <code>T.get</code>, is a plain function value that expects the object as its first argument: <code>let h = T.get</code> then <code>h(t)</code> runs <code>get</code> on <code>t</code>. Calling <code>T.get()</code> with no object is an <code>AttributeError</code> (section 9.5.5).</p>
 <pre><code class="language-ymm">define class T: {
    #public:
       define function __construct__(v): { let self.v = v }
@@ -611,7 +611,7 @@ true false
 <h3 id="959-common-mistakes"><a class="header" href="#959-common-mistakes">9.5.9 Common mistakes</a></h3>
 <p><strong>Calling a method without an object.</strong> Writing <code>get()</code> instead of <code>self.get()</code> inside a class looks for a global function named <code>get</code>. If there is none, you get a NameError, like the one for a field in section 9.3.8.</p>
 <p><strong>Expecting a method to change a copy.</strong> Because plain assignment shares objects (section 9.7), <code>let b = a</code> followed by <code>b.bump()</code> changes <code>a</code> too.</p>
-<p><strong>Using the class where an object is needed.</strong> <code>Counter.hit()</code> instead of <code>c.hit()</code>: <code>self</code> is <code>None</code> (see section 9.5.5), and the method fails as soon as it reads a field.</p>
+<p><strong>Using the class where an object is needed.</strong> <code>Counter.hit()</code> instead of <code>c.hit()</code>: the call stops with an <code>AttributeError</code> before the method runs (section 9.5.5).</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 9-15. Write a class <code>Stopwatch</code> with methods <code>start</code>, <code>lap</code> and <code>total</code>. Keep the state in fields. Make <code>start</code> and <code>lap</code> return <code>self</code> so that calls can be chained.</p>
 <p>Exercise 9-16. Write a class <code>Temperature</code> with a static-style method <code>c_to_f(c)</code> and an instance method <code>fahrenheit()</code> that uses it through <code>obj</code>.</p>

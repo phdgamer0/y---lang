@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -301,7 +301,7 @@ error: could not compile ident3.ymm (2 errors)
 </code></pre>
 <p>The second error is a consequence of the first, because <code>if</code> is still not a name when it appears in <code>println(if)</code>.</p>
 <p>Two more words, <code>self</code> and <code>obj</code>, are rejected as variable names too. The error message calls them reserved “inside classes”, but <code>let self = 1</code> in an ordinary function is rejected as well. Chapter 9 explains what they mean.</p>
-<p>Some words you might expect on the list are not reserved at all. <code>as</code> appears in <code>catch ... as e</code>, but it is only recognised there; <code>super</code> is not reserved; <code>None</code> is a built-in value; <code>main</code> is just the name the runner looks for. The following program is legal and silent.</p>
+<p>Some words you might expect on the list are not reserved at all. <code>as</code> has a meaning in <code>catch ... as e</code>, <code>if v is int as n</code> and <code>when ch.recv() as x</code>, and is an ordinary name everywhere else; <code>super</code> is not reserved; <code>None</code> is a built-in value; <code>main</code> is just the name the runner looks for. The following program is legal and silent.</p>
 <pre><code class="language-ymm">define function main(): {
    let const as = 1
    let const super = 2
@@ -310,7 +310,7 @@ error: could not compile ident3.ymm (2 errors)
 </code></pre>
 <pre><code class="language-text">3
 </code></pre>
-<p>A built-in name such as <code>print</code>, <code>None</code>, <code>int</code> or <code>string</code> can be redefined as a variable, and <code>ymm</code> will warn you that you did so, because from then on the built-in is hidden.</p>
+<p>A built-in name such as <code>print</code>, <code>int</code> or <code>string</code> can be redefined as a variable, and <code>ymm</code> will warn you that you did so, because from then on the built-in is hidden. Only <code>None</code> is refused: <code>let None = 3</code> is a <code>SyntaxError</code>.</p>
 <pre><code class="language-ymm">define function main(): {
    let const print = 5
    print("hello")
@@ -334,6 +334,28 @@ error[E0018 NotCallableError]: Object is not callable: int()
 Program crashed: error code -3030100, process exit status 1
 </code></pre>
 <p>The warning is the <code>shadowed-builtin</code> lint (Chapter 12), and the error that follows it is the logical consequence: <code>print</code> is now the number 5, which cannot be called. Do not name variables after built-ins.</p>
+<p>A top-level function with the name of a built-in is different: it becomes an overload of the built-in. A call whose arguments fit the parameters of your function reaches it, and every other call still reaches the built-in. The warning says so:</p>
+<pre><code class="language-ymm">define function print(const a, const b, const c): {
+   println("three:", a, b, c)
+}
+define function main(): {
+   print(1, 2, 3)
+   print("one")
+   println("done")
+}
+</code></pre>
+<pre><code class="language-text">warning[W0003 shadowed-builtin]: 'print' hides the built-in of the same name
+ --&gt; ident_overload.ymm:1:17
+  |
+1 | define function print(const a, const b, const c): {
+  |                 ^^^^^
+  = help: rename it; while it exists, calls to 'print' that fit its parameters reach this function, only the others reach the built-in
+
+warning: ident_overload.ymm (1 warning)
+three: 1 2 3
+onedone
+</code></pre>
+<p><code>print(1, 2, 3)</code> has three arguments and reaches the new function. <code>print("one")</code> does not fit it and reaches the built-in <code>print</code>, which writes without a line break, so <code>done</code> follows on the same line.</p>
 <h3 id="333-naming-conventions-used-in-this-book"><a class="header" href="#333-naming-conventions-used-in-this-book">3.3.3 Naming conventions used in this book</a></h3>
 <p>The language does not enforce a style, but the examples in this book follow one. Variables and functions use <code>snake_case</code>. Classes use <code>PascalCase</code>. Constants and enum members use <code>UPPER_CASE</code>. Names that are intentionally unused start with an underscore. Nothing else about a name carries meaning.</p>
 <p><strong>Exercise 3-5.</strong> Which of these are legal identifiers: <code>_</code>, <code>__init__</code>, <code>x1</code>, <code>1x</code>, <code>x-1</code>, <code>my_var</code>, <code>While</code>, <code>while</code>, <code>None</code>? For each illegal one, run a program to confirm what <code>ymm</code> says.</p>

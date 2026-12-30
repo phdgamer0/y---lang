@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -453,7 +453,7 @@ define function main(): {
 </code></pre>
 <p><code>total</code> adds 10, 9, …, 1 to <code>n</code> through ten nested calls. At the bottom it returns <code>n</code> and the answer, 55, is also what <code>n</code> holds when everything has returned.</p>
 <h3 id="588-references-instead-of-closures"><a class="header" href="#588-references-instead-of-closures">5.8.8 References instead of closures</a></h3>
-<p>Chapter 2 and Chapter 8 explain that nested functions and lambdas cannot see the variables of the function around them. A reference parameter is the tool for sharing a variable with a helper function. The helper is defined at the top level (or anywhere) and receives the variable by reference:</p>
+<p>A nested function sees a variable of the function around it only when its capture list names it (section 8.12.7). A reference parameter is the other way to share a variable, and the better one when the helper is a top-level function. The helper receives the variable by reference:</p>
 <pre><code class="language-ymm">define function tick(@c): { c = c + 1 }
 
 define function main(): {
@@ -466,9 +466,21 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">3
 </code></pre>
-<p>In a language with closures the helper would “capture” <code>clicks</code>. Here you do the capturing explicitly: the call <code>tick(@clicks)</code> says in the text of the program which variable the helper can change. (<code>tick(clicks)</code> would bind it as well, since <code>tick</code> is a top-level function with an <code>@</code> parameter, but the visible mark is what makes the call readable.)</p>
+<p>The call <code>tick(@clicks)</code> says in the text of the program which variable the helper can change. (<code>tick(clicks)</code> would bind it as well, since <code>tick</code> is a top-level function with an <code>@</code> parameter, but the visible mark is what makes the call readable.) A nested function with a capture list does the same with the variable named in the definition instead of at the call:</p>
+<pre><code class="language-ymm">define function main(): {
+   let clicks = 0
+   define function tick&lt;&lt;@clicks&gt;&gt;(): { clicks = clicks + 1 }
+   for const i in range(0, 5) do: {
+      if i % 2 === 0: tick()
+   }
+   println(clicks)
+}
+</code></pre>
+<pre><code class="language-text">3
+</code></pre>
+<p><code>&lt;&lt;@clicks&gt;&gt;</code> takes a reference to <code>clicks</code>, so <code>tick</code> changes the variable of <code>main</code>. Without the <code>@</code>, <code>tick</code> would get a copy and <code>clicks</code> would stay 0.</p>
 <h3 id="589-typed-reference-parameters"><a class="header" href="#589-typed-reference-parameters">5.8.9 Typed reference parameters</a></h3>
-<p>A parameter may carry a type annotation. For an ordinary parameter, the type is checked when the function assigns to it:</p>
+<p>A parameter may carry a type annotation. The type of an ordinary parameter is checked at the call and at every assignment in the body:</p>
 <pre><code class="language-ymm">define function h(x: int()): { x = "s" return x }
 
 define function main(): {
@@ -486,7 +498,8 @@ define function main(): {
 
 Program crashed: error code -3030000, process exit status 1
 </code></pre>
-<p>A typed reference parameter checks its type in two places. The argument must have the right type when the reference is bound, and an assignment through the reference must keep the type. Binding first:</p>
+<p>The call <code>h("a")</code> is refused before the body runs, with <code>Type mismatch for 'x'</code> (section 8.5.1).</p>
+<p>A typed reference parameter has the same two checks. The argument must have the right type when the reference is bound, and an assignment through the reference must keep the type. Binding first:</p>
 <pre><code class="language-ymm">define function inc(@x: int()): { x = x + 1 }
 
 define function main(): {
@@ -576,10 +589,10 @@ define function main(): {
 }
 </code></pre>
 <pre><code class="language-text">warning[W0039 const-reassignment]: 'x' is const and cannot be assigned
- --&gt; param_const.ymm:3:6
+ --&gt; param_const.ymm:3:4
   |
 3 |    x = 1
-  |      ^
+  |    ^
   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
 warning: param_const.ymm (1 warning)
@@ -587,7 +600,7 @@ warning: param_const.ymm (1 warning)
 Cannot assign to const variable
 </code></pre>
 <p>The compiler sees the assignment to a const name before the program runs and prints the <code>const-reassignment</code> warning with the position of the write. The program still starts, and the write raises the <code>ConstError</code> that the <code>catch</code> handles. Wherever the example is a deliberate mistake, the warning is part of what you see.</p>
-<p>A const <em>argument</em> does not turn a plain parameter into a const one. Only the word <code>const</code> in the parameter list does that. If you hand a const number, string, list or dict to a plain parameter <code>x</code>, the function receives a writable copy and the caller’s variable is not touched. The elements that the copy shares with the original stay const. An object is shared and not copied, so a const object stays const inside the function: a method that writes to it fails there too, and <code>let c = o</code> of a const <code>o</code> gives a const <code>c</code>. <code>@x</code> of a const variable is still a <code>ConstError</code>, because a reference would write into the const variable itself. Section 4.8.4 has a program that shows each case.</p>
+<p>A const <em>argument</em> does not turn a plain parameter into a const one. Only the word <code>const</code> in the parameter list does that. If you hand a const number, string, list or dict to a plain parameter <code>x</code>, the function receives a writable copy and the caller’s variable is not touched. The elements that the copy shares with the original stay const. An object is shared and not copied, so a const object stays const inside the function: a method that writes to it fails there too. The same is true for <code>let c = o</code> when <code>o</code> is a const object: the object stays const, and only the name <code>c</code> may be pointed at another object (section 4.8.2). <code>@x</code> of a const variable is still a <code>ConstError</code>, because a reference would write into the const variable itself. Section 4.8.4 has a program that shows each case.</p>
 <h3 id="5812-common-mistakes"><a class="header" href="#5812-common-mistakes">5.8.12 Common mistakes</a></h3>
 <p><strong>Mistake: a reference parameter and a function that never writes.</strong> If the function does not assign through the parameter, you do not need <code>@</code>; you pay in confusion for nothing. Use <code>@const</code> (5.10) when the only reason for <code>@</code> is to avoid a copy.</p>
 <p><strong>Mistake: mutating a plain parameter and expecting the caller to see it.</strong> For a container, a method call such as <code>lst.append(v)</code> on a plain parameter mutates the <em>copy</em>. The program below expects <code>l</code> to grow:</p>
@@ -599,9 +612,17 @@ define function main(): {
    println(l)
 }
 </code></pre>
-<pre><code class="language-text">[]
+<pre><code class="language-text">warning[W0048 dropped-mutation]: 'lst' is a copy: the change made with .append() is lost when 'add_item' returns
+ --&gt; copy_param_add_item_v2.ymm:1:40
+  |
+1 | define function add_item(lst, v): { lst.append(v) }
+  |                                        ^ the caller's collection is not changed
+  = help: return it (`return lst`) and use the result, take it by reference (`@lst`), or keep it in a field
+
+warning: copy_param_add_item_v2.ymm (1 warning)
+[]
 </code></pre>
-<p>The fix is to declare the parameter <code>@lst</code>, so that the function works on <code>l</code> itself (and to write <code>add_item(@l, 1)</code> at the call, to make that visible), or to return the list and assign it at the call.</p>
+<p>The compiler tells you so with the <code>dropped-mutation</code> lint, as the warning above shows. The fix is to declare the parameter <code>@lst</code>, so that the function works on <code>l</code> itself (and to write <code>add_item(@l, 1)</code> at the call, to make that visible), or to return the list and assign it at the call.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 5-22. Write <code>min_max(@lo, @hi, a, b)</code> that stores the smaller of <code>a</code> and <code>b</code> in <code>lo</code> and the larger in <code>hi</code>. Call it with two uninitialised-looking variables (set both to 0 first) and print them.</p>
 <p>Exercise 5-23. Write <code>normalize(@v)</code> that divides every element of a list of numbers by the list’s largest element, in place. Then write a variant <code>normalized(v)</code> that returns a new list and leaves its argument alone. Which of the two needs <code>@</code>? Which needs <code>$</code>, or a new list?</p>

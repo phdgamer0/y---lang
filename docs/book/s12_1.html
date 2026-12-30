@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -177,10 +177,11 @@
 <p>Before you can read a report you need to know when it was produced. <code>ymm</code> checks a <code>.ymm</code> file in four steps, and each step can produce messages.</p>
 <ol>
 <li><strong>Lexing and parsing.</strong> The source text is split into tokens and then arranged into a syntax tree. Mistakes here are <em>syntax errors</em>: a missing brace, a string that never ends, a character the language does not use. The lexer and the parser both keep going after a mistake, so every syntax error in the file is collected and reported together.</li>
-<li><strong>Linting.</strong> If, and only if, the file parsed without a single error, a checker walks the tree and looks for code that is legal but probably wrong: a variable nobody reads, a name that does not exist, code after a <code>return</code>. These are <em>warnings</em>. They never stop the program.</li>
+<li><strong>Linting.</strong> If, and only if, the file parsed without a single error, a checker walks the tree and looks for code that is legal but probably wrong: a variable nobody reads, a name that does not exist, code after a <code>return</code>. These are <em>warnings</em>. A warning never stops the program (two lints are errors, section 1.4.3 shows one).</li>
 <li><strong>Compiling.</strong> The tree is turned into bytecode. Some mistakes are found here, though with a plain <code>ymm file.ymm</code> the compiler checks little by itself. With <code>ymm -c</code> it checks more (section 12.7).</li>
 <li><strong>Running.</strong> The virtual machine executes the bytecode. Mistakes here are <em>runtime errors</em>, and they stop the program unless your code catches them.</li>
 </ol>
+<p>A file that starts with <code>#mode=strict</code> has one more step between 2 and 3: the strict check, the type checker of Chapter 4. It runs after the lints and before the compiler, its messages have codes that start with <code>S</code> (section 12.2.4), and any error of it stops the program before it starts.</p>
 <p>The order matters for what you see on the screen. Warnings from step 2 are printed before the program starts, so they appear above any output the program produces. A runtime error from step 4 appears last, after the program’s output up to the moment of the crash.</p>
 <p>Here is a small program with two problems: a variable that is never read (<code>total</code>), and a name that is misspelled (<code>totl</code>). The misspelling is reported twice, once as a lint before the program starts, and once as a runtime error when the line is reached.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -238,7 +239,7 @@ last line
 <p>The first three calls build one line, <code>loading.. done</code>, because <code>print</code> does not end it and the final <code>println</code> does. <code>println("a", "b", 3)</code> separates its arguments with spaces. <code>println()</code> with no arguments writes an empty line. When this chapter says that a program “prints” something, it means either function.</p>
 <h3 id="1211-what-is-skipped-when"><a class="header" href="#1211-what-is-skipped-when">12.1.1 What is skipped when</a></h3>
 <p>Two rules decide which messages you get.</p>
-<p><strong>Some lints are errors.</strong> A few checks guard against a program that cannot mean what it says: two functions with the same name and the same parameters (<code>duplicate-definition</code>, 12.4.11) and a nested function that has the name of a global function (<code>nested-function-clash</code>, 12.4.21). They are reported like lints, with a code that starts with <code>W</code>, but their severity is <code>error</code>, the summary says <code>could not compile</code>, and the program does not start. The same is true of a <code>try</code> that has neither a <code>catch</code> nor a <code>finally</code> (a <code>SyntaxError</code>, 12.3.4).</p>
+<p><strong>Some lints are errors.</strong> A few checks guard against a program that cannot mean what it says: two functions with the same name and the same parameter types (<code>duplicate-definition</code>, 12.4.11) and a nested function that has the name of a global function (<code>nested-function-clash</code>, 12.4.21). They are reported like lints, but with the severity <code>error</code> and without a code in the header (<code>error[duplicate-definition]</code>). The summary says <code>could not compile</code>, and the program does not start. The same is true of a <code>try</code> that has neither a <code>catch</code> nor a <code>finally</code> (a <code>SyntaxError</code>, 12.3.4).</p>
 <p><strong>Lints only run on a file that parsed.</strong> If there is any syntax error, you see the syntax errors and nothing else. Lints would be unreliable on a tree that is missing pieces, so the checker is not started. The following program has a lint-worthy problem (a variable that is never read) and a syntax error. Only the syntax error is shown.</p>
 <pre><code class="language-ymm">define function main(): {
    let = 4
@@ -261,13 +262,13 @@ error[E0008 SyntaxError]: Expected variable name
 error: could not compile e07b.ymm (2 errors)
 </code></pre>
 <p>Fix the syntax errors, run again, and the lints appear.</p>
-<p><strong>Lints never run on bytecode or in the REPL.</strong> A <code>.ymc</code> or <code>.yb</code> file has already been compiled, so there is no source tree to check. The interactive shell (the REPL) executes one entry at a time and does not lint. Syntax errors and runtime errors are still reported in both. Section 12.6 shows what a runtime error looks like in a <code>.ymc</code> file.</p>
-<p><strong>Lints do not look inside imported files.</strong> Only the file you pass to <code>ymm</code> is linted. A module you import, even one full of lint-worthy code, produces no warnings (Chapter 13 explains modules). The module is still <em>parsed</em>, and a syntax error in it is an error of the program that imports it (section 12.6.5). To see the warnings for a module, run the module itself, or give it a <code>main()</code> and run it directly.</p>
+<p><strong>Lints never run on bytecode or in the REPL.</strong> A <code>.ymc</code> or <code>.yb</code> file has already been compiled, so there is no source tree to check. The interactive shell (the REPL) executes one entry at a time and does not lint. Syntax errors and runtime errors are still reported in both. Section 12.2.2 shows what a runtime error looks like in a <code>.ymc</code> file.</p>
+<p><strong>Lints do not look inside imported files.</strong> Only the file you pass to <code>ymm</code> is linted. A module you import, even one full of lint-worthy code, produces no warnings (Chapter 13 explains modules). The module is still <em>parsed</em>, and a syntax error in it is an error of the program that imports it (section 12.6.5). To see the warnings for a module, compile it on its own with <code>ymm -c module.ymm</code>.</p>
 <pre><code class="language-bash">ymm m02.ymm
 </code></pre>
 <pre><code class="language-text">8
 </code></pre>
-<p>The module <code>sloppy.ymm</code> has an unused variable <code>waste</code> and unreachable code after a <code>return</code>, yet <code>m02.ymm</code> runs with no warnings at all.</p>
+<p>The module <code>sloppy.ymm</code> has an unused variable <code>waste</code> and unreachable code after a <code>return</code>, yet <code>m02.ymm</code> runs with no warnings at all. <code>ymm -c sloppy.ymm</code> reports them.</p>
 <h3 id="1212-exit-status-and-streams"><a class="header" href="#1212-exit-status-and-streams">12.1.2 Exit status and streams</a></h3>
 <p>Everything in this chapter is printed on the standard error stream, not the standard output stream. If you redirect the output of a program to a file (<code>ymm prog.ymm &gt; out.txt</code>), the file holds only what the program printed, and the reports still appear on your terminal. This keeps diagnostics out of data you are producing. For the same reason, if you want to capture a report in a file, redirect the error stream: <code>ymm prog.ymm 2&gt; report.txt</code>.</p>
 <p>The exit status of the <code>ymm</code> process follows a simple rule:</p>
@@ -280,44 +281,15 @@ error: could not compile e07b.ymm (2 errors)
 <tr><td>The program ran to the end, with or without warnings</td><td>0</td></tr>
 <tr><td>The file has syntax errors, or compile errors</td><td>1</td></tr>
 <tr><td>The program crashed with an uncaught error</td><td>1</td></tr>
+<tr><td>The program called <code>exit(n)</code></td><td><code>n</code>, from 0 to 255 (section 1.4.6)</td></tr>
 </tbody>
 </table>
 </div>
-<p>Warnings never change the exit status. A file with nine warnings and a clean run exits with 0. This matters when you use <code>ymm</code> in a script or a build step: a lint is information, not a failure. If you want warnings to fail a build, you have to read the error stream yourself.</p>
+<p>Warnings never change the exit status, unless you run with <code>--release</code>. A file with nine warnings and a clean run exits with 0. This matters when you use <code>ymm</code> in a script or a build step: a lint is information, not a failure. If you want warnings to fail a build, add <code>--release</code> (see below).</p>
 <p>The crash line deserves a remark. After the report of an uncaught error the runner prints <code>Program crashed: error code N, process exit status 1</code>. It names two different numbers. <code>N</code> is the <em>error’s own code</em> (for example <code>-3400100</code> for <code>DivisionByZeroError</code>). The code is part of the error class (Chapter 11 lists them all). The second number is what the <code>ymm</code> process hands to the operating system. It is always 1 for a crash, because an operating system keeps only the low eight bits of an exit status and these codes do not fit. The line says both, so you never have to wonder which number a script will see.</p>
 <p>A file that cannot be opened at all is not a diagnostic of the kind described here. It prints a single <code>FATAL ERROR</code> line and exits with status 1. The same line, <code>FATAL ERROR: cannot load ...</code>, rejects a damaged or outdated compiled file (section 12.7).</p>
-<p><code>ymm --help</code> (or <code>-h</code> alone) prints the list of ways to start the program, and <code>ymm --version</code> prints the version. Both go to the standard output, and neither reads any file.</p>
-<pre><code class="language-bash">ymm --help
-</code></pre>
-<pre><code class="language-text">y-- 1.0.0
-
-usage: ymm                          start the interactive shell
-       ymm file.ymm [args...]       run a program
-       ymm -c file.ymm              compile to file.ymc (in the current directory)
-       ymm -c -h file.ymm           compile to the readable file.yb
-       ymm --emit-cpp file.ymm [-o out.cpp]   write the C++ only, do not compile
-       ymm -t file.ymm [-o out]     transpile to C++ and build a native executable (default name: file)
-       ymm --quiet file.ymm        no "Program finished successfully" line on stderr (also YMM_QUIET=1)
-       ymm --release -c|-t file.ymm warnings are errors; fixed-width overflow wraps instead of raising
-       ymm --int-overflow=bigint|raise|wrap --emit-cpp|-t file.ymm   native strict code only: a plain `int` that leaves 64 bits becomes a bigint
-                                    (default, the VM's rule), raises OverflowError, or wraps (two's complement); `bigint` variables are unchanged
-       ymm --strict-report -t file.ymm   say on stderr whether a strict file took the native backend
-       ymm file.ymc|file.yb         run a compiled program
-       ymm fix file.ymm             apply the suggestions of the diagnostics to the file
-       ymm fix --dry-run file.ymm   show what `fix` would change
-       ymm strictify file.ymm       convert a dynamic program to #mode=strict (ymm strictify --help)
-       ymm explain E0012            explain an error code, an error type or a lint in depth
-       ymm explain                  list every error code and lint
-       ymm --max-depth N file.ymm   allow N nested calls before RecursionError (default 20000; also ymm.json
-                                    "max_call_depth" next to the program, or the environment variable YMM_MAX_DEPTH)
-       ymm -D NAME[=value] file.ymm define NAME for &lt;&lt;ifdef&gt;&gt; / &lt;&lt;if&gt;&gt; (also ymm.json "defines": {"NAME": value})
-       ymm --deterministic=SEED file.ymm   run tasks with seeded scheduling and a virtual clock (SEED..SEED2: one run per seed, report the first failure)
-       ymm --workers=N file.ymm -t   worker threads of a native program that uses tasks (default: hardware threads; the VM and --deterministic use one; YMM_WORKERS overrides at run time)
-       ymm --task-stack=BYTES --task-budget=N --cleanup-grace=SECONDS file.ymm   task value stack (65536), loop turns before another task runs (10000), cleanup limit (5)
-       ymm -h, --help               show this help
-       ymm --version                show the version
-</code></pre>
-<p>Three options of that list matter for diagnostics. <code>--release</code> goes with <code>-c</code> or <code>-t</code> and turns every warning into an error, so a build that prints any lint fails with <code>error: could not compile ... (1 error)</code>; each such report carries the note <code>this is an error because of --release (a warning is an error there)</code>. It also makes fixed-width integers wrap around on overflow instead of raising <code>OverflowError</code>. <code>-o out</code> goes with <code>-t</code> and names the executable. <code>--strict-report</code> goes with <code>-t</code> and prints, on the error stream, whether a strict file was built by the strict native backend or why it was refused. A fourth option, <code>--int-overflow=bigint|raise|wrap</code>, goes with <code>-t</code> or <code>--emit-cpp</code>; for native strict programs it chooses whether a plain <code>int</code> that leaves 64 bits becomes a bigint (the default), raises <code>OverflowError</code>, or wraps (section 15.4.7).</p>
+<p><code>ymm --help</code> (or <code>-h</code> alone) prints the list of ways to start the program, and <code>ymm --version</code> prints the version. Both go to the standard output, and neither reads any file. Section 1.2.4 shows the list and section 1.6.4 explains the options.</p>
+<p>Three options of that list matter for diagnostics. <code>--release</code> turns every warning into an error, except the hint <code>old-constraint</code>, in a plain run as well as with <code>-c</code> or <code>-t</code>, so a build that prints any lint fails with <code>error: could not compile ... (1 error)</code>; each such report carries the note <code>this is an error because of --release (a warning is an error there)</code>. With <code>-c</code> or <code>-t</code> it also makes fixed-width integers wrap around on overflow instead of raising <code>OverflowError</code>; a program that is run from its source never wraps. <code>-o out</code> goes with <code>-t</code> and names the executable. <code>--strict-report</code> goes with <code>-t</code> and prints, on the error stream, whether a strict file was built by the strict native backend or why it was refused. A fourth option, <code>--int-overflow=bigint|raise|wrap</code>, goes with <code>-t</code> or <code>--emit-cpp</code>; for native strict programs it chooses whether a plain <code>int</code> that leaves 64 bits becomes a bigint (the default), raises <code>OverflowError</code>, or wraps (section 15.4.7).</p>
 <h3 id="1213-color"><a class="header" href="#1213-color">12.1.3 Color</a></h3>
 <p>When the error stream is a terminal, <code>ymm</code> colors its reports: errors in bold red, warnings in bold yellow, the <code>--&gt;</code> arrow and gutter in blue, labels in bold. When the stream is a file or a pipe, there are no color codes at all, which is why the output in this book is plain. If you set the environment variable <code>NO_COLOR</code> to anything, color is switched off even on a terminal. The text of the report is identical either way. Here is a warning with a suggestion, captured from a real terminal session with the escape sequences made visible (<code>^[</code> is the escape character):</p>
 <pre><code class="language-text">^[[1;33mwarning^[[0m^[[1;33m[W0001 unused-variable]^[[0m^[[1m: 'unused' is never read^[[0m

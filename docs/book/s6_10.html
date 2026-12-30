@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="610-functional-methods"><a class="header" href="#610-functional-methods">6.10 Functional methods</a></h2>
-<p>Nine methods take a function and apply it to the elements of a collection. They exist on lists, tuples, sets, dictionaries, vectors and strings, with small differences in what they return. They do not exist on ranges. Lists, tuples and sets also have the snake_case twins <code>filter</code> (like <code>select</code>), <code>any</code>, <code>all</code> and <code>none</code> (section 6.2.11 shows more of this vocabulary).</p>
+<p>Nine methods take a function and apply it to the elements of a collection. They exist on lists, tuples, sets, dictionaries, vectors and strings, with small differences in what they return. They do not exist on ranges. Lists, tuples and sets also have the snake_case twins <code>filter</code> (like <code>select</code>), <code>any</code> and <code>all</code>, and lists and tuples have <code>none</code> (section 6.2.11 shows more of this vocabulary).</p>
 <h3 id="6101-the-nine-methods"><a class="header" href="#6101-the-nine-methods">6.10.1 The nine methods</a></h3>
 <p>The argument is a function of one parameter, almost always a lambda (Chapter 8, Functions). The function gets one element at a time and returns something that is true or false (for the tests and filters) or any value (for <code>map</code>).</p>
 <div class="table-wrapper">
@@ -216,6 +216,28 @@ true
 [1, 2, 3, 4, 5, 6]
 </code></pre>
 <p>None of these methods changes the original collection. <code>select</code>, <code>reject</code>, <code>partition</code> and <code>map</code> return new ones.</p>
+<p>When the collection is <code>const</code>, the callbacks of <code>map</code>, <code>filter</code>, <code>each</code>, <code>fold</code> and <code>sorted_by</code> get const objects, so a lambda that changes an object raises a <code>ConstError</code>. The lists that <code>filter</code>, <code>find</code>, <code>copy</code> and <code>sorted_by</code> return hold objects that can be changed again. The program is <code>j06_const_callbacks.ymm</code>:</p>
+<pre><code class="language-ymm">define class Box: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+   #protected:
+   #private:
+}
+
+define function main(): {
+   let const boxes = [Box(1), Box(2), Box(3)]
+   try: { boxes.each(define lambda function(b): { b.n = 0 }) } catch ConstError as e do: { println("each:", e.message) }
+   try: { boxes.map(define lambda function(b): { b.n = 0 }) } catch ConstError as e do: { println("map:", e.message) }
+   let big = boxes.filter(define lambda function(b): { return b.n &gt; 1 })
+   big[0].n = 20
+   println(boxes[1].n, length(big))
+}
+</code></pre>
+<pre><code class="language-text">each: Cannot change property 'n' of a const object
+map: Cannot change property 'n' of a const object
+20 2
+</code></pre>
+<p>The objects are shared with <code>boxes</code>, so the change through <code>big</code> shows in <code>boxes[1]</code>.</p>
 <p>The error to learn first: inside the lambda, compare with <code>===</code>, not <code>==</code>. The loose <code>==</code> asks “are both sides equally truthy”, so <code>x == 2</code> is true for every non-zero <code>x</code>. The compiler sees the trap and warns (lint <code>truthiness-comparison</code>), proposing the <code>===</code> line:</p>
 <pre><code class="language-ymm">define function main(): {
    let nums = [1, 2, 3]
@@ -293,9 +315,9 @@ list 3
 true
 fig
 </code></pre>
-<p>A lambda that needs the <em>value</em> for a key would have to read the dictionary, and a lambda cannot see the local variable that holds it. The next section is about that limit. For work that needs both keys and values, use a <code>for k, v in d</code> loop (section 6.13).</p>
-<h3 id="6103-lambdas-cannot-see-locals"><a class="header" href="#6103-lambdas-cannot-see-locals">6.10.3 Lambdas cannot see locals</a></h3>
-<p>A lambda cannot read the local variables of the function that defines it (Chapter 8). The next program tries, and fails. Notice that the linter warns before the program runs, and the run then stops with a <code>NameError</code>:</p>
+<p>A lambda that needs the <em>value</em> for a key would have to read the dictionary, and a lambda sees a local variable only if its capture list names it. The next section is about that limit. For work that needs both keys and values, use a <code>for k, v in d</code> loop (section 6.13).</p>
+<h3 id="6103-lambdas-see-locals-only-through-a-capture-list"><a class="header" href="#6103-lambdas-see-locals-only-through-a-capture-list">6.10.3 Lambdas see locals only through a capture list</a></h3>
+<p>A lambda sees no local variable of the function that defines it by itself (Chapter 8). The next program tries, and fails. Notice that the linter warns before the program runs, and the run then stops with a <code>NameError</code>:</p>
 <pre><code class="language-ymm">define function main(): {
    let limit = 3
    let nums = [1, 2, 3, 4, 5]
@@ -331,7 +353,16 @@ error[E0013 NameError]: Undefined variable 'limit'
 
 Program crashed: error code -3010000, process exit status 1
 </code></pre>
-<p>The lambda cannot see <code>limit</code>. Lambdas see globals, so the usual workaround is a top-level constant, or a comprehension (section 6.11), which runs inside the function and can read its locals:</p>
+<p>The lambda cannot see <code>limit</code>. The first remedy is a capture list: <code>function&lt;&lt;limit&gt;&gt;(x)</code> hands the value of <code>limit</code> to the lambda (section 8.12.7). The file is <code>j05b_capture.ymm</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+   let limit = 3
+   let nums = [1, 2, 3, 4, 5]
+   println(nums.select(define lambda function&lt;&lt;limit&gt;&gt;(x): { return x &gt; limit }))
+}
+</code></pre>
+<pre><code class="language-text">[4, 5]
+</code></pre>
+<p>Lambdas also see globals, so a top-level constant works, and so does a comprehension (section 6.11), which runs inside the function and can read its locals:</p>
 <pre><code class="language-ymm">define function main(): {
    let const limit = 3
    let nums = [1, 2, 3, 4, 5]

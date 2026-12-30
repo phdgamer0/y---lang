@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -179,45 +179,11 @@
 <li><strong>Find the functions and the main chunk.</strong> Names tell you which block is which. Classes show up as <code>CLASS</code> in the main chunk, and the functions that become their methods are the ones named in <code>METHOD</code> instructions.</li>
 <li><strong>Look at the constants.</strong> They are the program’s vocabulary: its numbers, its strings, and every name it uses. Half of the program is visible there.</li>
 <li><strong>Mark the jump targets.</strong> Every <code>; -&gt; N</code> note is a place where control can arrive from elsewhere. Draw a line from each jump to its target. What is between the lines is a block.</li>
-<li><strong>Track the stack.</strong> Start from the depth at the entry (the number of parameters) and follow each instruction. The depth is the same on every path that reaches an instruction, and the verifier insists on it. If you lose count, you have misread an instruction.</li>
+<li><strong>Track the stack.</strong> Start from the depth at the entry (the number of parameters and captures) and follow each instruction. The depth is the same on every path that reaches an instruction, and the verifier insists on it. If you lose count, you have misread an instruction.</li>
 <li><strong>Use the positions.</strong> The <code>@line:col</code> suffix says which source text each instruction came from. A run of instructions with the same position is one expression or statement.</li>
 </ol>
 <h3 id="1671-a-function-with-an-if-elif-and-else"><a class="header" href="#1671-a-function-with-an-if-elif-and-else">16.7.1 A function with an <code>if</code>, <code>elif</code> and <code>else</code></a></h3>
-<pre><code class="language-ymm">define function sign(const n): {
-    if n &gt; 0: {
-        return "positive"
-    } elif n &lt; 0: {
-        return "negative"
-    } else: {
-        return "zero"
-    }
-}
-
-define function main(): {
-    println(sign(5))
-    println(sign(-2))
-    println(sign(0))
-}
-</code></pre>
-<pre><code class="language-text">0000  GET_LOCAL 0 @2:8
-0002  CONSTANT 0 @2:12
-0004  GT @2:10
-0005  POP_JUMP_IF_FALSE 0 6 @2:5  ; -&gt; 14
-0008  CONSTANT 1 @3:16  ; positive
-0010  RETURN @3:9
-0011  JUMP 0 17 @2:5  ; -&gt; 31
-0014  GET_LOCAL 0 @4:12
-0016  CONSTANT 0 @4:16
-0018  LT @4:14
-0019  POP_JUMP_IF_FALSE 0 6 @2:5  ; -&gt; 28
-0022  CONSTANT 2 @5:16  ; negative
-0024  RETURN @5:9
-0025  JUMP 0 3 @2:5  ; -&gt; 31
-0028  CONSTANT 3 @7:16  ; zero
-0030  RETURN @7:9
-0031  NOTYPE @1:1
-0032  RETURN @1:1
-</code></pre>
+<p>The program is <code>sign</code> with its <code>main</code>, and the listing of <code>sign</code> is the one of section 16.5.4 (<code>ifelse.ymm</code>). Keep it in view; the addresses below are those of that listing.</p>
 <p>Call <code>sign(-2)</code>. The frame of <code>sign</code> begins with one value, the parameter <code>n</code>, so the depth at entry is 1. The table shows the depth and the contents of the frame.</p>
 <div class="table-wrapper">
 <table>
@@ -238,7 +204,7 @@ define function main(): {
 </tbody>
 </table>
 </div>
-<p>The three branches are the three runs of instructions between the jump targets, 0008 to 0011, 0022 to 0025 and 0028 to 0030. All of them end in <code>RETURN</code> here, because the source returns in every branch. A branch that did not return would end with <code>JUMP</code> to 0031, the place after the whole <code>if</code>. The unused <code>JUMP 0 17</code> at 0011 and <code>JUMP 0 3</code> at 0025 are dead code: the <code>RETURN</code> before each of them always leaves first. The compiler does not remove it. The verifier accepts the jumps because they land at the start of an instruction at a stack depth that agrees with the depth where the other paths arrive.</p>
+<p>The three branches are the three runs of instructions between the jump targets, 0008 to 0011, 0022 to 0025 and 0028 to 0030. All of them end in <code>RETURN</code> here, because the source returns in every branch. A branch that did not return would end with <code>JUMP</code> to 0031, the place after the whole <code>if</code>. The unused <code>JUMP 0 17</code> at 0011 and <code>JUMP 0 3</code> at 0025 are dead code: the <code>RETURN</code> before each of them always leaves first. The compiler does not remove them. The verifier accepts them because it follows only the paths that can be reached (section 16.9.3), and nothing reaches these two jumps.</p>
 <p>The depth is 1 at every instruction between tests, and 2 only while a comparison is being computed. That is the shape of every <code>if</code> chain: the condition is evaluated, consumed by the jump, and nothing is left behind.</p>
 <h3 id="1672-a-while-loop"><a class="header" href="#1672-a-while-loop">16.7.2 A <code>while</code> loop</a></h3>
 <pre><code class="language-ymm">define function main(): {
@@ -286,12 +252,12 @@ Successfully compiled to while.yb
 <tr><td>0011</td><td><code>GET_LOCAL 0</code></td><td><code>[0, 0, 0, 0]</code></td><td><code>i</code></td></tr>
 <tr><td>0013</td><td><code>IADD</code></td><td><code>[0, 0, 0]</code></td><td><code>total + i</code>; the <code>I</code> because the source says <code>+=</code></td></tr>
 <tr><td>0014</td><td><code>SET_LOCAL_POP 1</code></td><td><code>[0, 0]</code></td><td>store in <code>total</code></td></tr>
-<tr><td>0016</td><td><code>INC_LOCAL 0</code></td><td><code>[1, 0]</code></td><td><code>i++</code>; the fast path skips the <code>SET_LOCAL_POP</code> at 0018</td></tr>
+<tr><td>0016</td><td><code>INC_LOCAL 0</code></td><td><code>[1, 0]</code></td><td><code>i++</code>; the VM skips the <code>SET_LOCAL_POP</code> at 0018</td></tr>
 <tr><td>0020</td><td><code>LOOP 0 19</code></td><td><code>[1, 0]</code></td><td>back to 0004</td></tr>
 </tbody>
 </table>
 </div>
-<p>The second iteration has <code>i = 1</code>, adds 1 to <code>total</code>, and so on. When <code>i</code> reaches 5 the test at 0004 jumps to 0023, and the loop’s body is never entered again. The frame at that moment is <code>[5, 10]</code>. Count what the loop costs per iteration: four instructions for <code>total += i</code>, two for <code>i++</code> (the second is skipped), two for the test and the jump back. Eight instruction dispatches, no allocation.</p>
+<p>The second iteration has <code>i = 1</code>, adds 1 to <code>total</code>, and so on. When <code>i</code> reaches 5 the test at 0004 jumps to 0023, and the loop’s body is never entered again. The frame at that moment is <code>[5, 10]</code>. Count what the loop costs per iteration: four instructions for <code>total += i</code>, one for <code>i++</code> (the <code>SET_LOCAL_POP</code> after it is skipped), two for the test and the jump back. Seven instruction dispatches, no allocation.</p>
 <p>Notice what is not in the listing: there is no instruction for <code>while</code>, no instruction for “end of block”, and no separate counter. A loop is a conditional jump out and an unconditional jump back, and that is all.</p>
 <h3 id="1673-a-for-loop-over-a-list"><a class="header" href="#1673-a-for-loop-over-a-list">16.7.3 A <code>for</code> loop over a list</a></h3>
 <pre><code class="language-ymm">define function main(): {
@@ -434,10 +400,10 @@ Successfully compiled to defaults.yb
 <pre><code class="language-text">.function 0
   .name "greet"
   .params 2
-    "name" 0 0 0 0 0
+    "name" 0 0 2 0 0
     .default
       .nullchunk
-    "greeting" 0 0 0 0 0
+    "greeting" 0 0 2 0 0
     .default
       .const
       0 : STR "Hello"
@@ -476,7 +442,7 @@ Successfully compiled to defaults.yb
 </code></pre>
 <p>Both calls have the same shape: arguments, callee, <code>CALL n</code>. The first, <code>greet("Ann")</code>, has <code>n = 1</code>. The function has two parameters, so the VM cannot use its fast path, which needs the argument count to match the parameter count. It notices that <code>greeting</code> is missing, runs the default chunk of that parameter (<code>CONSTANT 0</code>, <code>RETURN</code>, which yields <code>"Hello"</code>) and builds the frame <code>["Ann", "Hello"]</code>. Inside <code>greet</code>, <code>GET_LOCAL 1</code> is <code>greeting</code> and <code>GET_LOCAL 0</code> is <code>name</code>, so <code>println(greeting, name)</code> pushes <code>"Hello"</code> first, then <code>"Ann"</code>, then <code>println</code> and <code>CALL 2</code>.</p>
 <p>The second call, <code>greet("Bob", "Hi")</code>, has <code>n = 2</code>, which matches the parameter count. The two arguments sit exactly where the parameters are supposed to be, the VM takes the fast path, and the default chunk is never run. This is a good example of the difference between what a listing shows and what the VM does. The two calls differ in the bytecode only by one instruction (<code>CONSTANT 3</code>) and the count. The work of filling in the default is done inside the one <code>CALL</code>.</p>
-<p>A call with a default is a little slower than one that supplies everything, because of the extra work in <code>CALL</code>. It is a very small difference: this is the reason Chapter 15 told you not to avoid defaults for speed.</p>
+<p>A call with a default is a little slower than one that supplies everything, because of the extra work in <code>CALL</code>. It is a very small difference.</p>
 <h3 id="1675-a-class-with-a-method"><a class="header" href="#1675-a-class-with-a-method">16.7.5 A class with a method</a></h3>
 <pre><code class="language-ymm">define class Counter: {
     #public:
@@ -537,9 +503,10 @@ Successfully compiled to cls.yb
 0012  POP @7:20
 0013  GET_LOCAL 0 @8:20
 0015  GET_PROPERTY 0 @8:24  ; n
-0017  RETURN @8:13
-0018  NOTYPE @6:9
-0019  RETURN @6:9
+0017  SET_FLAGS 8 @8:13
+0019  RETURN @8:13
+0020  NOTYPE @6:9
+0021  RETURN @6:9
 </code></pre>
 <pre><code class="language-text">0000  CONSTANT 0 @15:21
 0002  GET_VAR 1 @15:13  ; Counter
@@ -605,11 +572,12 @@ Successfully compiled to cls.yb
 <tr><td>0012</td><td><code>POP</code></td><td><code>[I, C]</code></td></tr>
 <tr><td>0013</td><td><code>GET_LOCAL 0</code></td><td><code>[I, C, I]</code></td></tr>
 <tr><td>0015</td><td><code>GET_PROPERTY 0</code></td><td><code>[I, C, 11]</code></td></tr>
-<tr><td>0017</td><td><code>RETURN</code></td><td>the caller gets 11</td></tr>
+<tr><td>0017</td><td><code>SET_FLAGS 8</code></td><td><code>[I, C, 11]</code> (a shared string would be copied here; a number stays as it is)</td></tr>
+<tr><td>0019</td><td><code>RETURN</code></td><td>the caller gets 11</td></tr>
 </tbody>
 </table>
 </div>
-<p>Look at the two statements in <code>bump</code>. <code>self.n = self.n + 1</code> evaluates the object first (to be the target of the store), then the object again and its field, then the constant and the addition. The store consumes the object and the new value and pushes the value back, so <code>POP</code> is needed. <code>return self.n</code> is the load and the return. There is no instruction that names the class: the method is found at run time, from the instance.</p>
+<p>Look at the two statements in <code>bump</code>. <code>self.n = self.n + 1</code> evaluates the object first (to be the target of the store), then the object again and its field, then the constant and the addition. The store consumes the object and the new value and pushes the value back, so <code>POP</code> is needed. <code>return self.n</code> is the load, <code>SET_FLAGS 8</code> and the return. The flag 8 makes the caller get its own copy of a string field, never the field’s own string; for the number here it changes nothing. There is no instruction that names the class: the method is found at run time, from the instance.</p>
 <h3 id="1676-a-try-and-catch"><a class="header" href="#1676-a-try-and-catch">16.7.6 A <code>try</code> and <code>catch</code></a></h3>
 <pre><code class="language-ymm">define function main(): {
     try: {
@@ -699,9 +667,9 @@ Successfully compiled to trycatch.yb
 </tbody>
 </table>
 </div>
-<p>The two handlers explain the two <code>TRY_ENTER</code>s. If <code>println("caught", e.message)</code> itself threw, the VM would find the outer handler on top and jump to 0059 (<code>TRY_ENTER 0 58</code> at 0000: 1 + 58 = 59), which runs the <code>finally</code> code and then rethrows (<code>GET_LOCAL 0</code>, <code>RETHROW</code> at 0071 and 0073). The same would happen for an error with a type that no <code>catch</code> names: it reaches 0041 (<code>POP</code>) and <code>RETHROW</code> at 0042, which throws the error again, and the outer handler runs the <code>finally</code> code.</p>
+<p>Section 16.5.10 explains the two handlers. In short: an error thrown inside the <code>catch</code> clause, or one that no clause names, ends in the outer handler at 0059 (<code>TRY_ENTER 0 58</code> at 0000: 1 + 58 = 59), which runs the <code>finally</code> code and rethrows.</p>
 <p>Each copy of the <code>finally</code> code ends with <code>GET_VAR 6</code>, <code>CALL 0</code>, <code>POP</code>: a call of <code>__shield_end()</code>, which the compiler adds. It matters only for tasks (Chapter 17): when a task is cancelled, the cleanup code of its <code>finally</code> blocks may still wait for a short time (the cleanup grace, 5 seconds by default), and <code>__shield_end()</code> marks the end of that protected cleanup. In a program without tasks it does nothing.</p>
-<p>The path where no error occurs is shorter. After the body, <code>TRY_EXIT</code> at 0015 removes the inner handler, and <code>JUMP 0 24</code> goes to 0043, where the outer handler is removed and the <code>finally</code> code runs.</p>
+<p>Without an error, <code>TRY_EXIT</code> at 0015 removes the inner handler and <code>JUMP 0 24</code> goes to 0043, where the outer handler is removed and the <code>finally</code> code runs.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 16-23. Trace <code>sign(7)</code> through the listing of 16.7.1. At which address does it return, and what is the frame at that moment?</p>
 <p>Exercise 16-24. In the <code>while</code> listing, suppose you change the constant <code>INT 5</code> to <code>INT 3</code>. What are the values of <code>i</code> and <code>total</code> when the loop ends? Check your answer by editing the <code>.yb</code> and running it.</p>

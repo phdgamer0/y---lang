@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="134-built-in-functions"><a class="header" href="#134-built-in-functions">13.4 Built-in functions</a></h2>
-<p>The built-in functions need no import. They are defined before your program starts, they live in the global scope, and every module and every function you write can call them. There are thirty-nine of them. This section groups them by purpose.</p>
+<p>The built-in functions need no import. They are defined before your program starts, they live in the global scope, and every module and every function you write can call them. The table lists the everyday ones and this section groups them by purpose. A few more need no import either: <code>bytes</code> (section 14.9.8), the constructors of the fixed-width numbers (<code>uint8(5)</code>, <code>int32(7)</code>, <code>float32(1.5)</code>), and the task functions and classes of Chapter 17 (<code>sleep</code>, <code>yield</code>, <code>current_task</code>, <code>Channel</code>, <code>Mutex</code>, <code>RwLock</code>, <code>Atomic</code>, section 17.1.5).</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -194,7 +194,7 @@
 </tbody>
 </table>
 </div>
-<p>Because they are ordinary names, a built-in can be shadowed. If you define your own function called <code>max</code>, yours replaces the built-in in your program, and the linter reports a <code>shadowed-builtin</code> warning (Chapter 12). Do that only on purpose.</p>
+<p>Because they are ordinary names, you can define a function with the name of a built-in. Yours is added as an overload: a call that fits your parameters reaches your function, and any other call still reaches the built-in. The linter reports a <code>shadowed-builtin</code> warning (Chapter 12). Do that only on purpose.</p>
 <h3 id="1341-println-print-eprintln-and-eprint"><a class="header" href="#1341-println-print-eprintln-and-eprint">13.4.1 println, print, eprintln and eprint</a></h3>
 <p>There are two output functions. <code>println</code> writes its arguments, separated by single spaces, and <strong>ends the line</strong>. With no arguments it writes an empty line. <code>print</code> writes its arguments in the same way but <strong>stays on the line</strong>: the next output starts right after it. Use <code>println</code> by default. Use <code>print</code> when staying on the line is the point: a prompt, a progress display, a line that you build in pieces.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -285,7 +285,7 @@ more? no more input
 </code></pre>
 <pre><code class="language-text">5 ["a", "", "b", "", ""]
 </code></pre>
-<p>The program was given the text <code>a</code>, an empty line, <code>b</code>, and two more empty lines. It collected five lines. The prompt is optional (<code>input()</code> prints nothing), and a trailing carriage return from a Windows-style file is removed.</p>
+<p>The program was given the text <code>a</code>, an empty line, <code>b</code>, and two more empty lines. It collected five lines. The prompt is optional (<code>input()</code> prints nothing), and only the newline is removed. A line from a Windows-style file keeps its carriage return; call <code>.trim()</code> on it (section 1.4.5).</p>
 <p>When the line cannot be converted, the call fails with a <code>ValueError</code> that names the text and the type:</p>
 <pre><code class="language-ymm">define function main(): {
    let const name = input("name? ")
@@ -294,15 +294,15 @@ more? no more input
 }
 </code></pre>
 <pre><code class="language-text">name? age? error[E0023 ValueError]: Could not convert input 'xx' to int
- --&gt; input_bad.ymm:3:14  in main()
+ --&gt; input_bad_v2.ymm:3:20  in main()
   |
-3 |    let age = input("age? ", 0)
-  |              ^^^^^
+3 |    let const age = input("age? ", 0)
+  |                    ^^^^^
   = note: ValueError (code -3050000): a value has the right type but an invalid content
 
 Program crashed: error code -3050000, process exit status 1
 </code></pre>
-<p>An empty line is not a number either, so <code>input("n? ", 0)</code> on a blank line raises the same error. Conversion is strict, as for <code>int</code> itself: <code>12x</code> is rejected, not read as <code>12</code>. The text <code>true</code> gives <code>true</code> when the second argument is a bool, and any other text gives <code>false</code>.</p>
+<p>An empty line is not a number either, so <code>input("n? ", 0)</code> on a blank line raises the same error. Conversion is strict, as for <code>int</code> itself: <code>12x</code> is rejected, not read as <code>12</code>. With a bool as the second argument the line must be exactly <code>true</code> or <code>false</code>; any other text is a <code>ValueError</code>.</p>
 <p>There is no built-in way to ask for a list or a set: a list as the second argument throws a <code>TypeError</code> (“Complex type input not fully supported yet”). Read a string and split it yourself.</p>
 <p>If you want a retry loop, catch the <code>ValueError</code>:</p>
 <pre><code class="language-ymm">define function ask_number(prompt): {
@@ -325,7 +325,7 @@ n? not a number, try again
 n? got 40
 </code></pre>
 <h3 id="1343-converting-values-int-float-bool-string"><a class="header" href="#1343-converting-values-int-float-bool-string">13.4.3 Converting values: int, float, bool, string</a></h3>
-<p>The four conversion functions turn one kind of value into another. They are the same functions as the constructors in the type system (Chapter 4, Variables, Types and Constness), so this section only lists what the binary does at the edges.</p>
+<p>The four conversion functions turn one kind of value into another. They are the same functions as the constructors in the type system (Chapter 4, Variables, Types and Constness). Section 4.3 teaches them; this section lists what the binary does at the edges.</p>
 <pre><code class="language-ymm">define function main(): {
    println(int("42") + 1, int(3.9), int(true), int())
    println(float("2.5"), float(3), float())
@@ -350,7 +350,8 @@ false false true true
 <tr><td><code>int(true)</code></td><td><code>1</code></td><td></td></tr>
 <tr><td><code>float("2.5")</code></td><td><code>2.5</code></td><td></td></tr>
 <tr><td><code>bool(0)</code>, <code>bool("")</code>, <code>bool([])</code>, <code>bool(None)</code></td><td><code>false</code></td><td>empty or zero is false</td></tr>
-<tr><td><code>bool("x")</code>, <code>bool("false")</code></td><td><code>true</code></td><td>any non-empty string is true, including the text <code>false</code></td></tr>
+<tr><td><code>bool("x")</code></td><td><code>true</code></td><td>any non-empty string is true, except the text <code>false</code></td></tr>
+<tr><td><code>bool("false")</code></td><td><code>false</code></td><td>the one rule of its own for text (section 4.3.3)</td></tr>
 <tr><td><code>string(2.5)</code></td><td><code>"2.5"</code></td><td>the same text <code>println</code> shows</td></tr>
 <tr><td><code>float("1e3")</code></td><td><code>1000.0</code></td><td>decimal and exponent text</td></tr>
 </tbody>
@@ -464,7 +465,7 @@ range() step must not be zero
 <pre><code class="language-text">{"a" : 1, "b" : 2}
 {1 : "x", 2 : "y", 3 : "z"}
 </code></pre>
-<p>A pair is an ordinary value (<code>typeof</code> says <code>pair</code>), but its main use is to be handed to <code>dict</code>; printing one shows only an object address. Passing non-containers, as in <code>pair("x", 1)</code>, is a <code>TypeError</code>, and calling <code>pair</code> with one argument is an error. In practice a dict literal is clearer; <code>pair</code> is useful when you already have two parallel lists.</p>
+<p>A pair is an ordinary value (<code>typeof</code> says <code>pair</code>), but its main use is to be handed to <code>dict</code>; printing one shows only an object address. Passing non-containers, as in <code>pair("x", 1)</code>, is a <code>TypeError</code>, and calling <code>pair</code> with one argument is an error. Repeated keys are removed from the first container before the values are matched by position, so the values after a repeated key move up by one: <code>dict(pair(["a", "b", "a"], [1, 2, 3]))</code> is <code>{"a" : 1, "b" : 2}</code>, with two entries and not three. Do not pass keys that may repeat; use a loop or a dictionary comprehension (section 6.11). In practice a dict literal is clearer; <code>pair</code> is useful when you already have two parallel lists.</p>
 <h3 id="1345-inspecting-values-typeof-length-isconst-islocked"><a class="header" href="#1345-inspecting-values-typeof-length-isconst-islocked">13.4.5 Inspecting values: typeof, length, isConst, isLocked</a></h3>
 <p><code>typeof</code> returns the type name as a string. These are the names you will see:</p>
 <pre><code class="language-ymm">import Math
@@ -479,7 +480,7 @@ define function main(): {
 list tuple set dictionary range
 function class
 </code></pre>
-<p>The type names are <code>integer</code>, <code>float</code>, <code>string</code>, <code>boolean</code>, <code>None</code>, <code>list</code>, <code>tuple</code>, <code>set</code>, <code>dictionary</code>, <code>range</code>, <code>function</code>, <code>native function</code>, <code>bound method</code> (an object’s method taken without calling it: <code>typeof(obj.get)</code>), <code>class</code> (standard modules are of this type), <code>vector</code>, <code>pair</code>, <code>instance</code> and <code>file</code>. <code>typeof</code> takes exactly one argument. Chapter 4 explains each type.</p>
+<p>The type names are <code>integer</code>, <code>float</code>, <code>string</code>, <code>boolean</code>, <code>None</code>, <code>list</code>, <code>tuple</code>, <code>set</code>, <code>dictionary</code>, <code>range</code>, <code>function</code>, <code>native function</code>, <code>bound method</code> (an object’s method taken without calling it: <code>typeof(obj.get)</code>), <code>class</code> (standard modules are of this type), <code>vector</code>, <code>pair</code>, <code>instance</code>, <code>file</code>, <code>bytes</code> and the names of the fixed-width numbers (<code>int8</code> to <code>uint64</code>, <code>float32</code>, <code>float64</code>). <code>typeof</code> takes exactly one argument. Chapter 4 explains each type.</p>
 <p><code>length</code> returns the number of elements of a list, tuple, set, dict, vector, range or string. For a string it counts bytes, not characters:</p>
 <pre><code class="language-ymm">define function main(): {
    println(length([1, 2, 3]), length("hello"), length("héllo"))
@@ -514,7 +515,7 @@ Program crashed: error code -3030000, process exit status 1
 <pre><code class="language-text">false true false true
 </code></pre>
 <h3 id="1346-working-on-values-sum-max-min-swap"><a class="header" href="#1346-working-on-values-sum-max-min-swap">13.4.6 Working on values: sum, max, min, swap</a></h3>
-<p><code>sum</code> adds the numbers in a list, tuple, set or range; the sum of an empty container is <code>0</code>. An optional second argument is the start value: <code>sum([1, 2, 3], 10)</code> is <code>16</code>. A sum that overflows 64 bits becomes a BigInt, and a sum of BigInts is exact. <code>sum</code> adds with <code>+</code>, so a list of vectors gives a vector (<code>&lt;4, 6&gt;</code> for <code>vector(1, 2)</code> and <code>vector(3, 4)</code>) and a list of lists joins them (<code>[[1, 2], [3]]</code> gives <code>[1, 2, 3]</code>). <code>max</code> and <code>min</code> take either one container or two or more arguments, and they compare any ordered values, including strings:</p>
+<p><code>sum</code> takes any number of arguments. The elements of a list, tuple, set or range and single values are all added, so <code>sum([1, 2, 3], 10)</code> is <code>16</code> and <code>sum([1, 2], [3])</code> is <code>6</code>. The sum of an empty container is <code>0</code>. A sum that overflows 64 bits becomes a BigInt, and a sum of BigInts is exact. <code>sum</code> adds with <code>+</code>, so a list of vectors gives a vector (<code>&lt;4, 6&gt;</code> for <code>vector(1, 2)</code> and <code>vector(3, 4)</code>) and a list of lists joins them (<code>[[1, 2], [3]]</code> gives <code>[1, 2, 3]</code>). <code>max</code> and <code>min</code> take either one container or two or more arguments, and they compare any ordered values, including strings:</p>
 <pre><code class="language-ymm">define function main(): {
    println(sum([1, 2, 3]), sum([1.5, 2.5]), sum(1..5), sum([]))
    println(max(3, 9, 2), min(3, 9, 2), max("a", "b"), min(2.5, 1))
@@ -541,7 +542,7 @@ error[E0023 ValueError]: max() of an empty collection
 
 Program crashed: error code -3050000, process exit status 1
 </code></pre>
-<p>Keyword arguments are rejected by every built-in (<code>max(1, 2, key=3)</code> raises an <code>UnknownArgumentError</code>), and the argument count is checked (<code>length()</code> raises <code>MissingArgumentError</code>, <code>length(1, 2)</code> raises <code>TooManyArgumentsError</code>). <code>sum</code> rejects non-numbers and names the first offender:</p>
+<p>A named argument is written with <code>%</code>, as in <code>round(2.567, %digits = 1)</code> (section 8.3.3). A bare <code>key=3</code> is a pair, so <code>max(1, 2, key=3)</code> raises an <code>UnknownArgumentError</code>. The argument count is checked (<code>length()</code> raises <code>MissingArgumentError</code>, <code>length(1, 2)</code> raises <code>TooManyArgumentsError</code>). <code>sum</code> rejects strings and names the first offender:</p>
 <pre><code class="language-ymm">define function main(): {
    println(sum([1, 2.5]))
    println(sum(["a", "b"]))
@@ -598,7 +599,7 @@ Program crashed: error code -3030000, process exit status 1
 </code></pre>
 <pre><code class="language-text">start
 </code></pre>
-<p>The operating system keeps only the low eight bits of the status, so <code>exit(300)</code> ends with status 44. <code>exit</code> takes at most one argument; two arguments are an <code>ArgumentError</code>. <code>System.Exit(code)</code> from the <code>System</code> module does the same.</p>
+<p>The status must be between 0 and 255: <code>exit(300)</code> raises a <code>ValueError</code>. <code>exit</code> ends the program at once. It runs the destructors of the objects that are still alive, but no <code>finally</code> block. <code>exit</code> takes at most one argument; two arguments are an <code>ArgumentError</code>. <code>System.Exit(code)</code> from the <code>System</code> module does the same.</p>
 <h3 id="1348-numbers-and-sequences-abs-round-clamp-divmod-sorted-reversed-enumerate-zip-any-all-chr-ord-repr"><a class="header" href="#1348-numbers-and-sequences-abs-round-clamp-divmod-sorted-reversed-enumerate-zip-any-all-chr-ord-repr">13.4.8 Numbers and sequences: abs, round, clamp, divmod, sorted, reversed, enumerate, zip, any, all, chr, ord, repr</a></h3>
 <p>These built-ins work on values you already have, and none of them changes its argument. They are small, but they replace many loops.</p>
 <pre><code class="language-ymm">define function main(): {

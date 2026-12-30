@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="115-else-and-finally"><a class="header" href="#115-else-and-finally">11.5 else and finally</a></h2>
-<p>The <code>catch</code> clauses say what to do when something goes wrong. Two more clauses say what to do afterward. <code>else</code> holds the code that runs only when the <code>try</code> block finished without an error. <code>finally</code> holds the code that runs no matter what happened. Both are optional, and when both are present <code>else</code> comes first.</p>
+<p>The <code>catch</code> clauses say what to do when something goes wrong. Two more clauses say what to do afterward. <code>else</code> holds the code that runs only when the <code>try</code> block finished without an error. <code>finally</code> holds the code that runs however the statement is left (section 11.5.1 names the one exception). Both are optional, and when both are present <code>else</code> comes first.</p>
 <h3 id="1151-the-whole-statement-step-by-step"><a class="header" href="#1151-the-whole-statement-step-by-step">11.5.1 The whole statement, step by step</a></h3>
 <p>With all four parts present, a <code>try</code> statement runs like this:</p>
 <ol>
@@ -184,7 +184,7 @@
 <li>The <code>finally</code> block runs, once.</li>
 <li>After that, the statement is over: a pending error continues outward, a pending <code>return</code>, <code>break</code> or <code>continue</code> is carried out, or execution moves on to the next statement.</li>
 </ol>
-<p>Step 4 is the important one. The <code>finally</code> block runs exactly once on every path out of the statement, and the next sections check each path.</p>
+<p>Step 4 is the important one. The <code>finally</code> block runs exactly once on every path out of the statement, and the next sections check each path. There is one exception: <code>exit()</code> ends the program at once. It runs the destructors of the objects that are still alive, but no <code>finally</code> block.</p>
 <h3 id="1152-else-the-code-that-needs-a-clean-run"><a class="header" href="#1152-else-the-code-that-needs-a-clean-run">11.5.2 else: the code that needs a clean run</a></h3>
 <p>The <code>else</code> block runs when the <code>try</code> block finished normally, and not when a catch clause ran:</p>
 <pre><code class="language-ymm">define function attempt(const text): {
@@ -638,6 +638,7 @@ from finally
 <tr><td>handler throws, returns, breaks or continues</td><td>(it is the handler)</td><td>skipped</td><td>runs once, then the new outcome happens</td></tr>
 <tr><td><code>else</code> block throws, returns, breaks or continues</td><td>skipped</td><td>(it is the else)</td><td>runs once, then the new outcome happens</td></tr>
 <tr><td><code>finally</code> block throws or returns</td><td></td><td></td><td>the new outcome replaces whatever was pending</td></tr>
+<tr><td><code>exit()</code> is called in the <code>try</code> block, or in a function that it calls</td><td>skipped</td><td>skipped</td><td>does not run: the program ends at once</td></tr>
 </tbody>
 </table>
 </div>

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -177,6 +177,7 @@
 <p>The <code>for ... in</code> loop visits the elements of a collection one at a time. It is the loop you will use most, because most programs process data held in lists, strings, dicts, sets and ranges. The form is</p>
 <pre><code class="language-text">for name in collection do: { body }
 </code></pre>
+<p><code>for const v in xs</code> makes the variable read-only: an assignment to it raises a <code>ConstError</code>. The programs of this chapter use it wherever the body only reads the element.</p>
 <pre><code class="language-ymm">define function main(): {
     for const v in [1, 2, 3] do: println(v)
     for const ch in "abc" do: println(ch)
@@ -194,7 +195,7 @@ c
 </code></pre>
 <p>Each pass binds the loop variable to the next element and runs the body. The loop ends when the collection is exhausted. There is no counter to manage, so there is no way to be off by one.</p>
 <h3 id="771-what-can-be-iterated"><a class="header" href="#771-what-can-be-iterated">7.7.1 What can be iterated</a></h3>
-<p>Lists, tuples, sets, strings, dicts and ranges can all follow <code>in</code>. The next program shows what each one yields.</p>
+<p>Lists, tuples, sets, strings, dicts, ranges and vectors can all follow <code>in</code>, and so can an open file (<code>for line in f</code>, section 14.9.4), a channel (section 17.5) and your own objects (section 10.9). The next program shows what each one yields.</p>
 <pre><code class="language-ymm">define function main(): {
     for const s in {5} do: println("set element", s)
     for const k in {"a": 1, "b": 2} do: println("dict key", k)
@@ -221,7 +222,7 @@ closed range literal 1
 closed range literal 2
 closed range literal 3
 </code></pre>
-<p>A single loop variable over a dict gives the keys. A string gives its characters one at a time, as one-character strings. A range is a sequence of numbers, and there are three ways to write one:</p>
+<p>A single loop variable over a dict gives the keys. A string gives its characters one at a time, as one-character strings. A range is a sequence of numbers, and there are several ways to write one:</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -233,6 +234,7 @@ closed range literal 3
 <tr><td><code>range(a, b, step)</code></td><td>a, a+step, … while below b</td><td>a negative step counts down</td></tr>
 <tr><td><code>a..b</code></td><td>a to b-1</td><td>range literal, end excluded</td></tr>
 <tr><td><code>a...b</code></td><td>a to b</td><td>range literal, end included</td></tr>
+<tr><td><code>a..b..step</code>, <code>a...b..step</code></td><td>a, a+step, …</td><td>range literal with a step; a negative step counts down</td></tr>
 </tbody>
 </table>
 </div>
@@ -241,7 +243,7 @@ closed range literal 3
     for const i in range(0) do: println("never", i)
     for const i in range(5, 0, -2) do: println("down", i)
     for const i in range(3, 0) do: println("empty", i)
-    for const i in 5..0 do: println("a literal does not count down", i)
+    for const i in 5..0 do: println("empty literal", i)
     println(list(range(4)), list(range(1, 4)), list(range(10, 0, -3)))
     for const i in range(0, 1, 0.25) do: println("float step", i)
     for const i in range(0, 5, 0) do: println("zero step", i)
@@ -249,13 +251,13 @@ closed range literal 3
 }
 </code></pre>
 <pre><code class="language-text">warning[W0042 negative-step-range]: this range is empty
- --&gt; range_edges.ymm:5:20
+ --&gt; range_edges_v2.ymm:5:20
   |
-5 |     for const i in 5..0 do: println("a literal does not count down", i)
+5 |     for const i in 5..0 do: println("empty literal", i)
   |                    ^
   = help: a range counts upwards: 5 to 0 holds nothing; swap the bounds, or count down with range(5, 0, -1)
 
-warning: range_edges.ymm (1 warning)
+warning: range_edges_v2.ymm (1 warning)
 down 5
 down 3
 down 1
@@ -265,7 +267,7 @@ float step 0.25
 float step 0.5
 float step 0.75
 error[E0023 ValueError]: range() step must not be zero
- --&gt; range_edges.ymm:8:20  in main()
+ --&gt; range_edges_v2.ymm:8:20  in main()
   |
 8 |     for const i in range(0, 5, 0) do: println("zero step", i)
   |                    ^^^^^
@@ -273,7 +275,7 @@ error[E0023 ValueError]: range() step must not be zero
 
 Program crashed: error code -3050000, process exit status 1
 </code></pre>
-<p>Only the <code>down</code> loop, the <code>println</code> of the lists and the <code>float step</code> loop produce output. A range that is empty, or whose step points the wrong way, simply produces no passes. That is also true of <code>5..0</code>: range literals do not count down, so use <code>range(5, 0, -1)</code> for that. A step of zero is a <code>ValueError</code> (<code>range() step must not be zero</code>) that stops the program when the loop starts, so it can never loop forever. The literal <code>5..0</code> also triggers the <code>negative-step-range</code> lint, which says that the range is empty before the program runs. With a float step every value is a float, so the first value prints as <code>0.0</code> and not <code>0</code>.</p>
+<p>Only the <code>down</code> loop, the <code>println</code> of the lists and the <code>float step</code> loop produce output. A range that is empty, or whose step points the wrong way, simply produces no passes. That is also true of <code>5..0</code>: it has the default step 1 and is empty. Give a negative step to count down: <code>5..0..-1</code> or <code>range(5, 0, -1)</code>. A step of zero is a <code>ValueError</code> (<code>range() step must not be zero</code>) that stops the program when the loop starts, so it can never loop forever. The literal <code>5..0</code> also triggers the <code>negative-step-range</code> lint, which says that the range is empty before the program runs. With a float step every value is a float, so the first value prints as <code>0.0</code> and not <code>0</code>.</p>
 <p>Range bounds are checked when the range is built. A bound that is a BigInt or larger than 2**53 raises an <code>OverflowError</code>, and a call without arguments raises a <code>MissingArgumentError</code>, so a loop over a huge range never wraps around or runs forever:</p>
 <pre><code class="language-ymm">define function main(): {
     let const big = 10 ** 20
@@ -290,7 +292,7 @@ Program crashed: error code -3050000, process exit status 1
 Program crashed: error code -3400200, process exit status 1
 </code></pre>
 <p>Use a counting loop (Section 7.6) when the counter must go beyond 2**53, because its counter is an ordinary variable that grows into a BigInt when it needs to.</p>
-<p>A value that is not a collection cannot be iterated. The error is reported when the loop starts:</p>
+<p>Any other value cannot be iterated. The error is reported when the loop starts:</p>
 <pre><code class="language-ymm">define function main(): {
     for const c in 42 do: println(c)
 }
@@ -306,7 +308,7 @@ Program crashed: error code -3030000, process exit status 1
 </code></pre>
 <p>If you want the digits of a number, convert it to a string first (Chapter 4, Variables, Types and Constness).</p>
 <h3 id="772-the-loop-variable-is-a-copy"><a class="header" href="#772-the-loop-variable-is-a-copy">7.7.2 The loop variable is a copy</a></h3>
-<p>By default, the loop variable holds a copy of each element. Assigning to it changes the copy, and the collection is not affected.</p>
+<p>By default, the loop variable holds a copy of each element. Assigning to it changes the copy, and the collection is not affected. An object is the exception: the copy is another handle to the same object, so a change of its fields shows in the collection (section 5.11.4).</p>
 <pre><code class="language-ymm">define function main(): {
     let nums = [1, 2, 3]
     for n in nums do: {
@@ -356,7 +358,7 @@ warning: foreach_copy.ymm (1 warning)
 
 Program crashed: error code -3060000, process exit status 1
 </code></pre>
-<p>A reference needs a stored place to point at. The items of a list, a tuple or a dict value are stored places. The characters of a string, the numbers of a range and the members of a set are not: they are produced or hashed on the fly. A loop by reference over them is a <code>TypeError</code>, so nothing is silently lost:</p>
+<p>A reference needs a stored place to point at. The items of a list or a vector and the values of a dict are stored places. A tuple is read-only: <code>for @x in t</code> runs, but a write to <code>x</code> raises a <code>ConstError</code>. The characters of a string, the numbers of a range and the members of a set are not: they are produced or hashed on the fly. A loop by reference over them is a <code>TypeError</code>, so nothing is silently lost:</p>
 <pre><code class="language-ymm">define function main(): {
     let s = "abc"
     for @c in s do: {
@@ -393,7 +395,7 @@ cy 40
 ann 31 Oslo
 bob 25 Rome
 </code></pre>
-<p>The first loop prints three lines; the second prints two, because <code>towns</code> has only two elements. The number of loop variables must equal the number of collections. The only exception is a single dict with two variables, shown next. Any other mismatch is an error.</p>
+<p>The first loop prints three lines; the second prints two, because <code>towns</code> has only two elements. Write one variable for each collection. With a single collection, two or more variables take its elements apart: a dict gives key and value, and a list of tuples gives the items of each row (section 7.7.4). Any other mismatch is an error.</p>
 <pre><code class="language-ymm">define function main(): {
     for a, b, c in [1, 2], [3, 4] do: println(a, b, c)
 }
@@ -403,6 +405,7 @@ bob 25 Rome
   |
 2 |     for a, b, c in [1, 2], [3, 4] do: println(a, b, c)
   |     ^^^
+  = help: write one collection per variable (`for a, b in xs, ys`), or one list of tuples for all of them (`for a, b, c in rows`)
 
 error: could not compile foreach_mismatch.ymm (1 error)
 </code></pre>
@@ -503,7 +506,7 @@ error[E0017 TypeError]: Cannot unpack a 3-element pair into two variables
 
 Program crashed: error code -3030000, process exit status 1
 </code></pre>
-<p>Sets, strings and ranges are not made of pairs, and a set or string with two loop variables gives <code>Cannot unpack non-dictionary</code>. In <code>let a, b = value</code>, a tuple or list with the wrong number of items is a <code>ValueError</code> and any other type is a <code>TypeError</code>. Three or more loop variables take rows of three or more items apart in the same way (section 6.13.1).</p>
+<p>Sets, strings and ranges are not made of pairs, and a set with two loop variables gives <code>Cannot unpack a set() into two variables (needs a dict or a list of pairs)</code>, and a string gives the same message with <code>a string()</code>. In <code>let a, b = value</code>, a tuple or list with the wrong number of items is a <code>ValueError</code> and any other type is a <code>TypeError</code>. Three or more loop variables take rows of three or more items apart in the same way (section 6.13.1).</p>
 <p>A single loop variable over a dict gets the keys, and a key cannot be changed in place. Writing <code>for @v in d</code> is therefore an <code>OwnershipError</code> that names the right form:</p>
 <pre><code class="language-ymm">define function main(): {
     let d = {"a": 1, "b": 2}

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -177,7 +177,7 @@
 <p>A reference is only as long-lived as the thing it refers to. Variables disappear when their function returns or their block ends. List elements disappear when you remove them. If a reference is still around when that happens, y– does not crash, and it does not give you stale memory. The reference becomes <strong>dead</strong>, and reading or writing it raises a <code>ReferenceError</code>. A reference to an element does not own the list or dict it points into: when the list is replaced, cleared or freed, its references are dead.</p>
 <p>Compare the other languages. A C pointer to a local variable keeps pointing at the stack slot after the function returns; reading it is undefined behaviour and may print the old value, garbage, or crash. A C++ reference does the same. Rust refuses to compile the program. y– sits between them: the program compiles and runs, and the dead reference raises one predictable error that you can catch.</p>
 <h3 id="571-locals-of-a-function-that-returned"><a class="header" href="#571-locals-of-a-function-that-returned">5.7.1 Locals of a function that returned</a></h3>
-<p>A function’s local variables die when it returns. A reference to one can escape by being stored in a container that is returned (returning <code>@z</code> itself is rejected; see 5.9).</p>
+<p>A function’s local variables die when it returns. A reference to one can escape by being stored in a container that is returned (returning <code>@z</code> itself is rejected; see 5.9). One case keeps a local alive: a nested function or lambda that captured it with <code>@</code> (section 8.12.7) holds the variable in a cell of its own, so the variable lives as long as that function value does.</p>
 <pre><code class="language-ymm">define function leak() -&gt; list(): {
    let a = "alive"
    let b = 7
@@ -232,11 +232,10 @@ keep: ReferenceError
 </code></pre>
 <p>The first list holds three dead references, so printing it raises a <code>ReferenceError</code>. The second, which holds copies of the values, is almost always what you meant.</p>
 <h3 id="573-elements-that-were-removed"><a class="header" href="#573-elements-that-were-removed">5.7.3 Elements that were removed</a></h3>
-<p>A reference to a list element names an index. If the list shrinks so that the index no longer exists, the reference is dead. Methods that move elements, such as <code>insert</code>, <code>reverse</code> and <code>sort</code>, also kill element references, even though every index is still valid; <code>append</code> and <code>extend</code> do not, because no existing element moves.</p>
+<p>A reference to a list element names an index. Every operation that removes, inserts or moves elements (<code>pop</code>, <code>remove</code>, <code>insert</code>, <code>sort</code>, <code>reverse</code>) kills all references to elements of that list, also those whose index still exists; <code>append</code> and <code>extend</code> do not, because no existing element moves.</p>
 <pre><code class="language-ymm">define function main(): {
    let l = [1, 2, 3]
-   let q = @l[1]
-   l.pop()
+   let q = @l[0]
    l.pop()
    try: { println(q) } catch ReferenceError do: { println("q: ReferenceError") }
 }
@@ -264,24 +263,24 @@ q: ReferenceError
 write q: ReferenceError
 [1, 5, 6]
 </code></pre>
-<p>The new <code>5</code> and <code>6</code> are new elements. The reference named the old element, and that element is gone for good. Entries of a dict die the same way when you delete the key:</p>
+<p>The new <code>5</code> and <code>6</code> are new elements. The reference named the old element, and that element is gone for good. Entries of a dict die the same way when you delete a key, and <code>delete d[k]</code> kills the references to all entries of that dict, not only the one that was deleted:</p>
 <pre><code class="language-ymm">define function main(): {
    let d = {"a": 1, "b": 2}
    let r = @d["a"]
-   delete d["a"]
+   delete d["b"]
    try: { println(r) } catch ReferenceError do: { println("r: ReferenceError") }
    println(d)
-   d["a"] = 3
+   d["b"] = 3
    try: { println(r) } catch ReferenceError do: { println("r: ReferenceError") }
    println(d)
 }
 </code></pre>
 <pre><code class="language-text">r: ReferenceError
-{"b" : 2}
+{"a" : 1}
 r: ReferenceError
-{"b" : 2, "a" : 3}
+{"a" : 1, "b" : 3}
 </code></pre>
-<p>Writing the key again makes a new entry. The old reference stays dead.</p>
+<p>Writing a key again makes a new entry. The old reference stays dead.</p>
 <p>A loop over a dict with a single loop variable walks the keys, and keys cannot be changed in place. Asking for a reference to them is an <code>OwnershipError</code> with its own message:</p>
 <pre><code class="language-ymm">define function main(): {
    let d = {"a": 1}
@@ -438,9 +437,9 @@ copy: ReferenceError
 <li>If you see a <code>ReferenceError</code>, look for a reference whose owner is gone.</li>
 </ol>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 5-19. Write a function <code>make()</code> that returns a list of three references to three local variables. Print the list inside the function and after the call. Which value do you see in each case?</p>
-<p>Exercise 5-20. Change <code>dead_loop</code> so that the references point into a list that outlives the loop (<code>let source = [0, 1, 4]</code> and <code>@source[i]</code> for each <code>i</code>). Are the references alive after the loop?</p>
-<p>Exercise 5-21. Take a reference to the last element of a list, call <code>clear()</code> on the list, and print the reference. Then append one element and print again. Explain what you see.</p>
+<p>Exercise 5-19. Write a function <code>make()</code> that returns a list of three references to three local variables. Print the list inside the function and after the call. What happens in each case?</p>
+<p>Exercise 5-20. Change the loop program at the end of 5.7.2 so that the references point into a list that outlives the loop (<code>let source = [0, 1, 4]</code> and <code>@source[i]</code> for each <code>i</code>). Are the references alive after the loop?</p>
+<p>Exercise 5-21. Take a reference to the last element of a list, call <code>clear()</code> on the list, and print the reference. Then append one element and print again. What happens in each case? Explain it.</p>
 
                     </main>
 

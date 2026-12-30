@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -189,12 +189,12 @@
 <tr><td><code>for ... in</code></td><td><code>for x in xs do: { }</code></td><td>several variables and collections walk in step</td></tr>
 <tr><td><code>break</code></td><td><code>break</code></td><td>leaves the innermost loop or switch; works in every loop form</td></tr>
 <tr><td><code>continue</code></td><td><code>continue</code></td><td>goes to the next pass of the enclosing loop; also leaves a switch</td></tr>
-<tr><td><code>skip</code></td><td><code>skip n</code></td><td>for-each loops only; advances by <code>n</code> more elements</td></tr>
+<tr><td><code>skip</code></td><td><code>skip n</code></td><td>ends the pass and skips the next <code>n - 1</code> elements; a bare <code>skip</code> is <code>continue</code> and works in every loop; a count above 1 only in <code>for ... in</code></td></tr>
 <tr><td><code>switch</code></td><td><code>switch v: { case x then do: { } case y do: { } default do: { } }</code></td><td>strict match, repeats until <code>break</code> or <code>return</code></td></tr>
 </tbody>
 </table>
 </div>
-<p>Six facts are worth remembering. Conditions use truthiness, and <code>==</code> compares truthiness, so write <code>===</code>. Loops and cases say <code>do</code>; <code>if</code> does not. A <code>switch</code> repeats, so every final case needs <code>break</code> or <code>return</code>. <code>then do</code> means that more cases follow and has no run-time effect. <code>skip</code> is for for-each loops only and advances by that many extra steps. <code>if</code>, <code>elif</code> and <code>else</code> always need their colon. The linter warns about a switch body that can never get out, about <code>==</code> against a literal (use <code>===</code>), about <code>&amp;&amp;</code> between conditions (use <code>&amp;</code>), about chained comparisons, and about duplicate cases and conditions; <code>ymm fix</code> applies the suggestions and <code>ymm explain</code> describes every warning.</p>
+<p>Six facts are worth remembering. Conditions use truthiness, and <code>==</code> compares truthiness, so write <code>===</code>. Loops and cases say <code>do</code>; <code>if</code> does not. A <code>switch</code> repeats, so every final case needs <code>break</code> or <code>return</code>. <code>then do</code> means that more cases follow and has no run-time effect. <code>skip n</code> ends the pass and skips <code>n - 1</code> more elements, and a bare <code>skip</code> is <code>continue</code>. <code>if</code>, <code>elif</code> and <code>else</code> always need their colon. The linter warns about a switch body that can never get out, about <code>==</code> against a literal (use <code>===</code>), about <code>&amp;&amp;</code> between conditions (use <code>&amp;</code>), about chained comparisons, and about duplicate cases and conditions; <code>ymm fix</code> applies the suggestions and <code>ymm explain</code> describes every warning.</p>
 
                     </main>
 

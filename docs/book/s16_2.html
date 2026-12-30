@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -184,6 +184,9 @@
 <tbody>
 <tr><td><code>.version N</code></td><td>header</td><td>The format version, 1 to 6 in this release (section 16.1.3). Must come first.</td></tr>
 <tr><td><code>.source "path" size hash</code></td><td>header</td><td>The source the program came from. Optional.</td></tr>
+<tr><td><code>.mode strict</code></td><td>header</td><td>The program was compiled from a strict file. Optional.</td></tr>
+<tr><td><code>.release</code></td><td>header</td><td>The program was made with <code>--release</code>. Optional.</td></tr>
+<tr><td><code>.module</code></td><td>header</td><td>The program was made from a <code>#module</code> file. Running it is refused. Optional.</td></tr>
 <tr><td><code>.function N</code></td><td>top level</td><td>Starts the description of function number N. Numbers are chosen freely but must be unique.</td></tr>
 <tr><td><code>.name "text"</code></td><td>in a function</td><td>The function’s name.</td></tr>
 <tr><td><code>.params N</code></td><td>in a function</td><td>The number of parameters. N parameter lines follow, each with its own <code>.default</code>.</td></tr>
@@ -194,10 +197,13 @@
 <tr><td><code>.returnsConst N</code></td><td>in a function</td><td>1 if the function returns a const value.</td></tr>
 <tr><td><code>.isCached N</code></td><td>in a function</td><td>1 for a <code>cached</code> function.</td></tr>
 <tr><td><code>.returnsRef N</code></td><td>in a function</td><td>1 if the function returns a reference.</td></tr>
+<tr><td><code>.usesSelf 1</code></td><td>in a function</td><td>Written for every method whose body names <code>self</code>.</td></tr>
+<tr><td><code>.captures N</code></td><td>in a function</td><td>A closure: N hidden slots that follow the parameters and hold the captured values.</td></tr>
 <tr><td><code>.retChunks N</code></td><td>in a function</td><td>The number of default-return chunks (0 or 1 in practice). Each is introduced by <code>.retchunk</code>.</td></tr>
 <tr><td><code>.body</code></td><td>in a function</td><td>Introduces the function’s code chunk.</td></tr>
 <tr><td><code>.main</code></td><td>top level</td><td>Introduces the main chunk.</td></tr>
 <tr><td><code>.typespec SPEC</code></td><td>in a chunk, before <code>.const</code></td><td>One declared type used by a <code>CHECK_TYPE</code> instruction of this chunk. The order matters.</td></tr>
+<tr><td><code>.capture NAME</code></td><td>in a chunk, before <code>.const</code></td><td>One line for each capture of a closure.</td></tr>
 <tr><td><code>.const</code></td><td>in a chunk</td><td>Introduces the constant list.</td></tr>
 <tr><td><code>.code</code></td><td>in a chunk</td><td>Introduces the instruction list.</td></tr>
 <tr><td><code>.endchunk</code></td><td>in a chunk</td><td>Ends the chunk.</td></tr>
@@ -205,8 +211,8 @@
 </tbody>
 </table>
 </div>
-<p>The loader is not strict about the order of the header lines of a function. It reads them in a loop and recognises each by its first word, so <code>.returnType</code> could come before <code>.name</code>. It does insist on three things. The parameter lines must follow <code>.params</code> immediately, each one followed (after an optional <code>.type</code> line) by its <code>.default</code> and the chunk or <code>.nullchunk</code> after it. The <code>.body</code> directive must come last in the function, because it reads the chunk and then leaves the function. And every function needs a body. A function with no <code>.body</code> line makes the loader keep reading header lines until the end of the file, so the main chunk is swallowed and the loader reports <code>no code in file</code>; a function whose body is <code>.nullchunk</code> is refused with <code>corrupt bytecode: function 'main' has no code</code>. A header line that is missing is not an error; the field simply keeps its default (no parameters, no declared return type, not cached, not const).</p>
-<p>That leniency is what made the very short functions in section 16.1 possible. The hand-written files in this chapter write only <code>.name</code>, <code>.params</code> and <code>.body</code>.</p>
+<p>The loader is not strict about the order of the header lines of a function. It reads them in a loop and recognises each by its first word, so <code>.returnType</code> could come before <code>.name</code>. It does insist on three things. The parameter lines must follow <code>.params</code> immediately, each one followed (after an optional <code>.type</code> line) by its <code>.default</code> and the chunk or <code>.nullchunk</code> after it. The <code>.body</code> directive must come last in the function, because it reads the chunk and then leaves the function. And every function needs a body. A function with no <code>.body</code> line makes the loader keep reading header lines, so it reaches <code>.main</code> where it expects a header line and stops with <code>unknown directive in a function header in .yb file: .main</code>; a function whose body is <code>.nullchunk</code> is refused with <code>corrupt bytecode: function 'main' has no code</code>. A header line that is missing is not an error; the field simply keeps its default (no parameters, no declared return type, not cached, not const).</p>
+<p>The hand-written files in this chapter write only <code>.name</code>, <code>.params</code> and <code>.body</code>.</p>
 <h3 id="1622-the-parameter-line"><a class="header" href="#1622-the-parameter-line">16.2.2 The parameter line</a></h3>
 <p>Each parameter is one line of a name and five numbers.</p>
 <pre><code class="language-text">"xs" 0 6 0 0 0
@@ -220,7 +226,7 @@
 <tbody>
 <tr><td>copy mode</td><td>0 = shallow copy (the default for a plain parameter), 1 = deep copy (<code>$x</code>), 2 = reference (<code>@x</code>)</td></tr>
 <tr><td>type</td><td>0 means no type was declared; otherwise the type code from the next table</td></tr>
-<tr><td>const</td><td>1 for a <code>const</code> parameter</td></tr>
+<tr><td>const</td><td>1 for a <code>const</code> parameter, 2 when the compiler saw that the body only reads the parameter, 3 for both</td></tr>
 <tr><td>variadic</td><td>1 for <code>*args</code></td></tr>
 <tr><td>keyword arguments</td><td>1 for <code>**kwargs</code></td></tr>
 </tbody>
@@ -241,7 +247,7 @@
 <tr><td>5</td><td><code>bool()</code></td><td>14</td><td>range</td><td>22</td><td>error</td></tr>
 <tr><td>6</td><td><code>list()</code></td><td>15</td><td>tuple</td><td>23</td><td>class</td></tr>
 <tr><td>7</td><td><code>vector()</code></td><td>16</td><td>set</td><td>24</td><td>instance</td></tr>
-<tr><td>8</td><td><code>dict()</code></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>8</td><td><code>dict()</code></td><td>25</td><td>fixed-width number (<code>int8</code> to <code>float64</code>)</td><td>26</td><td>bytes</td></tr>
 </tbody>
 </table>
 </div>
@@ -280,11 +286,11 @@ Successfully compiled to typed_fn.yb
 <pre><code class="language-text">.function 0
   .name "typed"
   .params 2
-    "xs" 0 6 0 0 0
+    "xs" 0 6 2 0 0
     .type list()[int()]
     .default
       .nullchunk
-    "n" 0 2 0 0 0
+    "n" 0 2 2 0 0
     .default
       .const
       0 : INT 3
@@ -312,8 +318,8 @@ Successfully compiled to typed_fn.yb
 </code></pre>
 <p>Look at the second parameter, <code>n</code>. It has a default, and the default is not a value but a tiny chunk: one constant (<code>INT 3</code>) and two instructions that push it and return it. When a call omits the argument, the VM runs this chunk and uses the result. The chunk sees the parameters that come before it as its own first stack slots, which is how a default can refer to an earlier parameter. The first parameter has no default, so its <code>.default</code> line is followed by <code>.nullchunk</code>. The <code>.type list()[int()]</code> line carries the full spec, because the type code alone says only “list”.</p>
 <h3 id="1623-the-constants"><a class="header" href="#1623-the-constants">16.2.3 The constants</a></h3>
-<p>A constant line has the form <code>INDEX : TAG payload</code>. The index is for the reader; the loader ignores the number and appends each constant to the list in the order it meets them. The list is numbered from 0, and instructions refer to constants by position. If you insert a constant in the middle of a list and give it the right-looking number, you will not get what you want: it still takes the position of its line. Keep the numbering honest and add new constants at the end.</p>
-<p>The loader reads every payload as a sequence of space-separated words. A word that begins with a double quote runs to the matching closing quote and may hold spaces. Inside a string, <code>\n</code>, <code>\r</code>, <code>\t</code>, <code>\\</code> and <code>\"</code> mean what they mean in source code. Any other backslash sequence is the character after the backslash. This table lists every tag.</p>
+<p>A constant line has the form <code>INDEX : TAG payload</code>. The index must equal the position of the line, counted from 0, and the loader refuses a file whose index differs (section 16.9.5). Instructions refer to constants by position. Keep the numbering honest and add new constants at the end.</p>
+<p>The loader reads every payload as a sequence of space-separated words. A word that begins with a double quote runs to the matching closing quote and may hold spaces. Inside a string, <code>\n</code>, <code>\r</code>, <code>\t</code>, <code>\\</code> and <code>\"</code> mean what they mean in source code. Any other backslash sequence is refused (<code>bad escape</code>). This table lists every tag.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -322,10 +328,12 @@ Successfully compiled to typed_fn.yb
 <tbody>
 <tr><td><code>INT</code></td><td>a whole number</td><td>an integer. A number outside the 64-bit range is refused.</td></tr>
 <tr><td><code>FLOAT</code></td><td>a decimal number, or <code>inf</code>, <code>-inf</code>, <code>nan</code></td><td>a float. The writer prints 17 significant digits, enough to read back the exact same number.</td></tr>
-<tr><td><code>BOOL</code></td><td><code>true</code> or <code>false</code></td><td>a boolean. Anything other than <code>true</code> reads as false.</td></tr>
-<tr><td><code>LINT</code></td><td>a whole number</td><td>an integer, like <code>INT</code>. The compiler writes <code>LINT</code> for a number that stands as an operand in an expression (the <code>1</code> of <code>n - 1</code>, the <code>0</code> of <code>n &gt; 0</code>): the VM marks such a literal, so that it takes the type of the fixed-width number it meets (Chapter 4). A number that is stored alone, as in <code>let n = 3</code>, stays <code>INT</code>, and a constant list can hold the same number once as <code>INT</code> and once as <code>LINT</code>.</td></tr>
+<tr><td><code>BOOL</code></td><td><code>true</code> or <code>false</code></td><td>a boolean. Any other word is refused.</td></tr>
+<tr><td><code>LINT</code></td><td>a whole number</td><td>an integer, like <code>INT</code>. The compiler writes <code>LINT</code> for a number that stands as an operand in an expression (the <code>1</code> of <code>n - 1</code>, the <code>0</code> of <code>n &gt; 0</code>): the VM marks such a literal, so that it takes the type of the fixed-width number it meets (“Fixed-width numbers” in section 4.5.2). A number that is stored alone, as in <code>let n = 3</code>, stays <code>INT</code>, and a constant list can hold the same number once as <code>INT</code> and once as <code>LINT</code>.</td></tr>
 <tr><td><code>LFLOAT</code></td><td>a decimal number</td><td>a float, like <code>FLOAT</code>, with the same mark (the <code>2.5</code> of <code>y + 2.5</code>).</td></tr>
 <tr><td><code>STR</code></td><td>a quoted string</td><td>a string</td></tr>
+<tr><td><code>BYTES</code></td><td><code>x</code> and pairs of hex digits (<code>x6869</code>; <code>x</code> alone is empty)</td><td>a <code>bytes</code> value, as written by a <code>b"..."</code> literal (Chapter 14)</td></tr>
+<tr><td><code>FIXED</code></td><td>a kind and a number</td><td>a fixed-width number, as in <code>FIXED uint8 255</code> or <code>FIXED float32 1.5</code>. The kinds are <code>int8</code> to <code>uint64</code>, <code>float32</code> and <code>float64</code>; a number that does not fit its kind is refused.</td></tr>
 <tr><td><code>BIG</code></td><td>decimal digits</td><td>a BigInt (an integer too large for 64 bits)</td></tr>
 <tr><td><code>NONE</code></td><td>none</td><td><code>None</code></td></tr>
 <tr><td><code>NOTY</code></td><td>none</td><td><code>NoType</code>, the “no value” marker</td></tr>
@@ -401,12 +409,12 @@ Successfully compiled to typed_fn.yb
 <pre><code class="language-text">-42 2.5 true tab	here "quoted" ; not a comment 123456789012345678901234567890 None
 [1, "two", [3.0]] (1, 2) &lt;1.0, 2.0, 3.5&gt; {7, 8} {"k" : 5, "j" : [1, 2]} inf
 </code></pre>
-<p>Four things in that output are worth noticing. The semicolon inside the string was not taken for a comment. The <code>FLOAT 3</code> inside the nested list printed as <code>3.0</code>, because a float is a float whatever the digits look like. The set and the dictionary printed their elements in the order of the file (<code>{7, 8}</code> for <code>SET 2 INT 7 INT 8</code>), the same insertion order a literal in source code gives. The vector printed <code>&lt;1.0, 2.0, 3.5&gt;</code>: a vector holds floats, so the two <code>INT</code> elements became floats. And the dictionary has both of its entries because its count was 4. A common slip is to write <code>DICT 2</code> for a two-entry dictionary. The loader then reads only the first key and value, and the other two words are never looked at, so the second entry silently disappears. Section 16.11 lists this among the common mistakes.</p>
-<p>The compiler itself uses only some of these tags. <code>INT</code>, <code>LINT</code>, <code>FLOAT</code>, <code>LFLOAT</code>, <code>STR</code>, <code>BIG</code>, <code>BOOL</code> and <code>FUNC</code> appear in compiled files. A list, tuple or dictionary written in source is built at run time by the instructions <code>BUILD_LIST</code>, <code>BUILD_TUPLE</code> and <code>BUILD_DICT</code> (section 16.5), not stored as a constant. The collection tags, <code>NOTY</code> and <code>OMIT</code> exist so that every kind of value the VM can hold in a constant pool can be saved and loaded again.</p>
+<p>Four things in that output are worth noticing. The semicolon inside the string was not taken for a comment. The <code>FLOAT 3</code> inside the nested list printed as <code>3.0</code>, because a float is a float whatever the digits look like. The set and the dictionary printed their elements in the order of the file (<code>{7, 8}</code> for <code>SET 2 INT 7 INT 8</code>), the same insertion order a literal in source code gives. The vector printed <code>&lt;1.0, 2.0, 3.5&gt;</code>: a vector with one float holds only floats, so the two <code>INT</code> elements became floats. And the dictionary has both of its entries because its count was 4. A common slip is to write <code>DICT 2</code> for a two-entry dictionary. The loader then finds words left over after the first entry and refuses the file with <code>extra text after the constant</code> (section 16.11).</p>
+<p>The compiler itself uses only some of these tags. <code>INT</code>, <code>LINT</code>, <code>FLOAT</code>, <code>LFLOAT</code>, <code>STR</code>, <code>BIG</code>, <code>BOOL</code>, <code>BYTES</code>, <code>FIXED</code> and <code>FUNC</code> appear in compiled files. So does <code>LIST</code>, for a list of two or more plain numbers or booleans (section 16.11), and <code>LIST</code>, <code>TUPLE</code> and <code>SET</code> for the literal on the right of <code>is in</code>. Every other list, tuple or dictionary written in source is built at run time by the instructions <code>BUILD_LIST</code>, <code>BUILD_TUPLE</code> and <code>BUILD_DICT</code> (section 16.5). The other tags exist so that every kind of value the VM can hold in a constant pool can be saved and loaded again.</p>
 <p>One more rule about the pool: instructions that need a name (<code>GET_VAR</code>, <code>DEFINE_VAR</code>, <code>GET_PROPERTY</code> and several others) take the index of a <code>STR</code> constant. The text format does not have a separate table of names. The name <code>println</code> is a string constant like any other, and each chunk keeps its own copy. That is why <code>println</code> is in the constant list of every function that calls it.</p>
 <h3 id="1624-functions-the-main-chunk-and-the-null-chunk"><a class="header" href="#1624-functions-the-main-chunk-and-the-null-chunk">16.2.4 Functions, the main chunk and the null chunk</a></h3>
 <p>The blocks appear in this order in a compiled file: first the <code>.function</code> blocks, numbered from 0 in the order in which a depth-first walk over the constants of the main chunk meets them, then <code>.main</code>. Methods of a class are functions like any other. The compiler writes them as ordinary <code>.function</code> blocks, and the class is assembled at run time by the main chunk (section 16.5.8). Their name is the method’s name, with no mention of the class.</p>
-<p>A function body is a chunk. A chunk has up to four parts, always in this order: zero or more <code>.typespec</code> lines, <code>.const</code>, <code>.code</code>, and <code>.endchunk</code>. A chunk that has constants needs its <code>.const</code> line before them. Without it the constant lines are skipped without a message (they are neither directives nor inside a section), and the first instruction that uses a constant is refused by the verifier as having an index out of range. A chunk with no constants may have an empty <code>.const</code> or no <code>.const</code> line at all. The hand-written <code>larger</code> function of section 16.8 has an empty one.</p>
+<p>A function body is a chunk. A chunk has up to five parts, always in this order: zero or more <code>.typespec</code> lines, zero or more <code>.capture</code> lines, <code>.const</code>, <code>.code</code>, and <code>.endchunk</code>. A chunk that has constants needs its <code>.const</code> line before them. Without it the constant lines are skipped without a message (they are neither directives nor inside a section), and the first instruction that uses a constant is refused by the verifier as having an index out of range. A chunk with no constants may have an empty <code>.const</code> or no <code>.const</code> line at all. The hand-written <code>larger</code> function of section 16.8 has an empty one.</p>
 <p><code>.nullchunk</code> stands where a whole chunk is allowed to be absent: after a parameter’s <code>.default</code>, in <code>.body</code> (but a function without code is refused later) and in <code>.retchunk</code>. It is an error in the middle of a chunk, because the rest of the chunk would then be read as something else; the loader reports it as a corrupt file.</p>
 <p>A <strong>default-return chunk</strong> holds the value that a function returns when its code runs off the end. It exists for declarations like <code>-&gt; int(-1)</code> (Chapter 8). The next program shows both a default-return chunk and how the body looks.</p>
 <pre><code class="language-ymm">define function find(xs, target) -&gt; int(-1): {
@@ -466,10 +474,10 @@ Successfully compiled to deflt.yb
 <pre><code class="language-text">.function 0
   .name "find"
   .params 2
-    "xs" 0 0 0 0 0
+    "xs" 0 0 2 0 0
     .default
       .nullchunk
-    "target" 0 0 0 0 0
+    "target" 0 0 2 0 0
     .default
       .nullchunk
   .returnType 2

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -440,7 +440,7 @@ define function main(): {
 Cannot take a reference to a missing dictionary key
 </code></pre>
 <h3 id="565-what-you-cannot-take-a-reference-to"><a class="header" href="#565-what-you-cannot-take-a-reference-to">5.6.5 What you cannot take a reference to</a></h3>
-<p>Two places that look like places are not. A <strong>character of a string</strong> is not a slot either; strings are replaced, never edited. And a <strong>tuple element</strong> is read-only. In both cases the compiler lets the program through, and the run-time system stops it with an <code>OwnershipError</code> that names the type:</p>
+<p>Two places that look like places are not. A <strong>character of a string</strong> is not a slot either: you can write <code>s[0] = "x"</code>, but you cannot hold a reference to one character. And a <strong>tuple element</strong> is read-only. In both cases the compiler lets the program through, and the run-time system stops it with an <code>OwnershipError</code> that names the type:</p>
 <pre><code class="language-ymm">define function main(): {
    let s = "hello"
    let r = @s[0]
@@ -695,7 +695,7 @@ define function main(): {
 <pre><code class="language-text">Cannot change type of locked variable via reference: it holds int(), got bigint()
 5
 </code></pre>
-<p>A parameter by value is different: <code>define function f(p: float): { p = 3 }</code> still raises on the VM, where <code>let x: float = 3</code> gives <code>3.0</code>. That mismatch is known and not settled.</p>
+<p>A parameter by value does the same: after <code>p = 3</code>, a parameter <code>p: float</code> holds <code>3.0</code> (section 8.5.1).</p>
 <p>A <code>@</code> reference to an element with a bad index is an <code>IndexError</code> when the index is out of range, even if it is a BigInt that cannot be an index at all (<code>@l[2**70]</code>); a non-integer index (<code>@l[1.5]</code>, <code>@l["a"]</code>) is a <code>TypeError</code>.</p>
 <p>A <code>const</code> variable is covered in section 5.10.</p>
 <h3 id="569-two-names-one-thing-equality-and-printing"><a class="header" href="#569-two-names-one-thing-equality-and-printing">5.6.9 Two names, one thing: equality and printing</a></h3>

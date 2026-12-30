@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -477,7 +477,7 @@ error: could not compile double_else.ymm (1 error)
 
 error: could not compile empty_elif.ymm (1 error)
 </code></pre>
-<p>When a message says that a colon is expected at a <code>}</code> or a <code>{</code>, look at the <code>if</code> or <code>elif</code> above it: the condition is missing. A completely missing condition has its own message:</p>
+<p>When a message says that a colon is expected at a <code>}</code>, look at the <code>if</code> or <code>elif</code> above it: the condition is missing. At a <code>{</code> it is the colon itself that is missing (section 7.2.3). A completely missing condition has its own message:</p>
 <pre><code class="language-ymm">define function main(): {
     let x = 1
     if: println("a")
@@ -492,7 +492,7 @@ error: could not compile empty_elif.ymm (1 error)
 error: could not compile if_no_condition.ymm (1 error)
 </code></pre>
 <p>A <code>while</code> with no condition (<code>while do:</code>) reports <code>Expected expression</code> at the <code>do</code>.</p>
-<p><strong>Semicolons.</strong> y– has no statement terminator. Statements end at the line break or where the next statement begins, and a semicolon is rejected with a message that says so. Section 7.6 shows the error, because C programmers type a semicolon most often in the header of a <code>for</code> loop.</p>
+<p><strong>Semicolons.</strong> y– has no statement terminator. A statement ends where the next token cannot continue it; a line break alone does not end it (section 3.1.2). A semicolon is rejected with a message that says so. Section 7.6 shows the error, because C programmers type a semicolon most often in the header of a <code>for</code> loop.</p>
 <h3 id="728-exercises"><a class="header" href="#728-exercises">7.2.8 Exercises</a></h3>
 <p>Exercise 7-4. Write <code>sign(n)</code> that returns <code>"negative"</code>, <code>"zero"</code> or <code>"positive"</code>. Write it once with <code>elif</code> and once as a guard chain.</p>
 <p>Exercise 7-5. A year is a leap year if it is divisible by 4, except that years divisible by 100 are not leap years unless they are also divisible by 400. Write <code>is_leap(year)</code> and test it with 1900, 2000, 2023 and 2024.</p>

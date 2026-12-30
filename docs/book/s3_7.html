@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -211,20 +211,7 @@
    println("\"a\" == 0       ", "a" == 0, "a" === 0)
 }
 </code></pre>
-<pre><code class="language-text">1 == 1.0        true false
-1 == "1"        true false
-2 == 3          true false
-"abc" == "xyz" true false
-"/y" == "/x"   true false
-0 == false      true false
-1 == true       true false
-5 == true       true false
-None == 0       true false
-None == ""      true false
-"" == 0         true false
-"0" == 0        false false
-"a" == 0        false false
-warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+<pre><code class="language-text">warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
  --&gt; eq1.ymm:2:33
   |
 2 |    println("1 == 1.0       ", 1 == 1.0, 1 === 1.0)
@@ -336,8 +323,21 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
 14 ~    println("\"a\" == 0       ", "a" === 0, "a" === 0)
 
 warning: eq1.ymm (13 warnings)
+1 == 1.0        true false
+1 == "1"        true false
+2 == 3          true false
+"abc" == "xyz" true false
+"/y" == "/x"   true false
+0 == false      true false
+1 == true       true false
+5 == true       true false
+None == 0       true false
+None == ""      true false
+"" == 0         true false
+"0" == 0        false false
+"a" == 0        false false
 </code></pre>
-<p>Every <code>==</code> with a literal on one side makes <code>ymm</code> print a <code>truthiness-comparison</code> warning (section 3.7.3); the thirteen warnings above the output are the cost of this survey. Look at the third line. <code>2 == 3</code> is <code>true</code>. So is <code>"abc" == "xyz"</code>, and so is <code>"/y" == "/x"</code>. They are all true because both operands of each are truthy. The line <code>"0" == 0</code> is <code>false</code> because <code>"0"</code> is a non-empty string (truthy) while <code>0</code> is falsy. <code>1 == true</code> and <code>5 == true</code> are both true, <code>None == 0</code> and <code>None == ""</code> are both true because everything on both sides is falsy.</p>
+<p>Every <code>==</code> with a literal on one side draws a warning (section 3.7.3): <code>redundant-bool-comparison</code> for <code>true</code> and <code>false</code>, <code>truthiness-comparison</code> for the rest. The thirteen warnings above the output are the cost of this survey. Look at the third line. <code>2 == 3</code> is <code>true</code>. So is <code>"abc" == "xyz"</code>, and so is <code>"/y" == "/x"</code>. They are all true because both operands of each are truthy. The line <code>"0" == 0</code> is <code>false</code> because <code>"0"</code> is a non-empty string (truthy) while <code>0</code> is falsy. <code>1 == true</code> and <code>5 == true</code> are both true, <code>None == 0</code> and <code>None == ""</code> are both true because everything on both sides is falsy.</p>
 <p>Strict equality, in the last column, behaves as you would expect: <code>2 === 3</code> is false, <code>1 === 1.0</code> is false because their types differ (integer and float), and <code>0 === false</code> is false because an integer is not a boolean.</p>
 <p>Why would a language do this? The rationale appears to be convenience for truth tests, <code>if x == y</code> where both are conditions, but the effect is that <code>==</code> is the wrong tool for comparing values. The rule for a working y– programmer is short:</p>
 <blockquote>
@@ -366,7 +366,9 @@ true false true
 <ul>
 <li>Integers, floats, booleans and strings compare by value. <code>"abc" === "abc"</code> is true.</li>
 <li><code>None === None</code> is true.</li>
-<li>Lists, tuples, vectors and ranges compare element by element, deeply, and require the same length.</li>
+<li>Lists and tuples compare element by element, deeply, and require the same length.</li>
+<li>Vectors compare component by component as numbers, so <code>&lt;1, 2&gt; === &lt;1.0, 2.0&gt;</code> is true (section 6.6.6). A difference up to 1e-9 counts as equal.</li>
+<li>Ranges are equal when they are written with the same bounds, step and kind of end; <code>(0..5) === (0...4)</code> is false. Compare <code>list(a) === list(b)</code> for the elements.</li>
 <li>Sets are equal when they have the same elements, regardless of order.</li>
 <li>Dictionaries compare their entries.</li>
 <li>Functions and lambdas compare by identity: a function is strictly equal to itself and to every variable that holds it, and to nothing else, even if another function has the same body.</li>
@@ -454,10 +456,7 @@ define function main(): {
    println(0 === None, 0 == None, "" == None, [] == None)
 }
 </code></pre>
-<pre><code class="language-text">true false true true true
-true true false
-false true true true
-warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+<pre><code class="language-text">warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
  --&gt; eq6.ymm:8:38
   |
 8 |    println(nothing === None, nothing == None, nothing !== None)
@@ -494,10 +493,13 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
 9 ~    println(0 === None, 0 == None, "" == None, [] === None)
 
 warning: eq6.ymm (4 warnings)
+true false true true true
+true true false
+false true true true
 </code></pre>
 <p>On the last line, <code>0 == None</code>, <code>"" == None</code> and <code>[] == None</code> are all <code>true</code>, because each of those values is falsy, like <code>None</code>. A check like <code>if value == None</code> therefore succeeds for zero, the empty string and the empty list. Use <code>if value === None</code> instead. The first line shows the strict form on several types through a function: <code>same(3, 3.0)</code> is false. The four warnings come from the <code>==</code> lines (section 3.7.3).</p>
 <h3 id="373-warnings-about-comparisons"><a class="header" href="#373-warnings-about-comparisons">3.7.3 Warnings about comparisons</a></h3>
-<p>Two lints watch over the traps of this section. The <code>truthiness-comparison</code> lint fires when <code>==</code> or <code>!=</code> has a literal (a number, a string, <code>None</code>) on one side, because that is almost always a value comparison written with the wrong operator. Its warning carries a suggestion, the corrected line.</p>
+<p>Three lints watch over the traps of this section: <code>truthiness-comparison</code>, <code>redundant-bool-comparison</code> and <code>self-comparison</code>. The <code>truthiness-comparison</code> lint fires when <code>==</code> or <code>!=</code> has a literal (a number, a string, <code>None</code>) on one side, because that is almost always a value comparison written with the wrong operator. Its warning carries a suggestion, the corrected line.</p>
 <pre><code class="language-ymm">define function main(): {
    let const x = 2
    if x == 5: {
@@ -506,9 +508,7 @@ warning: eq6.ymm (4 warnings)
    println(x != 2)
 }
 </code></pre>
-<pre><code class="language-text">x is five
-false
-warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+<pre><code class="language-text">warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
  --&gt; lint1.ymm:3:9
   |
 3 |    if x == 5: {
@@ -527,6 +527,8 @@ warning[W0018 truthiness-comparison]: `!=` compares truthiness, not values
 6 ~    println(x !== 2)
 
 warning: lint1.ymm (2 warnings)
+x is five
+false
 </code></pre>
 <p>Warnings do not stop the program, which is why the program ran and printed <code>x is five</code> anyway: <code>2 == 5</code> is true. You can apply the suggestions yourself, or let <code>ymm fix</code> rewrite the file. With <code>--dry-run</code> it shows what it would change and leaves the file alone:</p>
 <pre><code class="language-text">lint1.ymm:3: truthiness-comparison: compare the values with `===`
@@ -544,8 +546,7 @@ lint1.ymm: 2 fixes available (dry run: the file is unchanged)
    println(a == a)
 }
 </code></pre>
-<pre><code class="language-text">true
-warning[W0005 self-comparison]: 'a' is compared with itself
+<pre><code class="language-text">warning[W0005 self-comparison]: 'a' is compared with itself
  --&gt; eq7.ymm:3:14
   |
 3 |    println(a == a)
@@ -553,13 +554,14 @@ warning[W0005 self-comparison]: 'a' is compared with itself
   = help: the result never depends on the value; compare it with something else
 
 warning: eq7.ymm (1 warning)
+true
 </code></pre>
 <p>Chapter 12 describes all 54 lints. Warnings do not stop the program, as the <code>true</code> printed after the warning shows.</p>
 <h3 id="374-common-mistakes"><a class="header" href="#374-common-mistakes">3.7.4 Common mistakes</a></h3>
 <p><strong>Using <code>==</code> to compare values.</strong> See above; the fix is <code>===</code>.</p>
 <p><strong>Comparing integers and floats with <code>===</code>.</strong> <code>1 === 1.0</code> is false.</p>
 <p><strong>Testing for None with <code>==</code>.</strong> Use <code>===</code>.</p>
-<p><strong>Comparing floats for equality at all.</strong> <code>0.1 + 0.2 === 0.3</code> is false in every language that uses IEEE doubles.</p>
+<p><strong>Comparing floats for equality at all.</strong> <code>0.1 + 0.2 === 0.3</code> is false in every language that uses IEEE doubles. Test the distance instead: <code>abs(a - b) &lt; 1e-9</code>, as in section 4.2.2.</p>
 <p><strong>Exercise 3-26.</strong> Without running the program, predict the results of <code>1 == 2</code>, <code>"" == 0</code>, <code>[] == {}</code>, <code>None == false</code>, and <code>"false" == false</code>. Then run them.</p>
 <p><strong>Exercise 3-27.</strong> Write a function <code>numeric_equal(a, b)</code> that returns true when <code>a</code> and <code>b</code> hold the same number, whether integers or floats.</p>
 <p><strong>Exercise 3-28.</strong> Write a function <code>is_none(x)</code> and test it on <code>0</code>, <code>""</code>, <code>[]</code>, <code>None</code> and <code>false</code>.</p>

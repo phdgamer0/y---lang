@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -277,7 +277,7 @@ error[E0015 AttributeError]: Instance of 'A' has no attribute 'nn'
 
 Program crashed: error code -3020000, process exit status 1
 </code></pre>
-<p>Here <code>a.m = 5</code> quietly created <code>m</code>. Reads are strict (a missing field throws), writes are permissive (a missing field is created). The practical rule is: create every field in the constructor, so the full list of fields is in one place and you can see typos. When a read fails, the error helps: it ends with a <code>did you mean 'n'?</code> hint when the missing name is close to a field the object does have.</p>
+<p>Here <code>a.m = 5</code> quietly created <code>m</code>. Reads are strict (a missing field throws), writes are permissive (a missing field is created). A strict file (section 4.5.13) refuses such an assignment before the program runs, with <code>S0009 undeclared-field-assignment</code>, and a <code>let self.x</code> outside the constructor with <code>S0008 field-outside-constructor</code>. The practical rule is: create every field in the constructor, so the full list of fields is in one place and you can see typos. When a read fails, the error helps: it ends with a <code>did you mean 'n'?</code> hint when the missing name is close to a field the object does have.</p>
 <p>The error in the example is an <strong>AttributeError</strong>, code <code>-3020000</code>, the error type for “an object has no such field or method”. Chapter 11 lists all the error types.</p>
 <h3 id="933-fields-hold-any-value-including-other-objects"><a class="header" href="#933-fields-hold-any-value-including-other-objects">9.3.3 Fields hold any value, including other objects</a></h3>
 <p>A field can hold anything a variable can: numbers, strings, lists, dictionaries, <code>None</code>, functions, other objects, even an object of the same class. That last case is how linked data structures are built. Section 9.7 builds a stack out of nodes this way.</p>
@@ -344,6 +344,7 @@ ConstError: Cannot delete a const value
          let self.items: list[int] = [1]
          let self.tag: int | string = 1
          let self.n: int = 9223372036854775807
+         let self.ratio: float() = 1.5
       }
    #protected:
    #private:
@@ -356,6 +357,9 @@ define function main(): {
    println(b.items, b.tag)
    try: { b.n++ } catch TypeError as e do: { println("n:", e.message) }
    println(b.n)
+   b.ratio = 3
+   println(b.ratio, typeof(b.ratio))
+   try: { b.ratio = "x" } catch TypeError as e do: { println("ratio:", e.message) }
 }
 </code></pre>
 <pre><code class="language-text">items: Type mismatch for field 'items': expected list()[int()], got list()[string()]
@@ -363,7 +367,10 @@ tag: Type mismatch for field 'tag': expected int()|string(), got float()
 [1] ok
 n: Cannot change type of locked field 'n': it holds int(), got bigint()
 9223372036854775807
+3.0 float
+ratio: Cannot change type of locked field 'ratio': it holds float(), got string()
 </code></pre>
+<p>A field typed <code>float()</code> also takes an int and stores it as a float: <code>b.ratio = 3</code> stores <code>3.0</code>. The conversion works in one direction only, so an <code>int()</code> field refuses <code>2.5</code>.</p>
 <h3 id="934-declaring-fields-in-the-class-body"><a class="header" href="#934-declaring-fields-in-the-class-body">9.3.4 Declaring fields in the class body</a></h3>
 <p>You can also declare an instance field in the class body, not in a method, by writing <code>let self.name = value</code> under a section label. Such a declaration is a default: it runs once for every new object, before the constructor body starts:</p>
 <pre><code class="language-ymm">define class Cart: {
@@ -440,38 +447,6 @@ true b k2
 </code></pre>
 <p><code>Kid</code> has no constructor, so it runs <code>Base</code>’s, and the body declarations of both classes are in place: <code>base_tag</code> and <code>kid_tag</code>. <code>Kid2</code> has a constructor of its own; its declaration <code>kid2_tag</code> is set before the constructor body starts, and <code>Base</code>’s declaration <code>base_tag</code> is set when <code>Base</code>’s constructor runs, which here happens at the <code>super().__construct__()</code> call. In short: a class’s body declarations are in place when its own constructor starts, and the parent’s are in place when the parent’s constructor starts.</p>
 <p>A body declaration takes the access level of the section it is written in, so <code>let self.secret = 2</code> under <code>#private:</code> is a private field (section 9.6.3).</p>
-<p>Fields can be typed, and a typed field is checked on every later write, wherever the write is written (in <code>main</code>, in a method, through <code>+=</code>). A violation is a <code>TypeError</code> that names the field and both types. A field typed <code>float()</code> also takes an int and stores it as a float:</p>
-<pre><code class="language-ymm">define class Acc: {
-   #public:
-      define function __construct__(): {
-         let self.ratio: float() = 1.5
-         let self.n: int() = 1
-         let self.w := 2
-      }
-      define function put(v): { self.ratio = v }
-   #protected:
-   #private:
-}
-define function main(): {
-   let a = Acc()
-   a.ratio = 3
-   println(a.ratio, typeof(a.ratio))
-   a.put(4)
-   println(a.ratio)
-   try: { a.n = 2.5 } catch TypeError as e do: { println(e.message) }
-   try: { a.w = "s" } catch TypeError as e do: { println(e.message) }
-   try: { a.ratio = "x" } catch TypeError as e do: { println(e.__class_name__, e.message) }
-   try: { a.put([1]) } catch TypeError as e do: { println(e.message) }
-}
-</code></pre>
-<pre><code class="language-text">3.0 float
-4.0
-Cannot change type of locked field 'n': it holds int(), got float()
-Cannot change type of locked field 'w': it holds int(), got string()
-TypeError Cannot change type of locked field 'ratio': it holds float(), got string()
-Cannot change type of locked field 'ratio': it holds float(), got list()
-</code></pre>
-<p><code>ratio</code> is typed <code>float()</code>, so <code>a.ratio = 3</code> stores <code>3.0</code> and the field stays a float; the method <code>put</code> is subject to the same rule as <code>main</code>. <code>n</code> is typed <code>int()</code>, so <code>2.5</code> is refused (the int-into-float rule works in one direction only). <code>w</code> is a <code>:=</code> field: it is locked to the type it was created with, here int. The last two lines show that the message has the same shape for any wrong type, and that the check is made when the write happens inside a method.</p>
 <h3 id="935-class-fields"><a class="header" href="#935-class-fields">9.3.5 Class fields</a></h3>
 <p>A <code>let</code> in the class body whose name does not start with <code>self.</code> declares a <strong>class field</strong>, also called a static field. It exists once, on the class itself:</p>
 <pre><code class="language-ymm">define class C: {

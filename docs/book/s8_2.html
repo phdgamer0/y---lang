@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -176,9 +176,9 @@
                         <h2 id="82-anatomy-of-a-definition"><a class="header" href="#82-anatomy-of-a-definition">8.2 Anatomy of a definition</a></h2>
 <h3 id="821-the-general-form"><a class="header" href="#821-the-general-form">8.2.1 The general form</a></h3>
 <p>The complete shape of a function definition is</p>
-<pre><code class="language-text">define [cached] function name(parameters) -&gt; return_spec: { body }
+<pre><code class="language-text">define [cached] function name[type parameters][&lt;&lt;captures&gt;&gt;](parameters) [-&gt; return_spec]: { body }
 </code></pre>
-<p>Everything in square brackets is optional. <code>cached</code> is explained in Section 8.9, the parameters in Sections 8.3 to 8.6, and the <code>-&gt; return_spec</code> in Section 8.7. The colon before the body is required. The body may be written on one line or many; the braces are what count.</p>
+<p>Everything in square brackets is optional. <code>cached</code> is explained in Section 8.9, the parameters in Sections 8.3 to 8.6, and the <code>-&gt; return_spec</code> in Section 8.7. The type parameters of a generic function are described in Section 4.5.18, and the capture list in Section 8.12.7. The colon before the body is required. The body may be written on one line or many; the braces are what count.</p>
 <p>A function with no parameters still needs its parentheses, both in the definition and in the call: <code>main()</code>, <code>tick()</code>. Writing <code>tick</code> alone does not call it; it just names the function value.</p>
 <pre><code class="language-ymm">define function tick(): {
    return "tick"
@@ -197,7 +197,7 @@ tick
 <p><code>a</code> holds the string the function returned. <code>b</code> holds the function itself, which is why <code>b()</code> is needed to run it. Forgetting the parentheses is a common slip, and we show what it looks like in Section 8.14.</p>
 <h3 id="822-names"><a class="header" href="#822-names">8.2.2 Names</a></h3>
 <p>A function name is an ordinary identifier. It lives in the same namespace as your variables. A global variable and a function with the same name collide, and the one defined later wins; a local variable named like a function hides that function inside the body where it is declared. The rules for identifiers are in Chapter 3. Two practical points apply to functions in particular.</p>
-<p>First, the built-in functions (<code>print</code>, <code>length</code>, <code>max</code>, <code>min</code>, <code>sum</code>, <code>pair</code>, <code>swap</code>, <code>range</code>, <code>input</code>, <code>typeof</code>, and so on; Chapter 13 lists them) have names too. If you define a function with one of those names, your function replaces the built-in for your whole program. The linter warns about it with <code>shadowed-builtin</code>, and the same warning appears for a parameter or a variable that takes a built-in’s name (Chapter 12, Section 8.14.8 below). Pick other names.</p>
+<p>First, the built-in functions (<code>print</code>, <code>length</code>, <code>max</code>, <code>min</code>, <code>sum</code>, <code>pair</code>, <code>swap</code>, <code>range</code>, <code>input</code>, <code>typeof</code>, and so on; Chapter 13 lists them) have names too. If you define a function with one of those names, calls that fit the parameters of your function reach your function, and other calls still reach the built-in. The linter warns about it with <code>shadowed-builtin</code>, and the same warning appears for a parameter or a variable that takes a built-in’s name (Chapter 12, Section 8.14.8 below). Pick other names.</p>
 <p>Second, defining two functions with the same name is sometimes overloading (Section 8.8) and sometimes a mistake. If the parameter lists are the same, the second definition is an error:</p>
 <pre><code class="language-ymm">define function f(): { return 1 }
 define function f(): { return 2 }
@@ -262,8 +262,8 @@ error[E0013 NameError]: Undefined variable 'helper'
 
 Program crashed: error code -3010000, process exit status 1
 </code></pre>
-<p>The linter already spotted the problem and printed the <code>undefined-name</code> warning before the program ran; then <code>main</code> called <code>helper</code> and the call failed with a <code>NameError</code>. The line <code>= called from:</code> is part of the trace, which Chapter 12, Diagnostics and Lints, describes.</p>
-<p>A nested function must not have the name of a global function. The global function would otherwise gain a silent extra overload, so the compiler rejects it:</p>
+<p>The linter already spotted the problem and printed the <code>undefined-name</code> warning before the program ran; then <code>main</code> called <code>helper</code> and the call failed with a <code>NameError</code>.</p>
+<p>A nested function must not have the name of a global function. A reader could not tell which of the two a call means, so y– refuses it:</p>
 <pre><code class="language-ymm">define function helper(): { return 1 }
 
 define function outer(): {
@@ -280,12 +280,12 @@ define function main(): {
   |
 4 |    define function helper(): { return 2 }
   |                    ^^^^^^
-  = help: rename the nested function; the global one on line 1 would get an extra overload
+  = help: rename the nested function; a call of 'helper' would not say whether it means this one or the global one on line 1
 
 error: could not compile nestedclash.ymm (1 error)
 </code></pre>
 <p>Rename the inner function. Two nested functions with the same name in different outer functions are fine.</p>
-<p>There is one big restriction on nested functions: they cannot see the local variables of the function that contains them. They see only globals and their own parameters. Section 8.12 is about this.</p>
+<p>There is one big restriction on nested functions: they cannot see the local variables of the function that contains them. They see only globals and their own parameters, unless they take names in a capture list. Section 8.12 is about this.</p>
 <h3 id="824-what-a-function-can-see"><a class="header" href="#824-what-a-function-can-see">8.2.4 What a function can see</a></h3>
 <p>Inside a function body you can use</p>
 <ul>
@@ -327,7 +327,7 @@ define function main(): {
 </code></pre>
 <p>There is no <code>global</code> keyword. An assignment to a name that is not a local of the function updates the global with that name.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 8-5. Define <code>f()</code> twice with different bodies and run the program: what do you see, and in what order? Then add a parameter to one of them. What changes? (Read Section 8.8 first if you are stuck.)</p>
+<p>Exercise 8-5. Which of these pairs of definitions are accepted: <code>f(a)</code> and <code>f(b)</code>, <code>f(a)</code> and <code>f(a: int())</code>, <code>f(a)</code> and <code>f(a, b = 2)</code>? What does <code>f(1)</code> do for each accepted pair? (Read Section 8.8 first if you are stuck.)</p>
 <p>Exercise 8-6. Write a function <code>describe(n)</code> containing a nested helper <code>sign(x)</code> that returns <code>"negative"</code>, <code>"zero"</code> or <code>"positive"</code>. Try to call <code>sign</code> from <code>main</code> and read the message.</p>
 <p>Exercise 8-7. Write a function <code>next_id()</code> that returns 1, 2, 3, … on successive calls using a global counter. What would break if two parts of the program each wanted their own independent counter?</p>
 

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,55 +174,68 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="appendix-e-grammar-summary"><a class="header" href="#appendix-e-grammar-summary">Appendix E: Grammar summary</a></h2>
-<p>This is a summary of the grammar as the parser (<code>src/parser.cpp</code>) accepts it. It is written in an informal EBNF: <code>{ x }</code> means zero or more repetitions, <code>[ x ]</code> is optional, <code>|</code> is a choice, quoted text is a literal token and <code>NAME</code> is a token class. It describes what the parser accepts, not what the compiler or runtime later allows (for example, a <code>return</code> outside a function parses and is rejected later). Newlines are not significant, with one exception noted under <code>return</code>; a statement ends where the next one can begin.</p>
+<p>This is a summary of the grammar as the parser (<code>src/parser.cpp</code>) accepts it. It is written in an informal EBNF: <code>{ x }</code> means zero or more repetitions, <code>[ x ]</code> is optional, <code>|</code> is a choice, quoted text is a literal token and <code>NAME</code> is a token class. It describes what the parser accepts, not what the compiler or runtime later allows (for example, a <code>return</code> outside a function parses and is rejected later). Newlines are not significant, with three exceptions: the value of <code>return</code> and the count of <code>skip</code> must start on the same line as the word, and a line that starts with <code>(</code>, <code>++</code> or <code>--</code> starts a new statement. A statement ends where the next one can begin.</p>
 <h3 id="e1-program"><a class="header" href="#e1-program">E.1 Program</a></h3>
 <pre><code class="language-text">program      = { pragma } { top_decl } ;
 pragma       = "#mode=strict" | "#mode=dynamic" | "#module" [ NAME ] ;       (* the head of the file; 13.3.9 *)
-top_decl     = import | let_stmt | function_def | class_def
-             | constraint_def                                                (* anywhere at the top level *)
+top_decl     = import | let_stmt | function_def | class_def | extern_block
+             | type_def | constraint_def                                     (* anywhere at the top level *)
              | ( "#public:" | "#private:" ) ;                                (* only in a #module file *)
-constraint_def = "#constraint" NAME "=" constraint ;                         (* 4.5.18 *)
+type_def     = "define" "type" NAME [ "[" NAME { "," NAME } "]" ] "=" ( type_spec | constraint ) ;   (* 4.5.18 *)
+constraint_def = "#constraint" NAME "=" constraint ;                         (* the old spelling of type_def, lint W0054 *)
 </code></pre>
-<p>A <code>#module</code> file may divide its top level into sections with <code>#public:</code> and <code>#private:</code>: a section lasts until the next tag, and a file with no tag has everything public (section 13.3.9). In a file without <code>#module</code> the tags are a syntax error. <code>#constraint Name = ...</code> gives a constraint a name that the file’s own generics can use (section 4.5.18).</p>
-<p>Macros of the form <code>&lt;&lt;name&gt;&gt; with "text"</code> are replaced in the source text before tokenising (Chapter 3) and so are not part of this grammar. Only declarations are accepted at the top level of a file: anything else is a syntax error that says so (<code>let x := 1</code> and <code>x: int = 1</code> count as <code>let</code>). In the REPL, any statement is accepted. A <code>#!</code> first line is skipped before tokenising.</p>
+<p>A <code>#module</code> file may divide its top level into sections with <code>#public:</code> and <code>#private:</code>: a section lasts until the next tag, and a file with no tag has everything public (section 13.3.9). In a file without <code>#module</code> the tags are a syntax error. <code>define type Name = ...</code> gives a type or a constraint a name that the file’s own generics can use (section 4.5.18). <code>#constraint Name = ...</code> is the old spelling; it still works and the lint <code>old-constraint</code> (W0054) reports it.</p>
+<p>Macros (<code>&lt;&lt;replace&gt;&gt; "NAME" with "text"</code>) and the other <code>&lt;&lt;...&gt;&gt;</code> directives are handled by the lexer (Chapter 3, section 3.15) and so are not part of this grammar. Only declarations are accepted at the top level of a file: anything else is a syntax error that says so (<code>let x := 1</code> and <code>x: int = 1</code> count as <code>let</code>). In the REPL, any statement is accepted. A <code>#!</code> first line is skipped before tokenising.</p>
 <h3 id="e2-statements"><a class="header" href="#e2-statements">E.2 Statements</a></h3>
 <pre><code class="language-text">block        = "{" { statement } "}" ;
 body         = block | statement ;            (* a single statement may drop the braces *)
 
 statement    = let_stmt | assign_stmt | multi_assign | incdec_stmt | if_stmt
              | while_stmt | do_while_stmt | for_stmt | foreach_stmt
-             | switch_stmt | try_stmt | throw_stmt | assert_stmt
+             | switch_stmt | select_stmt | try_stmt | throw_stmt | assert_stmt
              | return_stmt | "break" | "continue" | skip_stmt
-             | delete_stmt | import | function_def | class_def | expr ;
+             | delete_stmt | import | function_def | class_def | extern_block | expr ;
 
 let_stmt     = "let" decl { "," decl } [ ( "=" | ":=" ) expr { "," expr } ] ;
 decl         = { "const" | "public" | "private" | "protected" } target [ ":" type_spec ] ;
-target       = NAME | "self" "." NAME | "obj" "." NAME ;
+target       = NAME | "self" "." NAME | "obj" "." NAME
+             | ( "weak" | "acyclic" ) "self" "." NAME ;          (* a field, 10.3.4 *)
               (* NAME ":=" expr and NAME ":" type_spec "=" expr also declare, with "let" implied;
-                 "self" and "obj" are reserved, and "let self.x" is only valid inside a class *)
+                 "self" and "obj" are reserved, and "let self.x" is only valid inside a class;
+                 "weak" and "acyclic" are special only in this place *)
 
 assign_stmt  = lvalue ( "=" | ":=" | "+=" | "-=" | "*=" | "/=" | "%=" | "//=" | "**="
                       | "&amp;=" | "|=" | "^=" | "&amp;&amp;=" | "||=" | "^^=" | "&lt;&lt;=" | "&gt;&gt;=" ) expr ;
 multi_assign = NAME { "," NAME } "=" expr { "," expr } ;
 lvalue       = NAME | postfix "[" expr "]" | postfix "." NAME ;
+postfix      = primary ;                                      (* E.5: an atom with its calls, indexes and members *)
 incdec_stmt  = lvalue ( "++" | "--" ) | ( "++" | "--" ) lvalue ;
               (* there is no "!!=": write a = !!a; a line that starts with "++x", "--x" or "(" starts a new
                  statement, it never continues the line before *)
 
-if_stmt      = "if" expr ":" body { "elif" expr ":" body } [ "else" ":" body ] ;
+if_stmt      = "if" expr [ as_bind ] ":" body { "elif" expr [ as_bind ] ":" body } [ "else" ":" body ] ;
+as_bind      = "as" NAME ;                    (* if v is int as n: 4.5.12; "as" is a contextual word *)
               (* the colons are required; "else if" is also accepted as "else" followed by an if_stmt *)
-while_stmt   = "while" expr "do" ":" block ;
-do_while     = "do" ":" block "while" expr ;
+while_stmt   = "while" expr [ as_bind ] "do" ":" body ;
+do_while     = "do" ":" body "while" expr ;
 for_stmt     = "for" ( "let" init | step { "," step } | "omit" ) "if" ( expr | "omit" )
-               [ "then" ( step { "," step } | "omit" ) ] "do" ":" block ;
-foreach_stmt = "for" loopvar { "," loopvar } "in" expr { "," expr } "do" ":" block ;
+               [ "then" ( step { "," step } | "omit" ) ] "do" ":" body ;
+init         = NAME [ ( "=" | ":=" ) expr ] { "," NAME [ ( "=" | ":=" ) expr ] } ;
+step         = assign_stmt | incdec_stmt ;
+foreach_stmt = "for" loopvar { "," loopvar } "in" expr { "," expr } "do" ":" body ;
 loopvar      = { "@" | "const" } NAME ;             (* at most 7 loop variables *)
-skip_stmt    = "skip" expr ;
+skip_stmt    = "skip" [ expr ] ;                    (* a bare "skip" is "skip 1"; the count starts on the same line *)
 
 switch_stmt  = "switch" expr ":" "{"
-                 { "case" expr ( "then" "do" | "do" ) ":" block }
-                 "default" "do" ":" block "}" ;
+                 { "case" expr ( "then" "do" | "do" ) ":" body }
+                 "default" "do" ":" body "}" ;
               (* a case ending in "do" is terminal: no further case may follow, only default *)
+
+select_stmt  = "select" ":" "{"                                   (* 17.6 *)
+                 { "when" ( expr "." "recv" "(" ")" [ "as" NAME ] | expr "." "send" "(" expr ")" ) ":" block }
+                 [ "after" expr ":" block ]
+                 [ "else" ":" block ] "}" ;
+              (* at least one "when"; "after" and "else" cannot be combined *)
 
 try_stmt     = "try" ":" block
                { "catch" NAME { "," NAME } [ "as" NAME ] ( "then" "do" | "do" ) ":" block }
@@ -241,18 +254,22 @@ import       = "import" NAME
              | "import" STRING ;
 </code></pre>
 <h3 id="e3-definitions"><a class="header" href="#e3-definitions">E.3 Definitions</a></h3>
-<pre><code class="language-text">function_def = "define" [ "cached" ] "function" NAME [ type_params ] "(" [ params ] ")"
-               [ "-&gt;" ret_type ] ":" block ;
+<pre><code class="language-text">function_def = "define" [ "cached" ] "function" NAME [ type_params ] [ capture_list ] "(" [ params ] ")"
+               [ "-&gt;" ret_type ] ":" body ;     (* a capture list: nested functions only *)
 type_params  = "[" type_param { "," type_param } "]" ;   (* generic function, class or method, Chapter 4, 4.5.18 *)
 type_param   = NAME [ ":" constraint ] [ "=" type_spec ] ;
               (* T: int | float, S: Shape; one constraint each; "= type" is a default type argument:
                  once a parameter has a default every later one has one; also for a generic method *)
-constraint   = type_spec                                  (* an allowed type, or a class and its subclasses *)
+constraint   = ( type_spec                                (* an allowed type, or a class and its subclasses *)
+             | "not" type_spec
              | "has" has_item { ( "," | "and" ) has_item }  (* has __plus__ and size() -&gt; int *)
-             | CNAME { "and" CNAME } ;                    (* names given by #constraint, joined by and *)
+             | CNAME { "and" CNAME } )                    (* names given by define type, joined by and *)
+               { "and" "not" type_spec } ;                (* Number and not float *)
 has_item     = OPNAME                                     (* an operator method: __plus__, __less__ ... *)
              | NAME "(" [ type_spec { "," type_spec } ] ")" "-&gt;" type_spec ;   (* a method and its signature *)
-lambda       = "define" [ "cached" ] "lambda" "function" "(" [ params ] ")" [ "-&gt;" ret_type ] ":" block ;
+lambda       = "define" [ "cached" ] "lambda" "function" [ capture_list ] "(" [ params ] ")" [ "-&gt;" ret_type ] ":" body ;
+capture_list = "&lt;&lt;" [ capture { "," capture } ] "&gt;&gt;" ;       (* 8.12.7 *)
+capture      = [ "@" [ "const" ] | "$" ] ( NAME | "*" ) ;    (* "@const" names one variable; one "*" at most *)
 params       = param { "," param } ;
 param        = { "@" | "$" | "const" } [ "*" | "**" ] NAME [ ":" type_spec ] [ "=" expr ] ;
               (* a parameter after a default needs a default; *args and **kwargs take no default;
@@ -264,22 +281,32 @@ class_def    = "define" "class" NAME [ type_params ] ":" [ "inherits" parent { "
                "}" ;
 class_member = let_stmt | function_def ;      (* a method may have type_params too: map[U](...) *)
 parent       = NAME [ "[" type_spec { "," type_spec } "]" ] ;      (* inherits Stack[int] *)
+
+extern_block = "extern" STRING { "|" STRING } [ "as" NAME ] ":" "{"       (* 14.13.6 *)
+                 { "define" "function" NAME "(" [ params ] ")" "-&gt;" type_spec [ "errno" ] [ "as" STRING ] }
+               "}" ;                                             (* "extern struct Name: { ... }" declares a C struct, 14.13.6 *)
 </code></pre>
 <p>Every class body must contain the three <code>#public:</code>, <code>#private:</code> and <code>#protected:</code> tags, in any order, even if some are empty. A class member before the first tag is a syntax error.</p>
 <h3 id="e4-types"><a class="header" href="#e4-types">E.4 Types</a></h3>
 <pre><code class="language-text">type_spec    = alternative { ( "|" | "or" ) alternative } ;
-alternative  = { "@" | "const" } type_name [ "(" [ expr { "," expr } ] ")" ] [ "[" type_spec { "," type_spec } "]" ] ;
+alternative  = { "@" | "const" } type_name [ "(" [ expr { "," expr } ] ")" ] [ type_args ]
+             | { "@" | "const" } "function" [ "[" "(" [ type_spec { "," type_spec } ] ")" "-&gt;" type_spec "]" ]
+             | { "@" | "const" } "class" [ "[" NAME "]" ]                   (* class[Shape]: Shape or a subclass, 4.5.14 *)
+             | { "@" | "const" } "tuple" "[" type_spec "," "..." "]" ;       (* a tuple of any length, 4.5.14 *)
+type_args    = "[" type_spec { "," type_spec } "]" ;
 type_name    = "int" | "bigint" | "float" | "bool" | "string" | "str" | "list" | "tuple" | "set"
              | "dict" | "dictionary" | "vector" | "range" | "bytes" | "function" | "lambda" | "object"
-             | "file" | "None" | "NoType" | "json" | "pair" | "slice" | CLASS_NAME ;
+             | "file" | "None" | "NoType" | "json" | "pair" | "slice" | "class"
+             | "int8" | "int16" | "int32" | "int64" | "uint8" | "uint16" | "uint32" | "uint64"
+             | "byte" | "float32" | "float64" | CLASS_NAME ;
 native_type  = "stack_array" "[" type_spec "," size "]"        (* strict files only, 15.4.9 *)
              | "span" "[" type_spec "]"                         (* parameter types only, with "@" *)
              | "bitset" "[" size "]"
              | "ordered_map" "[" type_spec "," type_spec "]" ;
 size         = expr ;                                           (* an integer literal or a `let const` name, with + - * // % *)
 </code></pre>
-<p>The four <code>native_type</code> forms are types of strict files only (a dynamic file gets a <code>SyntaxError</code>, section 15.4.9). They are written in the same places as other types. The constructors are <code>bitset[N]()</code>, <code>bitset[N].from_uint64(x)</code> and <code>ordered_map[K, V]()</code>; an array is made by a list literal of exactly <code>N</code> elements or <code>[v] * N</code>.</p>
-<p>A class name is a type too: <code>let p: Point = Point()</code>, a parameter <code>p: Point</code>, a return type <code>-&gt; Point</code>, a field. An instance of a subclass fits; any other value is a <code>TypeError</code>. The parentheses after a type name are optional: <code>int</code> and <code>int()</code> are the same spec, and <code>list[int]</code> and <code>list()[int()]</code> are the same. Arguments in the parentheses are default values (<code>int(5)</code>, <code>dict("k": 1)</code>). The <code>[ ... ]</code> part, the element types, is allowed after <code>list</code>, <code>set</code>, <code>vector</code>, <code>tuple</code>, <code>dict</code>, <code>pair</code> and the name of a generic class; <code>dict[K, V]</code> and <code>pair[K, V]</code> take exactly two, and after a generic class name the brackets are its type arguments (<code>Stack[int]</code>, <code>Pair[str, Stack[int]]</code>). A type parameter may carry a constraint after a colon, <code>[T: int | float]</code>, <code>[S: Shape]</code>, <code>[T: has __plus__ and __less__]</code> or a name given by a <code>#constraint</code> line (<code>[T: Num and Ord]</code>): a union of types, one class, or a list of operator methods and method signatures (<code>has size() -&gt; int</code>); and a default after an equals sign, <code>[K, V = int]</code> (every parameter after the first default needs one, also in a generic method). Section 4.5.18 has the rules and the errors (<code>S0042</code>, <code>S0043</code>, <code>S0046</code>, <code>S0047</code>). A file without <code>#mode=strict</code> parses the type parameters and arguments and ignores them. <code>const</code> is accepted only on the whole spec, not on an element type.</p>
+<p>The four <code>native_type</code> forms are types of strict files only (a dynamic file gets a <code>SyntaxError</code>, section 15.4.9). They are written in the same places as other types. The constructors are <code>bitset[N]()</code>, <code>bitset[N].from_uint64(x)</code> and <code>ordered_map[K, V]()</code>; an array is made by a list literal of exactly <code>N</code> elements, by <code>[v] * N</code> or by <code>stack_array[T, N](list)</code> (section 15.4.9.1).</p>
+<p>A class name is a type too: <code>let p: Point = Point()</code>, a parameter <code>p: Point</code>, a return type <code>-&gt; Point</code>, a field. An instance of a subclass fits; any other value is a <code>TypeError</code>. The parentheses after a type name are optional: <code>int</code> and <code>int()</code> are the same spec, and <code>list[int]</code> and <code>list()[int()]</code> are the same. Arguments in the parentheses are default values (<code>int(5)</code>, <code>dict("k": 1)</code>). The <code>[ ... ]</code> part, the element types, is allowed after <code>list</code>, <code>set</code>, <code>vector</code>, <code>tuple</code>, <code>dict</code>, <code>pair</code> and the name of a generic class; <code>dict[K, V]</code> and <code>pair[K, V]</code> take exactly two, and after a generic class name the brackets are its type arguments (<code>Stack[int]</code>, <code>Pair[str, Stack[int]]</code>). <code>tuple</code> also takes <code>[T, ...]</code>, <code>class</code> takes <code>[Shape]</code>, and <code>function</code> takes a signature, <code>function[(int, str) -&gt; int]</code>; these three are the other types with brackets. A type parameter may carry a constraint after a colon, <code>[T: int | float]</code>, <code>[S: Shape]</code>, <code>[T: has __plus__ and __less__]</code> or a name given by a <code>define type</code> line (<code>[T: Num and Ord]</code>): a union of types, one class, or a list of operator methods and method signatures (<code>has size() -&gt; int</code>), and in each case <code>and not X</code> may follow (<code>Number and not float</code>); and a default after an equals sign, <code>[K, V = int]</code> (every parameter after the first default needs one, also in a generic method). Section 4.5.18 has the rules and the errors (<code>S0042</code>, <code>S0043</code>, <code>S0046</code>, <code>S0047</code>). A file without <code>#mode=strict</code> parses the type parameters and arguments and ignores them. <code>const</code> may stand before the whole spec or before an element type (<code>list[const str]</code>, section 5.4.8), but not inside a function type.</p>
 <h3 id="e5-expressions"><a class="header" href="#e5-expressions">E.5 Expressions</a></h3>
 <p>Each rule is one precedence level of Appendix B, loosest first.</p>
 <pre><code class="language-text">expr         = ternary ;
@@ -294,6 +321,7 @@ band_expr    = compare { "&amp;&amp;" compare } ;
 compare      = shift { cmp_op shift } ;
 cmp_op       = "==" | "!=" | "===" | "!==" | "&lt;" | "&gt;" | "&lt;=" | "&gt;="
              | "is" | "is" "not" | "is" "in" | "is" "not" "in" ;
+              (* "if v is int as n:" binds n, see as_bind in E.2 *)
 shift        = add { ( "&lt;&lt;" | "&gt;&gt;" ) add } ;
 add          = mul { ( "+" | "-" ) mul } ;
 mul          = power { ( "*" | "/" | "//" | "%" ) power } ;
@@ -304,7 +332,8 @@ primary      = atom { "[" type_spec { "," type_spec } "]" "(" [ args ] ")"     (
                     | "(" [ args ] ")" | "[" index "]" | "." NAME [ "(" [ args ] ")" ] | "++" | "--" } ;
 index        = expr | [ expr ] ":" [ expr ] [ ":" [ expr ] ] ;
 args         = arg { "," arg } ;
-arg          = [ "@" | "$" ] expr | NAME ( "=" | ":" ) expr | "*" expr | "**" expr | "omit" ;
+arg          = [ "@" | "$" ] expr | [ "%" ] NAME ( "=" | ":" ) expr | "*" expr | "**" expr | "omit" ;
+              (* a named argument is written %name = value; a bare name = value still parses, with the lint W0051 *)
               (* a positional argument may not follow a keyword argument;
                  "*" expr spreads a list or tuple, "**" expr spreads a dict as keyword arguments *)
 
@@ -315,16 +344,21 @@ atom         = NUMBER | STRING | FSTRING | "true" | "false" | NAME
              | "{" [ pair { "," pair } ] "}"                  (* dict; {} is the empty dict *)
              | "{" expr { "," expr } "}" | "{,}"              (* set; {,} is the empty set *)
              | "&lt;" [ expr { "," expr } ] "&gt;"                  (* vector *)
-             | comprehension | lambda ;
+             | comprehension | lambda | spawn_expr ;
+spawn_expr   = "spawn" call [ "at" LEVEL ]                    (* 17.2; call = a function call, LEVEL = low, normal or high *)
+             | "spawn" capture_list [ "at" LEVEL ] ":" block
+             | "spawn" "detached" "&lt;&lt;" call "&gt;&gt;"              (* a task nobody joins, 17.3.5 *)
+             | "spawn" "detached" capture_list ":" block
+             | "Thread" "." "start" capture_list ":" block ;  (* a task with its own handle class, 17.2.6 *)
 pair         = expr ":" expr ;
 comprehension = "[" expr comp_tail "]" | "(" expr comp_tail ")"
               | "{" expr comp_tail "}" | "{" expr ":" expr comp_tail "}" ;
-comp_tail    = "for" NAME { "," NAME } "in" expr { "for" NAME { "," NAME } "in" expr | "if" expr } ;
-              (* "for k, v in d" takes both the key and the value of a dict;
+comp_tail    = "for" NAME [ "," NAME ] "in" expr { "for" NAME [ "," NAME ] "in" expr | "if" expr } ;
+              (* "for k, v in d" takes both the key and the value of a dict; at most two names per for;
                  any number of for and if clauses, in any order after the first for;
                  [ ] builds a list, ( ) a tuple, { } a set or, with "key : value", a dict *)
 </code></pre>
-<p>Literals: integers (<code>42</code>, <code>0x2A</code>, <code>0b101010</code>, <code>0o52</code>, of any length; one that fits in 64 bits is an <code>int</code>, a longer one is a big integer), floats (<code>3.14</code>, <code>.5</code>, <code>1e3</code>, <code>2.5e-3</code>, and the <code>f</code> suffix <code>2f</code>, which makes <code>2.0</code>), strings in double or single quotes with the escapes <code>\n \t \r \0 \a \b \f \v \\ \' \" \xNN</code> and octal <code>\033</code>, and f-strings with <code>{expression}</code> holes, <code>{{</code> and <code>}}</code> for literal braces, and an optional format spec after a colon, <code>{expr:spec}</code> (<code>.2f</code>, <code>5</code>, <code>&gt;10</code>, <code>,</code>, <code>x</code>, <code>.1%</code>). Names start with a letter or underscore and continue with letters, digits and underscores. The exact edges of these tokens belong to Chapter 3, the sets and dictionaries to Chapter 6, and format specs to section 3.4.7 of Chapter 3; where this summary and those chapters differ, the chapters are authoritative.</p>
+<p>Literals: integers (<code>42</code>, <code>0x2A</code>, <code>0b101010</code>, <code>0o52</code>, of any length; one that fits in 64 bits is an <code>int</code>, a longer one is a big integer; a suffix such as <code>255u8</code> or <code>1.5f32</code> gives a fixed-width type, and a literal that does not fit is an error before the run), byte strings (<code>b"ab"</code>, section 14.9.8), floats (<code>3.14</code>, <code>.5</code>, <code>1e3</code>, <code>2.5e-3</code>, and the <code>f</code> suffix <code>2f</code>, which makes <code>2.0</code>), strings in double or single quotes with the escapes <code>\n \t \r \0 \a \b \f \v \\ \' \" \xNN</code> and octal <code>\033</code>, and f-strings with <code>{expression}</code> holes, <code>{{</code> and <code>}}</code> for literal braces, and an optional format spec after a colon, <code>{expr:spec}</code> (<code>.2f</code>, <code>5</code>, <code>&gt;10</code>, <code>,</code>, <code>x</code>, <code>.1%</code>). Names start with a letter or underscore and continue with letters, digits and underscores. The exact edges of these tokens belong to Chapter 3, the sets and dictionaries to Chapter 6, and format specs to section 3.4.7 of Chapter 3; where this summary and those chapters differ, the chapters are authoritative.</p>
 <p>The grammar is a close reading of the parser, not a formal specification, and it is deliberately incomplete at the corners: the REPL accepts statements the file grammar rejects, and a few forms (keyword arguments, vector literals) have details that depend on context. When in doubt, ask the parser: write the line in a file and run <code>ymm -c</code>, which parses without running.</p>
 
                     </main>

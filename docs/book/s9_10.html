@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -191,7 +191,7 @@
 <li>Do not give a class a field that can be derived from the others: it will fall out of date.</li>
 <li>Name an accessor differently from its field (<code>_balance</code> and <code>balance()</code>), since a field and a method share one namespace.</li>
 </ol>
-<p>A class that holds items of one type chosen by its user, such as a stack or a queue, is written once as <code>define class Stack[T]</code> and used as <code>Stack[int]()</code> or <code>Stack[str]()</code>. The checker of a strict file then knows that <code>pop()</code> on a <code>Stack[int]</code> returns an <code>int</code>. Section 4.5.18 has the full example and its limits (an unconstrained <code>T</code> can be stored and returned, not added or compared with <code>&lt;</code>; <code>[T: int | float]</code> and <code>[T: has __plus__ and __less__]</code> allow them, even for a class of your own that defines <code>__plus__</code> and <code>__less__</code>), generic methods such as <code>map[U]</code>, <code>Box(1)</code> without type arguments, default type arguments (<code>class Cell[K, V = int]</code>), named constraints (<code>#constraint</code>) and generics from <code>import</code>, including <code>m.Stack[int]</code> after a namespace import. Section 10.14.6 shows what reflection prints for a generic class.</p>
+<p>A class that holds items of one type chosen by its user, such as a stack or a queue, is written once as <code>define class Stack[T]</code> and used as <code>Stack[int]()</code> or <code>Stack[str]()</code>. The checker of a strict file then knows that <code>pop()</code> on a <code>Stack[int]</code> returns an <code>int</code>. Section 4.5.18 has the full example and its limits (an unconstrained <code>T</code> can be stored and returned, not added or compared with <code>&lt;</code>; <code>[T: int | float]</code> and <code>[T: has __plus__ and __less__]</code> allow them, even for a class of your own that defines <code>__plus__</code> and <code>__less__</code>), generic methods such as <code>map[U]</code>, <code>Box(1)</code> without type arguments, default type arguments (<code>class Cell[K, V = int]</code>), named constraints (<code>define type</code>) and generics from <code>import</code>, including <code>m.Stack[int]</code> after a namespace import. Section 10.14.6 shows what reflection prints for a generic class.</p>
 <h3 id="9104-a-worked-example-an-inventory"><a class="header" href="#9104-a-worked-example-an-inventory">9.10.4 A worked example: an inventory</a></h3>
 <p>Here is a program that uses most of the chapter: a base class with a class field for ids, a subclass that overrides and extends with <code>super()</code>, a container class that owns a list of items, errors thrown from methods, and a <code>main</code> that only uses the public interface.</p>
 <pre><code class="language-ymm">define class Item: {
@@ -230,7 +230,7 @@ define class Perishable: inherits Item: {
 }
 define class Inventory: {
    #public:
-      define function __construct__(): { let self.items = [] }
+      define function __construct__(): { let private self.items = [] }
       define function add(item): { self.items.append(item)  return item }
       define function total(): {
          let t = 0
@@ -275,7 +275,7 @@ error: restock amount must be positive
 <p>Walk through the design choices.</p>
 <p><code>Item</code> hands out ids from a class field. The constructor reads and increments <code>Item.next_id</code> <em>by name</em>, so there is one counter for <code>Item</code> and all its subclasses, and ids are unique. When a <code>Perishable</code> is built, the inherited constructor runs with <code>obj</code> equal to <code>Perishable</code>; writing <code>obj.next_id += 1</code> there would start a second counter on <code>Perishable</code> (section 9.3.7) and ids would collide.</p>
 <p><code>Perishable</code> is an <code>Item</code> with an expiry. It extends the constructor with <code>super()</code>, extends <code>label</code> by appending to the parent’s text, and <em>changes</em> <code>value</code>: expired stock is worth nothing, otherwise the parent’s calculation applies.</p>
-<p><code>Inventory</code> does not inherit from anything. It has a list of items, and its methods hide that. <code>total</code> asks each item for its <code>value</code>, without knowing whether it is a plain <code>Item</code> or a <code>Perishable</code>: polymorphism at work. <code>find</code> throws a <code>KeyError</code> if the item is missing, and <code>restock</code> throws a <code>ValueError</code> for a bad amount; the errors travel up to the <code>try</code> blocks in <code>main</code>.</p>
+<p><code>Inventory</code> does not inherit from anything. It has a private list of items, and its methods are the only code that touches it. <code>total</code> asks each item for its <code>value</code>, without knowing whether it is a plain <code>Item</code> or a <code>Perishable</code>: polymorphism at work. <code>find</code> throws a <code>KeyError</code> if the item is missing, and <code>restock</code> throws a <code>ValueError</code> for a bad amount; the errors travel up to the <code>try</code> blocks in <code>main</code>.</p>
 <p><code>inv.find("hammer").restock(5)</code> is a chain: <code>find</code> returns the object, and <code>restock</code> is called on it. Since <code>restock</code> returns <code>self</code>, you could chain further.</p>
 <h3 id="9105-a-small-factory"><a class="header" href="#9105-a-small-factory">9.10.5 A small factory</a></h3>
 <p>Since classes are values, a function can pick a class at run time. This is the “factory” pattern: the rest of the program asks for an object by a name or code and does not care which class it is.</p>
@@ -320,21 +320,20 @@ meow
 <tr><th>What you might assume</th><th>What happens</th><th>What to do</th></tr>
 </thead>
 <tbody>
-<tr><td>assigning to a misspelt field is an error</td><td>it creates a new field (9.3.2)</td><td>create every field in the constructor; type or const the ones that matter</td></tr>
+<tr><td>assigning to a misspelt field is an error</td><td>it creates a new field (9.3.2)</td><td>create every field in the constructor, or use a strict file (9.3.2)</td></tr>
 <tr><td><code>a.shared = 50</code> creates an instance field</td><td>it writes the class field, for every object (9.3.5)</td><td>declare per-object data with <code>let self.name</code> in the constructor</td></tr>
 <tr><td><code>obj.count += 1</code> in an inherited method counts the whole hierarchy</td><td>each class gets its own counter (9.3.7)</td><td>write the class name: <code>Registry.count += 1</code></td></tr>
-<tr><td>a typed field accepts any number</td><td><code>int()</code> refuses <code>2.5</code>; only <code>float()</code> takes an int (9.3.4)</td><td>declare the type you mean</td></tr>
-<tr><td>calling an instance method on the class is reported as such</td><td><code>self</code> is <code>None</code> and the first field read fails (9.5.5)</td><td>call it on an object</td></tr>
+<tr><td>a typed field accepts any number</td><td><code>int()</code> refuses <code>2.5</code>; only <code>float()</code> takes an int (9.3.3)</td><td>declare the type you mean</td></tr>
 <tr><td>a field and a method may share a name</td><td>they share one namespace (9.6.5)</td><td><code>_balance</code> for the field, <code>balance()</code> for the method</td></tr>
 <tr><td><code>==</code> compares objects</td><td>it compares truthiness (9.7.3)</td><td>use <code>===</code> or <code>is</code></td></tr>
-<tr><td>a class with no <code>area</code> is refused as abstract</td><td>it can be created; the error comes at the call (9.8.5)</td><td>throw <code>NotImplementedError</code> in the base method</td></tr>
+<tr><td>a class with no <code>area</code> is refused as abstract</td><td>it can be created; the error comes at the call (9.8.5)</td><td>throw <code>NotImplementedError</code> in the base method, or put the constructor under <code>#protected:</code> (9.6.8)</td></tr>
 <tr><td><code>x is y</code> always asks whether two names share one object</td><td>with a class on the right it asks “instance of” instead (9.8.6)</td><td>keep the right operand obvious</td></tr>
 </tbody>
 </table>
 </div>
 <p>None of these makes classes hard to use. They point to a style that works well: keep fields in the constructor, keep invariants in methods behind private fields, keep hierarchies simple, and test the behaviour that matters.</p>
 <h3 id="9107-reading-a-failure-inside-a-method"><a class="header" href="#9107-reading-a-failure-inside-a-method">9.10.7 Reading a failure inside a method</a></h3>
-<p>When an error is thrown inside a method, the report shows which method was running and the calls that led to it. Here is the stack example from section 9.7.6 again, without the <code>try</code> block, so that the last <code>pop</code> fails:</p>
+<p>When an error is thrown inside a method, the report shows which method was running and the calls that led to it. Here is a cut-down version of the stack of section 9.7.6, with one <code>pop</code> on an empty stack:</p>
 <pre><code class="language-ymm">define class Stack: {
    #public:
       define function __construct__(): { let self.top = None }

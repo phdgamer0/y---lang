@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -230,7 +230,7 @@ define function main(): {
 
 error: could not compile pythonorder.ymm (1 error)
 </code></pre>
-<p>The parser sees <code>from</code> as the start of something that is not a declaration, and its help line shows the right form (<code>import Sin, Cos from Math</code>). The manual pages in <code>Documentations/LibDoc</code> use the Python order in their “Import examples” sections (for example <code>from Math import Sin, Cos, PI</code>). Those lines do not work. The binary accepts <code>import Sin, Cos, PI from Math</code>.</p>
+<p>The parser sees <code>from</code> as the start of something that is not a declaration, and its help line shows the right form (<code>import Sin, Cos from Math</code>). The binary accepts <code>import Sin, Cos, PI from Math</code>.</p>
 <p>If you list a name that the module does not have, the import fails with an <code>InvalidImportError</code>, and the message names the module and the missing member:</p>
 <pre><code class="language-ymm">import Sqrt, Pow from Math
 
@@ -309,7 +309,7 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">3.0 true
 </code></pre>
-<p>When names do collide, a name that your program already has is not replaced (for file modules see section 13.3.5). Import the whole module and use the prefix, and a collision cannot happen.</p>
+<p>When names do collide, a star import of a standard module replaces a variable of yours with the same name, and of two star imports the second wins (<code>Csv</code> and <code>Json</code> both have <code>parse</code> and <code>stringify</code>). A star import of a file never replaces a name your program already has (section 13.3.5). Import the whole module and use the prefix, and a collision cannot happen.</p>
 <h3 id="1324-importing-a-module-in-two-forms-or-twice"><a class="header" href="#1324-importing-a-module-in-two-forms-or-twice">13.2.4 Importing a module in two forms, or twice</a></h3>
 <p>The whole-module form and the named form can be combined freely. Each creates its own names:</p>
 <pre><code class="language-ymm">import Math
@@ -331,8 +331,8 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">4.0
 </code></pre>
-<p>The named form and the star form can repeat in the same way. The name <code>Math</code> stays <strong>const</strong> either way (section 13.2.1). A module that is itself imported has its own scope (section 13.3.4), so <code>geometry.ymm</code> and your program can each say <code>import Math</code>. The linter still reports an import that nothing uses (<code>unused-import</code>), so one <code>import Math</code> per file is the habit to keep.</p>
-<p>There is no “import as” form in y– (no way to rename a module on import). If you want a shorter name, assign the module or the function to a variable of your own, as Chapter 5 would suggest for any value.</p>
+<p>A repeated named import of the same function (<code>import Sqrt from Math</code> twice) is harmless too, and so is a repeated star import (<code>import * from Math</code>), alone or next to a named one. The name <code>Math</code> stays <strong>const</strong> either way (section 13.2.5). A module that is itself imported has its own scope (section 13.3.4), so <code>geometry.ymm</code> and your program can each say <code>import Math</code>. The linter still reports an import that nothing uses (<code>unused-import</code>), so one <code>import Math</code> per file is the habit to keep.</p>
+<p>There is no “import as” form in y– (no way to rename a module on import). If you want a shorter name for a function, give it to a constant of your own: <code>let const root = Math.Sqrt</code>. For a module that you imported from a file of your own, the only alias is <code>let const d = @geometry</code> (section 13.3.1a).</p>
 <h3 id="1325-module-members-are-ordinary-values"><a class="header" href="#1325-module-members-are-ordinary-values">13.2.5 Module members are ordinary values</a></h3>
 <p>A function imported from a module is a value like any other function. It has a type, it can be stored in a variable and passed around:</p>
 <pre><code class="language-ymm">import Abs from Math

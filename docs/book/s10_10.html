@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -238,7 +238,7 @@ falsy
 </code></pre>
 <p>Every conversion called its dunder. A few notes on the output:</p>
 <ul>
-<li><code>float(c)</code> printed <code>21.0</code>, exactly what <code>__to_float__</code> returned. A number is passed through unchanged, so what you return is what the caller gets. Return a float if you promise a float.</li>
+<li><code>float(c)</code> printed <code>21.0</code>. <code>float(obj)</code> always gives a float: if <code>__to_float__</code> returns an int, the result is converted to a float.</li>
 <li><code>bool(Celsius(0))</code> is <code>false</code> because <code>__to_bool__</code> returned <code>self.d !== 0</code>. In the last two lines the same dunder decided the branch of an <code>if</code> and the condition of a <code>while</code>: the <code>if</code> took the <code>else</code> branch, and the <code>while</code> loop never ran. This is the most useful of the conversions, because it lets an object control its own truthiness in conditions. Without <code>__to_bool__</code> every instance is truthy.</li>
 <li><code>length(c)</code> goes to <code>__count__</code>, shown here returning 2.</li>
 </ul>
@@ -286,7 +286,7 @@ define function main(): {
 &lt;4, 5&gt;
 </code></pre>
 <p><code>vector(W(3))</code> called <code>W.__to_vector__</code> and returned its vector, which then took part in vector arithmetic (<code>&lt;4, 5&gt;</code>).</p>
-<p><code>int()</code>, <code>float()</code>, <code>bool()</code> and <code>length()</code> check what their dunder returns; the other conversions pass the result through. The next program makes the dunders return values of other types:</p>
+<p><code>int()</code>, <code>float()</code>, <code>bool()</code>, <code>length()</code>, <code>list()</code>, <code>set()</code>, <code>tuple()</code> and <code>dict()</code> check or convert what their dunder returns; only <code>vector()</code> and <code>range()</code> pass the result through. The next program makes the dunders return values of other types:</p>
 <pre><code class="language-ymm">import Vector
 define class W: {
    #public:
@@ -318,7 +318,7 @@ false boolean
 __to_int__ must return an int, not string
 [1, 2]
 </code></pre>
-<p><code>float(w)</code> is the float 21.0: <code>__to_float__</code> may return any number and an int result is converted to a float, but a string would be a <code>TypeError</code> (<code>__to_float__ must return a number, not string</code>). <code>int(w)</code> raises <code>TypeError: __to_int__ must return an int, not string</code>, and so does a float result such as <code>3.5</code>. <code>bool(w)</code> turned the integer 0 into <code>false</code>. <code>vector(w)</code> returned the list the dunder returned: the conversions to a list, tuple, set, dict, vector and range hand back whatever the dunder returns, so the class that defines them keeps the promise of the name.</p>
+<p><code>float(w)</code> is the float 21.0: <code>__to_float__</code> may return any number and an int result is converted to a float, but a string would be a <code>TypeError</code> (<code>__to_float__ must return a number, not string</code>). <code>int(w)</code> raises <code>TypeError: __to_int__ must return an int, not string</code>, and so does a float result such as <code>3.5</code>. <code>bool(w)</code> turned the integer 0 into <code>false</code>. <code>vector(w)</code> returned the list the dunder returned: <code>vector()</code> and <code>range()</code> hand back whatever the dunder returns. A <code>__to_list__</code>, <code>__to_set__</code>, <code>__to_tuple__</code> or <code>__to_dict__</code> that returns another type is a <code>TypeError</code> with the name of the method, like <code>__to_int__</code> above, so the class that defines them has to keep the promise of the name.</p>
 <p>A conversion dunder does not apply the other way around: <code>int(obj)</code> without <code>__to_int__</code> is <code>TypeError: Cannot cast '&lt;P instance&gt;' to int</code> (see Section 10.5.5).</p>
 <p>The same checks apply to a dunder that is correct for one caller and wrong for another: a bad result is reported at the call that asked for the conversion, with the name of the dunder in the message.</p>
 <pre><code class="language-ymm">define class Bad: {
@@ -340,7 +340,7 @@ define function main(): {
 __to_float__ must return a number, not string
 __count__ must return an int, not float
 </code></pre>
-<p><code>length(b)</code> holds <code>__count__</code> to the same rule. A negative count is not rejected; <code>length(obj)</code> simply returns it.</p>
+<p><code>length(b)</code> holds <code>__count__</code> to the same rule. A negative count is a <code>ValueError</code> (Section 10.8.1).</p>
 <h3 id="10101-exercises"><a class="header" href="#10101-exercises">10.10.1 Exercises</a></h3>
 <p>Exercise 10-37. Write a <code>Celsius</code> and a <code>Fahrenheit</code> class with <code>__to_float__</code>, and a function that converts between them using <code>float(x)</code> only.</p>
 <p>Exercise 10-38. Give a <code>Stack</code> class a <code>__to_bool__</code> that is false when the stack is empty, and write <code>while stack do: {...}</code>.</p>

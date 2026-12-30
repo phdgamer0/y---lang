@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="chapter-10-magic-methods-enums-and-reflection"><a class="header" href="#chapter-10-magic-methods-enums-and-reflection">Chapter 10: Magic Methods, Enums and Reflection</a></h1>
-<p>Chapter 9 showed you how to define a class, give it fields and methods, and build hierarchies. This chapter covers the second half of object-oriented y–: the places where the language itself talks to your objects. When you write <code>a + b</code>, <code>println(a)</code>, <code>length(a)</code>, <code>a[3]</code>, <code>for x in a</code>, <code>a()</code> or <code>delete a</code>, the virtual machine looks in the class of <code>a</code> for a method with a reserved name, and if it finds one it calls it. These reserved names start and end with two underscores, and are called <strong>magic methods</strong> or <strong>dunders</strong> (“double underscores”). <code>__construct__</code> from Chapter 9 is one of them. The language’s table holds eighty-six names. Section 10.1.4 sorts them by the operation they belong to, and Section 10.16 lists every one of them with the test that shows what it does.</p>
+<p>Chapter 9 showed you how to define a class, give it fields and methods, and build hierarchies. This chapter covers the second half of object-oriented y–: the places where the language itself talks to your objects. When you write <code>a + b</code>, <code>println(a)</code>, <code>length(a)</code>, <code>a[3]</code>, <code>for x in a</code>, <code>a()</code> or <code>delete a</code>, the virtual machine looks in the class of <code>a</code> for a method with a reserved name, and if it finds one it calls it. These reserved names start and end with two underscores, and are called <strong>magic methods</strong> or <strong>dunders</strong> (“double underscores”). <code>__construct__</code> from Chapter 9 is one of them. The language reserves eighty-nine names. Section 10.1.4 sorts them by the operation they belong to, and Section 10.16 lists every one of them with the test that shows what it does.</p>
 <p>The chapter then covers two related features. <strong>Enums</strong> are classes that inherit from the built-in <code>Enum</code> class and turn their public static fields into a set of named constants, with helper methods to list them and to convert between names and values. <strong>Reflection</strong> is a set of read-only properties (<code>__function_names__</code>, <code>__variable_names__</code>, <code>__variable_pairs__</code>, <code>__parents__</code>, and older ones such as <code>__mro__</code>) that let a program ask a class or an object what it contains. Together these three topics let you write classes that behave like built-in types, name your constants, and write generic code that does not need to know a class in advance.</p>
 <p>Where y– does something you might not expect, the chapter says so plainly, so that you do not build on a surprise by accident.</p>
 

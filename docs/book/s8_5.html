@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -295,7 +295,7 @@ define function main(): {
 <p>This is the same default mechanism as <code>s = "anon"</code> of Section 8.3.2, with the type lock added. You may also write <code>n: int() = 5</code> or, without parentheses, <code>n: int = 5</code>, which mean the same as <code>n: int(5)</code>. Using both at once, as in <code>n: int(7) = 9</code>, is a syntax error. As with any default, one of these may use the parameters to its left. For your own code, choose one style and stay with it. The <code>int(5)</code> style keeps the type and the default together; the <code>= 5</code> style reads more like other languages.</p>
 <h3 id="854-typed-collections"><a class="header" href="#854-typed-collections">8.5.4 Typed collections</a></h3>
 <p>A spec can describe what a collection holds. The check covers every element:</p>
-<pre><code class="language-ymm">define function total(xs: list()[int()]) -&gt; int(): {
+<pre><code class="language-ymm">define function total(const xs: list()[int()]) -&gt; int(): {
    let s = 0
    for const x in xs do: { s += x }
    return s

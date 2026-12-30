@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -213,7 +213,7 @@
 <tr><td><code>discard(x)</code></td><td>removes <code>x</code> if present; silent if absent</td><td>the set</td></tr>
 <tr><td><code>pop()</code></td><td>removes and returns the first element in iteration order (the oldest one)</td><td>the element</td></tr>
 <tr><td><code>clear()</code></td><td>removes everything</td><td>the set</td></tr>
-<tr><td><code>reserve(n)</code></td><td>pre-allocates room for <code>n</code> elements</td><td><code>None</code></td></tr>
+<tr><td><code>reserve(n)</code></td><td>pre-allocates room for <code>n</code> elements</td><td>the set</td></tr>
 </tbody>
 </table>
 </div>
@@ -245,7 +245,7 @@ pop from empty set
 </code></pre>
 <p>Use <code>discard</code> when a missing element is fine and <code>remove</code> when it would be a bug. The same rule applies to <code>get</code> and the index operator on a list.</p>
 <p>A set cannot be indexed: <code>s[0]</code> is meaningless because there are no positions. Convert to a list if you need positions.</p>
-<p>A set stores the object itself, like a list, tuple or dictionary: a change made through the original name shows up inside the set too. Put <code>$b</code> in the set when you want a copy that later changes do not reach:</p>
+<p>A member that is an instance of a class is stored as the object itself, like an object in a list: a change made through the original name shows up inside the set too. Put <code>$b</code> in the set when you want a copy that later changes do not reach. Strings, lists and the other collections are different: they are copied when they are added, as dictionary keys are (section 6.5.6), so <code>let s = {l}</code> followed by <code>l.append(2)</code> leaves the set with <code>[1]</code>.</p>
 <pre><code class="language-ymm">define class Box: {
    #public:
       define function __construct__(v): { let self.v = v }
@@ -403,7 +403,7 @@ true
 <pre><code class="language-text">true false true false true
 true true true
 </code></pre>
-<p>Two more methods change the set in place and return it: <code>add_all(items)</code> adds every element of a list, tuple or set, and <code>remove_all(items)</code> removes them. The read-only helpers <code>any</code>, <code>all</code>, <code>sum</code>, <code>min</code>, <code>max</code>, <code>to_list</code> and <code>is_empty</code> work on sets as well, and <code>partition</code> splits a set into two sets.</p>
+<p>Two more methods change the set in place and return it: <code>add_all(items)</code> adds every element of a list, tuple or set, and <code>remove_all(items)</code> removes them. The read-only helpers <code>any</code>, <code>all</code>, <code>sum</code>, <code>min</code>, <code>max</code>, <code>to_list</code> and <code>is_empty</code> work on sets as well, and <code>partition</code> splits a set into two sets. <code>to_list</code> returns the elements sorted when they can be compared; use <code>list(s)</code> for the insertion order.</p>
 <pre><code class="language-ymm">define function main(): {
    let s = {1}
    s.add_all([5, 6])
@@ -456,7 +456,7 @@ true true
 false true
 [1, 2]
 </code></pre>
-<p>Notice <code>{,}</code> for the empty set: <code>{}</code> would have made an empty dictionary. A <code>for</code> loop over <code>seen</code> as it grows is not safe; loop over the list and <code>add</code> as above.</p>
+<p>Notice <code>{,}</code> for the empty set: <code>{}</code> would have made an empty dictionary. A <code>for</code> loop over <code>seen</code> walks the members it had when the loop began, so members added in the body are not visited (section 6.13.4); loop over the list and <code>add</code> as above.</p>
 <h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
 <p><strong>Writing <code>{}</code> for an empty set.</strong></p>
 <pre><code class="language-ymm">define function main(): {

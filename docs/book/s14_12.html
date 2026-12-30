@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="1412-socket"><a class="header" href="#1412-socket">14.12 Socket</a></h2>
-<p><strong><code>Socket</code> is not part of <code>ymm</code>.</strong> It is a library that is built apart from <code>ymm</code> (<code>liby-socket</code>, from the folder <code>y-lib-httplib</code> of the source tree, which also builds the <code>Http</code> library) and loaded like <code>Raylib</code> (section 13.5): the shared library goes next to <code>ymm</code>, into <code>./build</code>, or into <code>~/.yenv/lib</code>. Without it, <code>import Socket</code> fails like any module that does not exist:</p>
+<p><strong><code>Socket</code> is not part of <code>ymm</code>.</strong> It is a library that is built apart from <code>ymm</code> (<code>liby-socket</code>, from the repository <code>y-lib-httplib</code>, which also builds the <code>Http</code> library) and loaded like <code>Raylib</code> (section 13.5): the shared library goes into the current directory, into its <code>build/</code> folder, or into <code>~/.yenv/lib</code>. Without it, <code>import Socket</code> fails like any module that does not exist:</p>
 <pre><code class="language-ymm">import Socket
 
 define function main(): {
@@ -191,7 +191,8 @@ define function main(): {
 
 Program crashed: error code -3200100, process exit status 1
 </code></pre>
-<p>The library is at version 0.3.0 (the <code>Socket</code> layer is unchanged since 0.2.0; 0.3.0 added the <code>Http</code> layer, section 14.12.5). This book’s programs for it were run with the library file placed in a <code>build</code> folder next to the program (the usual <code>./build</code> place); nothing was installed with <code>yenv</code>. A program can test whether the library is installed, because <code>import</code> is an ordinary statement:</p>
+<p>The help line guesses the package from the module name. <code>Socket</code> is in the package <code>httplib</code>: <code>yenv install httplib</code>.</p>
+<p>The library is at version 0.3.0 (the <code>Socket</code> layer is unchanged since 0.2.0; 0.3.0 rewrote the <code>Http</code> layer, section 14.12.5). This book’s programs for it were run with the library file placed in a <code>build</code> folder next to the program (the usual <code>./build</code> place); nothing was installed with <code>yenv</code>. A program can test whether the library is installed, because <code>import</code> is an ordinary statement:</p>
 <pre><code class="language-ymm">define function main(): {
    try: {
       import Socket
@@ -216,10 +217,11 @@ define function main() -&gt; None: {
   |
 2 | import Socket
   |        ^^^^^^ no signatures
-  = help: covered: Math, Random, Time, Os, System, Regex, FileStream, Vector, Events, Serial (see docs/strict-mode-log-s2.md and -s19.md); the rest need a file without `#mode=strict`
+  = help: covered: the modules of the standard library and every library with a signature file (docs/libraries.md); the rest need a file without `#mode=strict`
 
 error: could not compile socket_strict.ymm (1 error)
 </code></pre>
+<p>The message is printed only for a library without a signature file (the program above ran with no library installed). A library whose folder carries a signature file passes the check (section 14.21).</p>
 <p>The library is made of objects. Everything below was run against the library built from the source tree. The names and the signatures come from the library’s own description (<code>docs/socket.json</code> in its folder); the calls in the programs are checked by running them.</p>
 <h3 id="14121-the-objects"><a class="header" href="#14121-the-objects">14.12.1 The objects</a></h3>
 <div class="table-wrapper">

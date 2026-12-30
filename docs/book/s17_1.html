@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -293,8 +293,8 @@ define function main(): {
 <p>A y– program is built from five ideas. The rest of the chapter takes them one at a time, each with the problem it solves.</p>
 <ol>
 <li><strong>Tasks.</strong> <code>spawn</code> starts a function call or a block as a task and returns a <code>Task</code> handle. The task is a child of the task that started it.</li>
-<li><strong>Structured scopes.</strong> A child never outlives the scope that started it. At the end of the scope the parent waits for the child, and a child’s error is not lost (section 17.3).</li>
-<li><strong>Copies across boundaries.</strong> A value that goes from one task to another is copied (or moved, which looks the same), so two tasks never write to one variable (section 17.4).</li>
+<li><strong>Structured scopes.</strong> A task is joined where its handle dies: at the end of the scope that started it, unless the handle is returned or stored. At the end of the scope the parent waits for the child, and a child’s error is not lost (section 17.3).</li>
+<li><strong>Copies across boundaries.</strong> A value that goes from one task to another is copied (or moved, which looks the same), so two tasks never write to one variable that was handed over (section 17.4). Global variables and static fields are not copied. Every task sees the same one, so make them <code>let const</code>, an <code>Atomic</code> or a <code>Mutex</code> (section 17.15.3).</li>
 <li><strong>Channels.</strong> Tasks cooperate by sending values through a channel: ownership of a value is handed over, not shared (sections 17.5 and 17.6).</li>
 <li><strong>A few locks.</strong> For the cases where several tasks must update one thing, <code>Atomic</code>, <code>Mutex</code> and <code>RwLock</code> are made for sharing (section 17.9). They are the only things besides channels, tasks and <code>let const</code> data that you can share with <code>@</code>.</li>
 </ol>

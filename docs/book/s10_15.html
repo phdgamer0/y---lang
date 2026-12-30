@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -222,6 +222,7 @@ define class Fraction: {
       define function __identical__(const o): { return self.n === o.n and self.d === o.d }
       define function __distinct__(const o): { return not (self === o) }
       define function __equals__(const o): { return self.n === o.n and self.d === o.d }
+      define function __differs__(const o): { return self.n !== o.n or self.d !== o.d }
       define function __less__(const o): { return self.n * o.d &lt; o.n * self.d }
       define function __to_float__(): { return self.n / self.d }
       define function __to_string__(): { return string(self.n) + "/" + string(self.d) }
@@ -236,6 +237,7 @@ define function main(): {
    println(a + 1, 1 + a, 2 - a, 3 * b)
    println(Fraction(6, 8), Fraction(4, -2))
    println(a &lt; b, a &gt; b, a === Fraction(2, 4), a !== b)
+   println(a != b, a != Fraction(2, 4))
    println(float(b), string(b))
    println(typeof(a), typeof(1))
    println(-a, -b)
@@ -256,6 +258,7 @@ define function main(): {
 3/2 3/2 3/2 9/4
 3/4 -2
 true false true true
+true false
 0.75 3/4
 instance integer
 -1/2 -3/4
@@ -271,7 +274,7 @@ denominator is zero
 <p><strong><code>__display__</code> and <code>__to_string__</code>.</strong> <code>__display__</code> prints a whole number without the denominator (<code>-2</code>, not <code>-2/1</code>) and a fraction as <code>n/d</code>. <code>__to_string__</code> always writes <code>n/d</code>; it is used only when <code>__display__</code> is absent. In the output, <code>Fraction(4, -2)</code> printed <code>-2</code>, through <code>__display__</code>, and <code>Fraction(6, 8)</code> printed <code>3/4</code>. The f-string <code>f"c is {c}"</code> uses <code>__display__</code> too (Section 10.4.4).</p>
 <p><strong>Unary minus and increment.</strong> The class has no <code>__negative__</code>, so <code>-a</code> falls back to <code>0 - a</code>, and because the class defines <code>__r_minus__</code>, the VM calls it with <code>0</code>, which computes <code>Fraction(0) - self</code>; the output shows <code>-1/2</code> and <code>-3/4</code> (Section 10.7.3). <code>__increment__</code> adds one by raising the numerator by the denominator and returns nothing, so <code>c++</code> changes the object in place: <code>Fraction(1, 3)</code> became <code>4/3</code>.</p>
 <p><strong>Arithmetic.</strong> <code>__plus__</code>, <code>__minus__</code>, <code>__times__</code> and <code>__divide__</code> each accept another <code>Fraction</code> or an integer. The test <code>typeof(o) === "integer"</code> (the string <code>typeof</code> returns for an <code>int</code>) turns the integer into a <code>Fraction</code> first; this is the single-method alternative to the typed overloads of Section 10.11, and it keeps the class to one method. <code>__r_plus__</code> and <code>__r_times__</code> let the integer be on the left (<code>1 + a</code>, <code>3 * b</code>) by calling the normal method with the operands swapped, which is allowed because addition and multiplication commute. <code>__r_minus__</code> cannot do that: <code>2 - a</code> has to compute <code>Fraction(2) - self</code>, which it does. The output confirms it: <code>a + 1</code>, <code>1 + a</code> and <code>2 - a</code> are all <code>3/2</code> (<code>1/2 + 1</code>, <code>1 + 1/2</code> and <code>2 - 1/2</code>).</p>
-<p><strong>Comparison.</strong> <code>__identical__</code> and <code>__equals__</code> compare numerators and denominators with <code>===</code>, which is enough because of the reduction. <code>__distinct__</code> is <code>not (self === o)</code>; note it calls the strict equality, which calls <code>__identical__</code> again, which is fine. <code>__less__</code> uses cross-multiplication, <code>self.n * o.d &lt; o.n * self.d</code>, valid because denominators are positive. With only <code>__less__</code> defined, the other order operators are derived (Section 10.6.3). The output line <code>true false true true</code> is <code>a &lt; b</code>, <code>a &gt; b</code>, <code>a === Fraction(2, 4)</code> and <code>a !== b</code>.</p>
+<p><strong>Comparison.</strong> <code>__identical__</code> and <code>__equals__</code> compare numerators and denominators with <code>===</code>, which is enough because of the reduction. <code>__differs__</code> is the matching test for <code>!=</code>: <code>!=</code> does not call <code>__equals__</code>, so without it <code>a != b</code> would compare truthiness (Section 10.6.3). <code>__distinct__</code> is <code>not (self === o)</code>; note it calls the strict equality, which calls <code>__identical__</code> again, which is fine. <code>__less__</code> uses cross-multiplication, <code>self.n * o.d &lt; o.n * self.d</code>, valid because denominators are positive. With only <code>__less__</code> defined, the other order operators are derived (Section 10.6.3). The output line <code>true false true true</code> is <code>a &lt; b</code>, <code>a &gt; b</code>, <code>a === Fraction(2, 4)</code> and <code>a !== b</code>, and the next line is <code>a != b</code> and <code>a != Fraction(2, 4)</code>.</p>
 <p><strong>Conversion.</strong> <code>__to_float__</code> gives <code>0.75</code> for <code>3/4</code>. <code>__to_bool__</code> is false for zero, so <code>if Fraction(0)</code> takes the <code>else</code> branch, as the output line <code>zero is falsy</code> shows.</p>
 <p><strong>Sorting and summing.</strong> The list of <code>[1/3, 1/6, 1/2]</code> is summed with a plain loop and <code>+</code>, giving exactly <code>1</code>; <code>parts.sort()</code> orders the fractions by <code>__less__</code>, giving <code>[1/6, 1/3, 1/2]</code>. The last line shows the <code>ValueError</code> for a zero denominator, caught by the caller with the message of the throw.</p>
 <p><strong>What the class leaves out.</strong> It has no <code>__plus_eq__</code>, so a compound assignment such as <code>total += p</code> would fall back to <code>__plus__</code>, as Section 10.5.4 showed; the loop writes <code>total = total + p</code> to make the operator visible.</p>
@@ -279,7 +282,7 @@ denominator is zero
 <p>Exercise 10-58. Add <code>__power__(k)</code> for a non-negative integer <code>k</code>, using repeated multiplication.</p>
 <p>Exercise 10-59. Add <code>__to_int__</code> that truncates toward zero.</p>
 <p>Exercise 10-60. Add <code>__inspect__</code> returning <code>Fraction(3/4)</code> and print a list of fractions. Which dunder does the list use?</p>
-<p>Exercise 10-61. Add <code>__hash__</code>-like behaviour: put fractions in a set. What happens, and why? (Use the knowledge of Chapter 6 on what a set needs.)</p>
+<p>Exercise 10-61. Put equal fractions in a set. What happens, and why? (Use the knowledge of Chapter 6 on how a set compares its members.)</p>
 <p>Exercise 10-62. Write an <code>Enum</code>-based <code>Op</code> with <code>ADD</code>, <code>SUB</code>, <code>MUL</code>, <code>DIV</code>, and a function <code>apply(op, a, b)</code> that does a <code>switch</code> on <code>op</code> and applies the right operator to two fractions.</p>
 
                     </main>

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -230,10 +230,10 @@ protected: ["fee"]
 []
 ["__construct__", "deposit", "show"]
 </code></pre>
-<p>The <code>public</code> group holds the constructor, <code>deposit</code> and <code>show</code>; the private section holds <code>audit</code>; the protected one holds <code>fee</code>. The inherited and overridden methods appear once (Section 10.14.3). For fields, the instance variable names are divided by the access they were created with (<code>let private self.pin = 1234</code>, <code>let protected self.tag</code>) and the class variables (<code>BANK</code>, <code>RATE</code>) go in the <code>class</code> lists. On the class <code>Account</code> itself, with no instance, the <code>instance</code> list is empty: the last two lines show the class, not an object.</p>
+<p>The <code>public</code> group holds the constructor, <code>deposit</code> and <code>show</code>; the private section holds <code>audit</code>; the protected one holds <code>fee</code>. The inherited and overridden methods appear once (Section 10.14.6). For fields, the instance variable names are divided by the access they were created with (<code>let private self.pin = 1234</code>, <code>let protected self.tag</code>) and the class variables (<code>BANK</code>, <code>RATE</code>) go in the <code>class</code> lists. On the class <code>Account</code> itself, with no instance, the <code>instance</code> list is empty: the last two lines show the class, not an object.</p>
 <p>The dict is organised by access, then by kind. To read a list you index twice: <code>a.__variable_names__["public"]["instance"]</code>. If you want only the public method names of a class, <code>Account.__function_names__["public"]</code> is enough.</p>
 <h3 id="10142-__variable_pairs__-names-with-live-values"><a class="header" href="#10142-__variable_pairs__-names-with-live-values">10.14.2 <code>__variable_pairs__</code>: names with live values</a></h3>
-<p><code>__variable_pairs__</code> has the same layout as <code>__variable_names__</code>, with a dict from name to value instead of a list of names. The values are references to the real fields, not copies, so the view is always current:</p>
+<p><code>__variable_pairs__</code> has the same layout as <code>__variable_names__</code>, with a dict from name to value instead of a list of names. The dict is built when you read the property. Its values are references to the real fields, not copies, so a held view follows later changes of the values:</p>
 <pre><code class="language-ymm">define class P: {
    #public:
       define function __construct__(a, b): {
@@ -267,7 +267,7 @@ define function main(): {
   extra = [1, 2]
 </code></pre>
 <p>The helper <code>dump</code> takes an object and prints its public instance fields in sorted order. After <code>p.a = 100</code> the next call shows the new value, and after <code>p.extra = [1, 2]</code>, which creates a new field, the third call lists <code>extra</code>. The generic function worked for every class, because it asks the object what it has. (Reading the <code>keys()</code> of a dict is covered in Chapter 6.)</p>
-<p>The properties are const and live, and <code>$</code> copies them:</p>
+<p>The properties are const, their values are references, and <code>$</code> copies them:</p>
 <pre><code class="language-ymm">define class Item: {
    #public:
       define function __construct__(n): { let self.n = n }
@@ -301,7 +301,7 @@ the dict is const
 pairs are const
 </code></pre>
 <p>The messages show that the lists and dicts reject changes (<code>names are const</code>, <code>the dict is const</code>, <code>pairs are const</code>). <code>$f["public"]</code> gave a mutable list that did not change the original (<code>["__construct__", "extra"]</code> against <code>["__construct__"]</code>). A value read from the pairs followed <code>it.n = 6</code>, and a field created later, <code>it.added = 1</code>, shows up in the names.</p>
-<p><strong>A detached snapshot.</strong> Because the view is live, a variable that holds it sees every later change. To keep the state of an object at one moment, apply <code>$</code> to the property. The copy is complete: a new dict of new dicts with copies of every value, nothing shared with the object.</p>
+<p><strong>A detached snapshot.</strong> Because the values are references, a variable that holds the view sees every later change of a value. A field that is added later is missing from a held view, and a held <code>__variable_names__</code> or <code>__var_names__</code> never changes: read the property again to see new fields. To keep the state of an object at one moment, apply <code>$</code> to the property. The copy is complete: a new dict of new dicts with copies of every value, nothing shared with the object.</p>
 <pre><code class="language-ymm">define class Item: {
    #public:
       define function __construct__(): {
@@ -341,7 +341,7 @@ define function main(): {
 </thead>
 <tbody>
 <tr><td><code>__class_name__</code></td><td>the name of the class, as a string</td></tr>
-<tr><td><code>__super__</code></td><td>the next class in the method resolution order, as a class value</td></tr>
+<tr><td><code>__super__</code></td><td>the next class in the method resolution order, as a class value; <code>self.__super__</code> inside a method is the parent of the class that wrote the method</td></tr>
 </tbody>
 </table>
 </div>
@@ -387,7 +387,7 @@ Pt
 Class 'Error' has no parent class
 </code></pre>
 <p><code>b.__class_name__</code> and <code>B.__class_name__</code> are both <code>B</code>. <code>B.__super__</code> is the class <code>A</code>, and <code>b.__super__</code> is the same class: <code>B.__super__ === A</code> and <code>b.__super__ === A</code> are both <code>true</code>, and <code>typeof</code> calls it <code>class</code>. The built-in classes work too: <code>ValueError.__super__</code> is <code>RuntimeError</code>. A class at the root of its hierarchy has no parent, and asking for <code>__super__</code> is an <code>AttributeError</code> that says so (<code>A.__super__</code> and <code>Error.__super__</code>).</p>
-<p>For an object, <code>__super__</code> is the parent of the class of the actual object, so with more than one parent it is the first one in that order:</p>
+<p>Outside a method, for a class or an object, <code>__super__</code> is the parent of the object’s own class, so with more than one parent it is the first one in that order:</p>
 <pre><code class="language-ymm">define class A: {
    #public:
       define function hi(): { return "A.hi" }
@@ -425,7 +425,7 @@ define function main(): {
 B.hi &gt; A.hi
 &lt;class 'B'&gt; &lt;class 'A'&gt;
 </code></pre>
-<p><code>D.__super__</code> is <code>B</code>, the first class after <code>D</code> in the MRO <code>["D", "B", "A", "P", "Q"]</code>. <code>B().hi()</code> read <code>self.__super__</code> inside <code>B.hi</code>, got <code>A</code>, and called <code>A.hi()</code>. On an <strong>object</strong>, <code>__super__</code> is the parent of the class of the actual object, not of the class that wrote the method: <code>D().__super__</code> is <code>B</code> and <code>B().__super__</code> is <code>A</code>. The next program makes the difference visible. <code>hi</code> is written in <code>B</code>, and it is called on a <code>D</code>:</p>
+<p><code>D.__super__</code> is <code>B</code>, the first class after <code>D</code> in the MRO <code>["D", "B", "A", "P", "Q"]</code>. <code>B().hi()</code> read <code>self.__super__</code> inside <code>B.hi</code>, got <code>A</code>, and called <code>A.hi()</code>. Read from outside, <code>D().__super__</code> is <code>B</code> and <code>B().__super__</code> is <code>A</code>. Inside a method the rule is lexical, like <code>super()</code> (Section 9.5.4): <code>self.__super__</code> is the parent of the class that wrote the method, whatever class the object has. The next program makes the difference visible. <code>above</code> is written in <code>B</code> and called on a <code>D</code>, and <code>d.__super__</code> is read in <code>main</code>:</p>
 <pre><code class="language-ymm">define class A: {
    #public:
       define function hi(): { return "A.hi" }
@@ -435,6 +435,7 @@ B.hi &gt; A.hi
 define class B: inherits A: {
    #public:
       define function hi(): { return "B.hi &gt; " + super().hi() }
+      define function above(): { return self.__super__ }
    #private:
    #protected:
 }
@@ -445,16 +446,16 @@ define class D: inherits B: {
 }
 define function main(): {
    let d = D()
+   println(d.above(), B().above())
    println(d.__super__, D.__super__)
-   println(d.__super__.__class_name__)
-   println(B().hi(), d.hi())
+   println(d.hi())
 }
 </code></pre>
-<pre><code class="language-text">&lt;class 'B'&gt; &lt;class 'B'&gt;
-B
-B.hi &gt; A.hi B.hi &gt; A.hi
+<pre><code class="language-text">&lt;class 'A'&gt; &lt;class 'A'&gt;
+&lt;class 'B'&gt; &lt;class 'B'&gt;
+B.hi &gt; A.hi
 </code></pre>
-<p><code>d.__super__</code> is <code>B</code>, the parent of <code>D</code>, even though the method that asks is the one of <code>B</code>. Inside a method, use <code>super()</code> (Chapter 9) to reach the parent of the class that wrote the method; it gave <code>A.hi</code> for both objects. Use <code>__super__</code> when you want to inspect the hierarchy of an object, not to continue a method chain.</p>
+<p><code>d.above()</code> asks from inside <code>B</code>, so it answers <code>A</code>, for a <code>D</code> object as well as for a <code>B</code> object. <code>d.__super__</code> asks from <code>main</code>, so it is <code>B</code>, the parent of <code>D</code>. Inside a method, <code>super()</code> (Chapter 9) and <code>self.__super__</code> both reach the parent of the class that wrote the method; <code>super().hi()</code> gave <code>A.hi</code>. Use <code>__super__</code> from outside when you want to inspect the hierarchy of an object, not to continue a method chain.</p>
 <p>The reflection properties are for classes and objects only. Reading <code>__class_name__</code> on any other kind of value is an error, not a placeholder:</p>
 <pre><code class="language-ymm">define function main(): {
    let probes = [1, 2.5, "s", None, [1], (1,), {1}, {"a": 1}, true]
@@ -617,7 +618,7 @@ Program crashed: error code -3030000, process exit status 1
 </code></pre>
 <p><code>A</code> is listed before <code>B</code>, although <code>B</code> already inherits <code>A</code>, so no order can put every class after its own parents. List the more specific class first (<code>inherits B, A</code>), as the previous program does.</p>
 <h3 id="10145-the-older-properties"><a class="header" href="#10145-the-older-properties">10.14.5 The older properties</a></h3>
-<p>Before the four views existed, the language had a set of properties with the <code>__var_</code>, <code>__function_</code> and <code>__all_</code> prefixes. They still work, and the names are the ones that appear in the table of Section 10.1.4. They count and list <strong>public</strong> names only, and the collections they return are sets, lists and dicts. The set <code>__var_names__</code> and the dict <code>__var_pairs__</code> are made for fast lookup (<code>"x" is in p.__var_names__</code>, <code>p.__var_pairs__["x"]</code>), and <strong>their order is not promised</strong>: do not write a program that depends on it. When you need the fields in a known order, use the two ordered members, <code>__ordered_var_names__</code> (a list of strings) and <code>__ordered_var_pairs__</code> (a dict in that order). The four newer views sort their names alphabetically:</p>
+<p>Before the four views existed, the language had a set of properties with the <code>__var_</code>, <code>__function_</code> and <code>__all_</code> prefixes. They still work, and the names are the ones that appear in the table of Section 10.1.4. They count and list the <strong>public</strong> names only, and the collections they return are sets, lists and dicts. Private and protected fields are left out, also those that a parent class created. <code>__variable_names__</code> and <code>__variable_pairs__</code> list the fields of every access level, grouped by level. The set <code>__var_names__</code> and the dict <code>__var_pairs__</code> are made for fast lookup (<code>"x" is in p.__var_names__</code>, <code>p.__var_pairs__["x"]</code>), and <strong>their order is not promised</strong>: do not write a program that depends on it. When you need the fields in a known order, use the two ordered members, <code>__ordered_var_names__</code> (a list of strings) and <code>__ordered_var_pairs__</code> (a dict in that order). <code>__function_names__</code> and <code>__variable_names__</code> sort their names alphabetically. <code>__variable_pairs__</code> lists the instance fields in declaration order.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -627,7 +628,7 @@ Program crashed: error code -3030000, process exit status 1
 <tr><td><code>__mro__</code></td><td>list of class names, as shown above</td></tr>
 <tr><td><code>__var_count__</code></td><td>number of public variables</td></tr>
 <tr><td><code>__var_names__</code></td><td>a set of the public variable names (no promised order)</td></tr>
-<tr><td><code>__ordered_var_names__</code></td><td>a list of the public variable names in declaration order</td></tr>
+<tr><td><code>__ordered_var_names__</code></td><td>a list of the public variable names in declaration order; class fields come last, sorted by name</td></tr>
 <tr><td><code>__var_values__</code></td><td>a list of the public variable values, one per variable</td></tr>
 <tr><td><code>__var_pairs__</code></td><td>a dict name to value, one entry per variable (no promised order)</td></tr>
 <tr><td><code>__ordered_var_pairs__</code></td><td>the same dict, in the order of <code>__ordered_var_names__</code></td></tr>
@@ -711,7 +712,7 @@ set list dictionary
 <p>The same program shows the types: <code>__var_names__</code> is a set, <code>__var_values__</code> a list and <code>__var_pairs__</code> a dict (<code>typeof</code> says <code>dictionary</code>).</p>
 <p>Use the older properties for quick counts (<code>__var_count__</code>, <code>__function_count__</code>) and <code>__mro__</code>. For anything that must be complete, use the four newer views; for the fields in declaration order, use <code>__ordered_var_names__</code> and <code>__ordered_var_pairs__</code>.</p>
 <p>Note that <code>__function_names__</code> is the name of a property that gives a dict by access, as in Section 10.14.1; the older <code>__var_names__</code> stays a set.</p>
-<p>The ordered members list the fields of the base classes first, then those of the class itself, each in the order the fields were created; a field added later (by a method, after the constructor) comes after the declared ones, and class (static) fields come after all instance fields. Here <code>B</code> creates <code>z</code> and <code>a</code>, and <code>D</code>, which inherits <code>B</code>, adds <code>m</code> and <code>b</code> later:</p>
+<p>The ordered members list the fields of the base classes first, then those of the class itself, each in the order the fields were created; a field added later (by a method, after the constructor) comes after the declared ones, and class (static) fields come after all instance fields, sorted by name. Here <code>B</code> creates <code>z</code> and <code>a</code>, and <code>D</code>, which inherits <code>B</code>, adds <code>m</code> and <code>b</code> later:</p>
 <pre><code class="language-ymm">define class B: {
    #public:
       define function __construct__(): {
@@ -804,46 +805,7 @@ class Animal
   public methods: ["__construct__", "speak"]
 </code></pre>
 <p><code>is_a(d, "Animal")</code> is true because <code>Dog</code> inherits <code>Animal</code>, <code>is_a(d, "Cat")</code> is false. <code>has_method(d, "speak")</code> looks up the name in the public methods; the inherited methods count, and an overridden one is listed once. <code>to_dict</code> copied <code>name</code> and <code>tricks</code> and left the private <code>chip</code> out. <code>describe(Dog)</code> and <code>describe(Animal)</code> show the parents tuple and the sorted method names, including <code>__construct__</code> and <code>__display__</code>.</p>
-<p>These helpers compare names so that the class can be given as a string. When you have the class itself, the keyword <code>is</code> is the test: <code>x is SomeClass</code> is true when <code>x</code> is an instance of that class or of a class that inherits from it, and <code>x is not SomeClass</code> is its negation.</p>
-<pre><code class="language-ymm">define class Animal: {
-   #public:
-   #private:
-   #protected:
-}
-define class Dog: inherits Animal: {
-   #public:
-   #private:
-   #protected:
-}
-define class Cat: inherits Animal: {
-   #public:
-   #private:
-   #protected:
-}
-define function main(): {
-   let d = Dog()
-   println(d is Dog, d is Animal, d is Cat)
-   println(d is not Cat, d is not Animal)
-   let const a = Animal()
-   println(a is Dog, a is Animal)
-   println(Dog is Animal, Dog is Dog)
-   println(3 is Dog, None is Dog, [d] is Dog)
-   let const e = d
-   println(d is e, d is Dog())
-   try: { throw ValueError, "x" } catch Error as err do: {
-      println(err is ValueError, err is Error, err is KeyError)
-   }
-}
-</code></pre>
-<pre><code class="language-text">true true false
-true false
-false true
-false true
-false false false
-true false
-true true false
-</code></pre>
-<p>The first line is <code>d is Dog</code>, <code>d is Animal</code> and <code>d is Cat</code>: <code>true true false</code>, because a <code>Dog</code> is an <code>Animal</code> and is not a <code>Cat</code>. <code>is not</code> negates it. The object <code>a</code>, made with <code>Animal()</code>, is an <code>Animal</code> but not a <code>Dog</code>. A class value is not an instance of its parent: <code>Dog is Animal</code> is <code>false</code>, while <code>Dog is Dog</code> is <code>true</code>, because a class is identical to itself. Values that are not objects are never instances (<code>3 is Dog</code>, <code>None is Dog</code> and <code>[d] is Dog</code> are all <code>false</code>). Errors are instances of their error classes too: the <code>ValueError</code> that was caught is a <code>ValueError</code> and an <code>Error</code>, and is not a <code>KeyError</code>. When the right side is an object and not a class, <code>is</code> stays an identity test: <code>d is e</code> is <code>true</code> because <code>e</code> is another name for <code>d</code>, and <code>d is Dog()</code> is <code>false</code> because the new object is a different one.</p>
+<p>These helpers compare names so that the class can be given as a string. When you have the class itself, the keyword <code>is</code> is the test: <code>x is SomeClass</code> is true when <code>x</code> is an instance of that class or of a class that inherits from it, and <code>x is not SomeClass</code> is its negation. Section 9.8.6 shows it with a program. A caught error is an instance of its own class and of every ancestor: in <code>catch Error as err</code> after <code>throw ValueError, "x"</code>, <code>err is ValueError</code> and <code>err is Error</code> are true and <code>err is KeyError</code> is false.</p>
 <p><strong>Reflection and generic classes.</strong> A generic class (section 4.5.18) is one class for the VM, and reflection shows the name that the program wrote. <code>Box[int].__class_name__</code> and <code>a.__class_name__</code> are both <code>Box</code>, never <code>Box_int</code>, and a generic method such as <code>map[U]</code> is listed once in <code>__function_names__</code> under that name, however many instances of it exist and whether or not the program made one. The strict native backend (<code>ymm -t</code>) builds one C++ class per instance, with names such as <code>map_str</code>, and gives the same text as the VM here; the program built with <code>-t</code> prints exactly what the VM prints for this one:</p>
 <pre><code class="language-ymm">#mode=strict
 

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -175,12 +175,12 @@
                     <main>
                         <h2 id="101-how-magic-methods-work"><a class="header" href="#101-how-magic-methods-work">10.1 How magic methods work</a></h2>
 <h3 id="1011-the-rule"><a class="header" href="#1011-the-rule">10.1.1 The rule</a></h3>
-<p>A magic method is an ordinary method whose name is one of a fixed list. You define it in the class like any other method, in any of the three access sections. The VM never asks you to register it. When an operation is applied to an instance, the VM runs this procedure:</p>
+<p>A magic method is an ordinary method whose name is one of a fixed list. You define it in the class like any other method, in any of the three access sections (the constructor is the exception: its section decides who may create objects, Section 9.6.8). The VM never asks you to register it. When an operation is applied to an instance, the VM runs this procedure:</p>
 <ol>
 <li>Decide the name of the dunder for the operation (<code>+</code> is <code>__plus__</code>, <code>length(x)</code> is <code>__count__</code>, and so on).</li>
 <li>Walk the <strong>method resolution order</strong> (MRO, see Chapter 9) of the object’s class, from the object’s own class up through its parents, and take the first class that defines a method with that name.</li>
 <li>If one is found, call it with <code>self</code> bound to the object and the other operands as ordinary arguments. Whatever it returns is the value of the operation.</li>
-<li>If none is found, fall back to the language’s built-in behaviour for that operation. For arithmetic and bitwise operators on an instance that behaviour is a <code>TypeError</code>. For comparisons, truthiness and text there is a default, and each section below says what it is.</li>
+<li>If none is found, fall back to the language’s built-in behaviour for that operation. For arithmetic, bitwise and order operators on an instance that behaviour is a <code>TypeError</code>, except that <code>+</code> with a string joins the text of the object. For equality, truthiness and text there is a default, and each section below says what it is.</li>
 </ol>
 <p>Because step 2 follows the MRO, dunders are inherited and can be overridden exactly like other methods, and <code>super()</code> works inside them. The next program shows both. <code>Big</code> inherits <code>__plus__</code> from <code>Num</code>, so <code>c + a</code> works. The method builds a <code>Num</code>, because that is the class written inside <code>__plus__</code>, not the class of the left operand.</p>
 <pre><code class="language-ymm">define class Num: {
@@ -242,60 +242,7 @@ Num(1)Num(2)Num(3)
 Num(3)
 </code></pre>
 <p>The first three calls build one line: <code>print("one ")</code>, <code>print(Num(1))</code> and <code>print(" and ")</code> leave the cursor on the line, and <code>println(Num(2))</code> finishes it. In the loop each <code>print</code> adds one <code>Num</code> without a line break, and the bare <code>println()</code> ends the line (nothing separates the three <code>Num</code> texts: <code>print</code> puts spaces only between the arguments of one call). The last line is an ordinary <code>println</code>.</p>
-<p>A method read without a call is a value, a <strong>bound method</strong>: it remembers the object it was read from. <code>typeof</code> calls it <code>"bound method"</code>, it prints as <code>&lt;bound method Num.__plus__&gt;</code>, and you can store it and call it later. Read from the class, the same method needs the object as its first argument:</p>
-<pre><code class="language-ymm">define class Num: {
-   #public:
-      define function __construct__(v): { let self.v = v }
-      define function __plus__(const o): { return Num(self.v + o.v) }
-      define function __display__(): { return f"Num({self.v})" }
-   #private:
-   #protected:
-}
-define function main(): {
-   let a = Num(1)
-   let b = Num(2)
-   let const add = a.__plus__
-   println(typeof(add))
-   println(add)
-   println(add(b))
-   let const h = Num.__plus__
-   println(h(a, b))
-}
-</code></pre>
-<pre><code class="language-text">bound method
-&lt;bound method Num.__plus__&gt;
-Num(3)
-Num(3)
-</code></pre>
-<p><code>add</code> is bound to <code>a</code>, so <code>add(b)</code> is <code>a + b</code>. <code>h</code> was read from the class, so <code>h(a, b)</code> passes the object explicitly.</p>
-<p>A bound method is an ordinary value, so it can be handed to any function that takes a callback. Built-in functions work as callbacks too:</p>
-<pre><code class="language-ymm">define class Scale: {
-   #public:
-      define function __construct__(k): { let self.k = k }
-      define function apply(const x): { return x * self.k }
-   #private:
-   #protected:
-}
-define function main(): {
-   let triple = Scale(3)
-   let xs = [1, 2, 3]
-   println(xs.map(triple.apply))
-   println(xs.map(abs))
-   let const f = triple.apply
-   println(f(5), f(%x = 6))
-   try: {
-      f(1, 2)
-   } catch Error as e do: {
-      println(e.message)
-   }
-}
-</code></pre>
-<pre><code class="language-text">[3, 6, 9]
-[1, 2, 3]
-15 18
-Too many arguments: 'apply' takes 1 but 2 were given
-</code></pre>
-<p><code>xs.map(triple.apply)</code> called <code>apply</code> on the same <code>Scale</code> object for every element. <code>xs.map(abs)</code> passed a native function. A bound method checks its argument count like any method, and it accepts named arguments by parameter name (<code>f(%x = 6)</code>). An object with a <code>__call__</code> method is not a function value, so <code>map</code> rejects it with a <code>TypeError</code> (<code>map() argument must be a function or lambda</code>); pass <code>obj.__call__</code> instead.</p>
+<p>A method read without a call is a <strong>bound method</strong>: <code>a.__plus__</code> remembers <code>a</code>, and you can store it and call it later (Section 9.5.6). Read from the class and stored first, as in <code>let const h = Num.__plus__</code>, it takes the object as its first argument, <code>h(a, b)</code>; the direct call <code>Num.__plus__(a, b)</code> is an <code>AttributeError</code> (Section 9.8.3). An object with a <code>__call__</code> method works as a callback too: when <code>f</code> is such an object, <code>xs.map(f)</code> calls <code>f(x)</code> for every element.</p>
 <h3 id="1012-which-operand-is-asked"><a class="header" href="#1012-which-operand-is-asked">10.1.2 Which operand is asked</a></h3>
 <p>A binary operator has two operands, and either could be an object. The VM tries the left operand first. If the left operand is an instance and its class (or a parent) defines the normal dunder, that method is called with the right operand as its argument. If not, and the right operand is an instance, the VM looks for the <strong>reverse</strong> dunder on the right operand, whose name starts with <code>__r_</code>, and calls it with the left operand as its argument.</p>
 <p>So <code>3 * v</code> cannot call anything on <code>3</code>, because integers have no dunders, and the VM calls <code>v.__r_times__(3)</code>. In <code>v + w</code>, where both are objects, only <code>v.__plus__</code> is tried first. If <code>v</code> has no <code>__plus__</code>, then <code>w.__r_plus__(v)</code> is tried. Section 10.5 has runnable examples of all of this.</p>
@@ -326,9 +273,9 @@ TooManyArgumentsError: Too many arguments: '__minus__' takes 0 but 1 were given
 private times
 3
 </code></pre>
-<p>Three things in that output deserve a note. First, an error thrown inside a dunder travels out through the operator to the surrounding <code>try</code> as if the operator itself had thrown it; <code>e.line</code> is the line of the <code>throw</code> inside <code>__plus__</code>. Second, <code>__minus__</code> was declared with no parameters, and <code>a - V(2)</code> passes one, so you get <code>TooManyArgumentsError: Too many arguments: '__minus__' takes 0 but 1 were given</code>. The counts are the ones you see in the source: no parameters declared, one value supplied. The implicit <code>self</code> and <code>obj</code> are not counted. Third, <code>__times__</code> is declared in the <code>#private:</code> section and it still ran. The VM does not apply access rules when it looks up a dunder. Put dunders in <code>#public:</code> anyway. A reader looking for the operations a class supports will look there first, and the reflection properties of Section 10.14 report each method under the section where you wrote it.</p>
+<p>Three things in that output deserve a note. First, an error thrown inside a dunder travels out through the operator to the surrounding <code>try</code> as if the operator itself had thrown it; <code>e.line</code> is the line of the <code>throw</code> inside <code>__plus__</code>. Second, <code>__minus__</code> was declared with no parameters, and <code>a - V(2)</code> passes one, so you get <code>TooManyArgumentsError: Too many arguments: '__minus__' takes 0 but 1 were given</code>. The counts are the ones you see in the source: no parameters declared, one value supplied. The implicit <code>self</code> and <code>obj</code> are not counted. Third, <code>__times__</code> is declared in the <code>#private:</code> section and it still ran. The VM applies no access rule when an operator or a built-in looks up a dunder. The constructor is the exception: its section decides who may create objects of the class (Section 9.6.8). Put the other dunders in <code>#public:</code> anyway. A reader looking for the operations a class supports will look there first, and the reflection properties of Section 10.14 report each method under the section where you wrote it.</p>
 <h3 id="1014-the-map-of-this-chapter"><a class="header" href="#1014-the-map-of-this-chapter">10.1.4 The map of this chapter</a></h3>
-<p>The language reserves eighty-six names. The table groups them the way the rest of the chapter does and names the section that tests each group. Most are methods you define. The last row holds properties that the VM answers itself.</p>
+<p>The language reserves eighty-nine names. The table groups them the way the rest of the chapter does and names the section that tests each group. Most are methods you define. The last row holds properties that the VM answers itself.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -343,14 +290,14 @@ private times
 <tr><td>Bitwise</td><td><code>__bit_and__</code>, <code>__bit_or__</code>, <code>__bit_xor__</code>, <code>__bit_shl__</code>, <code>__bit_shr__</code> and each <code>__r_</code> form</td><td>10.7.1</td></tr>
 <tr><td>Logic</td><td><code>__xor__</code>, <code>__nxor__</code> and their <code>__r_</code> forms; <code>__nand__</code>, <code>__nor__</code>, <code>__r_nand__</code>, <code>__r_nor__</code></td><td>10.7.2</td></tr>
 <tr><td>Unary and step</td><td><code>__negative__</code>, <code>__invert__</code>, <code>__increment__</code>, <code>__decrement__</code></td><td>10.7.3, 10.7.4</td></tr>
-<tr><td>Containers</td><td><code>__count__</code>, <code>__at__</code>, <code>__put__</code>, <code>__has__</code>, <code>__lacks__</code>, <code>__call__</code></td><td>10.8</td></tr>
+<tr><td>Containers</td><td><code>__count__</code>, <code>__at__</code>, <code>__put__</code>, <code>__has__</code>, <code>__lacks__</code>, <code>__call__</code>, <code>__delete__</code></td><td>10.8</td></tr>
 <tr><td>Iteration</td><td><code>__traverse__</code>, <code>__advance__</code></td><td>10.9</td></tr>
 <tr><td>Conversions</td><td><code>__to_int__</code>, <code>__to_float__</code>, <code>__to_bool__</code>, <code>__to_list__</code>, <code>__to_set__</code>, <code>__to_tuple__</code>, <code>__to_dict__</code>, <code>__to_vector__</code>, <code>__to_range__</code></td><td>10.10</td></tr>
 <tr><td>Information</td><td><code>__mro__</code>, <code>__var_count__</code>, <code>__var_names__</code>, <code>__var_values__</code>, <code>__var_pairs__</code>, <code>__var_reverse_pairs__</code>, <code>__ordered_var_names__</code>, <code>__ordered_var_pairs__</code>, <code>__function_count__</code>, <code>__function_names__</code>, <code>__all_count__</code>, <code>__all_names__</code></td><td>10.14 (read-only properties)</td></tr>
 </tbody>
 </table>
 </div>
-<p>Of the eighty-six, ten are the properties of the last row. Of the other seventy-six, every one is called by an operation of the language, and each has a program in this chapter that shows the call.</p>
+<p>Of the eighty-nine, twelve are the properties of the last row. Of the other seventy-seven, every one is called by an operation of the language, and each has a program in this chapter that shows the call.</p>
 <p>Some operators have no dunder at all, and the reference in Section 10.16 repeats this. The logical operators <code>and</code>, <code>or</code>, <code>not</code>, <code>&amp;</code>, <code>|</code> and <code>!</code> decide by truthiness and cannot be overloaded; give a class <code>__to_bool__</code> (Section 10.10) to change what truthiness means. Unary plus does not exist. And the bitwise operators are spelled <code>__bit_and__</code>, <code>__bit_or__</code> and so on, to keep them apart from the logical <code>and</code> and <code>or</code>.</p>
 <h3 id="1015-exercises"><a class="header" href="#1015-exercises">10.1.5 Exercises</a></h3>
 <p>Exercise 10-1. Write a class <code>Id</code> with a <code>__construct__(n)</code> and a <code>__plus__(o)</code> that returns an <code>Id</code>. Call <code>a.__plus__(b)</code> explicitly and with <code>+</code>, and check that both print the same result.</p>

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -253,7 +253,7 @@ error[E0013 NameError]: Undefined variable 'local'
 
 Program crashed: error code -3010000, process exit status 1
 </code></pre>
-<p>This is how the language is designed (Chapter 2, How y– Is Designed): a function’s behaviour depends only on its parameters and on globals, never on a hidden environment that outlives the enclosing call. It is easy to see what a function can touch. The price is that some patterns from other languages need a different shape, and the rest of this section shows the usual ones.</p>
+<p>This is how the language is designed (Chapter 2, How y– Is Designed): a function’s behaviour depends only on its parameters and on globals, never on a hidden environment that outlives the enclosing call, unless you write a capture list (Section 8.12.7). It is easy to see what a function can touch. The price is that some patterns from other languages need a different shape, and the rest of this section shows the usual ones.</p>
 <h3 id="8122-pattern-pass-the-data-as-a-parameter"><a class="header" href="#8122-pattern-pass-the-data-as-a-parameter">8.12.2 Pattern: pass the data as a parameter</a></h3>
 <p>The simplest workaround: whatever the inner function needs from outside becomes an extra parameter.</p>
 <pre><code class="language-ymm">define function map_with(const f, items, extra): {
@@ -272,7 +272,7 @@ define function main(): {
 </code></pre>
 <p><code>offset</code> is not captured; it is handed in as <code>extra</code> by the function that calls the lambda. The price is that every higher-order helper needs a slot for the extra value, or you write the loop by hand.</p>
 <h3 id="8123-pattern-keep-the-state-in-a-data-structure"><a class="header" href="#8123-pattern-keep-the-state-in-a-data-structure">8.12.3 Pattern: keep the state in a data structure</a></h3>
-<p>A counter is the classic closure. Without closures, make the state a dict (or list) and pass it by reference:</p>
+<p>A counter is the classic closure. Without a capture list, make the state a dict (or list) and pass it by reference:</p>
 <pre><code class="language-ymm">define function make_counter(): {
    return {"n": 0}
 }
@@ -330,11 +330,11 @@ define function main(): {
 <pre><code class="language-text">11 12 13
 15 25
 </code></pre>
-<p><code>c</code> stays a plain <code>let</code>: each call <code>c()</code> changes <code>self.n</code>, so <code>let const c</code> would make the second call fail with a <code>ConstError</code>. The <code>never-changed</code> lint of Chapter 12 knows this: when a class defines <code>__call__</code>, it counts calling a variable as a change. <code>Adder(5)</code> plays the role of the closure <code>lambda x: x + 5</code>: it remembers <code>5</code> in <code>self.amount</code>. Because <code>add5</code> is an ordinary value that can be called with one argument, it can be handed to any function that expects a function.</p>
+<p><code>c</code> stays a plain <code>let</code>: each call <code>c()</code> changes <code>self.n</code>, so <code>let const c</code> would make the first call fail with a <code>ConstError</code>. The <code>never-changed</code> lint of Chapter 12 knows this: when a class defines <code>__call__</code>, it counts calling a variable as a change. <code>Adder(5)</code> plays the role of the closure <code>lambda x: x + 5</code>: it remembers <code>5</code> in <code>self.amount</code>. Because <code>add5</code> is an ordinary value that can be called with one argument, it can be handed to any function that expects a function.</p>
 <h3 id="8125-pattern-use-a-global-for-a-constant"><a class="header" href="#8125-pattern-use-a-global-for-a-constant">8.12.5 Pattern: use a global for a constant</a></h3>
 <p>If a value really is constant for the whole program, such as a configuration limit, make it a global. Functions and lambdas can read globals freely (Section 8.2.4). Do not use a global to simulate a per-call closure; two users of the same function would share it.</p>
 <h3 id="8126-why-recursion-works"><a class="header" href="#8126-why-recursion-works">8.12.6 Why recursion works</a></h3>
-<p>A nested function can still call itself by name, and a global lambda can call itself, because a function’s own name is not a captured local; it is found as a name that is visible from everywhere. That was Section 8.10.6.</p>
+<p>A nested function can still call itself by name, and a global lambda can call itself. A nested function can do so because its name is known inside the function that defines it, its own body included. A global lambda can because its name is global. That was Section 8.10.6.</p>
 <h3 id="8127-capture-lists"><a class="header" href="#8127-capture-lists">8.12.7 Capture lists</a></h3>
 <p>When a nested function or a lambda needs a variable of the function around it, you can say so. A <strong>capture list</strong> between <code>&lt;&lt;</code> and <code>&gt;&gt;</code> goes after the word <code>function</code> (and after the name, for a nested function) and before the parameters. Every name in the list is taken from the enclosing function when the function value is made, and inside the function it is a local variable with the same name.</p>
 <pre><code class="language-ymm">define function make_adder(n): {
@@ -393,7 +393,7 @@ warning: capture_star.ymm (1 warning)
 NameError: Undefined variable 'nope'
 </code></pre>
 <p><code>rate</code> was 2 when <code>f</code> was created, so <code>f(5)</code> is <code>5 * 2 + 1</code>, although <code>rate</code> is 100 by the time of the call. <code>&lt;&lt;nope&gt;&gt;</code> names a variable that does not exist: the linter warns, and the program fails with a <code>NameError</code> on the line that makes the function.</p>
-<p>A captured name is a local variable of the function, and a plain capture is a copy. A number that is captured by copy starts again from the captured value at every call, and a change inside does not reach the enclosing function. A captured list or object is a different matter, because the copy is shallow and belongs to the function value: it lives as long as the function does and every call of the function sees the changes of the earlier calls, while the original list outside stays as it was.</p>
+<p>A captured name is a local variable of the function, and a plain capture is a copy. A number that is captured by copy starts again from the captured value at every call, and a change inside does not reach the enclosing function. A captured list, dict or set is a different matter, because the copy is shallow and belongs to the function value: it lives as long as the function does and every call of the function sees the changes of the earlier calls, while the original list outside stays as it was. An object is shared, as with <code>let c = x</code>: a field that the closure changes is changed outside too. Capture it with <code>$</code> for a copy.</p>
 <pre><code class="language-ymm">define function main(): {
    let a = 1
    let b = [1]
@@ -477,7 +477,7 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">150 120 121
 </code></pre>
-<p>(Only a reference to a <em>local variable</em> of a function that has ended is kept alive this way. A reference to a list element or an object field is still dead once the list or the object is gone, Chapter 5, section 5.7.)</p>
+<p>(Only a reference to a <em>local variable</em> of a function that has ended is kept alive this way. A reference to an element of a list does not keep the list alive: it is dead once the list is freed or the element is removed, Chapter 5, section 5.7.)</p>
 <p>A nested function takes a list in the same place, after its name:</p>
 <pre><code class="language-ymm">define function main(): {
    let const k = 3
@@ -523,7 +523,7 @@ true true
 
 error: could not compile capture_constwrite.ymm (1 error)
 </code></pre>
-<p>The reverse mistake is caught too. If a closure captures <code>@a</code> and its body never changes <code>a</code>, <code>@const a</code> says what it means, so ymm warns (the check is conservative: anything that might change the variable, such as passing it to another function or calling a method that is not known to be read-only on it, counts as a change). In a <code>#mode=strict</code> file, and when the program is run or compiled with <code>--release</code>, this is an error, and under <code>--release</code> every other warning is an error too, with the note that says so:</p>
+<p>The reverse mistake is caught too. If a closure captures <code>@a</code> and its body never changes <code>a</code>, <code>@const a</code> says what it means, so ymm warns (the check is conservative: anything that might change the variable, such as passing it to another function or calling a method that is not known to be read-only on it, counts as a change). In a <code>#mode=strict</code> file, and when the program is run or compiled with <code>--release</code>, this is an error, and under <code>--release</code> every other warning is an error too (except the hint <code>old-constraint</code>), with the note that says so:</p>
 <pre><code class="language-ymm">define function main(): {
    let a = 1
    let b = 2
@@ -547,7 +547,7 @@ error: could not compile capture_constwrite.ymm (1 error)
 warning: capture_lint.ymm (1 warning)
 13 3
 </code></pre>
-<p><code>b</code> is changed by the closure, so <code>@b</code> is right; <code>a</code> is only read, so the lint suggests <code>@const a</code> (<code>ymm fix capture_lint.ymm</code> applies it). The lint looks at names written one by one in the list; <code>@*</code> captures every name the body uses and is not checked.</p>
+<p><code>b</code> is changed by the closure, so <code>@b</code> is right; <code>a</code> is only read, so the lint suggests <code>@const a</code> (<code>ymm fix capture_lint.ymm</code> applies it). The lint checks the names written one by one in the list. For <code>@*</code>, which captures every name the body uses, it lists the captured names that the body never changes.</p>
 <h3 id="8129-calling-a-lambda-on-the-spot"><a class="header" href="#8129-calling-a-lambda-on-the-spot">8.12.9 Calling a lambda on the spot</a></h3>
 <p>A lambda that is followed on the same line by an argument list is called right away, and the expression is the result of the call:</p>
 <pre><code class="language-ymm">define function main(): {

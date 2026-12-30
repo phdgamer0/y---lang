@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -236,7 +236,7 @@ define function main(): {
 101
 42
 </code></pre>
-<p>Each of these calls applies the arguments to whatever the expression before the parentheses evaluates to. <code>make_doubler()(21)</code> first calls <code>make_doubler</code>, which returns a function, and then calls that function with 21. The calls chain from left to right, so <code>f(x)(y)(z)</code> works whenever <code>f(x)</code> returns a function that returns a function. Remember that the returned function sees only globals and its own parameters (Section 8.12): <code>curry(1)(2)</code> cannot work if the inner lambda needs the <code>1</code> from the outer function’s parameter.</p>
+<p>Each of these calls applies the arguments to whatever the expression before the parentheses evaluates to. <code>make_doubler()(21)</code> first calls <code>make_doubler</code>, which returns a function, and then calls that function with 21. The calls chain from left to right, so <code>f(x)(y)(z)</code> works whenever <code>f(x)</code> returns a function that returns a function. Remember that the returned function sees only globals and its own parameters unless it has a capture list (Section 8.12): <code>curry(1)(2)</code> needs a capture list (Section 8.12.7) if the inner lambda uses the <code>1</code> from the outer function’s parameter.</p>
 <p>Calling a lambda in place is rarely better than writing the expression, but it is the shape you meet when a function hands out a function and you want the result at once.</p>
 <h3 id="8113-passing-functions-to-functions"><a class="header" href="#8113-passing-functions-to-functions">8.11.3 Passing functions to functions</a></h3>
 <p>A function that takes a function as a parameter is called a <strong>higher-order function</strong>. The parameter is a normal one; the function simply calls it.</p>
@@ -330,7 +330,7 @@ define function main(): {
 unknown operator /
 </code></pre>
 <p>The function fetched from the table is stored in <code>fn</code> before the call, which reads well. The call <code>table[op](6, 3)</code> is just as valid.</p>
-<p>You can also return a function from a function, as long as the returned function does not need any local variable of the function that made it. The returned value can be stored, or called at once:</p>
+<p>You can also return a function from a function, as long as the returned function needs no local variable of the function that made it, or takes it with a capture list (Section 8.12.7). The returned value can be stored, or called at once:</p>
 <pre><code class="language-ymm">define function make_doubler(): {
    return define lambda function(x): { return x * 2 }
 }

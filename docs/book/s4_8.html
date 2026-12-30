@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -175,6 +175,7 @@
                     <main>
                         <h2 id="48-constness"><a class="header" href="#48-constness">4.8 Constness</a></h2>
 <p><code>let const</code> declares a variable that cannot change after it is set. The rule in y– is stronger than in many languages: it is not only the name that is fixed, but also the value behind it. Nothing that is reachable through a const name can be modified.</p>
+<p>The rule in one sentence: const is a mark on a name or a handle. A copied handle keeps the mark; a copied list drops it at the top level (section 4.8.3). The sections below show each case.</p>
 <h3 id="481-const-variables"><a class="header" href="#481-const-variables">4.8.1 Const variables</a></h3>
 <pre><code class="language-ymm">let const MAX_USERS = 100
 let const GREETING = "hello"
@@ -189,24 +190,24 @@ define function main(): {
 }
 </code></pre>
 <pre><code class="language-text">warning[W0039 const-reassignment]: 'MAX_USERS' is const and cannot be assigned
- --&gt; const_basic.ymm:6:21
+ --&gt; const_basic.ymm:6:11
   |
 6 |    try: { MAX_USERS = 200 } catch ConstError as e do: { println("1:", e.message) }
-  |                     ^
+  |           ^^^^^^^^^
   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
 warning[W0039 const-reassignment]: 'local' is const and cannot be assigned
- --&gt; const_basic.ymm:7:17
+ --&gt; const_basic.ymm:7:11
   |
 7 |    try: { local += 1 } catch ConstError as e do: { println("2:", e.message) }
-  |                 ^^
+  |           ^^^^^
   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
 warning[W0039 const-reassignment]: 'GREETING' is const and cannot be assigned
- --&gt; const_basic.ymm:9:20
+ --&gt; const_basic.ymm:9:11
   |
 9 |    try: { GREETING += "!" } catch ConstError as e do: { println("4:", e.message) }
-  |                    ^^
+  |           ^^^^^^^^
   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
 warning: const_basic.ymm (3 warnings)
@@ -218,7 +219,7 @@ warning: const_basic.ymm (3 warnings)
 100 hello 3.5
 </code></pre>
 <p>A const variable can be global (<code>MAX_USERS</code>) or local (<code>local</code>). Every form of assignment is refused: plain <code>=</code>, compound assignment such as <code>+=</code> and <code>+= "!"</code> on a string, and the <code>++</code> operator. The error is a <code>ConstError</code>. The message names the variable when y– knows it (<code>'MAX_USERS'</code>) and is shorter when it does not. After four failed attempts all three values are unchanged.</p>
-<p>The three warnings at the top come from the linter. <code>const-reassignment</code> (code <code>W0039</code>) fires for every assignment to a const name that it can see: the line will raise <code>ConstError</code> every time it runs. The warnings do not change what the program does. In the rest of this section, the examples that assign to a const name on purpose print the same warning, and <code>ymm explain const-reassignment</code> has the long explanation.</p>
+<p>The three warnings at the top come from the linter. <code>const-reassignment</code> (code <code>W0039</code>) fires for every assignment to a const name that it can see (<code>++</code> is not reported): the line will raise <code>ConstError</code> every time it runs. The warnings do not change what the program does. In a strict file the checker reports the same write as an error (<code>S0026</code>, section 4.5.13) and the lint stays quiet. In the rest of this section, the examples that assign to a const name on purpose print the same warning, and <code>ymm explain const-reassignment</code> has the long explanation.</p>
 <p>Uncaught, it looks like this:</p>
 <pre><code class="language-ymm">let const LIMIT = 10
 define function main(): {
@@ -227,10 +228,10 @@ define function main(): {
 }
 </code></pre>
 <pre><code class="language-text">warning[W0039 const-reassignment]: 'LIMIT' is const and cannot be assigned
- --&gt; const_uncaught.ymm:3:10
+ --&gt; const_uncaught.ymm:3:4
   |
 3 |    LIMIT = 20
-  |          ^
+  |    ^^^^^
   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
 warning: const_uncaught.ymm (1 warning)
@@ -264,10 +265,10 @@ Program crashed: error code -3060000, process exit status 1
 }
 </code></pre>
 <pre><code class="language-text">warning[W0039 const-reassignment]: 'xs' is const and cannot be assigned
-  --&gt; const_list.ymm:10:14
+  --&gt; const_list.ymm:10:11
    |
 10 |    try: { xs += [5] } catch ConstError as e do: { println("+=:", e.message) }
-   |              ^^
+   |           ^^
    = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
 warning: const_list.ymm (1 warning)
@@ -359,7 +360,7 @@ rebound to a new object: 11
 3
 </code></pre>
 <p>The caller’s object <code>x</code> is unchanged (<code>3</code>), the two attempts through <code>acc</code> were refused, and after <code>acc = Counter(10)</code> the variable holds a fresh object that <code>bump</code> can change.</p>
-<p><strong>Constness follows the object.</strong> The rule is not limited to <code>let acc = c</code>. An object that arrived through a const name stays const wherever it goes, and only the name may be pointed elsewhere. This covers a later plain assignment (<code>best = b</code>), an element taken from a const list (<code>let e = xs[0]</code>), the result of a function that returns its const parameter, and <code>+=</code> with a method <code>__plus_eq__</code> that changes the left operand. Earlier versions of y– lost the mark in some of these cases: after <code>best = b</code>, the write <code>best.n = 99</code> went through and changed the caller’s object. That hole is closed. The program below tries each case; every write is refused, the objects of the caller keep their values, and a fresh object assigned to the same name is changeable again:</p>
+<p><strong>The const mark travels with the reference.</strong> The rule is not limited to <code>let acc = c</code>. An object that arrived through a const name stays const wherever it goes, and only the name may be pointed elsewhere. This covers a later plain assignment (<code>best = b</code>), an element taken from a const list (<code>let e = xs[0]</code>), the result of a function that returns its const parameter, and <code>+=</code> with a method <code>__plus_eq__</code> that changes the left operand. Earlier versions of y– lost the mark in some of these cases: after <code>best = b</code>, the write <code>best.n = 99</code> went through and changed the caller’s object. That hole is closed. The program below tries each case; every write is refused, the objects of the caller keep their values, and a fresh object assigned to the same name is changeable again:</p>
 <pre><code class="language-ymm">define class Box: {
    #public:
       define function __construct__(n): { let self.n = n }
@@ -710,7 +711,7 @@ define function main() -&gt; None: {
 1 1
 </code></pre>
 <p>Each file was run on the VM and built with <code>ymm --strict-report -t</code> (the report says <code>strict-native: yes</code>); the two outputs are equal. The mark belongs to the reference, not to the object: <code>it</code> and <code>zs</code> stay writable through their own names where the program declares them writable, and only the way in through the collection is const.</p>
-<p>Two shapes are not native. The strict compiler sees that it cannot keep the mark there, and <code>--strict-report</code> says <code>strict-native: no: ...</code> with the reason. What <code>-t</code> does then depends on the shape: it builds the program with the old backend when the old backend prints what the VM prints, and it stops with an error when it would not (section 5.3.7). The first, a call whose result is a const list stored in a collection, raises the same <code>ConstError</code>:</p>
+<p>One shape is not native. The strict compiler sees that it cannot keep the mark there, and <code>--strict-report</code> says <code>strict-native: no: ...</code> with the reason. What <code>-t</code> does then depends on the shape: it builds the program with the old backend when the old backend prints what the VM prints, and it stops with an error when it would not (section 5.3.7). It is a call whose result is a const list stored in a collection, and it raises the same <code>ConstError</code>:</p>
 <pre><code class="language-ymm">#mode=strict
 define function first(const xs: list[list[int]]) -&gt; list[int]: { return xs[0] }
 
@@ -737,23 +738,8 @@ stored in a list: Cannot call mutating method 'append' on const object
 [[8], [9]] {"p" : [8]}
 </code></pre>
 <p>The report line is <code>strict-native: no: a call that returns a const value (a const parameter, field or an element of one), put where the VM shares it and keeps it const at 15:13</code>. <code>ymm -t</code> stops on this program (older builds let the old backend build it): <code>error[unsupported]: ... a list, dict or set that holds lists, dicts or sets is copied here (the VM's copy shares the inner ones) and one inner value is changed in place at line 6 ...</code>, pointing at <code>first(xs)</code> on line 7. The message over-states the case, because the scan is syntactic and cannot tell that this program is harmless; run it with <code>ymm</code> as the help line says. The VM prints the four lines above. <code>let c: list[int] = first(xs)</code> is a copy, so <code>c.append(1)</code> works and <code>xs</code> is unchanged.</p>
-<p>The second, the copy of a whole const collection of lists, strings or objects, is the same <code>ConstError</code>, only slower (the old backend does the copy). The inner lists of the copy are const, as in 4.8.3:</p>
-<pre><code class="language-ymm">#mode=strict
-define function grow(@l: list[int]) -&gt; None: { l.append(9) }
-
-define function main() -&gt; None: {
-   let const xs: list[list[int]] = [[1], [2]]
-   let c := xs
-   c.append([3])
-   try: { grow(@c[0]) } catch ConstError as e do: { println("copy of a const collection:", e.message) }
-   println(xs, c)
-}
-</code></pre>
-<pre><code class="language-text">copy of a const collection: Cannot call mutating method 'append' on const object
-[[1], [2]] [[1], [2], [3]]
-</code></pre>
-<p><code>strict-native: no: a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 6:13</code>; the VM and the program built with <code>-t</code> print the two lines above (this one builds: the old backend gives the VM’s lines).</p>
-<p>A third shape used to be on this list and is native now: a method that returns a list that the object holds and that is stored in a collection shares as the VM does (since December 2026). On the VM the stored value is the object’s own list and, with a const object, the write raises:</p>
+<p>The copy of a whole const collection of lists, strings or objects, as in <code>let c := xs</code> with a const <code>list[list[int]]</code>, is native: the copy is made with its inner values marked const, as in 4.8.3, and the report says <code>strict-native: yes</code>.</p>
+<p>A method that returns a list that the object holds and that is stored in a collection is native too, and it shares as the VM does. On the VM the stored value is the object’s own list and, with a const object, the write raises:</p>
 <pre><code class="language-ymm">#mode=strict
 define class Bag: {
    #public:
@@ -868,7 +854,7 @@ caught: Cannot change property 'n' of a const object
 </code></pre>
 <p>Only a write that the checker can prove counts for this early check. Do not let a program depend on the output of a method that is going to fail because of a <code>ConstError</code>.</p>
 <h3 id="483-copies-of-const-values"><a class="header" href="#483-copies-of-const-values">4.8.3 Copies of const values</a></h3>
-<p>The constness belongs to the variable, not to the value’s type. A plain copy of a const list is a separate list that you may change at its top level:</p>
+<p>The const mark is on the variable, not on the value’s type. A plain copy of a const list is a separate list that you may change at its top level:</p>
 <pre><code class="language-ymm">define function main(): {
    let const original = [1, 2, 3]
    let copy = original
@@ -920,7 +906,7 @@ false true
 false false
 </code></pre>
 <p><code>copy</code> accepted <code>append(9)</code> and <code>copy[0] = 100</code>, and <code>grid</code> is unchanged. <code>copy[1]</code> is the inner list of <code>grid</code>, and the attempt to append to it raised a <code>ConstError</code>, so the const <code>grid</code> can never be changed through a copy. <code>isConst</code> shows the same: the copy itself is not const, but its inner list is. To get a mutable version of a const collection that contains collections, copy it with <code>$</code>: the deep copy <code>safe</code> has new inner lists, none of them const, and <code>grid</code> is still <code>[1, [2, 3]]</code>.</p>
-<p>The conversion <code>list(x)</code> is a copy too, and it is independent all the way down. The inner lists of the result are new, not const and not shared with the const original. A deep copy <code>$t</code> of a const tuple is fully mutable as well:</p>
+<p>The conversion <code>list(x)</code> of a const list is a copy too, and it is independent all the way down. The inner lists of the result are new, not const and not shared with the const original. (For an ordinary list, <code>list(x)</code> shares the inner lists, section 6.1.3.) The lists inside a deep copy <code>$t</code> of a const tuple can be changed as well; the tuple itself never can:</p>
 <pre><code class="language-ymm">define function main(): {
    let const grid = [[1, 2], [3]]
    let plain = grid
@@ -958,10 +944,10 @@ true false
 }
 </code></pre>
 <pre><code class="language-text">warning[W0039 const-reassignment]: 's' is const and cannot be assigned
- --&gt; const_string.ymm:4:13
+ --&gt; const_string.ymm:4:11
   |
 4 |    try: { s += "c" } catch ConstError as e do: { println("append:", e.message) }
-  |             ^^
+  |           ^
   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
 warning: const_string.ymm (1 warning)
@@ -1004,7 +990,7 @@ const param: Cannot call mutating method 'append' on const object
 <p>A <code>@const</code> parameter is the cheap way to give a function read-only access to a large list: nothing is copied and nothing can be changed. Chapter 8 lists all the parameter forms.</p>
 <h4 id="a-const-argument-is-passed-on-as-a-plain-value"><a class="header" href="#a-const-argument-is-passed-on-as-a-plain-value">A const argument is passed on as a plain value</a></h4>
 <p>A <code>const</code> argument does not make the parameter const. The parameter is const only when the function says so with <code>const</code> in its parameter list. A number, a string, a list or a dict that is passed by value arrives in the function as a copy that the function may change; the caller’s variable stays as it was. The elements that a list or dict shares with the caller stay const, as they do for <code>let copy = original</code> (section 4.8.3).</p>
-<p>An object is different, because objects are shared and not copied (Chapter 5, Ownership, Copies and References). A const object that is passed to a function is the same object, and it is still const there: a method that writes to it fails, just as it does in the caller. The same is true for <code>let c = o</code> when <code>o</code> is a const object: <code>c</code> is const too.</p>
+<p>An object is different, because objects are shared and not copied (Chapter 5, Ownership, Copies and References). A const object that is passed to a function is the same object, and it is still const there: a method that writes to it fails, just as it does in the caller. The same is true for <code>let c = o</code> when <code>o</code> is a const object: the object stays const, and only the name <code>c</code> may be pointed at another object (section 4.8.2).</p>
 <pre><code class="language-ymm">define class Counter: {
    #public:
       define function __construct__(): { let self.n = 0 }
@@ -1042,7 +1028,7 @@ const parameter: Cannot call mutating method 'append' on const object
 object: Cannot change property 'n' of a const object
 0
 </code></pre>
-<p><code>by_value</code> changes its three parameters and prints the changed values, although all three arguments are const in <code>main</code>. After the call, <code>main</code> still sees <code>1</code>, <code>"hi"</code> and <code>[1, 2, 3]</code>. <code>keeps_const</code> declares <code>const xs</code>, so its <code>append</code> is refused. <code>touch(c)</code> hands a const object to a plain parameter, and <code>c.bump()</code> is refused all the same, because the object is shared and the const belongs to it. Passing <code>@n</code> of a const variable to a plain <code>@</code> parameter is still a <code>ConstError</code>, since a reference writes into the caller’s variable (Chapter 5, section 5.10).</p>
+<p><code>by_value</code> changes its three parameters and prints the changed values, although all three arguments are const in <code>main</code>. After the call, <code>main</code> still sees <code>1</code>, <code>"hi"</code> and <code>[1, 2, 3]</code>. <code>keeps_const</code> declares <code>const xs</code>, so its <code>append</code> is refused. <code>touch(c)</code> hands a const object to a plain parameter, and <code>c.bump()</code> is refused all the same, because the parameter receives the const mark together with the handle. Passing <code>@n</code> of a const variable to a plain <code>@</code> parameter is still a <code>ConstError</code>, since a reference writes into the caller’s variable (Chapter 5, section 5.10).</p>
 <h3 id="485-const-loop-variables"><a class="header" href="#485-const-loop-variables">4.8.5 Const loop variables</a></h3>
 <p>The variable of a <code>for ... in</code> loop receives a copy of each element by default. <code>for @v in list</code> makes it a reference to the element, so assignments reach the list, and <code>for @const v in list</code> makes it a read-only reference:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -1079,24 +1065,25 @@ cannot write through 30
    println(a, b, name)
    let const later
    println(later)
-   try: { later = 5 } catch ConstError as e do: { println("later:", e.message) }
+   try: { later = 5 } catch ConstError as e do: { println("error:", e.message) }
    println(later)
 }
 </code></pre>
 <pre><code class="language-text">warning[W0039 const-reassignment]: 'later' is const and cannot be assigned
- --&gt; const_decl.ymm:7:60
+ --&gt; const_decl_v2.ymm:7:11
   |
-7 |    try: { later = 5 } catch ConstError as e do: { println("later:", e.message) }
-  |                                                            ^^^^^
+7 |    try: { later = 5 } catch ConstError as e do: { println("error:", e.message) }
+  |           ^^^^^
   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
-warning: const_decl.ymm (1 warning)
+warning: const_decl_v2.ymm (1 warning)
 1 2 fixed
 NoType
-later: Cannot assign to const variable
+error: Cannot assign to const variable
 NoType
 </code></pre>
 <p>The same program also shows that <code>let const a, b = 1, 2</code> makes both names const.</p>
+<p><strong>Replacing a const.</strong> <code>let const</code> stops assignments, not a second <code>let</code>. A second <code>let</code> of the same name in the same scope declares the variable again and replaces a const, and the warning <code>W0004</code> is the only sign (section 4.1.6).</p>
 <p><strong>Strings.</strong> A const string cannot be changed by index assignment or by <code>+=</code>. Building a new string with <code>+</code> is fine, and a copy is not const (section 4.8.3).</p>
 <p><strong><code>isConst</code>.</strong> The built-in <code>isConst(value)</code> tells you whether a value is const. It reports <code>true</code> for a const variable that holds a value, and <code>false</code> for an ordinary one, including a plain copy of a const list:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -1163,11 +1150,10 @@ Program crashed: error code -3060000, process exit status 1
 <p>The error message names the field (<code>id</code>, or <code>Account.BANK</code> for a class field). The last line, which is not inside a <code>try</code>, shows the uncaught report. Chapter 9 describes fields.</p>
 <h3 id="487-why-const"><a class="header" href="#487-why-const">4.8.7 Why const?</a></h3>
 <p>A lint helps you decide: <code>never-changed</code> (<code>W0044</code>) warns about a variable, parameter or loop variable that is only read and could be <code>const</code>, and <code>ymm fix</code> adds the word for you (Chapter 12, section 12.4.21). It is a suggestion, not a rule; leave a variable alone when you want to keep the option of changing it.</p>
-<p>There are three reasons to use <code>let const</code>.</p>
+<p>There are two reasons to use <code>let const</code>.</p>
 <ol>
 <li><strong>It documents intent.</strong> When a reader sees <code>let const TAX_RATE = 0.2</code>, they know that the value is the same everywhere in the program.</li>
 <li><strong>It catches mistakes.</strong> An accidental <code>=</code> instead of <code>===</code>, or a function that modifies its argument, becomes a <code>ConstError</code> at the line of the mistake, not a wrong result somewhere else.</li>
-<li><strong>It tells the compiler too.</strong> The compiler knows that the value will not change. Chapter 15 describes what, if anything, it does with that knowledge.</li>
 </ol>
 <p>The cost is that a const collection is read-only for good, and that you must copy it, with <code>$</code> when it nests, to get something you can edit.</p>
 <h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>

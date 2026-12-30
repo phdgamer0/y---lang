@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -264,7 +264,7 @@
 <pre><code class="language-text">{"red" : ["a"], "blue" : ["(empty)"]}
 {"x" : {"n" : 11}}
 </code></pre>
-<p>Use a plain <code>for k, v in d</code> when you only read, a <code>@const</code> reference when you read large values and want the compiler to refuse accidental writes, and <code>@v</code> when you change the values. Changing the values through <code>@v</code> is the only change this section recommends while you walk a dict.</p>
+<p>Use a plain <code>for k, v in d</code> when you only read, a <code>@const</code> reference when you read large values and want an accidental write to raise an error, and <code>@v</code> when you change the values. Changing the values through <code>@v</code> is the only change this section recommends while you walk a dict.</p>
 <h3 id="7113-searching-nested-collections"><a class="header" href="#7113-searching-nested-collections">7.11.3 Searching nested collections</a></h3>
 <p>A search that stops at the first hit is a for-each loop with <code>break</code> or <code>return</code>. When the search has two levels, as in a list of records that each hold a list of tags, the inner loop finds the hit and the outer loop must also stop. A function with <code>return</code> is the cleanest form. This one returns the name of the first record that has a given tag:</p>
 <pre><code class="language-ymm">define function owner_of(records, const tag): {

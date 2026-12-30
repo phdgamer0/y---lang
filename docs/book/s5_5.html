@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -309,7 +309,7 @@ clone hook 3
 </code></pre>
 <p><code>Holder</code> has no hook, so it is copied field by field; its field holds an <code>Acc</code>, and the deep copy asks that object’s hook for the value to store. The original <code>h.a</code> keeps its number.</p>
 <h3 id="552-__copy__-a-shallow-copy-hook"><a class="header" href="#552-__copy__-a-shallow-copy-hook">5.5.2 <code>__copy__</code>: a shallow copy hook</a></h3>
-<p>If you define <code>__copy__</code>, then plain assignment <code>let b = a</code> and plain reassignment <code>b = a</code> call it. It is meant for classes where a plain copy should be independent at the top level. The hook is <strong>not</strong> called for a value that has just been created and has no other name: <code>let a = Pt(1)</code> and <code>let m = make()</code> store the new object as it is.</p>
+<p>If you define <code>__copy__</code>, then plain assignment <code>let b = a</code> and plain reassignment <code>b = a</code> call it, and so does every other plain binding of an existing object: a field or element store, <code>append</code>, a loop variable (section 10.2.2). It is meant for classes where a plain copy should be independent at the top level. The hook is <strong>not</strong> called for a value that has just been created and has no other name: <code>let a = Pt(1)</code> and <code>let m = make()</code> store the new object as it is.</p>
 <pre><code class="language-ymm">define class Pt: {
    #public:
       define function __construct__(x): { let self.x = x }
@@ -350,7 +350,7 @@ list
 <li><code>let a = Pt(1)</code> and <code>let m = make()</code> do not call the hook. The object is brand new, so there is nothing to protect it from, and no copy is made.</li>
 <li><code>let b = a</code> called the hook, so <code>b</code> is a separate point: changing <code>b.x</code> left <code>a.x</code> at 1.</li>
 <li>Plain reassignment <code>b = a</code> calls it too.</li>
-<li>Neither building a list of points (<code>[a]</code>) nor copying that list (<code>let n = l</code>) calls the hook. A shallow copy of a list does not visit its elements.</li>
+<li>Neither building a list of points with a literal (<code>[a]</code>) nor copying that list (<code>let n = l</code>) calls the hook. A shallow copy of a list does not visit its elements. <code>l.append(a)</code>, <code>l[0] = a</code> and a loop variable over <code>l</code> do call it.</li>
 </ol>
 <p>Passing an object to a function calls it too: a plain parameter is a binding like <code>let</code>, so the callee works on the copy (a brand-new object passed as an argument is moved in, with no copy). So an object passed without a mark is <strong>copied for the callee</strong> when the class has <code>__copy__</code>, and shared when it has not:</p>
 <pre><code class="language-ymm">define class Pt: {

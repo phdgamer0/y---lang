@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="174-what-crosses-a-task-boundary"><a class="header" href="#174-what-crosses-a-task-boundary">17.4 What crosses a task boundary</a></h2>
-<p>The lost update of section 17.1.6 needs two tasks that write to one place. The rule of this section removes the place: whatever goes from one task to another is copied, so each task writes only to what it owns, and the exceptions are objects that are made for sharing.</p>
+<p>The lost update of section 17.1.6 needs two tasks that write to one place. The rule of this section removes the place: whatever goes from one task to another is copied, so each task writes only to what it owns, and the exceptions are objects that are made for sharing and the global variables and static fields, which every task can reach.</p>
 <p>Whenever a value goes from one task to another, as an argument of <code>spawn</code>, a capture, an item sent on a channel, or a task result, the same rules apply. They are the reason a task cannot corrupt the parent’s data.</p>
 <div class="table-wrapper">
 <table>
@@ -182,14 +182,15 @@
 <tr><th>You write</th><th>What the task gets</th></tr>
 </thead>
 <tbody>
-<tr><td><code>x</code> or <code>$x</code> (capture or argument)</td><td>its own deep copy; <code>__copy__</code> runs once, in the sender</td></tr>
+<tr><td><code>x</code> or <code>$x</code> (capture or argument)</td><td>its own deep copy; <code>__copy__</code> runs once, in the sender, unless the value is a temporary</td></tr>
 <tr><td><code>@const x</code>, <code>x</code> is a <code>let const</code></td><td>the same value, shared; allowed only for values without <code>__destruct__</code> or <code>__copy__</code> hooks</td></tr>
-<tr><td><code>@x</code>, <code>x</code> is a <code>Channel</code>, <code>Mutex</code>, <code>Atomic</code> or <code>Task</code></td><td>the same object, shared</td></tr>
+<tr><td><code>@x</code>, <code>x</code> is a <code>Channel</code>, <code>Mutex</code>, <code>RwLock</code>, <code>Atomic</code> or <code>Task</code></td><td>the same object, shared</td></tr>
+<tr><td>a global variable or a static field</td><td>not copied: every task sees the same one (section 17.15.3)</td></tr>
 <tr><td><code>@x</code>, anything else</td><td><code>TransferError</code></td></tr>
 </tbody>
 </table>
 </div>
-<p>When nothing else holds a value, the copy is replaced by a move; nobody can tell the difference. Whether a value is moved or copied is not observable, except that a class with a <code>__copy__</code> method is never moved (its method runs).</p>
+<p>When nothing else holds a value, the copy is replaced by a move; nobody can tell the difference. Whether a value is moved or copied is not observable, except that <code>__copy__</code> runs when something else still holds the object; a temporary is moved without it.</p>
 <h3 id="1741-copies"><a class="header" href="#1741-copies">17.4.1 Copies</a></h3>
 <pre><code class="language-ymm">define function main(): {
    let data = [[1, 2], [3]]
@@ -228,7 +229,7 @@ define function main(): {
 1
 </code></pre>
 <h3 id="1742-sharing-read-only-data"><a class="header" href="#1742-sharing-read-only-data">17.4.2 Sharing read-only data</a></h3>
-<p>A big read-only table is copied for every task if you capture it by value. Declare it with <code>let const</code> and capture it with <code>@const</code> to share one copy.</p>
+<p>A big read-only table is copied for every task if you capture it by value. Declare it with <code>let const</code> and capture it with <code>@const</code> to share one copy on the VM. A native build copies it for every task (section 17.15.3).</p>
 <pre><code class="language-ymm">define class D: {
    #public:
       define function __construct__(): { }
@@ -337,7 +338,7 @@ true
 <h3 id="1745-what-a-copy-costs"><a class="header" href="#1745-what-a-copy-costs">17.4.5 What a copy costs</a></h3>
 <p>A copy is the price of the rule above, and it is usually small: a list of a few hundred numbers is copied in a moment. It grows when the data is big and many tasks need it. Three ways to keep it down:</p>
 <ul>
-<li><strong>Share what is read-only.</strong> A big table that nobody changes is declared <code>let const</code> and captured with <code>@const</code> (section 17.4.2); every task then reads the one copy.</li>
+<li><strong>Share what is read-only.</strong> A big table that nobody changes is declared <code>let const</code> and captured with <code>@const</code> (section 17.4.2); every task then reads the one copy. This holds on the VM. A native build copies the table for every task; a <code>let const</code> global number, string or flat list of numbers is read there without a copy (section 17.15.3).</li>
 <li><strong>Send small things.</strong> A task that needs one row of a table should get that row (or its index), not the table.</li>
 <li><strong>Let the work come to the data.</strong> <code>Task.map(items, f)</code> (section 17.2.5) cuts the list for you, and in a strict file <code>W0049</code> (section 17.15.6) tells you when a list is deeply copied.</li>
 </ul>
@@ -452,7 +453,7 @@ copy first
 first
 a Guard cannot be shared
 </code></pre>
-<p><code>send</code> copied <code>item</code> (one <code>copy first</code>), the capture copied it again, and <code>recv</code> and <code>join</code> handed the copies over without a third run. The VM and the native build print the same five lines. A destructor runs once for every copy that dies, in whichever task drops it last. This program (file <code>native_task_destruct.ymm</code>) sends a <code>Lease</code> through a channel, and gets one back as a task result:</p>
+<p><code>send</code> copied <code>item</code> (one <code>copy first</code>), the capture copied it again, and <code>recv</code> and <code>join</code> handed the copies over without a third run. The VM and the native build print the same five lines. A destructor runs once for every copy that dies, in whichever task drops it last. The one exception is a copy that a <code>spawn&lt;&lt;x&gt;&gt;</code> body has captured: its <code>__destruct__</code> does not run. Release such an object yourself, or hand it over through a channel as below. This program (file <code>native_task_destruct.ymm</code>) sends a <code>Lease</code> through a channel, and gets one back as a task result:</p>
 <pre><code class="language-ymm">#mode=strict
 define class Lease: {
    #public:
@@ -489,7 +490,7 @@ back 9
 released 9
 released 9
 </code></pre>
-<p>The VM and the native build print the same eight lines. The first <code>released 7</code> is the original, which dies in <code>main</code> right after the <code>send</code>; the second is the copy, which dies in the task when <code>lease</code> goes out of scope. A finished task keeps its result until the program ends, on the VM and natively, so the last two lines are <code>back</code> and the result that the task still holds.</p>
+<p>The VM and the native build print the same eight lines. The first <code>released 7</code> is the original, which dies in <code>main</code> right after the <code>send</code>; the second is the copy, which dies in the task when <code>lease</code> goes out of scope. A finished task keeps its result as long as its handle lives, on the VM and natively. Here <code>r</code> lives until <code>main</code> ends, so the last two lines are the copy that <code>back</code> holds and the result that <code>r</code> still holds. The first <code>released 9</code> is the original inside the task, which dies when the task ends.</p>
 <p><strong>What is not native yet.</strong> A by-value capture of a <em>collection</em> that holds objects with <code>__copy__</code> is refused by the native backend (the VM binds such a container element by element, and the build does not model that). Sending or returning such a list is native. The build stops and says which capture it is (file <code>native_task_hook_list.ymm</code>, a <code>list[Item]</code> of the class above captured with <code>spawn&lt;&lt;items&gt;&gt;</code>):</p>
 <pre><code class="language-text">$ ymm -t native_task_hook_list.ymm
 error[unsupported]: `ymm -t` cannot transpile this strict program (the strict native backend refuses it: native task capture of 'items' (a collection that holds objects with __copy__)); run it with `ymm native_task_hook_list.ymm`

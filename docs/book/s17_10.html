@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -199,9 +199,9 @@ B line 1
 A line 2
 B line 2
 </code></pre>
-<p>Each task prints a whole line and yields. Which task goes first on a given run is the scheduler’s business; the ordering shown is what this run produced.</p>
+<p>Each task prints a whole line and yields. The VM prints this order on every run, because ready tasks run first in, first out. Do not rely on it: a native build has no such order (section 17.15.4).</p>
 <h3 id="17102-sleep-and-yield"><a class="header" href="#17102-sleep-and-yield">17.10.2 <code>sleep</code> and <code>yield</code></a></h3>
-<p><code>sleep(seconds)</code> pauses the task, not the program, and <code>yield()</code> lets the others run. Under <code>--deterministic</code>, <code>sleep</code> does not wait in real time: when every task is blocked, the clock jumps to the next deadline.</p>
+<p><code>sleep(seconds)</code> pauses the task, not the program, and <code>yield()</code> lets the others run. <code>Time.Sleep(milliseconds)</code> is a different function: it stops the operating system thread, and with it every task of a VM program, so two tasks that call it do not overlap. Inside a task use <code>sleep(seconds)</code>. Under <code>--deterministic</code>, <code>sleep</code> does not wait in real time: when every task is blocked, the clock jumps to the next deadline.</p>
 <pre><code class="language-ymm">define function nap(const name: str, const s: float): { sleep(s) println(name) }
 define function main(): {
    let _a = spawn nap("slow", 3600.0)
@@ -227,7 +227,7 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">24995000
 </code></pre>
-<p>Each task has its own value stack of 64 KB (<code>--task-stack=BYTES</code> changes it). Runaway recursion inside a task is a <code>RecursionError</code> in that task, and the program goes on.</p>
+<p>Each task has its own value stack of 64 KB (<code>--task-stack=BYTES</code> changes it). That is room for about 2,000 values, so a recursion in a task ends after about two thousand calls, where the main program reaches 20,000 (section 8.10.4). Raise <code>--task-stack</code> for deep recursion. Runaway recursion inside a task is a <code>RecursionError</code> in that task, and the program goes on.</p>
 <pre><code class="language-ymm">define function down(const n: int) -&gt; int: { return down(n + 1) + 1 }
 define function main(): {
    let t = spawn down(0)

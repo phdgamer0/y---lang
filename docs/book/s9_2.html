@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -208,8 +208,8 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">2 3
 </code></pre>
-<p>Here <code>#public:</code> appears twice. Both methods under it are public, so the call from <code>main</code> works. The conventional layout, and the one this book uses, is <code>#public:</code>, then <code>#protected:</code>, then <code>#private:</code>, each exactly once. Following the convention keeps the interface at the top of the class, which is where a reader looks first.</p>
-<p>A section can be empty. In fact the empty section is the normal case for <code>#protected:</code>, which only matters once you have subclasses.</p>
+<p>Here <code>#public:</code> appears twice. Both methods under it are public, so the call from <code>main</code> works. The conventional layout, and the one this chapter uses, is <code>#public:</code>, then <code>#protected:</code>, then <code>#private:</code>, each exactly once. Following the convention keeps the interface at the top of the class, which is where a reader looks first.</p>
+<p>A section can be empty. In fact the empty section is the normal case for <code>#protected:</code>, which only matters once you have subclasses. The compiler wants all three labels in every class, and an empty label is how a class says that it has nothing at that level.</p>
 <h3 id="923-what-can-go-in-a-section"><a class="header" href="#923-what-can-go-in-a-section">9.2.3 What can go in a section</a></h3>
 <p>Two kinds of statement are allowed in a section:</p>
 <ol>
@@ -220,7 +220,7 @@ define function main(): {
 <p>The access level of a method is simply the section it appears in. A field takes the level of the section its <code>let</code> is written in as well, unless the <code>let</code> carries an explicit tag; section 9.6.3 spells out the details.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 9-5. Write a class with one public, one protected and one private method, where the public method calls the other two. Call the public method from <code>main</code>, then try to call each of the other two directly. Read both errors.</p>
-<p>Exercise 9-6. Put the same method in two different sections, with different return values. Which one does the call use? (This is a question about the interpreter: run it and find out.)</p>
+<p>Exercise 9-6. Put the same method in two different sections, with different return values. What does y– say, and when? Then give the two methods different parameters and try again (section 9.5.7).</p>
 
                     </main>
 

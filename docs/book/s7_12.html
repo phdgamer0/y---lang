@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -305,7 +305,7 @@ other
 warning: lint_unused_loop.ymm (1 warning)
 3
 </code></pre>
-<p><strong>switch-without-exit.</strong> A <code>case</code> or <code>default</code> body that never leaves the switch and never changes the value that is being switched on, so the switch would repeat that body forever (section 7.9.4 shows the warning in full). The lint looks for <code>break</code>, <code>return</code>, <code>continue</code> and <code>throw</code>, for an assignment, <code>++</code>/<code>--</code>, <code>delete</code> or in-place method call on a variable that the switch value uses, and for calls that are given such a variable; it assumes a call as the switch value can change. Here the first body only prints and the second changes <code>n</code>, so only the first is reported. The value is 3, so the default block runs and the program ends:</p>
+<p><strong>switch-without-exit.</strong> A <code>case</code> or <code>default</code> body that never leaves the switch and never changes the value that is being switched on, so the switch would repeat that body forever (section 7.9.4 shows the warning in full). The lint looks for <code>break</code>, <code>return</code>, <code>continue</code> and <code>throw</code>, for an assignment, <code>++</code>/<code>--</code>, <code>delete</code> or in-place method call on a variable that the switch value uses, and for calls that are given such a variable; if the switch value is a call, single bodies are not judged and the whole switch is reported when no body leaves it. Here the first body only prints and the second changes <code>n</code>, so only the first is reported. The value is 3, so the default block runs and the program ends:</p>
 <pre><code class="language-ymm">define function main(): {
     let n = 3
     switch n: {

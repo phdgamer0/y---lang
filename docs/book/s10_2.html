@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -241,6 +241,7 @@ define function main(): {
 <li>Putting <code>a</code> in a list literal called nothing: <code>[a]</code> shares its elements. Iterating with <code>for x in l</code> called it again, because the loop variable is bound to the element like any plain variable (the loop printed <code>102</code>, the copy of <code>Box(2)</code>).</li>
 </ul>
 <p>The practical rule: the <code>__copy__</code> of an object runs at every plain binding of an object that is already held somewhere: <code>let</code>, <code>=</code>, <code>:=</code>, a by-value argument (also by keyword or default), a field store (<code>o.f = x</code>), an element store (<code>xs[i] = x</code>, <code>d[k] = x</code>), <code>append</code>, <code>insert</code>, <code>add</code>, each element of <code>extend</code>, and the variables of <code>for x in xs</code> and of <code>for i, x in rows</code> (every name that holds an object). It does not depend on how many names share the object, only on whether the right-hand side is an object that exists already. A brand-new object (the result of a call or of a constructor, held by nothing else yet) is moved in, so <code>let a = Box(1)</code> and <code>f(Box(1))</code> call nothing, and neither do list, tuple, dict and set literals, <code>*args</code>, the receiver <code>self</code> of a method, or a <code>return</code>. If you write a <code>__copy__</code> that makes a different object from the original, as the example does on purpose, every such <code>let</code> stores that different object. The safe design is for <code>__copy__</code> to return an object equal to <code>self</code>, normally one that shares the same inner collections, which is what “shallow” means.</p>
+<p>A native build (<code>ymm -t</code>) refuses a dynamic file that defines <code>__copy__</code> or <code>__ref__</code>; a strict file can use <code>__copy__</code> within the limits of Section 17.4.6. An object that goes to a task runs <code>__copy__</code> once, in the sender (Section 17.4.1).</p>
 <p>A loop with several names binds each of them in the same way. <code>rows</code> below is a list of <code>(number, object)</code> tuples, and <code>for i, p in rows</code> runs <code>__copy__</code> for <code>p</code> on every pass, so <code>p.n += 10</code> changes the copy and <code>rows</code> keeps its objects:</p>
 <pre><code class="language-ymm">define class P: {
    #public:
@@ -314,7 +315,7 @@ show($a)
   in show [1, 2]
 [1, 2] [1, 2] [1, 2]
 </code></pre>
-<p>In the output, <code>let b = a</code> called <code>__copy__</code> once (the first line of <code>__copy__ called</code>), and so did <code>show(a)</code>, whose parameter is a plain binding. <code>let c = $a</code> printed <code>__clone__ called</code> exactly once. <code>let d = @a</code> printed nothing, because the class has no <code>__ref__</code>, so the reference is taken the usual way; <code>show(@a)</code> printed nothing for the same reason. <code>show($a)</code> printed <code>__clone__ called</code> before the function ran, because the <code>$</code> is applied to <code>a</code> before the call. The list in <code>b.items</code> is the list of <code>a</code>, and <code>c.items</code> is another list, because <code>__clone__</code> here returns <code>Box($self.items)</code>. The <code>$</code> inside it is the ordinary deep copy of the list.</p>
+<p>In the output, <code>let b = a</code> called <code>__copy__</code> once (the first line of <code>__copy__ called</code>), and so did <code>show(a)</code>, whose parameter is a plain binding. <code>let c = $a</code> printed <code>__clone__ called</code> exactly once. <code>let d = @a</code> printed nothing, because the class has no <code>__ref__</code>, so the reference is taken the usual way; <code>show(@a)</code> printed nothing for the same reason. <code>show($a)</code> printed <code>__clone__ called</code> before the function ran, because the <code>$</code> is applied to <code>a</code> before the call. The list in <code>b.items</code> is a copy of the top level of the list of <code>a</code>, because a plain parameter copies the list it gets (Section 5.3.4): both lists hold the same elements, and an inner list or object would be shared. <code>c.items</code> is another list with copies of everything, because <code>__clone__</code> here returns <code>Box($self.items)</code>. The <code>$</code> inside it is the ordinary deep copy of the list.</p>
 <p><code>__ref__</code> is called when <code>@x</code> is applied to an instance. A class without <code>__ref__</code> gets an ordinary reference.</p>
 <pre><code class="language-ymm">define class T: {
    #public:
@@ -512,10 +513,10 @@ None
 <p>The hook ran, and <code>println(b)</code> shows <code>None</code>. Always return an instance.</p>
 <p><strong>Expecting <code>let b = a</code> to copy an object.</strong> It copies nothing unless the class has <code>__copy__</code>; use <code>$a</code> when you want an independent object.</p>
 <h3 id="1025-exercises"><a class="header" href="#1025-exercises">10.2.5 Exercises</a></h3>
-<p>Exercise 10-4. Write a <code>__copy__</code> that returns <code>Box(self.items)</code> (shared list) and a <code>__clone__</code> that returns <code>Box($self.items)</code>. Mutate the list through one variable and show which of the copies see the change.</p>
+<p>Exercise 10-4. Write a <code>__copy__</code> that returns <code>Box(self.items)</code>, a second version that shares the list on purpose (<code>let b = Box([])</code>, <code>b.items = self.items</code>, <code>return b</code>), and a <code>__clone__</code> that returns <code>Box($self.items)</code>. Give the list an inner list. Change the outer list and the inner list through one variable and show which of the copies see each change.</p>
 <p>Exercise 10-5. Add a counter class field <code>let COPIES = 0</code> and increase it in <code>__copy__</code>. How many copies does a program with one <code>let a = Box(1)</code> and one <code>let b = a</code> produce?</p>
 <p>Exercise 10-6. Build a ring of three nodes that point to each other, deep-copy one node, and check with <code>is</code> that no node of the copy is a node of the original.</p>
-<p>Exercise 10-7. Write a class <code>Conn</code> with a <code>__clone__</code> that prints a message, and put two of them in a list. Deep-copy the list, and then write a <code>__clone__</code> for a <code>Pool</code> class so that the messages appear.</p>
+<p>Exercise 10-7. Write a class <code>Conn</code> with a <code>__clone__</code> that prints a message, and put two of them in a list. Deep-copy the list and count the messages. Then store the list in a field of a <code>Pool</code> object that has no <code>__clone__</code>, deep-copy the pool, and check that the count is the same.</p>
 
                     </main>
 

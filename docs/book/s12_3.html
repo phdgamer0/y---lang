@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -175,7 +175,7 @@
                     <main>
                         <h2 id="123-syntax-errors-and-recovery"><a class="header" href="#123-syntax-errors-and-recovery">12.3 Syntax errors and recovery</a></h2>
 <p>A syntax error means the text is not a valid y– program: the parser could not make a statement out of it. The error kind is <code>SyntaxError</code> in most cases, <code>UnterminatedLiteralError</code> for a string, f-string or block comment that never ends, and <code>UnexpectedTokenError</code> for a character that the language does not use at all.</p>
-<p>The most useful property of the syntax checker is that it does not stop at the first mistake. Many compilers print one error, make you fix it, and run again, and then print the next. <code>ymm</code> reads the whole file, records every syntax error it can find, and prints them all at once. The program below, taken from the interpreter’s own test suite, has five separate mistakes in four different places:</p>
+<p>The most useful property of the syntax checker is that it does not stop at the first mistake. Many compilers print one error, make you fix it, and run again, and then print the next. <code>ymm</code> reads the whole file, records every syntax error it can find, and prints them all at once. The program below, taken from the interpreter’s own test suite, has five separate mistakes on five lines:</p>
 <pre><code class="language-ymm">~ no-compile: every syntax error in the file is reported, not just the first
 define function add(a, b): {
    let s = a +
@@ -233,8 +233,8 @@ error: could not compile e01.ymm (5 errors)
 <p>Finding several errors needs more than printing the first one and carrying on. After a syntax error the parser has to decide where the next statement starts, or it would report nonsense. This is called <em>recovery</em>, and <code>ymm</code> does it in a simple way that you can predict.</p>
 <p>When the parser fails in the middle of a statement, it does these things:</p>
 <ol>
-<li>It records the error. <em>Only one error is kept for each source line.</em> All the errors are counted, and the first 100 are printed (section 12.3.2).</li>
-<li>It skips tokens, a procedure called <em>synchronizing</em>, until it finds a token that looks like the start of a statement and that is on a <em>later line</em> than the place where the error was found. Keywords such as <code>let</code>, <code>define</code>, <code>if</code>, <code>for</code>, <code>while</code>, <code>return</code>, <code>try</code>, <code>throw</code>, and any identifier count as the start of a statement.</li>
+<li>It records the error. <em>The parser keeps one error for each source line.</em> The lexer adds one for each stray character, so a line can have more (<code>u06_bad.ymm</code> in 12.3.3 has three). All the errors are counted, and the first 100 are printed (section 12.3.2).</li>
+<li>It skips tokens, a procedure called <em>synchronizing</em>, until it finds a token that looks like the start of a statement and that is on a <em>later line</em> than the last token that the parser had read before the error. Keywords such as <code>let</code>, <code>define</code>, <code>if</code>, <code>for</code>, <code>while</code>, <code>return</code>, <code>try</code>, <code>throw</code>, and any identifier count as the start of a statement.</li>
 <li>It keeps track of the braces opened by the broken statement. While it is skipping, it will not stop at a statement-like token that is still inside such an open brace. The broken statement is skipped as a whole, even if it was a block spanning ten lines.</li>
 <li>If the parser is inside a block (the body of a function, an <code>if</code>, a loop), it stops before the <code>}</code> that closes the block, so the enclosing structure stays intact and the statements after the broken one are still parsed.</li>
 <li>If it could not make any progress, it drops the first token of the statement and tries again.</li>
@@ -242,7 +242,7 @@ error: could not compile e01.ymm (5 errors)
 <p>The rule “one error per line” matters because a single mistake often causes several errors on the same line. If you forget a closing parenthesis, the parser may complain at the parenthesis, and then again at the next token. Only the first of these is kept, since the rest are usually echoes of the first.</p>
 <p>The “later line” rule explains why the position of an error is sometimes on a line below your mistake. In <code>e01.ymm</code> the tuple <code>(1, 2</code> was never closed, so the parser did not notice until it saw <code>println</code> on the next line, which cannot be inside a tuple. The error was therefore found at <code>println</code>, and that is the position it reports. The help says <code>add ')' before 'println'</code>: it names the token that was found, so you can see where the parenthesis is missing, namely just before it.</p>
 <h3 id="1232-the-cap-of-100"><a class="header" href="#1232-the-cap-of-100">12.3.2 The cap of 100</a></h3>
-<p>A badly broken file could fill many screens, so <code>ymm</code> prints at most 100 syntax errors. The rest are counted, not shown, and a line tells you how many were left out. A file with 130 lines that end in a dangling <code>+</code> has 129 syntax errors (the last one is followed by <code>println("x")</code>, and <code>130 + println("x")</code> is a valid expression). It shows 100 reports and then this:</p>
+<p>A badly broken file could fill many screens, so <code>ymm</code> prints at most 100 syntax errors. The cap counts the errors of the parser; the lexer’s own errors are not limited. The rest are counted, not shown, and a line tells you how many were left out. A file with 130 lines that end in a dangling <code>+</code> has 129 syntax errors (the last one is followed by <code>println("x")</code>, and <code>130 + println("x")</code> is a valid expression). It shows 100 reports and then this:</p>
 <pre><code class="language-bash">ymm cap.ymm 2&gt;&amp;1 | tail -3
 </code></pre>
 <pre><code class="language-text">... and 29 more syntax errors not shown
@@ -362,7 +362,7 @@ define function main(): {
 1 | println("hello")
   | ^^^^^^^ found 'println'
 
-error[E0008 SyntaxError]: Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main()
+error[E0008 SyntaxError]: Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main() (`main` is called by itself when the program starts: remove this call)
  --&gt; e06.ymm:3:1
   |
 3 | main()
@@ -370,7 +370,7 @@ error[E0008 SyntaxError]: Only 'let', 'define' (functions and classes) and 'impo
 
 error: could not compile e06.ymm (2 errors)
 </code></pre>
-<p>Both calls are reported, one per line. The cure is to put them inside <code>main</code>.</p>
+<p>Both calls are reported, one per line. The cure is to put the first inside <code>main</code>. The second needs no cure but removal: <code>main</code> is called by itself when the program starts, and the help line of that report says so.</p>
 <p><strong>A misspelled keyword.</strong> If a statement starts with a word that is not a keyword and the parser cannot make sense of it, <code>ymm</code> compares the word to the list of keywords and offers the closest. It does this only if a word follows it, which is the shape of a statement such as <code>defin function</code>. You have already seen one report of this kind: the sixth line of <code>e01.ymm</code> above, whose help reads <code>'defin' is not a keyword; did you mean 'define'?</code>. At the top level a statement is wrong whatever its first word is, so the title is the same as for any statement outside a function (see the previous example), and the help adds the guess.</p>
 <p>The keyword list used for this guess is: <code>let</code>, <code>define</code>, <code>function</code>, <code>return</code>, <code>if</code>, <code>elif</code>, <code>else</code>, <code>for</code>, <code>while</code>, <code>do</code>, <code>then</code>, <code>break</code>, <code>continue</code>, <code>try</code>, <code>catch</code>, <code>throw</code>, <code>finally</code>, <code>assert</code>, <code>switch</code>, <code>case</code>, <code>default</code>, <code>import</code>, <code>from</code>, <code>class</code>, <code>inherits</code>, <code>public</code>, <code>private</code>, <code>protected</code>, <code>const</code>, <code>lambda</code>, <code>cached</code>, <code>in</code>.</p>
 <p>Inside a function, however, <code>retrun 5</code> is <em>not</em> a syntax error. A bare word followed by a number is read as two separate expression statements, <code>retrun</code> and <code>5</code>, and both are legal syntax. The mistake is caught later, by a different check:</p>
@@ -784,7 +784,7 @@ error[E0013 NameError]: Undefined variable 'y'
 
 Program crashed: error code -3010000, process exit status 1
 </code></pre>
-<p>The expression <code>println(y)</code> runs before <code>y</code> exists, so the program crashes, and the lints pointed at it first. A dangling operator at the end of a line is only a syntax error when the next token cannot start an expression, as with <code>let</code> in the report for <code>e01.ymm</code>.</p>
+<p>The expression <code>println(y)</code> runs before <code>y</code> exists, so the program crashes, and the lints pointed at it first. A dangling operator at the end of a line is only a syntax error when the next token cannot start an expression, as with <code>return</code> in the report for <code>e01.ymm</code>.</p>
 <p>The rule has an exception in the other direction. A line that starts with <code>++</code>, <code>--</code> or <code>(</code> always starts a new statement; it is never read as the continuation of the line above. Without that exception, <code>n</code> followed on the next line by <code>++m</code> would be read as <code>n ++ m</code>. Here the lines <code>++n</code>, <code>(m)</code> and <code>--k</code> are three statements:</p>
 <pre><code class="language-ymm">define function main(): {
    let n = 5
@@ -809,6 +809,32 @@ warning: j03.ymm (1 warning)
 5
 </code></pre>
 <p><code>++n</code> and <code>--k</code> change the variables, and <code>(m)</code> is a statement of its own: a parenthesised name, which the <code>useless-expression</code> lint reports (12.4.13). The program prints <code>6 5</code> and <code>5</code>.</p>
+<p>The value of a <code>return</code> and the count of a <code>skip</code> must start on the same line as the keyword. A <code>return</code> that ends its line carries no value, whatever stands on the next line. In <code>ret1.ymm</code> the <code>42</code> is a statement of its own, and <code>f()</code> returns <code>None</code>:</p>
+<pre><code class="language-ymm">define function f(): {
+   return
+      42
+}
+define function main(): {
+   println(f())
+}
+</code></pre>
+<pre><code class="language-text">warning[W0008 unreachable-code]: this code never runs
+ --&gt; ret1.ymm:3:7
+  |
+3 |       42
+  |       ^^
+  = help: the 'return' on line 2 always leaves the block first
+
+warning[W0016 useless-expression]: this expression has no effect
+ --&gt; ret1.ymm:3:7
+  |
+3 |       42
+  |       ^^
+  = help: an expression statement is evaluated and thrown away; use its value, or remove it
+
+warning: ret1.ymm (2 warnings)
+None
+</code></pre>
 <p>Other mistakes have a message of their own. Each of the following is a syntax error:</p>
 <pre><code class="language-ymm">define function add(a, a): {
    return a

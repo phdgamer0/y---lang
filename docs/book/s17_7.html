@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -268,7 +268,7 @@ main done
 </code></pre>
 <p>Without the flag all five steps run.</p>
 <h3 id="1772-cancelling-a-busy-loop"><a class="header" href="#1772-cancelling-a-busy-loop">17.7.2 Cancelling a busy loop</a></h3>
-<p>A task that never waits can still be cancelled, because a loop turn is a cancellation point and a point at which the scheduler may switch (next section).</p>
+<p>A task that never waits can still be cancelled, because a loop turn is a cancellation point and a point at which the scheduler may switch (section 17.10).</p>
 <pre><code class="language-ymm">define function count(const n: int) -&gt; int: {
    let total = 0
    for const i in range(0, n) do: { total = total + 1 }
@@ -339,7 +339,7 @@ cancel_after() takes a number of seconds that is not negative (0 or None clears 
 <tr><th>You want</th><th>Use</th><th>What happens at the limit</th></tr>
 </thead>
 <tbody>
-<tr><td>a limit on <strong>one</strong> channel operation</td><td><code>c.recv(timeout: s)</code>, <code>c.send(v, timeout: s)</code></td><td>a <code>TimeoutError</code> in the caller; the task goes on</td></tr>
+<tr><td>a limit on <strong>one</strong> channel operation</td><td><code>c.recv(%timeout = s)</code>, <code>c.send(v, %timeout = s)</code></td><td>a <code>TimeoutError</code> in the caller; the task goes on</td></tr>
 <tr><td>a limit on <strong>one of several</strong> waits, with an alternative action</td><td><code>select</code> with <code>after s</code></td><td>the <code>after</code> block runs</td></tr>
 <tr><td>a limit on a <strong>whole job</strong>, whatever it is doing</td><td><code>t.cancel_after(s)</code></td><td>the task is cancelled with a <code>DeadlineError</code>; cleanup runs</td></tr>
 </tbody>

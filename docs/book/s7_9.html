@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -201,11 +201,11 @@ after
 <p>The parts of the statement are:</p>
 <ul>
 <li><code>switch</code>, then an expression, then a colon, then an opening brace;</li>
-<li>one or more <code>case value do: { ... }</code> blocks;</li>
+<li>any number of <code>case value do: { ... }</code> blocks (usually one or more);</li>
 <li>a required <code>default do: { ... }</code> block at the end;</li>
 <li>the closing brace.</li>
 </ul>
-<p>Every case block and the default block is written <code>do: { ... }</code>. The braces are needed. Case blocks are not single statements the way <code>if</code> branches can be, so even a one-line body gets braces.</p>
+<p>Every case block and the default block is written <code>do: { ... }</code>. This book writes every case block as <code>do: { ... }</code>. As everywhere, a body of one statement may drop the braces: <code>case 0 do: break</code>.</p>
 <p>With <code>n</code> equal to 2, the switch matches <code>case 2</code>, prints <code>two</code> and leaves through <code>break</code>. Execution continues after the switch with <code>println("after")</code>.</p>
 <h3 id="792-then-do-and-do"><a class="header" href="#792-then-do-and-do">7.9.2 then do and do</a></h3>
 <p>You may have noticed that <code>case 1</code> is written <code>then do</code> and <code>case 2</code> is written <code>do</code>. The two forms look like they should behave differently, and in other languages the corresponding feature does (fall through to the next case). In y– they do not. The keyword <code>then</code> carries no run-time meaning at all. It is a marker for the parser:</p>
@@ -239,7 +239,7 @@ after
 
 error: could not compile switch_case_after_do.ymm (1 error)
 </code></pre>
-<p>The message calls the earlier <code>do</code> “implying terminal”. The fix is to write <code>then do</code> on every case except the last. The last case before <code>default</code> can also be written <code>then do</code>, which is legal and behaves the same:</p>
+<p>The message says that the plain <code>do</code> closes the switch. The fix is to write <code>then do</code> on every case except the last. The last case before <code>default</code> can also be written <code>then do</code>, which is legal and behaves the same:</p>
 <pre><code class="language-ymm">define function main(): {
     let const n = 1
     switch n: {
@@ -402,13 +402,13 @@ warning[W0010 switch-without-exit]: this default body never leaves the switch or
 warning: switch_endless.ymm (2 warnings)
 other
 </code></pre>
-<p>The warning is the <code>switch-without-exit</code> lint (section 7.12). It stays quiet when a body contains <code>break</code>, <code>return</code>, <code>continue</code> or <code>throw</code>, when a body assigns to or modifies a variable that the switch value is built from, or when the switch value is a function call (because a call can change from one pass to the next). Heed it: a warning from this lint means the program as written cannot get out of that body.</p>
+<p>The warning is the <code>switch-without-exit</code> lint (section 7.12). It stays quiet when a body contains <code>break</code>, <code>return</code>, <code>continue</code> or <code>throw</code>, or when a body assigns to or modifies a variable that the switch value is built from. If the switch value is a function call, each evaluation may return something new, so single bodies are not judged; the whole switch is reported when no body leaves it, and an empty <code>default</code> body is reported too. Heed it: a warning from this lint means the program as written cannot get out of that body.</p>
 <p>The fix is to end every block that is meant to be final with <code>break</code> or <code>return</code>. A <code>default</code> block normally ends with <code>break</code>, unless the case before it assigned the state.</p>
 <p>Every ending path therefore needs one of these:</p>
 <ul>
 <li><code>break</code>, to leave the switch;</li>
 <li><code>return</code>, to leave the function;</li>
-<li>a state change that moves the value to a case that does leave (as in <code>switch_chain</code>);</li>
+<li>a state change that moves the value to a case that does leave (as in the first program of section 7.9.3);</li>
 <li>an error that is thrown out of the switch.</li>
 </ul>
 <p>The <code>default</code> block is also repeated. In the next program, the default block counts upwards and finally ends the switch itself.</p>
@@ -439,7 +439,7 @@ default, n is 4
 default, n is 5
 default, n is 6
 </code></pre>
-<p>Case 0 sets <code>n</code> to 1, case 1 prints and sets it to 2, and no case handles 2, so the default block runs. It runs again and again, because the switch re-evaluates <code>n</code> after it. The default increments <code>n</code> on each pass until <code>n &gt; 5</code> ends the switch. A default block that neither changes the value nor breaks is the endless loop of section 7.9.4.</p>
+<p>Case 0 sets <code>n</code> to 1, case 1 prints and sets it to 2, and no case handles 2, so the default block runs. It runs again and again, because the switch re-evaluates <code>n</code> after it. The default increments <code>n</code> on each pass until <code>n &gt; 5</code> ends the switch. A default block that neither changes the value nor breaks is the endless loop from the start of this section.</p>
 <p>A jump to another case is only an assignment. In this program case 3 sets the variable to 1, which the next pass matches:</p>
 <pre><code class="language-ymm">define function main(): {
     let code = 3
@@ -509,7 +509,6 @@ none
 something else
 something else
 </code></pre>
-<p>The output above is stdout only (<code>2&gt;/dev/null</code>): the linter also prints a warning on stderr for this program. It is not part of this lesson.</p>
 <p>This is why a <code>switch</code> does not suffer from the <code>==</code> problem described in section 7.1.2. A <code>switch</code> on strings works as you would hope:</p>
 <pre><code class="language-ymm">define function apply(const op, const a, const b): {
     switch op: {
@@ -592,7 +591,7 @@ other other
 <pre><code class="language-text">matches the variable limit
 expression case
 </code></pre>
-<p>When every case is an integer literal and the literals lie within 256 of each other, the compiler builds a jump table, which finds the right case in one step instead of testing each case. In every other situation the cases are tested one by one from the top. You never have to choose between the two. The behaviour is the same in every case, including a duplicated case value.</p>
+<p>When every case is an integer that the compiler knows (a literal, a <code>let const</code> with an integer value, a member of an enum defined earlier in the file, or arithmetic on these) and the largest and the smallest are at most 254 apart, the compiler builds a jump table, which finds the right case in one step instead of testing each case. In every other situation the cases are tested one by one from the top. You never have to choose between the two. The behaviour is the same in every case, including a duplicated case value.</p>
 <pre><code class="language-ymm">define function main(): {
     let const n = 1
     switch n: {
@@ -638,7 +637,7 @@ warning: switch_duplicates.ymm (2 warnings)
 first 1
 first a
 </code></pre>
-<p>In both switches the first matching case wins and the later duplicate never runs, whether the compiler used a jump table (the integers) or tested the cases one by one (the strings). A duplicate is still a mistake you should not make, because the second block is dead code. The linter reports the second value with the <code>duplicate-case</code> lint (section 7.12), which is why the program above prints one warning for each switch before it runs.</p>
+<p>In both switches the first matching case wins and the later duplicate never runs, whether the compiler used a jump table (the integers) or tested the cases one by one (the strings). A duplicate is still a mistake you should not make, because the second block is dead code. The linter reports the second value with the <code>duplicate-case</code> lint (section 12.4.17), which is why the program above prints one warning for each switch before it runs.</p>
 <h3 id="797-the-default-block"><a class="header" href="#797-the-default-block">7.9.7 The default block</a></h3>
 <p>The <code>default</code> block is required. It runs when no case matches. A switch without it is a syntax error:</p>
 <pre><code class="language-ymm">define function main(): {

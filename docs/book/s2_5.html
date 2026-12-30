@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -189,7 +189,7 @@ define function later(const n): {
 <pre><code class="language-text">20
 </code></pre>
 <p>When the compiler compiled <code>main</code>, it emitted <code>GET_VAR</code> for the name <code>later</code>. It never checked whether <code>later</code> existed. By the time the VM ran <code>main</code>, the top-level chunk had already defined both functions, so the lookup succeeded.</p>
-<p>Remember the exception from section 2.2.4: a global initialiser runs <em>during</em> the processing of the top level, so it can see only the declarations that came before it. The rule has the shape “every function body may use every top-level name; a top-level initialiser may use only the names already defined above it”.</p>
+<p>Remember the exception from section 2.2.4: a global initialiser runs <em>during</em> the processing of the top level, so it can see only the declarations that came before it. The rule has the shape “every function body may use every top-level name; a top-level initialiser may use only the names already defined above it, and so may the functions that it calls”.</p>
 <h3 id="252-a-name-that-does-not-exist-is-found-missing-only-when-used"><a class="header" href="#252-a-name-that-does-not-exist-is-found-missing-only-when-used">2.5.2 A name that does not exist is found missing only when used</a></h3>
 <pre><code class="language-ymm">define function main(): {
    println("start")
@@ -216,7 +216,7 @@ error[E0013 NameError]: Undefined variable 'ghost'
 Program crashed: error code -3010000, process exit status 1
 </code></pre>
 <p><code>start</code> was printed. The failing instruction is the <code>GET_VAR</code> for <code>ghost</code>, and the program had run everything before it. This is the same shape as the earlier <code>oops</code> example, but it is worth restating, because it is the opposite of what a compiler for C does: C rejects the whole program at compile time. y– compiles it and warns.</p>
-<p><code>ymm -c</code> accepts this program too, with only the warning. Compilation succeeded because compilation does not look names up. That also means a <code>.ymc</code> file can be compiled on one machine and run on another where <code>ghost</code> happens to exist through an import, and run correctly.</p>
+<p>A plain run looks no names up before it starts. <code>ymm -c</code> does it for variables: a file that reads an unknown variable is refused with a <code>NameError</code> (section 1.6.3). It does not check the name of a function that is called, so <code>ymm -c</code> accepts this program too, with only the warning.</p>
 <h3 id="253-a-local-shadows-a-global-of-the-same-name"><a class="header" href="#253-a-local-shadows-a-global-of-the-same-name">2.5.3 A local shadows a global of the same name</a></h3>
 <p>Because locals are resolved by the compiler (by slot) and globals by the machine (by name), a local name always wins inside its function. Here the function body defines a local with the same name as a function:</p>
 <pre><code class="language-ymm">define function helper(): {
@@ -253,7 +253,7 @@ define function main(): {
 warning: param_let.ymm (1 warning)
 2
 </code></pre>
-<p>Assign with <code>a = a + 1</code>, or pick another name, and the warning goes away. The same lint reports a second <code>let</code> of any name in one scope (section 2.3.3).</p>
+<p>Assign with <code>a = a + 1</code>, or pick another name, and the warning goes away. The same lint reports a second <code>let</code> of any name in one scope (section 12.4.15).</p>
 <h3 id="254-functions-as-values-and-dispatch-by-variable"><a class="header" href="#254-functions-as-values-and-dispatch-by-variable">2.5.4 Functions as values and dispatch by variable</a></h3>
 <p>Late binding is what makes it natural to keep a function in a variable and choose which one to call at run time. A function is a value like any other. Keep one in a global variable and every function that reads that variable sees the current value:</p>
 <pre><code class="language-ymm">let handler = 0
@@ -418,11 +418,11 @@ define function main(): {
   |
 9 |    define function speak(): {
   |                    ^^^^^
-  = help: rename the nested function; the global one on line 1 would get an extra overload
+  = help: rename the nested function; a call of 'speak' would not say whether it means this one or the global one on line 1
 
 error: could not compile late4.ymm (1 error)
 </code></pre>
-<p>Nothing ran, not even the first <code>println(a())</code>: the <code>nested-function-clash</code> check works on the text. The <code>help</code> line says what would otherwise happen, that the global <code>speak</code> would silently receive an extra overload. Give the nested function another name. A different parameter list is a different function (an overload, Chapter 8): <code>area(w)</code> and <code>area(w, h)</code> can both exist at the top level, and the machine picks one by the number and types of the arguments you pass:</p>
+<p>Nothing ran, not even the first <code>println(a())</code>: the <code>nested-function-clash</code> check works on the text. The <code>help</code> line says why: a call of <code>speak</code> would not tell whether it means the nested function or the global one. Give the nested function another name. A different parameter list is a different function (an overload, Chapter 8): <code>area(w)</code> and <code>area(w, h)</code> can both exist at the top level, and the machine picks one by the number and types of the arguments you pass:</p>
 <pre><code class="language-ymm">define function area(const w): {
    return w * w
 }
@@ -488,7 +488,7 @@ Program crashed: error code -3030000, process exit status 1
 <h3 id="256-what-late-binding-costs-and-what-the-compiler-does-about-it"><a class="header" href="#256-what-late-binding-costs-and-what-the-compiler-does-about-it">2.5.6 What late binding costs, and what the compiler does about it</a></h3>
 <p>Looking a name up at run time costs more than reading a numbered slot. The implementation is careful about it: every <code>GET_VAR</code> instruction carries a small cache that remembers which variable its name resolved to last time, and the cache is valid as long as the set of global names has not changed. A loop that calls the same function a million times does not pay for a million full lookups. Still, the structure is a fact worth knowing: <strong>locals are cheaper than globals</strong>. If a hot loop reads a global value on every iteration, copying the value into a local before the loop (<code>let n = limit</code>) is a legitimate and easy speed-up. Chapter 15 measures this.</p>
 <h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
-<p><strong>Calling a nested function’s captured variable.</strong> The program in section 2.5.5 is the classic case. If you see <code>NameError</code> for a name that you can see right there in the enclosing function, the cause is the absence of closures. Pass it as an argument.</p>
+<p><strong>Calling a nested function’s captured variable.</strong> The program in section 2.5.5 is the classic case. If you see <code>NameError</code> for a name that you can see right there in the enclosing function, the cause is that nothing is captured by itself. Pass it as an argument, or name it in a capture list (section 8.12.7).</p>
 <p><strong>Expecting a global initialiser to see later definitions.</strong> Section 2.2.4. The initialiser runs in order, because functions are not hoisted. The <code>use-before-definition</code> warning points at the call and names the line to move. Reorder the file or move the work into <code>main</code>.</p>
 <p><strong>Defining a function twice.</strong> A second <code>define function</code> with the same name and the same parameters, at the top level, is an error, not a replacement, and so is a nested function that has the name of a global one (section 2.5.5). Give one of them another name, or give it a different parameter list if you mean an overload.</p>
 <p><strong>Misspelling a name in a rarely used branch.</strong> The program runs for weeks, until that branch is taken. The linter’s <code>undefined-name</code> warning is the early alarm. Read warnings.</p>

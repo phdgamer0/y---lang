@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,13 +174,14 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="84-how-arguments-are-passed"><a class="header" href="#84-how-arguments-are-passed">8.4 How arguments are passed</a></h2>
-<p>Parameters in y– come in four flavours that decide what the function receives. This is where y– differs most from other languages, and it is the reason for the <code>@</code> and <code>$</code> signs you see in function signatures. We summarise Chapter 5 here and then show how it applies to calls.</p>
+<p>Parameters in y– come in four flavours that decide what the function receives. This is where y– differs most from other languages, and it is the reason for the <code>@</code> and <code>$</code> signs you see in function signatures. Chapter 5, section 5.8, is the full account, with the rules for methods too. This section summarises it and shows how it applies to calls.</p>
 <h3 id="841-the-default-a-shallow-copy"><a class="header" href="#841-the-default-a-shallow-copy">8.4.1 The default: a shallow copy</a></h3>
 <p>When you call <code>f(x)</code>, the function’s parameter is a <strong>shallow copy</strong> of <code>x</code>.</p>
 <ul>
 <li>For numbers, booleans, <code>None</code>, and strings, a copy is just the value. The function cannot change your variable by assigning to its parameter.</li>
 <li>For a container (list, dict, set, …), the function receives a new container holding the same elements. Adding or removing elements in the function’s copy does not change yours.</li>
 <li>The copy is shallow: if the container holds other containers, those inner ones are shared between your container and the function’s copy.</li>
+<li>An object is not copied. The function gets the same object, so a field it changes is changed for the caller (Sections 5.2.4 and 9.7.1), unless the class has <code>__copy__</code>.</li>
 </ul>
 <pre><code class="language-ymm">define function add_one(n): {
    n += 1
@@ -208,11 +209,19 @@ define function main(): {
    println(grid)
 }
 </code></pre>
-<pre><code class="language-text">6 5
+<pre><code class="language-text">warning[W0048 dropped-mutation]: 'items' is a copy: the change made with .append() is lost when 'push' returns
+ --&gt; shallow.ymm:7:9
+  |
+7 |    items.append(99)
+  |         ^ the caller's collection is not changed
+  = help: return it (`return items`) and use the result, take it by reference (`@items`), or keep it in a field
+
+warning: shallow.ymm (1 warning)
+6 5
 [1, 2]
 [[1, 99], [2]]
 </code></pre>
-<p><code>add_one</code> returns 6 but <code>n</code> is still 5. <code>push</code> appended to the function’s own list, so <code>a</code> is unchanged. <code>touch_inner</code> reached through the copied outer list into the inner list, which both lists share, so <code>grid</code> shows the change. This matches what people call “shallow copy” in any language: one level of independence only.</p>
+<p><code>add_one</code> returns 6 but <code>n</code> is still 5. <code>push</code> appended to the function’s own list, so <code>a</code> is unchanged, and the linter says so with <code>dropped-mutation</code> (<code>W0048</code>). <code>touch_inner</code> reached through the copied outer list into the inner list, which both lists share, so <code>grid</code> shows the change. This matches what people call “shallow copy” in any language: one level of independence only.</p>
 <h3 id="842-deep-copy-the--parameter"><a class="header" href="#842-deep-copy-the--parameter">8.4.2 Deep copy: the <code>$</code> parameter</a></h3>
 <p>Put <code>$</code> before the parameter name to receive a <strong>deep copy</strong>: the container and everything nested inside it is cloned. Use it when the function must be free to modify the data however it likes.</p>
 <pre><code class="language-ymm">define function scribble($rows): {
@@ -313,7 +322,22 @@ define function main(): {
    println("append, $ parameter, @ argument:        ", l)
 }
 </code></pre>
-<pre><code class="language-text">assign, plain parameter, plain argument: 1
+<pre><code class="language-text">warning[W0048 dropped-mutation]: 'x' is a copy: the change made with .append() is lost when 'append_plain' returns
+  --&gt; matrix.ymm:13:37
+   |
+13 | define function append_plain(x): { x.append(0) }
+   |                                     ^ the caller's collection is not changed
+   = help: return it (`return x`) and use the result, take it by reference (`@x`), or keep it in a field
+
+warning[W0048 dropped-mutation]: 'x' is a copy: the change made with .append() is lost when 'append_deep' returns
+  --&gt; matrix.ymm:15:37
+   |
+15 | define function append_deep($x): { x.append(0) }
+   |                                     ^ the caller's collection is not changed
+   = help: return it (`return x`) and use the result, take it by reference (`@x`), or keep it in a field
+
+warning: matrix.ymm (2 warnings)
+assign, plain parameter, plain argument: 1
 assign, plain parameter, @ argument:     100
 assign, @ parameter, plain argument:     100
 assign, @ parameter, @ argument:         100
@@ -335,15 +359,59 @@ append, $ parameter, @ argument:         [1]
 <tbody>
 <tr><td><code>x</code></td><td><code>v</code></td><td>None. The function works on a copy.</td></tr>
 <tr><td><code>x</code></td><td><code>@v</code></td><td>The function receives a reference: assigning to <code>x</code> assigns to <code>v</code>, and <code>append</code> reaches <code>v</code>.</td></tr>
-<tr><td><code>@x</code></td><td><code>v</code></td><td>The same: a parameter declared with <code>@</code> binds a reference to the caller’s variable even though the call has no <code>@</code>.</td></tr>
+<tr><td><code>@x</code></td><td><code>v</code></td><td>The same, when the function is called by its name: a parameter declared with <code>@</code> binds a reference to the caller’s variable even though the call has no <code>@</code>. In a method call, or through a variable or a lambda, there is no binding and no message.</td></tr>
 <tr><td><code>@x</code></td><td><code>@v</code></td><td>The same.</td></tr>
 <tr><td><code>$x</code></td><td><code>v</code> or <code>@v</code></td><td>None. A <code>$</code> parameter is always a deep copy, whatever the call says.</td></tr>
 </tbody>
 </table>
 </div>
-<p>Two points follow. First, the <code>@</code> in the definition decides: a function declared <code>inc(@x)</code> changes the variable of every caller, for numbers and for containers alike, and the caller cannot forget to ask for it. Writing <code>@</code> at the call as well is still good style, because it shows the reader of the call that the variable may change. Second, <code>$</code> is a promise that the caller’s data is safe: nothing in the call can turn it into a reference. A plain parameter is the only flavour that the call itself can switch to a reference by writing <code>@</code>; that is a useful way to let one call, but not another, give write access.</p>
-<p>The rule holds for functions called by name, as all of the examples here do. A parameter declared with <code>@</code> also keeps its type check: a typed reference parameter such as <code>@x: int()</code> raises a <code>TypeError</code> when the variable it would bind holds another type (Section 8.5.6).</p>
-<p>An <code>@</code> at the call passes the reference whether or not the parameter is typed. A typed plain parameter used to take a copy when the call wrote <code>@</code>; it no longer does:</p>
+<p>Two points follow. First, the <code>@</code> in the definition decides: a top-level function declared <code>inc(@x)</code> and called by its name changes the variable of every caller, for numbers and for containers alike, and the caller cannot forget to ask for it. Writing <code>@</code> at the call as well is still good style, because it shows the reader of the call that the variable may change. Second, <code>$</code> is a promise that the caller’s data is safe: nothing in the call can turn it into a reference. A plain parameter is the only flavour that the call itself can switch to a reference by writing <code>@</code>; that is a useful way to let one call, but not another, give write access.</p>
+<p>The rule holds for functions called by name, as all of the examples above do. A parameter declared with <code>@</code> also keeps its type check: a typed reference parameter such as <code>@x: int()</code> raises a <code>TypeError</code> when the variable it would bind holds another type (Section 8.5.6).</p>
+<p>A function called by its name is the case where the definition counts. When the call is a method call, goes through a variable that holds the function, or goes through a lambda, the <code>@</code> parameter binds a reference only if the call also has the <code>@</code>:</p>
+<pre><code class="language-ymm">define function bump(@x): {
+   x += 1
+}
+
+define class Counter: {
+ #public:
+   define function bump(@x): {
+      x += 1
+   }
+ #protected:
+ #private:
+}
+
+define function main(): {
+   let v = 1
+   bump(v)
+   println("by name, plain argument:", v)
+   let const b = bump
+   b(v)
+   println("through a variable, plain argument:", v)
+   b(@v)
+   println("through a variable, @ argument:", v)
+   let const step = define lambda function(@x): { x += 1 }
+   step(v)
+   println("lambda, plain argument:", v)
+   step(@v)
+   println("lambda, @ argument:", v)
+   let const c = Counter()
+   c.bump(v)
+   println("method, plain argument:", v)
+   c.bump(@v)
+   println("method, @ argument:", v)
+}
+</code></pre>
+<pre><code class="language-text">by name, plain argument: 2
+through a variable, plain argument: 2
+through a variable, @ argument: 3
+lambda, plain argument: 3
+lambda, @ argument: 4
+method, plain argument: 4
+method, @ argument: 5
+</code></pre>
+<p>The plain calls change nothing and print no message. When a function value may be called later, or the function is a method, write the <code>@</code> at the call. It is the safe form in every case.</p>
+<p>An <code>@</code> at the call passes the reference whether or not the parameter is typed:</p>
 <pre><code class="language-ymm">define function ap(x: list[int]) -&gt; None: { x.append(0) }
 define function ap2(x) -&gt; None: { x.append(0) }
 define function main(): {
@@ -356,8 +424,22 @@ define function main(): {
    println(l)
 }
 </code></pre>
-<p>Output:</p>
-<pre><code>[1, 0]
+<pre><code class="language-text">warning[W0048 dropped-mutation]: 'x' is a copy: the change made with .append() is lost when 'ap' returns
+ --&gt; typed_at.ymm:1:46
+  |
+1 | define function ap(x: list[int]) -&gt; None: { x.append(0) }
+  |                                              ^ the caller's collection is not changed
+  = help: return it (`return x`) and use the result, take it by reference (`@x`), or keep it in a field
+
+warning[W0048 dropped-mutation]: 'x' is a copy: the change made with .append() is lost when 'ap2' returns
+ --&gt; typed_at.ymm:2:36
+  |
+2 | define function ap2(x) -&gt; None: { x.append(0) }
+  |                                    ^ the caller's collection is not changed
+  = help: return it (`return x`) and use the result, take it by reference (`@x`), or keep it in a field
+
+warning: typed_at.ymm (2 warnings)
+[1, 0]
 [1, 0, 0]
 [1, 0, 0]
 </code></pre>
@@ -453,10 +535,10 @@ define function main(): {
 }
 </code></pre>
 <pre><code class="language-text">warning[W0039 const-reassignment]: 'n' is const and cannot be assigned
-  --&gt; constparam.ymm:12:13
+  --&gt; constparam.ymm:12:11
    |
 12 |    try: { n = 2 } catch ConstError as e do: { println("blocked:", e.message) }
-   |             ^
+   |           ^
    = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
 warning: constparam.ymm (1 warning)
@@ -468,34 +550,6 @@ n is still 7
 </code></pre>
 <p>The <code>const-reassignment</code> warning comes from the compiler, which sees that <code>n = 2</code> assigns to a <code>const</code> name and says in advance that it raises <code>ConstError</code>. The program still runs, and the <code>try</code> catches the error.</p>
 <p><code>const</code> is the right choice for parameters that a function should only inspect. It turns a whole class of accidental changes into immediate errors, and it tells the reader at a glance that the function is read-only with respect to that argument. You can combine it with a reference, <code>@const xs</code>, when you want to avoid a copy of a big container but still promise not to change it: <code>f(@data)</code> then shares the container, and the function can read it but any attempt to change it raises <code>ConstError</code>.</p>
-<p>There is one exception to “the definition counts”: it holds when you call a function by its name. When the call goes through a variable that holds the function, or through a lambda, the <code>@</code> parameter binds a reference only if the call also has the <code>@</code>:</p>
-<pre><code class="language-ymm">define function bump(@x): {
-   x += 1
-}
-
-define function main(): {
-   let v = 1
-   bump(v)
-   println("by name, plain argument:", v)
-   let const b = bump
-   b(v)
-   println("through a variable, plain argument:", v)
-   b(@v)
-   println("through a variable, @ argument:", v)
-   let const step = define lambda function(@x): { x += 1 }
-   step(v)
-   println("lambda, plain argument:", v)
-   step(@v)
-   println("lambda, @ argument:", v)
-}
-</code></pre>
-<pre><code class="language-text">by name, plain argument: 2
-through a variable, plain argument: 2
-through a variable, @ argument: 3
-lambda, plain argument: 3
-lambda, @ argument: 4
-</code></pre>
-<p>When a function value may be called later, write the <code>@</code> at the call. It is the safe form in every case.</p>
 <h3 id="846-which-flavour-should-you-use"><a class="header" href="#846-which-flavour-should-you-use">8.4.6 Which flavour should you use</a></h3>
 <p>A rule of thumb that works well in practice:</p>
 <div class="table-wrapper">

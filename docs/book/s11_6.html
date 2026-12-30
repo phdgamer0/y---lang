@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -194,7 +194,36 @@ end
 <p><code>inner</code> throws. <code>middle</code> calls <code>inner</code> and has no <code>try</code>, so <code>middle</code>’s <code>println("middle: not reached")</code> never runs. The <code>try</code> in <code>main</code> sits around the call to <code>middle</code>. The first catch, <code>ValueError</code>, handles an error that came up through two frames. The second statement shows that clause order and class matching work the same across call boundaries.</p>
 <p>The handler that runs is the nearest enclosing <code>try</code> whose clauses match. If a function has a <code>try</code> but no clause matches, the error continues to the next <code>try</code> further up.</p>
 <h3 id="1162-where-to-catch"><a class="header" href="#1162-where-to-catch">11.6.2 Where to catch</a></h3>
-<p>A good rule of thumb is to catch an error at the level that can do something useful about it. The function that detects a problem usually does not know what the right response is. The caller may know. Compare two ways of handling a missing configuration key. A low-level function that reads a value should not decide to quit or to pick a default for the whole program; it should report the problem and let a higher level decide. That is what throwing is for.</p>
+<p>A good rule of thumb is to catch an error at the level that can do something useful about it. The function that detects a problem usually does not know what the right response is. The caller may know. Compare two ways of handling a missing configuration key. A low-level function that reads a value should not decide to quit or to pick a default for the whole program; it should report the problem and let a higher level decide. That is what throwing is for:</p>
+<pre><code class="language-ymm">let const settings = {"width": 80}
+
+define function widthOrDefault(const key): {
+   if key is in settings: { return settings[key] }
+   println("warning: no setting", key, "- using 40")
+   return 40
+}
+
+define function widthOrThrow(const key): {
+   if key is in settings: { return settings[key] }
+   throw KeyError, "no setting " + key
+}
+
+define function main(): {
+   println(widthOrDefault("height"))
+   try: {
+      println(widthOrThrow("height"))
+   } catch KeyError as e do: {
+      println("caller decides:", e.message)
+      println(25)
+   }
+}
+</code></pre>
+<pre><code class="language-text">warning: no setting height - using 40
+40
+caller decides: no setting height
+25
+</code></pre>
+<p>The first function picks 40 for every caller and prints its own warning. The second reports the missing key and leaves the choice to the code that knows what the width is for.</p>
 <h3 id="1163-reading-an-uncaught-error-report-across-calls"><a class="header" href="#1163-reading-an-uncaught-error-report-across-calls">11.6.3 Reading an uncaught error report across calls</a></h3>
 <p>When an error crosses several calls and reaches the top, the report includes the chain of calls:</p>
 <pre><code class="language-ymm">define function a(): { return b() }
@@ -347,6 +376,46 @@ warning[E0062 Warning]: __destruct__ of Resource failed: IOError: close failed f
   |          ^^^^^
 </code></pre>
 <p>The first <code>IOError</code> came from <code>delete a</code>. The program printed the warning, and <code>after delete</code> followed, so the statement after the <code>delete</code> ran normally. The object <code>b</code> was still alive when <code>main</code> ended, so its destructor ran at the end of the program, and it reported its failure the same way.</p>
+<p>Only <code>delete</code> stops the <code>try</code> block at once. When the object dies in another way, for example by an assignment, the statements after it still run, and the handler gets the warning at the end of the <code>try</code> block. When the object dies as a function returns, the warning is raised at once, in the caller:</p>
+<pre><code class="language-ymm">define class Resource: {
+   #public:
+      define function __construct__(name): { let self.name = name }
+      define function __destruct__(): { throw IOError, "close failed " + self.name }
+   #private:
+   #protected:
+}
+define function drop(): {
+   let _r = Resource("in drop")
+   println("drop: before return")
+}
+define function main(): {
+   let a = Resource("a")
+   try: {
+      delete a
+      println("after delete (try)")
+   } catch Warning as w do: { println("caught 1:", w.message) }
+   let b = Resource("b")
+   println(b.name)
+   try: {
+      b = None
+      println("after assignment (try)")
+   } catch Warning as w do: { println("caught 2:", w.message) }
+   try: {
+      drop()
+      println("after drop (try)")
+   } catch Warning as w do: { println("caught 3:", w.message) }
+   println("end")
+}
+</code></pre>
+<pre><code class="language-text">caught 1: __destruct__ of Resource failed: IOError: close failed a
+b
+after assignment (try)
+caught 2: __destruct__ of Resource failed: IOError: close failed b
+drop: before return
+caught 3: __destruct__ of Resource failed: IOError: close failed in drop
+end
+</code></pre>
+<p>The first handler runs right after the <code>delete</code>, and <code>after delete (try)</code> never prints. The assignment lets the <code>try</code> block finish, so <code>after assignment (try)</code> prints first. The call <code>drop()</code> raises the warning as it returns, so <code>after drop (try)</code> never prints.</p>
 <p>The failure is a <code>Warning</code>, not the original <code>IOError</code>, so a <code>catch Warning</code> (or <code>catch Error</code>) around the <code>delete</code> receives it and a <code>catch IOError</code> does not:</p>
 <pre><code class="language-ymm">define class Resource: {
    #public:

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -186,7 +186,7 @@
 <li>the spec index of <code>CHECK_TYPE</code> is a valid position in the chunk’s <code>.typespec</code> list;</li>
 <li>the chunk’s table of lines and columns is as long as its code.</li>
 </ul>
-<p><strong>Second pass: every path through the chunk.</strong> This is the interesting part. The verifier performs what compilers call an abstract interpretation. It does not run the code, but it follows every possible path through it, keeping track of one number: the depth of the stack. It starts at the first instruction with the depth the function begins with (the number of parameters; a default-value chunk starts with the parameters before it; the main chunk starts with 0). At each instruction it knows how many values the instruction pops and pushes, a number that for some instructions depends on an operand (<code>CALL</code>, <code>BUILD_LIST</code>, <code>IMPORT</code>, <code>CLASS</code>). It subtracts and adds, and then follows each successor: the next instruction, and the target of a jump. The second pass checks that:</p>
+<p><strong>Second pass: every path through the chunk.</strong> This is the interesting part. The verifier performs what compilers call an abstract interpretation. It does not run the code, but it follows every possible path through it, keeping track of one number: the depth of the stack. It starts at the first instruction with the depth the function begins with (the number of parameters, plus the captured values of a closure; a default-value chunk starts with the parameters before it; the main chunk starts with 0). At each instruction it knows how many values the instruction pops and pushes, a number that for some instructions depends on an operand (<code>CALL</code>, <code>BUILD_LIST</code>, <code>IMPORT</code>, <code>CLASS</code>). It subtracts and adds, and then follows each successor: the next instruction, and the target of a jump. The second pass checks that:</p>
 <ul>
 <li>no instruction needs more values than the stack holds;</li>
 <li>every local slot an instruction names is below the current depth;</li>
@@ -199,7 +199,7 @@
 </ul>
 <p>If all of this holds, the VM can run the chunk without ever popping an empty stack, reading a slot that is not there or jumping into the middle of an operand. Those are the properties that the VM relies on. What the verifier does <strong>not</strong> know is the type of any value, so it cannot say that <code>ADD</code> will receive numbers. Section 16.9.3 comes back to this.</p>
 <h3 id="1691-the-messages-one-by-one"><a class="header" href="#1691-the-messages-one-by-one">16.9.1 The messages, one by one</a></h3>
-<p>Every refusal has the form <code>FATAL ERROR: cannot load FILE: REASON</code>, and the exit status is 1. Each of the files below is in <code>examples/ch15/broken</code>, made from a working hand-written program by changing one thing. Start with the problems the loader finds while reading the text.</p>
+<p>Every refusal has the form <code>FATAL ERROR: cannot load FILE: REASON</code>, and the exit status is 1. Each of the files below is in <code>examples/ch16/broken</code>, made from a working hand-written program by changing one thing. Start with the problems the loader finds while reading the text.</p>
 <pre><code class="language-bash">ymm e10_mnemonic.yb
 ymm e09_ops.yb
 ymm e11_byte.yb
@@ -233,7 +233,9 @@ ymm e15_noversion.yb
 <pre><code class="language-text">FATAL ERROR: cannot load e14_version.yb: assembly format version 9 is not supported (this ymm reads versions 1 to 6): recompile from the .ymm source
 FATAL ERROR: cannot load e15_noversion.yb: missing '.version' line: this is not a ymm assembly file, or it was made by an older ymm; recompile it from the .ymm source with `ymm -c -h`
 </code></pre>
-<p>The two messages carry a hint: recompile from the <code>.ymm</code> source. The first line of a <code>.yb</code> is the only thing that says which dialect of the format it is written in, and this release reads versions 1 to 6 (section 16.1.3 says which program gets which number; <code>-c -h</code> of a plain program writes version 1). Any other number is refused. A <code>.ymc</code> file with a version that this <code>ymm</code> does not read is refused with a similar message (shown in section 15.1.7).</p>
+<p>The two messages carry a hint: recompile from the <code>.ymm</code> source. The first line of a <code>.yb</code> is the only thing that says which dialect of the format it is written in, and this release reads versions 1 to 6 (section 16.1.3 says which program gets which number; <code>-c -h</code> of a plain program writes version 1). Any other number is refused. A <code>.ymc</code> file with a version that this <code>ymm</code> does not read is refused with a similar message. This is what <code>ymm</code> prints for <code>hello.ymc</code> with its version byte changed to 9:</p>
+<pre><code class="language-text">FATAL ERROR: cannot load hello.ymc: compiled with bytecode format version 9 but this ymm reads versions 1 to 6: recompile it from the .ymm source with `ymm -c`
+</code></pre>
 <p>Now the verifier proper. The first four are failures of the first pass.</p>
 <pre><code class="language-bash">ymm e03_const.yb
 ymm e04_nametype.yb
@@ -296,7 +298,7 @@ FATAL ERROR: cannot load x03_append.yb: corrupt bytecode at offset 4: append tar
 </code></pre>
 <pre><code class="language-text">27:    0026  LOOP 0 25
 </code></pre>
-<p>There is only one match in this file, so the loop in <code>main</code> is the culprit. If there are several, the one whose instruction matches the message is the one to look at; the message always names the instruction.</p>
+<p>There is only one match in this file, so the loop in <code>main</code> is the culprit. If there are several, use the message. An underflow, a slot or a constant message names the instruction (<code>in POP</code>, <code>in GET_LOCAL</code>, <code>in CONSTANT</code>), so the right chunk has that instruction at that offset. A depth or a jump message gives only the offset: look for the chunk that has a jump at that offset (here the <code>LOOP</code>).</p>
 <p><strong>Read backward.</strong> The reported instruction is where the verifier found the contradiction, and the cause may be earlier. For a depth mismatch, find the instruction that is the target of the jump and the one that jumps to it, and compare what happens to the stack on each path.</p>
 <p><strong>Probe the depth.</strong> To learn the stack depth at an instruction, replace it temporarily by an instruction of the same width that cannot succeed. <code>CALL 255</code> has one operand, like <code>GET_LOCAL</code>, and needs 256 values, which no path has. The verifier then stops there and tells you how many values the stack really holds. In <code>sum.yb</code> the <code>GET_LOCAL 1</code> at offset 12 is the first instruction of the loop body.</p>
 <pre><code class="language-bash">ymm probe.yb
@@ -305,8 +307,8 @@ FATAL ERROR: cannot load x03_append.yb: corrupt bytecode at offset 4: append tar
 </code></pre>
 <p>The file <code>probe.yb</code> is <code>sum.yb</code> with <code>GET_LOCAL 1</code> replaced by <code>CALL 255</code> at address 12. The verifier reports that the stack holds 2 values there: <code>i</code> and <code>total</code>. This is exactly the number that the table in 16.8.4 predicts. Put the probe wherever you do not know the depth, and the verifier becomes a debugger for stack balance. Only instructions with the same number of operand bytes can be swapped in without moving the instructions that follow.</p>
 <h3 id="1693-what-the-verifier-does-not-check"><a class="header" href="#1693-what-the-verifier-does-not-check">16.9.3 What the verifier does not check</a></h3>
-<p>The verifier proves structural properties. It does not prove that the program is correct, or even that it does not crash. Seven things are outside its reach, and each of them can be seen at work.</p>
-<p><strong>Types.</strong> It does not know what is on the stack. <code>ADD</code> with two lists loads and runs, and fails at run time with an ordinary <code>TypeError</code>. This was the example in section 15.1.7: replacing <code>MUL</code> by <code>POP</code> loads because both instructions leave the stack consistent.</p>
+<p>The verifier proves structural properties. It does not prove that the program is correct, or even that it does not crash. Six things are outside its reach, and each of them can be seen at work.</p>
+<p><strong>Types.</strong> It does not know what is on the stack. <code>ADD</code> with a list and an integer loads and runs, and fails at run time with an ordinary <code>TypeError</code> (<code>Unsupported operand types for +: list() and int()</code>). This was the example in section 15.1.7: replacing <code>MUL</code> by <code>POP</code> loads because both instructions leave the stack consistent.</p>
 <p><strong>Whether a global exists.</strong> <code>GET_VAR</code> is checked for a string constant, not for the existence of the variable. A file that asks for a name that does not exist loads, and gives a <code>NameError</code> when the instruction runs:</p>
 <pre><code class="language-bash">ymm n01_name.yb
 </code></pre>
@@ -336,8 +338,7 @@ big
 </code></pre>
 <pre><code class="language-text">the bad function is never referenced
 </code></pre>
-<p><strong>Placeholders.</strong> An opcode that the VM does not implement is accepted. It stops the flow, so no code after it needs to be consistent, and the VM refuses it when it reaches it with an <code>InternalError</code> (section 16.5.13).</p>
-<p>The summary of those seven: the verifier guarantees that the <strong>machine</strong> cannot be confused, not that the <strong>program</strong> is right. A file that passes still deserves the same trust as any program someone gave you.</p>
+<p>The summary of those six: the verifier guarantees that the <strong>machine</strong> cannot be confused, not that the <strong>program</strong> is right. A file that passes still deserves the same trust as any program someone gave you.</p>
 <h3 id="1694-binary-files-and-the-verifier"><a class="header" href="#1694-binary-files-and-the-verifier">16.9.4 Binary files and the verifier</a></h3>
 <p>A <code>.ymc</code> goes through the same verifier after it is read, so a <code>.ymc</code> with a bad jump is refused with the same message. The binary loader has its own checks before: the magic bytes, the version, and every count in the file (a string length, the number of constants, the code size) must fit in what is left of the file, so a short or damaged file is refused with <code>corrupt or truncated file (...)</code> and a hint about which count was wrong. Section 15.1.9 gives the layout. More than 200 levels of nested functions or collections are refused as <code>corrupt or truncated file (constants nested too deeply)</code>.</p>
 <h3 id="1695-what-the-loader-refuses"><a class="header" href="#1695-what-the-loader-refuses">16.9.5 What the loader refuses</a></h3>
@@ -370,7 +371,7 @@ echo "exit $?"
 </code></pre>
 <pre><code class="language-text">exit 0
 </code></pre>
-<p><code>s04_many_const.yb</code> has 100000 <code>INT</code> constants in the main function (2 MB of text). Only the first 256 can be reached by <code>CONSTANT</code>; the rest need <code>CONSTANT_LONG</code>, which the compiler uses past 255. The loader does not care how many there are. <code>s06_stack_1e4.yb</code> pushes <code>NONE</code> 10000 times and pops 10000 times, and <code>s11_loop_1e6.yb</code> is <code>hand/sum.yb</code> with the limit raised to a million:</p>
+<p><code>s04_many_const.yb</code> has 100000 <code>INT</code> constants in the main function (2 MB of text). Only the first 256 can be reached by <code>CONSTANT</code>; the rest need <code>CONSTANT_LONG</code>, which the compiler uses past 255 and which reaches up to 65536 constants. The loader does not care how many there are, but the 34464 constants past the 65536th cannot be reached by any instruction. <code>s06_stack_1e4.yb</code> pushes <code>NONE</code> 10000 times and pops 10000 times, and <code>s11_loop_1e6.yb</code> is <code>hand/sum.yb</code> with the limit raised to a million:</p>
 <pre><code class="language-bash">ymm s06_stack_1e4.yb
 echo "exit $?"
 ymm s11_loop_1e6.yb
@@ -396,7 +397,7 @@ ymm ../p6/s13_pop_nest_12000.yb
 <pre><code class="language-text">FATAL ERROR: cannot load nest_200.yb: corrupt bytecode: constants nested too deeply
 FATAL ERROR: cannot load s13_pop_nest_12000.yb: corrupt bytecode: constants nested too deeply
 </code></pre>
-<p>Hand-written files this large are rare. The rule to take away is that the loader and verifier work in time proportional to the file, and that the first limits you meet are the ones in the language itself (256 locals per function, 65535 constants per function, 255 items per literal, 1000 parameters).</p>
+<p>Hand-written files this large are rare. The rule to take away is that the loader and verifier work in time proportional to the file, and that the first limits you meet are the ones in the language itself (256 locals per function, 65536 constants per function, 255 items per literal, 1000 parameters).</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 16-35. Delete the <code>NOTYPE</code> line from <code>hand/hello.yb</code> (the main function’s, not the main chunk’s). What does the verifier say?</p>
 <p>Exercise 16-36. Make a copy of <code>hand/fact.yb</code> and change <code>POP_JUMP_IF_FALSE 0 3</code> to <code>JUMP_IF_FALSE 0 3</code>. Predict whether the verifier accepts the file before you run it. Then run it and explain the result.</p>

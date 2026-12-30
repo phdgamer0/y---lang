@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -187,6 +187,7 @@
 <tr><td><code>x is in obj</code></td><td><code>__has__(x)</code></td></tr>
 <tr><td><code>x is not in obj</code></td><td><code>__lacks__(x)</code></td></tr>
 <tr><td><code>obj(a, b)</code></td><td><code>__call__(a, b)</code></td></tr>
+<tr><td><code>delete obj[key]</code></td><td><code>__delete__(key)</code></td></tr>
 </tbody>
 </table>
 </div>
@@ -356,7 +357,7 @@ true false
 true true
 false true
 </code></pre>
-<p>Go through the output. <code>Bag</code> has only <code>__has__</code>: <code>"a" is in b</code> and <code>"q" is in b</code> each ran <code>__has__</code> and gave <code>true</code> and <code>false</code>; the two <code>is not in</code> lines ran <code>__has__</code> again, with the answers reversed (<code>false</code>, <code>true</code>). <code>Gap</code> has only <code>__lacks__</code>, and the same happens the other way round. <code>Both</code> defines both and returns a truthy string from each, to show that each operator calls its own method (<code>true true</code>). With neither, which the class <code>Neither</code> shows, nothing is in the object: <code>is in</code> is <code>false</code> and <code>is not in</code> is <code>true</code>.</p>
+<p>Go through the output. <code>Bag</code> has only <code>__has__</code>: <code>"a" is in b</code> and <code>"q" is in b</code> each ran <code>__has__</code> and gave <code>true</code> and <code>false</code>; the two <code>is not in</code> lines ran <code>__has__</code> again, with the answers reversed (<code>false</code>, <code>true</code>). <code>Gap</code> has only <code>__lacks__</code>, and the same happens the other way round. <code>Both</code> defines both and returns a truthy string from each, to show that each operator calls its own method (<code>true true</code>). With neither, and without <code>__traverse__</code> (Section 10.9.3), which the class <code>Neither</code> shows, nothing is in the object: <code>is in</code> is <code>false</code> and <code>is not in</code> is <code>true</code>.</p>
 <p>Because the answers are derived, one method is enough. Define the one that is natural for the class, and the other follows. Define both only when they are not exact opposites.</p>
 <h3 id="1083-delete-on-an-element-__delete__"><a class="header" href="#1083-delete-on-an-element-__delete__">10.8.3 <code>delete</code> on an element: <code>__delete__</code></a></h3>
 <p><code>delete x[k]</code> removes an element from a list or a key from a dict. On an object, the statement calls <code>__delete__(k)</code> with the key, and the class decides what leaving means. Without the method the statement is an <code>AttributeError</code> that says the object has no <code>__delete__</code>:</p>
@@ -419,8 +420,8 @@ define function map_all(fs, v): {
 Hello, Ann Hi, Bob
 [8, 17]
 </code></pre>
-<p><code>add5(10)</code> returned 15. The same object can be passed to <code>apply</code> and called there as <code>f(v)</code>, and a list of callable objects can be called in a loop. <code>Greeter.__call__</code> has a default <code>greeting</code>, so <code>g("Ann")</code> and <code>g("Bob", "Hi")</code> both work. This is how you build a function that remembers state without closures (y– has none, see Chapter 8): the state lives in the fields of the object, and the object is the function.</p>
-<p>Calling an object without <code>__call__</code> is <code>TypeError: Instance object is not callable</code> (see the output in Section 10.5.5).</p>
+<p><code>add5(10)</code> returned 15. The same object can be passed to <code>apply</code> and called there as <code>f(v)</code>, and a list of callable objects can be called in a loop. <code>Greeter.__call__</code> has a default <code>greeting</code>, so <code>g("Ann")</code> and <code>g("Bob", "Hi")</code> both work. This is one way to build a function that remembers state. A nested function or a lambda sees no local of the function around it by itself, only the names of its capture list (Section 8.12.7); here the state lives in the fields of the object, and the object is the function.</p>
+<p>Calling an object without <code>__call__</code> raises <code>NotCallableError: Instance object is not callable</code>, which is a kind of <code>TypeError</code> (see the output in Section 10.5.5).</p>
 <h3 id="1085-a-complete-container-a-ring-buffer"><a class="header" href="#1085-a-complete-container-a-ring-buffer">10.8.5 A complete container: a ring buffer</a></h3>
 <p>Here is a class that uses every container dunder at once, plus iteration (the next section) and display. It keeps the last <code>size</code> pushed values and presents them oldest first.</p>
 <pre><code class="language-ymm">define class Ring: {

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -191,7 +191,7 @@
 </tbody>
 </table>
 </div>
-<p>Every type also has the extended snake_case vocabulary of sections 6.2.11, 6.3.4, 6.4.4, 6.5.8 and 6.8.9: for lists about eighty methods (<code>first</code>, <code>last</code>, <code>take</code>, <code>drop</code>, <code>windows</code>, <code>zip</code>, <code>enumerate</code>, <code>reduce</code>, <code>fold</code>, <code>group_by</code>, <code>sorted</code>, <code>reversed</code>, <code>median</code>, <code>swap</code>, <code>dedup</code>, …), for tuples the read-only part of them, for sets <code>is_subset</code>, <code>add_all</code>, <code>remove_all</code> and the aggregates, for dictionaries <code>merge</code>, <code>invert</code>, <code>map_values</code>, <code>sorted_keys</code> and friends, for strings <code>starts_with</code>, <code>find</code>, <code>replace</code>, <code>pad_left</code>, <code>title</code>, <code>lines</code>, <code>to_int</code> and some fifty more. The man pages under <code>ValueTypeDoc</code> list them all. Methods that change the receiver return it, queries return new values.</p>
+<p>Lists, tuples, sets, dictionaries and strings also have the extended snake_case vocabulary of sections 6.2.11, 6.3.4, 6.4.4, 6.5.8 and 6.8.9: for lists about eighty methods (<code>first</code>, <code>last</code>, <code>take</code>, <code>drop</code>, <code>windows</code>, <code>zip</code>, <code>enumerate</code>, <code>reduce</code>, <code>fold</code>, <code>group_by</code>, <code>sorted</code>, <code>reversed</code>, <code>median</code>, <code>swap</code>, <code>dedup</code>, …), for tuples the read-only part of them, for sets <code>is_subset</code>, <code>add_all</code>, <code>remove_all</code> and the aggregates, for dictionaries <code>merge</code>, <code>invert</code>, <code>map_values</code>, <code>sorted_keys</code> and friends, for strings <code>starts_with</code>, <code>find</code>, <code>replace</code>, <code>pad_left</code>, <code>title</code>, <code>lines</code>, <code>to_int</code> and some fifty more. The man pages under <code>ValueTypeDoc</code> list them all. Methods that change the receiver return it, queries return new values.</p>
 <p>The nine functional methods are <code>All_Of</code>, <code>Any_Of</code>, <code>None_Of</code>, <code>One_Of</code>, <code>find</code>, <code>select</code>, <code>reject</code>, <code>partition</code> and <code>map</code>.</p>
 <h3 id="6162-errors-you-will-meet"><a class="header" href="#6162-errors-you-will-meet">6.16.2 Errors you will meet</a></h3>
 <div class="table-wrapper">
@@ -203,7 +203,7 @@
 <tr><td><code>IndexError</code></td><td>an index outside a list, tuple, string, vector or range; <code>insert</code> beyond either end; <code>pop</code> or <code>delete</code> of an index out of range</td></tr>
 <tr><td><code>KeyError</code></td><td>a missing dictionary key (read, <code>delete d[k]</code> or <code>pop</code>); <code>set.remove</code> of an absent element</td></tr>
 <tr><td><code>ValueError</code></td><td><code>list.remove(x)</code> with <code>x</code> absent; <code>string.index(sub)</code> with <code>sub</code> absent; <code>min</code>/<code>max</code> of an empty list or range; <code>chunk(0)</code>; a slice step of 0; slice assignment with a step; a bad fill character; vector dimension mismatch</td></tr>
-<tr><td><code>EmptyContainerError</code></td><td><code>pop()</code> on an empty list or set</td></tr>
+<tr><td><code>EmptyContainerError</code></td><td>taking something from an empty container: <code>pop()</code> on a list, set or dictionary, the heap pops, <code>first</code>, <code>last</code>, <code>median</code>, <code>mode</code>, <code>minmax</code>, <code>reduce</code> without a start value, <code>key_of_max</code>, and <code>min</code>/<code>max</code> of an empty set</td></tr>
 <tr><td><code>TypeError</code></td><td>wrong element type for a typed collection; <code>extend</code> with a non-collection; a set method or set operator given a non-set; slice assignment of a non-sequence; <code>+</code> of a tuple and a list; <code>sort</code> or <code>reverse</code> on a tuple; a functional method on a range</td></tr>
 <tr><td><code>ConstError</code> / <code>MutationError</code></td><td>assigning into a tuple, or changing a <code>const</code> collection</td></tr>
 <tr><td><code>AttributeError</code></td><td>calling a method the type does not have</td></tr>

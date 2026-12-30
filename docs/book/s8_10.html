@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -281,7 +281,7 @@ define function main(): {
 <pre><code class="language-text">true true false
 </code></pre>
 <h3 id="8104-the-recursion-limit"><a class="header" href="#8104-the-recursion-limit">8.10.4 The recursion limit</a></h3>
-<p>The call stack is not unlimited. If recursion goes too deep, y– stops it with a <code>RecursionError</code> rather than letting the process crash. The default limit is <strong>20,000 nested calls</strong>, counting <code>main</code> as the first one (it can be changed, see the end of this section). The value stack that holds arguments, locals and pending intermediate values is large enough that this call limit is the one you meet, whatever the size of the function.</p>
+<p>The call stack is not unlimited. If recursion goes too deep, y– stops it with a <code>RecursionError</code> rather than letting the process crash. The default limit is <strong>20,000 nested calls</strong>, counting <code>main</code> as the first one (it can be changed, see the end of this section). The value stack that holds arguments, locals and pending intermediate values is large enough for a function of ordinary size, so the call limit is the one you meet. A function that needs more than about 25 values per call fills the value stack first (Chapter 15, section 15.2.8). Inside a task the limit is much lower, about 2,000 nested calls (section 17.10.3).</p>
 <p>The next program measures it for a light and a heavier function. It finds the deepest recursion that succeeds, with a binary search that catches the error each time:</p>
 <pre><code class="language-ymm">define function shallow(const n): {
    if n === 0: { return 0 }
@@ -313,8 +313,8 @@ define function main(): {
 <pre><code class="language-text">one parameter: 19996
 two more locals: 19996
 </code></pre>
-<p>Both numbers are a little below 20,000 because <code>main</code>, <code>deepest</code> and the call to <code>f</code> itself are active calls too. The second function holds two more values per call and reaches almost the same depth: the limit counts calls, not the size of each call.</p>
-<p>When the limit is hit and nothing catches the error, you get a report with a folded trace. Printing thirty thousand “called from” lines would be useless, so identical consecutive calls are collapsed into one with a count:</p>
+<p>Both numbers are a little below 20,000 because <code>main</code>, <code>deepest</code> and the call to <code>f</code> itself are active calls too. The second function holds two more values per call and reaches exactly the same depth: the limit counts calls, not the size of each call.</p>
+<p>When the limit is hit and nothing catches the error, you get a report with a folded trace. Printing twenty thousand “called from” lines would be useless, so identical consecutive calls are collapsed into one with a count:</p>
 <pre><code class="language-ymm">define function depth(const n): {
    if n === 0: { return 0 }
    return 1 + depth(n - 1)
@@ -341,7 +341,7 @@ Program crashed: error code -3120000, process exit status 1
 <p>The first call works. The second stops with <code>RecursionError</code>, and the line <code>depth() at overflow.ymm:3:15  (x19997)</code> says that the same call site was repeated 19997 times. (Chapter 12 explains trace folding.)</p>
 <p>You can catch it and carry on, as the program in Section 8.10.5 does, but treat a <code>RecursionError</code> as a sign that the algorithm should be rewritten as a loop.</p>
 <h4 id="changing-the-limit"><a class="header" href="#changing-the-limit">Changing the limit</a></h4>
-<p>20,000 is the default. When a program really needs deeper recursion, for example a recursive walk over a long chain that is easier to write as a recursion than as a loop, the limit can be raised (or lowered) in three ways. The value stack that holds the locals grows with the limit, so a higher limit does not run into the second limit of Chapter 15, section 15.2.8.</p>
+<p>20,000 is the default. When a program really needs deeper recursion, for example a recursive walk over a long chain that is easier to write as a recursion than as a loop, the limit can be raised (or lowered) in three ways. The value stack that holds the locals grows in step with the limit, so a higher limit does not remove the second limit of Chapter 15, section 15.2.8: a function with many locals still meets it.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -355,7 +355,17 @@ Program crashed: error code -3120000, process exit status 1
 </tbody>
 </table>
 </div>
-<p>The flag wins over the manifest and the manifest over the environment. A value must be a whole number from 100 to 5,000,000. The program is the one at the top of this section (<code>depth(50000)</code>):</p>
+<p>The flag wins over the manifest and the manifest over the environment. A value must be a whole number from 100 to 5,000,000. The program, <code>depth.ymm</code>, only calls <code>depth(50000)</code>:</p>
+<pre><code class="language-ymm">define function depth(const n): {
+   if n === 0: { return 0 }
+   return 1 + depth(n - 1)
+}
+
+define function main(): {
+   println(depth(50000))
+}
+</code></pre>
+<p>Run it three times:</p>
 <pre><code class="language-bash">ymm depth.ymm
 ymm --max-depth 100000 depth.ymm
 YMM_MAX_DEPTH=60000 ymm depth.ymm
@@ -450,7 +460,7 @@ define function main(): {
 <p>Exercise 8-34. Write a recursive <code>reverse(s)</code> for strings. What depth can it handle? Try a string of 40000 characters.</p>
 <p>Exercise 8-35. Write <code>count_paths</code> without <code>cached</code> for a 12 by 12 grid and measure how long it takes. Then add <code>cached</code>.</p>
 <p>Exercise 8-36. Write a recursive function <code>permutations(items)</code> that returns a list of all orderings of a list.</p>
-<p>Exercise 8-37. Find the depth limit of a function with three parameters and two locals using the <code>deepest</code> function above. Is it close to 65000 divided by the number of values per call? What limit does a function with no locals reach?</p>
+<p>Exercise 8-37. Find the depth limit of a function with three parameters and two locals using the <code>deepest</code> function above. Does it reach the same depth as <code>shallow</code>? Then find out how many locals a function needs before the value stack gives out first (Chapter 15, section 15.2.8).</p>
 
                     </main>
 

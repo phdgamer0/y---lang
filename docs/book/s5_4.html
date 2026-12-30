@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -295,7 +295,7 @@ define function main(): {
 ([1], 2)
 ([1, 7], 2) [1]
 </code></pre>
-<p>A deep copy of a tuple is fully mutable: the copy <code>c</code> holds its own list, and <code>c[0].append(7)</code> works. The original <code>a</code> is untouched. The read-only rule belongs to the tuple that shares the list with <code>a</code>, not to the list.</p>
+<p>The lists inside a deep copy of a tuple can be changed (the tuple itself never can): the copy <code>c</code> holds its own list, and <code>c[0].append(7)</code> works. The original <code>a</code> is untouched. The read-only rule belongs to the tuple that shares the list with <code>a</code>, not to the list.</p>
 <p>A const list hands out independent copies, too. <code>list(x)</code> of a const list is an ordinary list that you can change, and the const list is untouched:</p>
 <pre><code class="language-ymm">define function main(): {
    let const cl = [1, 2, 3]
@@ -354,7 +354,7 @@ define function main(): {
 <pre><code class="language-text">[[1]]
 [[1, 2], 0]
 </code></pre>
-<p>Compare with <code>param_shallow</code> in 5.3.4: here the inner list is not shared, so the caller’s <code>data</code> never changes. Section 5.8 covers parameters in full.</p>
+<p>Compare with the program in 5.3.4: here the inner list is not shared, so the caller’s <code>data</code> never changes. Section 5.8 covers parameters in full.</p>
 <h3 id="548-a-deep-copy-of-a-const-collection"><a class="header" href="#548-a-deep-copy-of-a-const-collection">5.4.8 A deep copy of a const collection</a></h3>
 <p>A deep copy is independent of its source, and that includes the <code>const</code>. <code>let a := $b</code> of a const list (or dict) holding lists, strings or objects gives a fully mutable copy: the list itself and everything inside it can be changed, and <code>b</code> is untouched:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -381,7 +381,7 @@ false true false
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 5-10. A dict <code>d</code> maps names to lists of scores. Write a function that takes <code>d</code>, appends a score to one name’s list, and returns the changed dict, without changing the caller’s <code>d</code>. Do it twice: once with <code>$</code> at the call site, once with <code>$</code> in the parameter.</p>
 <p>Exercise 5-11. Make a list of three <code>Node</code> objects and deep-copy it. Print <code>copy[0].v</code> before and after you change <code>nodes[0].v</code>. What does this tell you about <code>$</code> and objects? Then put the same object into the list twice before copying, and find out whether the copy holds one object or two.</p>
-<p>Exercise 5-12. In <code>deep_tuple</code>, what would you expect if the tuple held a string instead of a list? Try it.</p>
+<p>Exercise 5-12. In the first program of 5.4.4, what would you expect if the tuple held a string instead of a list? Try it.</p>
 
                     </main>
 

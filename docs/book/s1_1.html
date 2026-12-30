@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -175,7 +175,7 @@
                     <main>
                         <h2 id="11-what-y-is"><a class="header" href="#11-what-y-is">1.1 What y– is</a></h2>
 <p>y– (pronounced “why minus minus”) is a scripting language. Programs are plain text files whose names end in <code>.ymm</code>. A program is run by a command-line tool named <code>ymm</code>, which reads the file, checks it, translates it into bytecode, and runs the bytecode on a virtual machine written in C++. If you have used Python or JavaScript, the workflow will feel familiar: you edit a file, you run it, you see output.</p>
-<p>The name is a joke with a point. In C++ the <code>++</code> means “one more than C”. The <code>--</code> in y– points the other way. The design motto is to reach the limit of high-level abstraction first and then dig deeper when you need to. A y– program starts out looking like a program in a high-level scripting language: lists, dictionaries, classes, exceptions, string formatting. When you need more control, the language lets you write down things that most scripting languages hide. Whether an assignment copies a value or shares it is spelled out in the code with <code>$x</code> and <code>@x</code>. Whether a variable may change is spelled out with <code>const</code>. Whether a variable may change its type is spelled out with <code>:=</code>. You do not have to guess, and you do not have to remember a rule that depends on the type of the value.</p>
+<p>The name is a joke with a point. In C++ the <code>++</code> means “one more than C”. The <code>--</code> in y– points the other way. The design motto is to reach the limit of high-level abstraction first and then dig deeper when you need to. A y– program starts out looking like a program in a high-level scripting language: lists, dictionaries, classes, exceptions, string formatting. When you need more control, the language lets you write down things that most scripting languages hide. Whether an assignment copies a value or shares it is spelled out in the code with <code>$x</code> and <code>@x</code>. Whether a variable may change is spelled out with <code>const</code>. Whether a variable may change its type is spelled out with <code>:=</code>. You do not have to guess. There is one rule about types to remember: a plain assignment copies a collection one level deep and shares an object (Chapter 5).</p>
 <p>Here is the kind of program the language is meant for:</p>
 <pre><code class="language-ymm">define function fib(n): {
    if n &lt; 2: return n
@@ -204,10 +204,10 @@ Program finished successfully in 0.00241456 seconds with code 0
 <li>Errors are exceptions. The <code>try</code> block above indexes past the end of a list, which throws an <code>IndexError</code>. The <code>catch</code> block catches it and prints its message.</li>
 <li>The program defines a function named <code>main</code>. That is where it starts.</li>
 </ul>
-<p>The language ships with bindings to the Raylib graphics library, so people write small games with it. It also has modules for mathematics, time, files, regular expressions and sockets, which Chapter 14 (The Standard Library) covers. The interpreter reports problems with detailed, rustc-style messages that quote your source line and point at the exact character. Chapter 12 (Diagnostics and Lints) covers those in full. You will see several in this chapter.</p>
+<p>Built in are modules for mathematics, time, files, regular expressions, JSON and more, which Chapter 14 (The Standard Library) covers. The Raylib graphics library, which people use for small games, and a socket library are installed separately (section 13.5). The interpreter reports problems with detailed, rustc-style messages that quote your source line and point at the exact character. Chapter 12 (Diagnostics and Lints) covers those in full. You will see several in this chapter.</p>
 <h3 id="111-who-this-book-is-for"><a class="header" href="#111-who-this-book-is-for">1.1.1 Who this book is for</a></h3>
 <p>This book assumes you can program a little in some language. You should know what a variable, a function and a loop are. You do not need to know anything about C++, virtual machines or compilers. When y– does something that differs from the languages you probably know, the book says so and shows a short program that demonstrates it. When the reason for a design decision helps you remember it, the book gives the reason.</p>
-<p>The book is organised so that each chapter builds on the last. Chapter 2 (How y– Is Designed) explains the philosophy and the pipeline that turns your file into running code. Chapters 3 through 8 cover the core language: expressions, variables and types, ownership, collections, control flow and functions. Chapters 9 and 10 cover classes, magic methods, enums and reflection. Chapters 11 and 12 cover errors and diagnostics. Chapter 13 covers imports, your own modules and the built-in functions. Chapter 14 is the reference for the standard library. Chapter 15 covers the tools, the internals and a final project, and Chapter 16 reads and writes bytecode.</p>
+<p>The book is organised so that each chapter builds on the last. Chapter 2 (How y– Is Designed) explains the philosophy and the pipeline that turns your file into running code. Chapters 3 through 8 cover the core language: expressions, variables and types, ownership, collections, control flow and functions. Chapters 9 and 10 cover classes, magic methods, enums and reflection. Chapters 11 and 12 cover errors and diagnostics. Chapter 13 covers imports, your own modules and the built-in functions. Chapter 14 is the reference for the standard library. Chapter 15 covers the tools, the internals and a final project, and Chapter 16 reads and writes bytecode. Chapter 17 covers concurrency: tasks, channels and locks.</p>
 <h3 id="112-how-to-read-the-examples"><a class="header" href="#112-how-to-read-the-examples">1.1.2 How to read the examples</a></h3>
 <p>Code blocks marked as y– code are complete programs unless the text says otherwise. Output appears in a separate block directly after the code:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -216,7 +216,7 @@ Program finished successfully in 0.00241456 seconds with code 0
 </code></pre>
 <pre><code class="language-text">this is code
 </code></pre>
-<p>Shell commands appear in blocks like this one, with the prompt <code>$</code> at the start of the line:</p>
+<p>In this chapter, shell commands appear in blocks like this one, with the prompt <code>$</code> at the start of the line:</p>
 <pre><code class="language-bash">$ ymm hello.ymm
 </code></pre>
 <p>Output from a shell command, including error output, follows in a <code>text</code> block. The book writes <code>ymm</code> for the command. If you installed the binary under another name or in a folder that is not on your <code>PATH</code>, type the full path instead.</p>

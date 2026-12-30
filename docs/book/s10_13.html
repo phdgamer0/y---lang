@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -342,8 +342,8 @@ D
 }
 define function describe(const mask): {
    let out = []
-   for pair in Perm.items() do: {
-      if (mask &amp;&amp; pair[1]) !== 0: { out.append(pair[0]) }
+   for name, value in Perm.items() do: {
+      if (mask &amp;&amp; value) !== 0: { out.append(name) }
    }
    return out
 }
@@ -362,7 +362,7 @@ define function main(): {
 false true
 false true
 </code></pre>
-<p><code>Perm.READ || Perm.WRITE</code> is 3. Note <code>describe(7)</code> lists all three names. <code>has(3)</code> is false, because 3 is not the <em>value</em> of any single member: <code>has</code> checks for a member, not for a combination. Use <code>mask &amp;&amp; member !== 0</code> for bit tests (the extra parentheses make the grouping clear). <code>HIDDEN</code>, with value 8, is in the private section and does not show in <code>names()</code>.</p>
+<p><code>Perm.READ || Perm.WRITE</code> is 3. Note <code>describe(7)</code> lists all three names. <code>has(3)</code> is false, because 3 is not the <em>value</em> of any single member: <code>has</code> checks for a member, not for a combination. Write a bit test as <code>(mask &amp;&amp; member) !== 0</code>. The parentheses are required: <code>!==</code> binds tighter than <code>&amp;&amp;</code> (Section 3.9.3), so <code>mask &amp;&amp; member !== 0</code> would mean <code>mask &amp;&amp; (member !== 0)</code>, which only looks at the lowest bit. <code>HIDDEN</code>, with value 8, is in the private section and does not show in <code>names()</code>.</p>
 <p>For validating a value that is supposed to be a member, use <code>has</code>:</p>
 <pre><code class="language-ymm">define class Color: inherits Enum: {
    #public:
@@ -393,7 +393,70 @@ not a Color: 7
 0 integer
 ["Color", "Enum"] ("Enum",)
 </code></pre>
-<p><code>paint(Color.GREEN)</code> and <code>paint(Color.value("RED"))</code> pass; <code>paint(7)</code> is rejected by the explicit <code>has()</code> check, because an enum member is a plain integer and the language itself will not complain about 7. The dictionary shows a reverse table from value to lowercased name; the last line shows that members are ordinary integers (<code>typeof</code> gives <code>integer</code>), and the MRO and parents of the enum.</p>
+<p><code>paint(Color.GREEN)</code> and <code>paint(Color.value("RED"))</code> pass; <code>paint(7)</code> is rejected by the explicit <code>has()</code> check, because the parameter <code>c</code> has no declared type, and an enum member is a plain integer, so the language itself would not complain about 7. The dictionary shows a reverse table from value to lowercased name; the last line shows that members are ordinary integers (<code>typeof</code> gives <code>integer</code>), and the MRO and parents of the enum.</p>
+<p><strong>Enum names as types.</strong> The name of an enum is accepted wherever a class name is accepted as a type: a variable, a parameter, a return type, a field, an element type. A value fits when it is the value of a public member of that enum or of a parent enum. Anything else is a <code>TypeError</code>. A child enum accepts the members of its parent, and the parent does not accept the members of its child:</p>
+<pre><code class="language-ymm">define class Color: inherits Enum: {
+   #public:
+      let RED
+      let GREEN
+   #private:
+   #protected:
+}
+define class Warm: inherits Color: {
+   #public:
+      let ORANGE
+   #private:
+   #protected:
+}
+define function paint(const c: Color): {
+   return "painting " + Color.name(c)
+}
+define function warm(const w: Warm): {
+   return "warm " + Warm.name(w)
+}
+define function main(): {
+   let c: Color = Color.GREEN
+   println(paint(c), paint(0))
+   try: { println(paint(7)) } catch TypeError as e do: { println(e.message) }
+   try: { println(paint(Warm.ORANGE)) } catch TypeError as e do: { println(e.message) }
+   println(warm(Color.RED), warm(Warm.ORANGE))
+}
+</code></pre>
+<pre><code class="language-text">painting GREEN painting RED
+Type mismatch for 'c': expected Color, got int() (7)
+Type mismatch for 'c': expected Color, got int() (2)
+warm RED warm ORANGE
+</code></pre>
+<p><code>paint(7)</code> is refused with a message that names the type, the parameter and the value. <code>paint(0)</code> passes, because <code>Color.RED</code> is 0 and members carry no tag: the check looks at the value, so a plain 0 fits, and so would a member of another enum that has the same number. <code>Warm.ORANGE</code> is 2, which is not a member of <code>Color</code>, so <code>paint</code> refuses it, while <code>warm(Color.RED)</code> passes, because <code>Warm</code> inherits the members of <code>Color</code>. Use <code>has()</code> for a value whose parameter has no declared type.</p>
+<p>A strict file (<code>#mode=strict</code>, Section 4.5.13) is stricter: only an enum fits an enum slot, and a plain int is refused before the program runs:</p>
+<pre><code class="language-ymm">#mode=strict
+
+define class Color: inherits Enum: {
+   #public:
+      let RED
+      let GREEN
+   #private:
+   #protected:
+}
+
+define function paint(const c: Color) -&gt; str: {
+   return "painting " + Color.name(c)
+}
+
+define function main() -&gt; None: {
+   println(paint(Color.GREEN))
+   println(paint(7))
+}
+</code></pre>
+<pre><code class="language-text">error[S0017 type-mismatch]: cannot call 'paint': argument 1 ('c') is int but the parameter is Color
+  --&gt; enum_type_strict.ymm:17:12
+   |
+17 |    println(paint(7))
+   |            ^^^^^
+   = help: the definition is paint(c: Color) -&gt; str
+
+error: could not compile enum_type_strict.ymm (1 error)
+</code></pre>
 <h3 id="10135-design-notes"><a class="header" href="#10135-design-notes">10.13.5 Design notes</a></h3>
 <ul>
 <li>Name members in capitals and make the enum class name singular (<code>Color</code>, not <code>Colors</code>).</li>

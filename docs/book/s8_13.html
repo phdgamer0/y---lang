@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -187,7 +187,7 @@
 </code></pre>
 <p>The program was started as <code>ymm mainnone.ymm a b</code>. The <code>a</code> and <code>b</code> are not an error.</p>
 <h3 id="8133-mainargs-the-command-line-as-a-list"><a class="header" href="#8133-mainargs-the-command-line-as-a-list">8.13.3 <code>main(args)</code>: the command line as a list</a></h3>
-<p>If <code>main</code> has exactly one ordinary parameter, it receives <strong>one list</strong> that holds the words after the script path, each as a string. If there are none, the list is empty. The script’s own path is not in the list.</p>
+<p>If <code>main</code> has exactly one ordinary parameter, it receives <strong>one list</strong> that holds the words after the script path, each as a string (Section 2.2.3 has the table of all forms). If there are none, the list is empty. The script’s own path is not in the list.</p>
 <pre><code class="language-ymm">define function main(args): {
    println(args, length(args))
    for const a in args do: { println("arg:", a) }
@@ -233,9 +233,9 @@ arg: three words
 4
 </code></pre>
 <p>The difference between the two forms is easy to miss: <code>main(args)</code> gives a list without the script path, <code>main(*args)</code> gives a tuple with it. Choose <code>main(args)</code> unless you need the script’s name.</p>
-<p>Other parameter lists work as functions work anywhere. A single-parameter <code>main</code> with a default still receives the list, and a <code>main</code> with several parameters receives the script path first and then the words one by one, so defaults make the words optional:</p>
-<pre><code class="language-ymm">define function main(const script, const name = "world", const greeting = "hello"): {
-   println(greeting, name, "from", script)
+<p>Other parameter lists work as functions work anywhere, but the words are never spread over several parameters. Every <code>main</code> whose first parameter has no star receives exactly one value, the list of the words, in its first parameter. Later parameters take their defaults, so a later parameter without a default is a <code>MissingArgumentError</code> (Section 2.2.3):</p>
+<pre><code class="language-ymm">define function main(const args, const name = "world", const greeting = "hello"): {
+   println(greeting, name, "from", args)
 }
 </code></pre>
 <pre><code class="language-text">hello world from []
@@ -243,13 +243,13 @@ arg: three words
 <p>Run as <code>ymm mainnamed.ymm Ada</code>:</p>
 <pre><code class="language-text">hello world from ["Ada"]
 </code></pre>
-<p>With a fixed parameter list, as here, an argument that is not matched by a parameter is an error: the call follows the rules of Section 8.3.1. Only <code>main(args)</code> and <code>main(*args)</code> take any number of words.</p>
+<p>The words never reach <code>name</code> or <code>greeting</code>, however many you type. Section 2.2.3 holds the full table of the forms of <code>main</code>.</p>
 <h3 id="8135-what-main-returns"><a class="header" href="#8135-what-main-returns">8.13.5 What <code>main</code> returns</a></h3>
 <p>The value that <code>main</code> returns is ignored. A program that ends normally exits with status 0 whatever <code>main</code> returns. To report failure to the shell, call <code>exit(code)</code> as above. An uncaught error ends the program, and the last line of the report reads <code>Program crashed: error code N, process exit status 1</code>, where <code>N</code> is the error’s code (Chapter 11); the process exits with status 1.</p>
 <p>A program without any <code>main</code> is not an error, but the linter warns about it (<code>missing-main</code>), and only its top-level declarations run. A program with two <code>main()</code> functions is an error (Section 8.2.2).</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 8-47. Write a program that prints the sum of its numeric command-line arguments, using <code>main(args)</code> and <code>float(...)</code> to convert each word (Chapter 4). What does it print with no arguments?</p>
-<p>Exercise 8-48. Run a program with <code>main(a, b)</code> with zero, one and two extra words. Which counts work, and which error class do you get when it fails? Then change it to <code>main(args)</code> and repeat.</p>
+<p>Exercise 8-48. Run a program with <code>main(a, b)</code> with zero, one and two extra words. What happens each time, and which error class do you get (Section 2.2.3)? Then change it to <code>main(args)</code> and repeat.</p>
 <p>Exercise 8-49. Make a program that prints a usage message and exits with status 1 when the first argument is missing. Print the status with <code>echo $?</code> in the shell.</p>
 
                     </main>

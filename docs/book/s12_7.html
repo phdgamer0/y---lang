@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="127-compile-time-checks-with--c"><a class="header" href="#127-compile-time-checks-with--c">12.7 Compile-time checks with -c</a></h2>
-<p>The command <code>ymm -c file.ymm</code> compiles a source file to a <code>.ymc</code> bytecode file, and (as Chapter 1 described) the compiler is the step that turns the tree into bytecode. In <code>-c</code> mode the compiler checks names <em>statically</em>, that is, without running anything. In a plain run these checks are not performed; the same mistake would be found when the line runs.</p>
+<p>The command <code>ymm -c file.ymm</code> compiles a source file to a <code>.ymc</code> bytecode file, and (as Chapter 1 described) the compiler is the step that turns the tree into bytecode. In <code>-c</code> mode the compiler checks the variables that the program reads <em>statically</em>, that is, without running anything. In a plain run these checks are not performed; the same mistake would be found when the line runs. The names of the functions that a program calls are not checked (see below).</p>
 <p>Here is a program with two functions that each use an unknown name:</p>
 <pre><code class="language-ymm">define function a(): {
    return missing_one
@@ -250,7 +250,7 @@ error[E0013 NameError]: Undefined variable 'missing_one'
 Program crashed: error code -3010000, process exit status 1
 </code></pre>
 <p>In a plain run, both names are lints, the program starts, and it crashes at the first of them, <code>missing_one</code>. The second function is never reached, so the plain run never finds <code>missing_two</code> at all except through the lint. Compile mode finds both, because it checks every function before running anything, which makes <code>-c</code> a useful check to run before you give a file to someone else.</p>
-<p>Two limits of the compile check are good to know.</p>
+<p>Three limits of the compile check are good to know.</p>
 <p><em>One error per top-level declaration.</em> The compiler stops compiling a function at its first error and moves to the next declaration. With three bad names in the same function you get one compile error and three lints. This is the difference between <code>-c</code> on <code>n01.ymm</code>, which has three unknown names in <code>main</code>:</p>
 <pre><code class="language-ymm">define function main(): {
    let total = 5
@@ -316,6 +316,23 @@ error: could not compile n01.ymm (1 error, 4 warnings)
 <pre><code class="language-text">Successfully compiled to k02.ymc
 </code></pre>
 <p>The <code>-c -h</code> form, which writes a readable <code>.yb</code> file, runs the same checks. Chapter 15 shows how to read the <code>.yb</code> assembly.</p>
+<p><em>Called functions are not checked.</em> A call of an unknown function gets the <code>undefined-name</code> warning and nothing more. The compile succeeds and the <code>.ymc</code> file is written; only a run finds out that the function does not exist. The file <code>ghost.ymm</code> is:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(ghost(1))
+}
+</code></pre>
+<pre><code class="language-bash">ymm -c ghost.ymm
+</code></pre>
+<pre><code class="language-text">warning[W0002 undefined-name]: 'ghost' is not defined
+ --&gt; ghost.ymm:2:12
+  |
+2 |    println(ghost(1))
+  |            ^^^^^ not found in this scope
+  = help: define it with `let ghost = ...` before this line
+
+warning: ghost.ymm (1 warning)
+Successfully compiled to ghost.ymc
+</code></pre>
 <p><strong>Loading compiled files.</strong> A <code>.ymc</code> or <code>.yb</code> file starts with a header that says which format version wrote it. A file without the header, or with another version, is not run: <code>ymm</code> prints a <code>FATAL ERROR: cannot load ...</code> line, says why, and exits with status 1. Before the program runs, a verifier also checks that the bytecode is well formed, so a file that is truncated or structurally damaged is rejected with the same kind of line instead of crashing the virtual machine. The remedy is always in the message: compile again from the source.</p>
 <pre><code class="language-bash">printf 'garbage' &gt; bad.ymc; ymm bad.ymc; echo "status $?"; rm bad.ymc; ymm -c a04.ymm; head -c 60 a04.ymc &gt; cut.ymc; ymm cut.ymc; rm cut.ymc
 </code></pre>

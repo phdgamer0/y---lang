@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -469,16 +469,13 @@ passes: 6
     let b = ["x", "y", "z", "w", "v", "u"]
     for p, q in a, b do: {
         println(p, q)
-        skip 1
+        skip 2
     }
 }
 </code></pre>
 <pre><code class="language-text">1 x
-2 y
 3 z
-4 w
 5 v
-6 u
 </code></pre>
 <p>In <code>while</code>, <code>do-while</code> and counting <code>for</code> loops there is no iterator to move, so a plain <code>skip</code> (or <code>skip 1</code>) is simply <code>continue</code> there: it ends the pass. Older builds refused <code>skip</code> in those loops altogether; the next program uses it in all three:</p>
 <pre><code class="language-ymm">define function main(): {
@@ -527,7 +524,7 @@ for pass 3
 
 error: could not compile skip_while_n.ymm (1 error)
 </code></pre>
-<p>Because <code>skip n</code> is tied to the iterator of a <code>for ... in</code> loop, it is an error anywhere else, and a plain <code>skip</code> is an error outside any loop and inside a <code>switch</code>:</p>
+<p>Because <code>skip n</code> is tied to the iterator of a <code>for ... in</code> loop, it is an error anywhere else, and a plain <code>skip</code> is an error outside any loop:</p>
 <p>Outside any loop it is reported in a different way:</p>
 <pre><code class="language-ymm">define function main(): {
     skip 1
@@ -541,12 +538,12 @@ error: could not compile skip_while_n.ymm (1 error)
 
 error: could not compile skip_outside.ymm (1 error)
 </code></pre>
-<p>Inside a <code>switch</code>, even one nested in a for-each loop, it is refused as well, because the innermost construct is the <code>switch</code>:</p>
+<p>Inside a <code>switch</code>, a plain <code>skip</code> ends the pass of the enclosing loop, like <code>continue</code> (section 7.9.8). A <code>skip</code> with a count is refused there, because the innermost construct is the <code>switch</code> and not the for-each loop that owns the iterator (file <code>skip_in_switch_v2.ymm</code>):</p>
 <pre><code class="language-ymm">define function main(): {
     for const i in range(3) do: {
         switch i: {
             case 0 do: {
-                skip 1
+                skip 2
                 break
             }
             default do: { break }
@@ -554,13 +551,14 @@ error: could not compile skip_outside.ymm (1 error)
     }
 }
 </code></pre>
-<pre><code class="language-text">error[E0003 ControlFlowError]: skip statement is only valid in for-each loops.
- --&gt; skip_in_switch.ymm:5:17
+<pre><code class="language-text">error[E0003 ControlFlowError]: skip with a count is only valid in for-each loops.
+ --&gt; skip_in_switch_v2.ymm:5:17
   |
-5 |                 skip 1
+5 |                 skip 2
   |                 ^^^^
+  = help: in this loop a plain `skip` ends the round like `continue`
 
-error: could not compile skip_in_switch.ymm (1 error)
+error: could not compile skip_in_switch_v2.ymm (1 error)
 </code></pre>
 <h3 id="784-names-declared-in-loop-bodies"><a class="header" href="#784-names-declared-in-loop-bodies">7.8.4 Names declared in loop bodies</a></h3>
 <p>A variable declared with <code>let</code> inside a loop body lives for one pass. The next pass declares it again from scratch. That is why <code>let mid = ...</code> in the binary search works without error. The name is not visible after the loop. If you need a value after the loop, declare the variable before the loop and assign inside it:</p>

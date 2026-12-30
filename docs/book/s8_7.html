@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -194,6 +194,7 @@ define function main(): {
 -1
 </code></pre>
 <p>Here <code>return</code> inside the loop leaves both the <code>if</code> and the <code>for</code> and the function. The <code>-1</code> after the loop is reached only when the item is missing, a common way to signal “not found”.</p>
+<p>The value of a <code>return</code> must start on the line of the <code>return</code> itself. A <code>return</code> at the end of a line returns nothing, and the line below it is a new statement (section 3.1.2).</p>
 <p>A function returns one value. There is no <code>return 1, 2</code>:</p>
 <pre><code class="language-ymm">define function two(): { return 1, 2 }
 
@@ -209,7 +210,7 @@ define function main(): {
 
 error: could not compile returntwo.ymm (1 error)
 </code></pre>
-<p>To give back several results, return a tuple (or a list, or a dict) and let the caller pick it apart by index:</p>
+<p>To give back several results, return a tuple (or a list, or a dict) and let the caller pick it apart, by index or in one line with <code>let lo, hi = minmax(xs)</code>:</p>
 <pre><code class="language-ymm">define function minmax(xs): {
    let lo = xs[0]
    let hi = xs[0]
@@ -224,14 +225,17 @@ define function main(): {
    let const r = minmax([3, 9, 1, 4])
    println(r)
    println(r[0], r[1])
+   let lo, hi = minmax([3, 9, 1, 4])
+   println(lo, hi)
 }
 </code></pre>
 <pre><code class="language-text">(1, 9)
 1 9
+1 9
 </code></pre>
-<p>A tuple is the natural choice for a fixed number of related results, since the caller cannot change its length by mistake. The caller can also write several declarations of one line when the values are written out (<code>let a, b = 1, 2</code>), but that form does not unpack a tuple returned from a call: <code>let lo, hi = minmax(xs)</code> is rejected with “Mismatch in number of variables and values”. Index the result instead.</p>
+<p>A tuple is the natural choice for a fixed number of related results, since the caller cannot change its length by mistake. <code>let lo, hi = minmax(xs)</code> unpacks the returned tuple into one name per element (Section 6.3.1). A wrong number of names is a <code>ValueError</code>. Typed, const or <code>:=</code> names cannot be unpacked from one value; write plain names.</p>
 <h3 id="872-falling-off-the-end"><a class="header" href="#872-falling-off-the-end">8.7.2 Falling off the end</a></h3>
-<p>If a function reaches its closing brace, or executes a bare <code>return</code>, the caller receives the function’s <strong>default return value</strong>. Unless you say otherwise, that value is <code>None</code>. This was shown in Section 8.1.2. Now we show how to say otherwise.</p>
+<p>If a function reaches its closing brace, or executes a bare <code>return</code>, the caller receives the function’s <strong>default return value</strong>. Unless you say otherwise, that value is <code>None</code>. This was shown in Section 8.1.3. Now we show how to say otherwise.</p>
 <h3 id="873-the---clause"><a class="header" href="#873-the---clause">8.7.3 The <code>-&gt;</code> clause</a></h3>
 <p>After the parameter list you may write <code>-&gt;</code> and a type spec. The spec does two jobs at once:</p>
 <ol>
@@ -358,7 +362,7 @@ define function main(): {
 Type mismatch for the return value of 'pick': expected list()[int(), string()]|list()[list()[int()]], got list()[float()]
 </code></pre>
 <p>The return spec here is a union of two list types. The third call returns a list of floats, which fits neither, and the <code>TypeError</code> message names the function and says what was expected and what was found.</p>
-<p>A function with <code>-&gt; None</code> has no value to check; it always gives back <code>None</code>.</p>
+<p>A function with <code>-&gt; None</code> may only return nothing or <code>None</code>; <code>return 5</code> in it is a <code>TypeError</code> (<code>Return type mismatch in 'f': expected None, got int()</code>).</p>
 <h3 id="875-returning-references-and-constants"><a class="header" href="#875-returning-references-and-constants">8.7.5 Returning references and constants</a></h3>
 <p>You may put <code>@</code> or <code>const</code> in front of the return type.</p>
 <p><code>-&gt; @int()</code> says that the function returns a reference to an existing variable instead of a copy. If the caller stores the result with <code>let</code>, the new variable is bound to the same storage:</p>

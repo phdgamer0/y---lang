@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -363,7 +363,7 @@ Program crashed: error code -3070000, process exit status 1
 <tbody>
 <tr><td>a value the caller owns and may change freely</td><td><code>-&gt; int()</code> (or no annotation), and <code>return x</code></td></tr>
 <tr><td>to let the caller change something that already belongs to the caller</td><td><code>-&gt; @int()</code> and <code>return</code> a reference parameter, an element, or a global</td></tr>
-<tr><td>to let the caller see a big structure without a copy</td><td>return a reference and mark it <code>@const</code> at the receiving side (5.10)</td></tr>
+<tr><td>to let the caller see a big structure without a copy</td><td>return a reference and receive it into a <code>let const</code> (5.10.4)</td></tr>
 <tr><td>to return a new container built inside the function</td><td><code>return lst</code>. No reference needed: the function’s local is moved out.</td></tr>
 </tbody>
 </table>

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -199,7 +199,7 @@
 <li>Use <code>@const</code> for big read-only arguments.</li>
 <li>Use <code>$</code> for snapshots and for data that must stay independent; do not use it in hot loops.</li>
 <li>Remember that objects are shared by plain assignment.</li>
-<li>When a value changes and you do not know why, search for the <code>@</code> marks and for the plain assignments of objects. Those are the only two ways that two names can share a thing: a reference, or a shared object.</li>
+<li>When a value changes and you do not know why, search for the <code>@</code> marks, for plain assignments of objects, and for plain copies of containers that hold other containers. Two names can share a thing in three ways: a reference, a shared object, or a shared inner container.</li>
 </ol>
 
                     </main>

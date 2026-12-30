@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -209,7 +209,7 @@ true false
 10
 </code></pre>
 <p>Read the class first. <code>Color</code> inherits <code>Enum</code>. Its public section contains three class fields with no values: <code>let RED</code>, <code>let GREEN</code>, <code>let BLUE</code>. Chapter 9 introduced class fields (written <code>let NAME = value</code> in the class body). In a normal class a <code>let</code> with no value does nothing useful; in an enum class, a field without a value takes the next number, <strong>starting from 0</strong>. The members are read with the class name: <code>Color.RED</code> is <code>0</code>, <code>Color.GREEN</code> is <code>1</code>.</p>
-<p>The members are plain integers. <code>Color.RED + 10</code> is <code>10</code>, and <code>Color.GREEN === 1</code> is <code>true</code>. There is no separate enum type to convert from. This is a design choice: an enum member is a named constant, so it works anywhere an integer works, in <code>switch</code>, dictionary keys, arithmetic and comparisons. The price is that the language cannot tell a <code>Color</code> from any other integer, so it does not stop you passing <code>7</code> where a <code>Color</code> is wanted. Section 10.13.4 shows how to check.</p>
+<p>The members are plain integers. <code>Color.RED + 10</code> is <code>10</code>, and <code>Color.GREEN === 1</code> is <code>true</code>. There is no separate enum type to convert from. This is a design choice: an enum member is a named constant, so it works anywhere an integer works, in <code>switch</code>, dictionary keys, arithmetic and comparisons. The members carry no tag, so at run time a <code>Color</code> is an integer like any other. An untyped parameter therefore accepts <code>7</code> where a <code>Color</code> is wanted. Section 10.13.4 shows how to declare the enum name as a type, and how to check a value with <code>has()</code>.</p>
 <p>(The line <code>println(Color.GREEN === 1, Color.GREEN !== 1)</code> printed <code>true false</code>. Use <code>===</code> and <code>!==</code> for enum comparisons: <code>==</code> compares truthiness only, as Section 10.6.2 showed, and the compiler warns about it.)</p>
 <h3 id="10122-the-methods-of-enum"><a class="header" href="#10122-the-methods-of-enum">10.12.2 The methods of <code>Enum</code></a></h3>
 <p>An enum class gets seven class methods from <code>Enum</code>. They are called on the enum class itself, <code>Color.names()</code>, not on a member:</p>
@@ -290,7 +290,7 @@ define function main(): {
       d = turn_right(d)
    }
    let names = {}
-   for pair in Dir.items() do: { names[pair[1]] = pair[0] }
+   for name, value in Dir.items() do: { names[value] = name }
    println(names)
 }
 </code></pre>
@@ -301,7 +301,7 @@ define function main(): {
 4 NORTH up
 {0 : "NORTH", 1 : "EAST", 2 : "SOUTH", 3 : "WEST"}
 </code></pre>
-<p>Each <code>case Dir.NORTH then do: {...}</code> compares the switch value with the member and returns the label, and the last arm is the <code>default</code> branch. The final loop builds a reverse lookup table from value to name. It is printed in the insertion order of the dictionary, which is the order the loop added the entries (Chapter 6). Note also how the loop reads each tuple: <code>for n, v in Dir.items()</code> would not pair the name with the value, because with two names the <code>for</code> statement loops over <em>two collections</em> at once (Chapter 7), and fails with <code>Cannot unpack non-dictionary</code>. Take one tuple per iteration and index it with <code>pair[0]</code> and <code>pair[1]</code>.</p>
+<p>Each <code>case Dir.NORTH then do: {...}</code> compares the switch value with the member and returns the label, and the last arm is the <code>default</code> branch. The final loop builds a reverse lookup table from value to name. It is printed in the insertion order of the dictionary, which is the order the loop added the entries (Chapter 6). <code>Dir.items()</code> is a list of <code>(name, value)</code> tuples, and a <code>for</code> loop with two names takes each tuple apart (Chapter 7).</p>
 <p>A larger use is a state machine. This one has two enums, <code>State</code> and <code>Event</code>, a class that holds the current state, and a <code>fire</code> method that applies an event. The names come from the enums when it logs each transition:</p>
 <pre><code class="language-ymm">define class State: inherits Enum: {
    #public:
@@ -376,7 +376,7 @@ STOPPED --START--&gt; STOPPED
 Machine&lt;STOPPED&gt;
 states: ["IDLE", "RUNNING", "PAUSED", "STOPPED"]
 </code></pre>
-<p>Every transition is logged with the names, while the logic uses the integer members. Events that do not apply in the current state (the second <code>PAUSE</code>, the <code>START</code> after <code>STOP</code>) leave the state alone. Each <code>case</code> ends with <code>break</code>, which a <code>then do</code> case needs; Chapter 7 covers the rules. In particular, a <code>case ... then do:</code> without <code>break</code> or <code>return</code> makes the switch evaluate itself again and, with a constant member, repeat forever.</p>
+<p>Every transition is logged with the names, while the logic uses the integer members. Events that do not apply in the current state (the second <code>PAUSE</code>, the <code>START</code> after <code>STOP</code>) leave the state alone. Every body, including <code>default</code>, needs <code>break</code> or <code>return</code>, because a switch repeats until it is left (Section 7.9.3). A body without either makes the switch evaluate itself again and, with a constant member, repeat forever.</p>
 <h3 id="10125-exercises"><a class="header" href="#10125-exercises">10.12.5 Exercises</a></h3>
 <p>Exercise 10-44. Define an enum <code>Suit</code> with four members and print the table of names and values using <code>items()</code>.</p>
 <p>Exercise 10-45. Define an enum <code>Weekday</code> starting at 1 (<code>let MON = 1</code> and let the rest follow). Write a function <code>next_day(d)</code> that wraps around after the last day.</p>

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -191,7 +191,7 @@ ymm -c -h expr.ymm
   |
 2 |     let a = 2
   |         ^ only read
-  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const a = ...`; a later write is then an error
   = suggestion: make it const: `let const a`
 2 ~     let const a = 2
 
@@ -200,7 +200,7 @@ warning[W0044 never-changed]: 'b' is never changed
   |
 3 |     let b = 3
   |         ^ only read
-  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const b = ...`; a later write is then an error
   = suggestion: make it const: `let const b`
 3 ~     let const b = 3
 
@@ -211,7 +211,7 @@ warning[W0044 never-changed]: 'a' is never changed
   |
 2 |     let a = 2
   |         ^ only read
-  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const a = ...`; a later write is then an error
   = suggestion: make it const: `let const a`
 2 ~     let const a = 2
 
@@ -220,7 +220,7 @@ warning[W0044 never-changed]: 'b' is never changed
   |
 3 |     let b = 3
   |         ^ only read
-  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const b = ...`; a later write is then an error
   = suggestion: make it const: `let const b`
 3 ~     let const b = 3
 
@@ -258,17 +258,17 @@ Successfully compiled to expr.yb
 <tr><td>0014</td><td><code>CALL 1</code></td><td><code>[2, 3, result]</code></td></tr>
 <tr><td>0016</td><td><code>POP</code></td><td><code>[2, 3]</code></td></tr>
 <tr><td>0017</td><td><code>NOTYPE</code></td><td><code>[2, 3, NoType]</code></td></tr>
-<tr><td>0018</td><td><code>RETURN</code></td><td>the caller sees <code>NoType</code></td></tr>
+<tr><td>0018</td><td><code>RETURN</code></td><td>the caller sees <code>None</code></td></tr>
 </tbody>
 </table>
 </div>
-<p>The first fourteen instructions of the table are the whole of <code>println(a + b * 4)</code>. The call pushes whatever <code>println</code> returns, and the statement does not want it, so <code>POP</code> removes it. That <code>POP</code> after every call that is used as a statement is the most common instruction in compiled files after <code>CONSTANT</code>.</p>
+<p>The eight instructions from 0004 to 0016 are the whole of <code>println(a + b * 4)</code>. The call pushes whatever <code>println</code> returns, and the statement does not want it, so <code>POP</code> removes it. That <code>POP</code> after every call that is used as a statement is the most common instruction in compiled files after <code>CONSTANT</code>.</p>
 <h3 id="1632-locals-are-stack-slots"><a class="header" href="#1632-locals-are-stack-slots">16.3.2 Locals are stack slots</a></h3>
 <p>A local variable has no storage of its own. It is a position in the stack. When the statement <code>let a = 2</code> runs, the compiler pushes the value 2 and <strong>leaves it there</strong>. From then on, the position of that value is the variable <code>a</code>. The compiler counts: the first value pushed in a function body is slot 0, the next is slot 1, and so on. <code>GET_LOCAL 1</code> copies the value in slot 1 to the top of the stack, <code>SET_LOCAL 1</code> overwrites slot 1 with the top of the stack, and the stack does not grow or shrink in between. That is the whole story, and it explains several things in the listings:</p>
 <ul>
 <li>There is no instruction that declares a variable. A <code>let</code> is its initializer expression, nothing more.</li>
 <li>The slot number of a variable is its position among the values that are on the stack when the declaration is reached, which the compiler knows at compile time.</li>
-<li>Parameters are the first slots. In a function with two parameters, <code>GET_LOCAL 0</code> is the first parameter and <code>GET_LOCAL 1</code> the second. A method’s first two slots are <code>self</code> and <code>obj</code>, so its own parameters begin at slot 2. You saw this in <code>__construct__(start)</code>, where <code>start</code> was <code>GET_LOCAL 2</code>.</li>
+<li>Parameters are the first slots. In a function with two parameters, <code>GET_LOCAL 0</code> is the first parameter and <code>GET_LOCAL 1</code> the second. A method’s first two slots are <code>self</code> and <code>obj</code>, so its own parameters begin at slot 2. You will see this in section 16.7.5.</li>
 <li>A temporary value, such as the <code>3</code> and the <code>2</code> above, lives on top of the locals while an expression is being evaluated, and is gone when the expression ends. A new local declared after that gets the next free slot.</li>
 <li>A loop can add hidden locals. A for-each loop keeps its iterator and its position on the stack in two hidden slots, which is why the loop variable of a loop in a function that has one earlier local is slot 3 and not slot 1 (section 16.5.5).</li>
 </ul>
@@ -291,7 +291,7 @@ ymm -c -h block.ymm
   |
 2 |     let a = 1
   |         ^ only read
-  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const a = ...`; a later write is then an error
   = suggestion: make it const: `let const a`
 2 ~     let const a = 1
 
@@ -300,7 +300,7 @@ warning[W0044 never-changed]: 'b' is never changed
   |
 4 |         let b = 2
   |             ^ only read
-  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const b = ...`; a later write is then an error
   = suggestion: make it const: `let const b`
 4 ~         let const b = 2
 
@@ -309,7 +309,7 @@ warning[W0044 never-changed]: 'c' is never changed
   |
 7 |     let c = 3
   |         ^ only read
-  = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const c = ...`; a later write is then an error
   = suggestion: make it const: `let const c`
 7 ~     let const c = 3
 
@@ -321,7 +321,7 @@ warning[W0044 never-changed]: 'a' is never changed
   |
 2 |     let a = 1
   |         ^ only read
-  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const a = ...`; a later write is then an error
   = suggestion: make it const: `let const a`
 2 ~     let const a = 1
 
@@ -330,7 +330,7 @@ warning[W0044 never-changed]: 'b' is never changed
   |
 4 |         let b = 2
   |             ^ only read
-  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const b = ...`; a later write is then an error
   = suggestion: make it const: `let const b`
 4 ~         let const b = 2
 
@@ -339,7 +339,7 @@ warning[W0044 never-changed]: 'c' is never changed
   |
 7 |     let c = 3
   |         ^ only read
-  = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const c = ...`; a later write is then an error
   = suggestion: make it const: `let const c`
 7 ~     let const c = 3
 

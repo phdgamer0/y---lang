@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,7 +174,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="1418-itertools"><a class="header" href="#1418-itertools">14.18 Itertools</a></h2>
-<p><code>Itertools</code> builds lists from lists. Every function returns a <strong>list</strong> (not a lazy sequence), and a result that would have more than five million items is a <code>RuntimeError</code> instead of an exhausted memory.</p>
+<p><code>Itertools</code> builds lists from lists. Every function returns a <strong>list</strong> (not a lazy sequence), and <code>combinations</code> and <code>permutations</code> stop with a <code>RuntimeError</code> at more than five million results. The other functions have no limit, so check the sizes before you call <code>product</code>: two lists of 2500 items give 6,250,000 pairs.</p>
 <div class="table-wrapper">
 <table>
 <thead>

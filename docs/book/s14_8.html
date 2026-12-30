@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -185,8 +185,8 @@ import ListNames, Cwd from Os
 <tr><th>Function</th><th>Strict signature</th><th>Behaviour</th></tr>
 </thead>
 <tbody>
-<tr><td><code>Make(dir, name)</code></td><td><code>Make(str, str) -&gt; None</code></td><td>creates the file <code>dir/name</code> if it is missing; <strong>an existing file is left as it is</strong> (14.8.3); the directory must exist</td></tr>
-<tr><td><code>Exists(dir, name)</code></td><td><code>Exists(str, str) -&gt; bool</code></td><td>true when <code>dir/name</code> can be opened for reading</td></tr>
+<tr><td><code>Make(path, name)</code></td><td><code>Make(str, str) -&gt; None</code></td><td>creates the file <code>dir/name</code> if it is missing; <strong>an existing file is left as it is</strong> (14.8.3); the directory must exist</td></tr>
+<tr><td><code>Exists(dir, name)</code></td><td><code>Exists(str, str) -&gt; bool</code></td><td>true when <code>dir/name</code> exists, a file or a directory</td></tr>
 <tr><td><code>Exists(path)</code></td><td><code>Exists(str) -&gt; bool</code></td><td>true for a file or a directory (14.8.8)</td></tr>
 <tr><td><code>IsFile(path)</code></td><td><code>IsFile(str) -&gt; bool</code></td><td>true for a regular file; never raises for a missing path</td></tr>
 <tr><td><code>IsDir(path)</code></td><td><code>IsDir(str) -&gt; bool</code></td><td>true for a directory; never raises</td></tr>
@@ -195,9 +195,9 @@ import ListNames, Cwd from Os
 <tr><td><code>MkDir(path)</code></td><td><code>MkDir(str) -&gt; None</code></td><td>creates the directory and all missing parents; fine if it exists</td></tr>
 <tr><td><code>RmDir(path, recursive)</code></td><td><code>RmDir(str, bool?) -&gt; None</code></td><td>removes an empty directory; with <code>true</code> removes everything below it too</td></tr>
 <tr><td><code>Remove(path, missing_ok)</code></td><td><code>Remove(str, bool?) -&gt; None</code></td><td>deletes one file; with <code>true</code> a missing file is not an error (14.8.8)</td></tr>
-<tr><td><code>Walk(dir)</code>, <code>Glob(pattern)</code>, <code>MTime(path)</code></td><td><code>(str) -&gt; list[str]</code>, <code>(str) -&gt; list[str]</code>, <code>(str) -&gt; float</code></td><td>every file below a folder, the paths that match a pattern, the modification time (14.8.8)</td></tr>
+<tr><td><code>Walk(path)</code>, <code>Glob(pattern)</code>, <code>MTime(path)</code></td><td><code>(str) -&gt; list[str]</code>, <code>(str) -&gt; list[str]</code>, <code>(str) -&gt; float</code></td><td>every file below a folder, the files that match a pattern, the modification time (14.8.8)</td></tr>
 <tr><td><code>Run(command)</code></td><td><code>Run(str) -&gt; tuple[str, str, int]</code></td><td>like <code>Exec</code>, with the error text and the exit status (14.8.9)</td></tr>
-<tr><td><code>Rename(old, new)</code></td><td><code>Rename(str, str) -&gt; None</code></td><td>moves a file or directory; replaces an existing destination file</td></tr>
+<tr><td><code>Rename(src, dst)</code></td><td><code>Rename(str, str) -&gt; None</code></td><td>moves a file or directory; replaces an existing destination file</td></tr>
 <tr><td><code>Copy(src, dst)</code></td><td><code>Copy(str, str) -&gt; None</code></td><td>copies a file or a whole directory tree; an existing destination file is replaced</td></tr>
 <tr><td><code>Cwd()</code></td><td><code>Cwd() -&gt; str</code></td><td>the working directory</td></tr>
 <tr><td><code>Cd(path)</code></td><td><code>Cd(str) -&gt; None</code></td><td>changes the working directory of the whole program</td></tr>
@@ -247,7 +247,7 @@ false
 <li><code>ListNames</code> returns names in whatever order the file system gives them, so the example sorts them. Sorting uses the list method <code>sort</code> from Chapter 6 (<code>sort()</code> sorts in place and also returns the list).</li>
 <li><code>RmDir(path)</code> removes only an empty directory (a non-empty one is an <code>IOError</code>). <code>RmDir(path, true)</code> removes everything under it. Be careful with the <code>true</code> form; there is no undo. The second argument must be a bool: <code>RmDir(path, 1)</code> is a <code>TypeError</code>.</li>
 <li><code>Copy</code> copies a file, or a whole directory with everything in it. Copying onto an existing file replaces it; a missing source is a <code>FileNotFoundError</code>. <code>Rename</code> moves a file or a directory, and a missing path is a <code>FileNotFoundError</code> too.</li>
-<li><code>Exists</code> opens the file for reading, so it reports <code>false</code> for a file you are not allowed to read, and <code>IsFile</code>/<code>IsDir</code> do not have that limitation.</li>
+<li><code>Exists</code> says nothing about permission: it is <code>true</code> for a file you may not read, and for a directory. Open the file and catch <code>PermissionError</code> to find out whether you can read it.</li>
 </ul>
 <p><code>ListNames</code> also works on a <strong>file</strong>: it returns the lines of the file. That makes it the shortest way to read a text file into a list (section 14.9 shows <code>FileStream</code> for more control).</p>
 <h3 id="1483-make-leaves-an-existing-file-alone"><a class="header" href="#1483-make-leaves-an-existing-file-alone">14.8.3 <code>Make</code> leaves an existing file alone</a></h3>
@@ -317,7 +317,7 @@ define function main(): {
 42 42
 </code></pre>
 <h3 id="1485-running-commands"><a class="header" href="#1485-running-commands">14.8.5 Running commands</a></h3>
-<p>Three functions run a command through the system shell (<code>sh -c</code> on Linux), so the command string can contain pipes, redirections and <code>exit</code>. They differ in where the output goes:</p>
+<p>Four functions run a command through the system shell (<code>sh -c</code> on Linux), so the command string can contain pipes, redirections and <code>exit</code>. They differ in where the output goes:</p>
 <pre><code class="language-ymm">import Os
 
 define function main(): {
@@ -338,39 +338,12 @@ true 9
 ["a", "b", ""]
 0 ["to-a-file"]
 3
-warning[W0044 never-changed]: 'code' is never changed
- --&gt; os_shell.ymm:4:8
-  |
-4 |    let code = Os.Console("echo from the shell")
-  |        ^^^^ only read
-  = help: a variable that is only read can be `let const code = ...`; the compiler then refuses a later write
-  = suggestion: make it const: `let const code`
-4 ~    let const code = Os.Console("echo from the shell")
-
-warning[W0044 never-changed]: 'out' is never changed
- --&gt; os_shell.ymm:6:8
-  |
-6 |    let out = Os.Exec("echo captured")
-  |        ^^^ only read
-  = help: a variable that is only read can be `let const out = ...`; the compiler then refuses a later write
-  = suggestion: make it const: `let const out`
-6 ~    let const out = Os.Exec("echo captured")
-
-warning[W0044 never-changed]: 'rc' is never changed
- --&gt; os_shell.ymm:9:8
-  |
-9 |    let rc = Os.Direct("echo to-a-file", "/tmp/ymm_direct.txt")
-  |        ^^ only read
-  = help: a variable that is only read can be `let const rc = ...`; the compiler then refuses a later write
-  = suggestion: make it const: `let const rc`
-9 ~    let const rc = Os.Direct("echo to-a-file", "/tmp/ymm_direct.txt")
-
-warning: os_shell.ymm (3 warnings)
 </code></pre>
 <ul>
 <li><code>Console</code> lets the command write to your terminal and returns its status. The line “from the shell” came from the child process, not from <code>println</code>.</li>
-<li><code>Exec</code> captures the command’s standard output as a string, including the final newline. <code>Exec("echo captured")</code> is <code>"captured\n"</code>, nine characters. Splitting on <code>"\n"</code> leaves an empty last element, as the third line shows. It does not return the exit status: <code>Exec("exit 5")</code> is the empty string.</li>
+<li><code>Exec</code> captures the command’s standard output as a string, including the final newline. <code>Exec("echo captured")</code> is <code>"captured\n"</code>, nine characters. Splitting on <code>"\n"</code> leaves an empty last element, as the fourth line shows. It does not return the exit status: <code>Exec("exit 5")</code> is the empty string.</li>
 <li><code>Direct</code> sends both standard output and standard error into a file and returns the status.</li>
+<li><code>Run</code> returns the output, the error text and the status together, as a tuple (section 14.8.9).</li>
 <li><code>Console</code> and <code>Direct</code> return the <strong>exit status</strong> of the command: <code>Console("exit 3")</code> is <code>3</code>, the last line of the output above. A command killed by a signal gives 128 plus the signal number (<code>kill -9 $$</code> gives <code>137</code>), as in a shell, and a status above 255 wraps (<code>exit 300</code> gives <code>44</code>).</li>
 <li>The standard error of an <code>Exec</code> command is not captured: it goes to your terminal. <code>Direct</code> is the one that puts both streams in the file.</li>
 </ul>
@@ -523,8 +496,8 @@ error: could not compile os_strict.ymm (1 error)
 <tr><th>Function</th><th>Strict signature</th><th>Result</th></tr>
 </thead>
 <tbody>
-<tr><td><code>Walk(dir)</code></td><td><code>(str) -&gt; list[str]</code></td><td>every file below <code>dir</code> (not the directories), as paths that start with <code>dir</code>, sorted</td></tr>
-<tr><td><code>Glob(pattern)</code></td><td><code>(str) -&gt; list[str]</code></td><td>the paths that match the pattern, sorted; <code>*</code> (not across <code>/</code>), <code>?</code>, and <code>**/</code> for any number of folders, also none</td></tr>
+<tr><td><code>Walk(path)</code></td><td><code>(str) -&gt; list[str]</code></td><td>every file below <code>dir</code> (not the directories), as paths that start with <code>dir</code>, sorted</td></tr>
+<tr><td><code>Glob(pattern)</code></td><td><code>(str) -&gt; list[str]</code></td><td>the files (not the directories) whose path matches the pattern, sorted; <code>*</code> (not across <code>/</code>), <code>?</code>, and <code>**/</code> for any number of folders, also none. For folders use <code>Os.ListNames</code> with <code>Os.IsDir</code></td></tr>
 <tr><td><code>MTime(path)</code></td><td><code>(str) -&gt; float</code></td><td>the modification time in seconds since the epoch, like <code>Time.Now()</code></td></tr>
 </tbody>
 </table>

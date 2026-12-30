@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -252,7 +252,7 @@ float integer
 true
 -4 1 -3.5
 </code></pre>
-<p><code>-7 // 2</code> is -4, because -3.5 rounded down is -4, and <code>-7 % 2</code> is 1, because -4 * 2 + 1 is -7. With a negative divisor the remainder is negative: <code>7 % -2</code> is -1. The fifth line of the program checks the identity for one pair, and the last prints the pieces with true division for comparison: <code>-7 / 2</code> is -3.5.</p>
+<p><code>-7 // 2</code> is -4, because -3.5 rounded down is -4, and <code>-7 % 2</code> is 1, because -4 * 2 + 1 is -7. With a negative divisor the remainder is negative: <code>7 % -2</code> is -1. The seventh line of the program checks the identity for one pair, and the last prints the pieces with true division for comparison: <code>-7 / 2</code> is -3.5.</p>
 <p>If you come from C or C++, take note. There <code>/</code> and <code>%</code> on integers truncate toward zero and <code>-7 % 2</code> is -1. The y– rule is the one Python uses, and it is the better one for most programs: <code>i % n</code> is always a valid index in <code>0</code> to <code>n - 1</code> for a positive <code>n</code>, whatever the sign of <code>i</code>. If you need the truncating behaviour, take the absolute value first, divide, and restore the sign yourself.</p>
 <h3 id="353-power"><a class="header" href="#353-power">3.5.3 Power</a></h3>
 <p><code>**</code> raises the left operand to the power of the right operand. It is <strong>right associative</strong>: <code>2 ** 3 ** 2</code> means <code>2 ** (3 ** 2)</code>, which is 512, not 64. It binds tighter than every other binary arithmetic operator, on both of its sides.</p>
@@ -368,7 +368,7 @@ Program crashed: error code -3400100, process exit status 1
 </code></pre>
 <p>The error is a <code>DivisionByZeroError</code>, the same kind that <code>1 / 0</code> raises (section 3.5.5). A float zero is no different: <code>0.0 ** -1</code> raises the same error, because the exact answer would be infinite.</p>
 <h3 id="354-big-integers"><a class="header" href="#354-big-integers">3.5.4 Big integers</a></h3>
-<p>All integer arithmetic checks for overflow. When a result no longer fits in 64 bits, the value silently becomes a BigInt of unlimited size, for <code>+</code>, <code>-</code>, <code>*</code>, <code>**</code>, <code>//</code>, <code>%</code> and the shifts of section 3.9. When a result fits in 64 bits again, it is an ordinary integer again.</p>
+<p>All integer arithmetic checks for overflow. When a result no longer fits in 64 bits, the value silently becomes a BigInt of unlimited size, for <code>+</code>, <code>-</code>, <code>*</code>, <code>**</code>, <code>//</code>, <code>%</code> and the shifts of section 3.9. When a result fits in 64 bits again, it is an ordinary integer again (section 4.2.1 has the full rules, including a locked variable).</p>
 <pre><code class="language-ymm">define function main(): {
    let const big = 9223372036854775807
    let const small = -9223372036854775807
@@ -498,7 +498,7 @@ caught: Division by zero
 </code></pre>
 <p>Division by zero is an error and a float overflow is not: <code>1e308 * 10</code> is <code>inf</code> and the program carries on (section 3.4.3). <code>inf</code> and <code>nan</code> can appear in a calculation that never divides by zero.</p>
 <h3 id="356----and--on-strings-lists-and-tuples"><a class="header" href="#356----and--on-strings-lists-and-tuples">3.5.6 <code>+</code>, <code>-</code> and <code>*</code> on strings, lists and tuples</a></h3>
-<p>The arithmetic operators are overloaded for non-numbers. The rules are specific, so here is the complete tour.</p>
+<p>The arithmetic operators are overloaded for non-numbers. The rules are specific, so here are the rules for strings, lists and tuples; sets and vectors have operators of their own (sections 6.4.4 and 6.6.2).</p>
 <p>Strings:</p>
 <ul>
 <li><code>string + anything</code> joins: the other operand is converted to text. <code>"n = " + 5</code> is <code>"n = 5"</code>, and <code>5 + " apples"</code> is <code>"5 apples"</code>; either side may be the string.</li>
@@ -547,7 +547,7 @@ Program crashed: error code -3030000, process exit status 1
 true
 [1, 2, 3] [1, 2]
 </code></pre>
-<p>Everything else is an error, and that is the subject of the next section.</p>
+<p>Every other pair of these types is an error, and that is the subject of the next section.</p>
 <h3 id="357-nonsense-operands-are-a-typeerror"><a class="header" href="#357-nonsense-operands-are-a-typeerror">3.5.7 Nonsense operands are a TypeError</a></h3>
 <p>When an arithmetic operator meets two types it has no rule for, it raises a <code>TypeError</code>. The message names the operator and the types of both operands, and the caret in the report sits on the operator. Nothing is converted behind your back, and nothing evaluates to zero.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -628,7 +628,7 @@ Program crashed: error code -3030000, process exit status 1
 9: Unsupported operand types for **: string() and int()
 10: Unsupported operand types for &lt;&lt;: int() and string()
 </code></pre>
-<p>A binary operator’s message has the shape <code>Unsupported operand types for &lt;op&gt;: &lt;left&gt; and &lt;right&gt;</code>. The bitwise operators use the same shape with their own symbol, and they accept only integers and booleans (section 3.9). A <code>TypeError</code> is an ordinary error: it can be caught by <code>catch TypeError as e</code>, and <code>e.message</code> holds this text.</p>
+<p>A binary operator’s message has the shape <code>Unsupported operand types for &lt;op&gt;: &lt;left&gt; and &lt;right&gt;</code>. The bitwise operators use the same shape with their own symbol, and they accept integers and booleans, and <code>&amp;&amp;</code>, <code>||</code> and <code>^^</code> also two sets (section 3.9). A <code>TypeError</code> is an ordinary error: it can be caught by <code>catch TypeError as e</code>, and <code>e.message</code> holds this text.</p>
 <p>Ordering comparisons follow the same rule. <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> and <code>&gt;=</code> between types that have no order raise a <code>TypeError</code> too (section 3.6).</p>
 <h3 id="358-booleans-in-arithmetic"><a class="header" href="#358-booleans-in-arithmetic">3.5.8 Booleans in arithmetic</a></h3>
 <p>A boolean takes part in arithmetic as an integer, with <code>true</code> as 1 and <code>false</code> as 0, for every arithmetic and ordering operator. The result is an ordinary number, never a boolean.</p>
@@ -645,13 +645,7 @@ Program crashed: error code -3030000, process exit status 1
    println(total)
 }
 </code></pre>
-<pre><code class="language-text">2 1 2 5 -1
-integer 2.5 2 0
-0.5 1 1 1 7
-true false true true false true
-0 1 0 8
-3
-warning[W0031 redundant-bool-comparison]: comparing with a boolean literal adds nothing
+<pre><code class="language-text">warning[W0031 redundant-bool-comparison]: comparing with a boolean literal adds nothing
  --&gt; bool3.ymm:5:74
   |
 5 |    println(true &lt; 2, 1 &lt; true, true &gt; false, true &lt;= 1, true === 1, true == 1)
@@ -686,8 +680,14 @@ warning[W0019 bitwise-on-conditions]: `^^` is the bitwise operator
 6 ~    println(true &amp;&amp; false, true || false, true ^ true, true &lt;&lt; 3)
 
 warning: bool3.ymm (4 warnings)
+2 1 2 5 -1
+integer 2.5 2 0
+0.5 1 1 1 7
+true false true true false true
+0 1 0 8
+3
 </code></pre>
-<p><code>true + 1</code> is 2, <code>-true</code> is -1, <code>true / 2</code> is the float 0.5, and <code>7 // true</code> is 7. The comparisons agree: <code>true &gt; false</code>, <code>true &lt;= 1</code>, <code>1 &lt; true</code> is false, and <code>true === 1</code> is false because the types differ, while <code>true == 1</code> is true because both are truthy. The bitwise operators accept booleans as well, and give an integer: <code>true &amp;&amp; false</code> is 0. The four warnings are three <code>bitwise-on-conditions</code> warnings, one per doubled symbol on the fifth line of the program, and a <code>redundant-bool-comparison</code> warning for the <code>true == 1</code> at the end of the fourth. The last lines of the program count the true values in a list with <code>+=</code>, the most useful thing the rule allows.</p>
+<p><code>true + 1</code> is 2, <code>-true</code> is -1, <code>true / 2</code> is the float 0.5, and <code>7 // true</code> is 7. The comparisons agree: <code>true &gt; false</code>, <code>true &lt;= 1</code>, <code>1 &lt; true</code> is false, and <code>true === 1</code> is false because the types differ, while <code>true == 1</code> is true because both are truthy. The bitwise operators accept booleans as well, and give an integer: <code>true &amp;&amp; false</code> is 0. The four warnings are three <code>bitwise-on-conditions</code> warnings, one per doubled symbol on the sixth line of the program, and a <code>redundant-bool-comparison</code> warning for the <code>true == 1</code> at the end of the fifth. The last lines of the program count the true values in a list with <code>+=</code>, the most useful thing the rule allows.</p>
 <p>Counting with a boolean is fine. Writing arithmetic on booleans for its own sake is a way to make a program hard to read. Use <code>and</code>, <code>or</code> and <code>not</code> when you mean logic.</p>
 <h3 id="359-common-mistakes"><a class="header" href="#359-common-mistakes">3.5.9 Common mistakes</a></h3>
 <p><strong>Expecting <code>/</code> to give an integer.</strong> <code>7 / 2</code> is <code>3.5</code>, and <code>6 / 2</code> is the float <code>3.0</code>. Use <code>//</code> when you want an integer quotient.</p>

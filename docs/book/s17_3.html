@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -176,7 +176,7 @@
                         <h2 id="173-structured-join-and-errors"><a class="header" href="#173-structured-join-and-errors">17.3 Structured join and errors</a></h2>
 <p>The problem this section solves: in a language where a task can be started and forgotten, a function can return while its task is still running with a reference to the function’s local variables, or a task can fail and nobody ever finds out. Both bugs are about <strong>lifetime</strong>: who is responsible for a task, and until when. y– gives the answer in the language: the scope that started a task is responsible for it. Section 17.3.6 comes back to this after the mechanics.</p>
 <h3 id="1731-no-task-outlives-its-scope"><a class="header" href="#1731-no-task-outlives-its-scope">17.3.1 No task outlives its scope</a></h3>
-<p>In many languages a thread can be started and forgotten. In y– it cannot. The handle returned by <code>spawn</code> joins the task when the handle dies, so the scope that started a task does not finish until the task has.</p>
+<p>In many languages a thread can be started and forgotten. In y– it cannot. The handle returned by <code>spawn</code> joins the task when the handle dies, so the scope that started a task does not finish until the task has, unless the handle is returned or stored (section 17.3.6).</p>
 <pre><code class="language-ymm">define function child(const name: str): { println("child", name) }
 define function work(): {
    let _a = spawn child("a")
@@ -194,7 +194,7 @@ child b
 after work
 </code></pre>
 <p><code>work</code> starts two tasks and prints once. It cannot return until <code>child a</code> and <code>child b</code> have run, so <code>work body done</code> comes first, then both children, then <code>after work</code>. The names begin with an underscore (<code>_a</code>, <code>_b</code>) because the handles are never read; without it the unused-variable lint (Chapter 12) complains.</p>
-<p>A task that is started with a handle is always joined by its scope. A task that nobody should wait for is started with <code>spawn detached</code>, section 17.3.5. At the very end of the program, every task that is still alive is joined or, for a detached task, cancelled and waited for.</p>
+<p>A task that is started with a handle is joined by its scope when the handle dies there. <code>return</code>, <code>break</code> and <code>continue</code> that leave a scope with running tasks cancel them first and then wait for them; only a scope that runs to its end lets them finish, so join the handles when the work must be done (section 17.12). A task that nobody should wait for is started with <code>spawn detached</code>, section 17.3.5. At the very end of the program, every task that is still alive is joined or, for a detached task, cancelled and waited for.</p>
 <h3 id="1732-the-error-of-a-task"><a class="header" href="#1732-the-error-of-a-task">17.3.2 The error of a task</a></h3>
 <p>If a task ends with an error, <code>join()</code> raises that same error in the joining task. The error keeps its type, so you catch it the way you would catch it from a plain call.</p>
 <pre><code class="language-ymm">define function boom(): { throw ValueError, "bad input" }

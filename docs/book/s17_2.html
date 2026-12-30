@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -195,7 +195,7 @@ define function main(): {
 <p><code>spawned</code> is printed before any <code>fib</code> finishes, because <code>spawn</code> only queues the task. The two <code>fib</code> tasks start when <code>main</code> blocks in <code>a.join()</code>. The second <code>a.join()</code> at the end returns the result again: joining a finished task does not consume the result (section 17.3.4).</p>
 <p>The arguments of the call are evaluated in the parent and <strong>copied</strong> for the task. The task works on its own values. Section 17.4 gives the exact rules.</p>
 <h3 id="1722-spawn-with-a-body"><a class="header" href="#1722-spawn-with-a-body">17.2.2 <code>spawn</code> with a body</a></h3>
-<p>When the work is a few lines, <code>spawn&lt;&lt;captures&gt;&gt;: { ... }</code> runs a block as a task. It takes the same capture list as a lambda (Chapter 8, section 8.12): the names in <code>&lt;&lt;...&gt;&gt;</code> are the only outer variables the body can see. The value of a <code>return</code> in the body is the task’s result.</p>
+<p>When the work is a few lines, <code>spawn&lt;&lt;captures&gt;&gt;: { ... }</code> runs a block as a task. It takes the same capture list as a lambda (Chapter 8, section 8.12): the names in <code>&lt;&lt;...&gt;&gt;</code> are the only outer local variables the body can see (a global variable or a static field is reachable as well, section 17.15.3). The value of a <code>return</code> in the body is the task’s result.</p>
 <pre><code class="language-ymm">define function main(): {
    let data = [1, 2, 3]
    let const config = [8080]
@@ -242,7 +242,7 @@ define function main(): {
 done true false
 main
 </code></pre>
-<p>The handle is an object with an owner. When the last reference to it goes away, which normally means when the scope that holds it ends, the task is joined. That is the subject of the next section.</p>
+<p>The handle is an object with an owner. When the last reference to it goes away, which normally means when the scope that holds it ends, the task is joined. That is the subject of section 17.3.</p>
 <h3 id="1724-priorities-at-low-at-normal-at-high"><a class="header" href="#1724-priorities-at-low-at-normal-at-high">17.2.4 Priorities: <code>at low</code>, <code>at normal</code>, <code>at high</code></a></h3>
 <p><code>spawn ... at LEVEL</code> gives a task a <strong>priority</strong>: <code>low</code>, <code>normal</code> (the default) or <code>high</code>. A task starts at the level of the task that spawned it. The level only orders tasks that are ready to run: when the running task waits, the scheduler takes a ready <code>high</code> task before a <code>normal</code> one and a <code>normal</code> one before a <code>low</code> one. A level never interrupts the task that is running, except at its normal budget turn (section 17.10), and it does not starve anybody: every 61st decision the scheduler takes a task from the lowest non-empty level.</p>
 <pre><code class="language-ymm">define function main(): {

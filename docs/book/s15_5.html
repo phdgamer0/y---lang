@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -208,7 +208,7 @@ Commands:
 </thead>
 <tbody>
 <tr><td><code>yenv install ymm</code></td><td>Downloads the language’s repository, builds it, and installs the compiler under <code>~/.yenv/bin/</code>. Needs a network connection and a C++ toolchain.</td></tr>
-<tr><td><code>yenv install &lt;lib&gt;[@ref]</code></td><td>Installs a library (a shared module that your programs <code>import</code>) from its repository, optionally at a git tag or branch.</td></tr>
+<tr><td><code>yenv install &lt;lib&gt;[@ref]</code></td><td>Installs a library (a module that your programs <code>import</code>) from the library index, optionally at a version, a git tag or a branch (section 15.5.2).</td></tr>
 <tr><td><code>yenv install</code></td><td>Inside a project: installs every dependency listed in <code>ymm.json</code>.</td></tr>
 <tr><td><code>yenv init &lt;name&gt;</code></td><td>Creates a project directory with a starter program and a manifest.</td></tr>
 <tr><td><code>yenv build [dev|release]</code></td><td>Compiles the project to bytecode in <code>build/</code>.</td></tr>
@@ -218,7 +218,7 @@ Commands:
 <tr><td><code>yenv export</code></td><td>The same executable with the core and the libraries inside, for machines without y– (section 15.5.4).</td></tr>
 <tr><td><code>yenv delete &lt;folder&gt;</code></td><td>Deletes a project folder. It shows what is in it and asks for its name first; <code>--yes</code> skips the question.</td></tr>
 <tr><td><code>yenv uninstall &lt;name...&gt;</code></td><td>Removes libraries, <code>ymm</code>, <code>lsp</code>, <code>editors</code>, <code>kit</code>, <code>yenv</code> itself, or <code>toolchain</code> (everything but Yenv). Inside a project a library is taken out of <code>ymm.json</code> too.</td></tr>
-<tr><td><code>yenv update</code></td><td>Checks for newer versions of Yenv and of the language, and rebuilds if there are any.</td></tr>
+<tr><td><code>yenv update [component...]</code></td><td>Updates everything installed (or the named components), following the stored branches; the installed libraries are rebuilt when <code>ymm</code> changed.</td></tr>
 </tbody>
 </table>
 </div>
@@ -226,7 +226,9 @@ Commands:
 <h3 id="1552-installing-and-updating"><a class="header" href="#1552-installing-and-updating">15.5.2 Installing and updating</a></h3>
 <p>Yenv itself is bootstrapped once from its source with <code>make install</code>, which puts the <code>yenv</code> binary on your <code>PATH</code>. After that, <code>yenv install ymm</code> fetches the language’s source into <code>~/.yenv/toolchain/</code>, builds it, and copies the compiled binary to <code>~/.yenv/bin/</code>. For the commands below to find the compiler, <code>~/.yenv/bin</code> must be on your <code>PATH</code>. Yenv records the commit hash of what it built in <code>~/.yenv/ymm_commit.txt</code>, and <code>yenv update</code> compares it against the latest commit on GitHub. If they differ, it pulls the changes into the same source tree, keeps the cached build directory so only changed files are rebuilt, and replaces the binary.</p>
 <p>Yenv’s <code>build</code> and <code>run</code> commands start the compiler <code>ymm</code> from <code>~/.yenv/bin/</code>. If that file does not exist, they use the first <code>ymm</code> on your <code>PATH</code>, so a <code>ymm</code> you built yourself, as Chapter 1 described, works with Yenv without <code>yenv install ymm</code>. The compiler accepts the same command-line arguments as always, because it is the same program.</p>
-<p>A library install, <code>yenv install raylib</code> for example, clones <code>y-lib-raylib</code> from the same GitHub account, builds it with CMake against the headers of the installed toolchain (so <code>yenv install ymm</code> has to come first), and copies the shared library it produces into <code>~/.yenv/lib/</code>. That directory is one of the places where <code>import</code> looks for modules, after the current directory and <code>build/</code> (Chapter 13). Inside a project, the command also records the library in the manifest. There is no lock file and no checksum: a reference is whatever git resolves to at install time.</p>
+<p>A library name is looked up in <strong>y-lib-index</strong>, a repository of one JSON file per library (<code>libs/&lt;name&gt;.json</code>) that names the git repository, the kind (<code>cpp</code> or <code>ymm</code>) and, for each version, its tag, its commit and the ABI versions of <code>ymm</code> it works with. <code>yenv install json</code> takes the newest version whose ABI fits the installed <code>ymm</code> and installs the library’s own dependencies first. A C++ library is built with CMake against the headers of the installed toolchain (so <code>yenv install ymm</code> has to come first) and its shared library is copied into <code>~/.yenv/lib/</code>; a <code>.ymm</code> library is copied to <code>~/.yenv/lib/ymm/&lt;name&gt;</code>. Yenv also writes <code>ylib.json</code> and the signature files next to the library, so that strict files can import it. That directory is one of the places where <code>import</code> looks for modules, after the current directory and <code>build/</code> (Chapter 13). Inside a project, the command also records the library in the manifest. <code>yenv install &lt;git URL&gt;</code> installs a library that is not in the index, straight from its repository; for such an install there is no lock file and no checksum, and the reference is whatever git resolves to at install time.</p>
+<p>When <code>ymm</code> is updated, <code>yenv update</code> rebuilds the installed libraries against it, because a library built against old headers is refused by the ABI stamp (section 13.5.1). <code>yenv outdated</code> shows the installed and the remote commit of every component and changes nothing, and <code>yenv list</code> shows what is installed.</p>
+<p>To publish a library, put <code>ylib.json</code> in the root of its repository (the library kit writes it with <code>YMM_LIB_DESCRIBE=&lt;folder&gt;</code>), tag a release <code>v&lt;version&gt;</code>, and run <code>yenv submit &lt;folder&gt;</code>. It checks the manifest, the remote and the tag, prints the index entry and the pull-request steps, and changes nothing; you then open a pull request that adds <code>libs/&lt;name&gt;.json</code> to y-lib-index. A published version is never edited: a new version is another entry.</p>
 <h3 id="1553-creating-a-project"><a class="header" href="#1553-creating-a-project">15.5.3 Creating a project</a></h3>
 <pre><code class="language-bash">yenv init demo
 </code></pre>
@@ -248,7 +250,7 @@ Commands:
     }
 }
 </code></pre>
-<p>The manifest records the project’s name, version, entry point (<code>src/main.ymm</code>, the file that <code>build</code> and <code>run</code> use) and a list of dependencies (empty to begin with). Yenv reads the name and the entry point on every command. The <code>dependencies</code> object maps a library name to a git reference, or to <code>"*"</code> for whatever is current; <code>yenv install</code> with no arguments installs all of them, and <code>yenv install &lt;lib&gt;</code> adds the library it just installed. A manifest written by an older Yenv may still have a <code>compiler_options.include_paths</code> list. Yenv ignores it and prints a warning, because <code>ymm</code> has no include-path option: imports look in the current directory, in <code>build/</code> and in <code>~/.yenv/lib</code>. To use code from other <code>.ymm</code> files, use <code>import</code> with a path as Chapter 13 describes, relative to where the program runs.</p>
+<p>The manifest records the project’s name, version, entry point (<code>src/main.ymm</code>, the file that <code>build</code> and <code>run</code> use) and a list of dependencies (empty to begin with). Yenv reads the name and the entry point on every command. The <code>dependencies</code> object maps a library name to a git reference, or to <code>"*"</code> for whatever is current; <code>yenv install</code> with no arguments installs all of them, and <code>yenv install &lt;lib&gt;</code> adds the library it just installed. A manifest written by an older Yenv may still have a <code>compiler_options.include_paths</code> list. Yenv ignores it and prints a warning, because <code>ymm</code> has no include-path option: imports look in the current directory, in <code>build/</code> and in <code>~/.yenv/lib</code>. To use code from other <code>.ymm</code> files, use <code>import</code> with a path: the file is looked up next to the importing file first and then in the working directory (section 13.3.6).</p>
 <h3 id="1554-running-and-building"><a class="header" href="#1554-running-and-building">15.5.4 Running and building</a></h3>
 <p>Run these inside the project directory.</p>
 <pre><code class="language-bash">cd demo
@@ -313,7 +315,7 @@ Successfully built native executable: build/demo
 ✓ Build completed. Output saved to build/demo
 	not a dynamic executable
 </code></pre>
-<p>Now everything is inside one file of about 10 MB. <code>yenv build native --static</code> does the same, and without a project it is <code>ymm -t --static prog.ymm</code>. The first export takes several minutes, because the core (and OpenSSL, for a program that uses <code>Http</code>, <code>Socket</code> or <code>Crypto</code>) is compiled once for this purpose; later ones take seconds. What the result needs depends on what the program uses:</p>
+<p>Now everything is inside one file of about 10 MB. <code>yenv build native --static</code> does the same, and without a project it is <code>ymm -t --static prog.ymm</code>. A program that imports its own <code>.ymm</code> files has to be <code>#mode=strict</code>, and so do the modules; otherwise <code>yenv export</code> stops and names the module. An ordinary <code>yenv build native</code> works for such a program, but the executable still reads the modules from their <code>.ymm</code> files when it runs. The first export takes several minutes, because the core (and OpenSSL, for a program that uses <code>Http</code>, <code>Socket</code> or <code>Crypto</code>) is compiled once for this purpose; later ones take seconds. What the result needs depends on what the program uses:</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -336,21 +338,6 @@ yenv run demo
 ==&gt; Running src/main.ymm
 ✓ Process completed.
 </code></pre>
-<h3 id="1455a-components-libraries-and-the-index"><a class="header" href="#1455a-components-libraries-and-the-index">14.5.5a Components, libraries and the index</a></h3>
-<p>Newer versions of Yenv (the source in the <code>Yenv</code> repository; the binary used for this book is older and shows the short command list above) manage more than the compiler. This section is taken from the help text of that source and was not run here.</p>
-<pre><code class="language-text">install toolchain [--branch b]   ymm + kit + all libraries + lsp + editors.
-install ymm [--branch b]         The language (any branch, e.g. feature-transpiler, unified, main).
-install lsp [--branch b]         The language server.
-install editors [vscode|nvim|emacs]...   Editor support.
-install &lt;lib&gt;[@ref]              A library (raylib, sdl3, audio, tui, httplib, crypto, json, qrgen, opennn).
-install                          Inside a project: syncs ymm.json with the imports, installs dependencies.
-update [component...]            Updates everything installed (or the named ones), following stored branches.
-outdated | check                 Shows installed vs remote commit per component; changes nothing.
-list                             Installed components, branch and commit.
-submit [folder]                  Checks a library's ylib.json and prints the index pull request steps.
-</code></pre>
-<p>A library name is looked up in <strong>y-lib-index</strong>, a repository of one JSON file per library (<code>libs/&lt;name&gt;.json</code>) that names the git repository, the kind (<code>cpp</code> or <code>ymm</code>) and, for each version, its tag, its commit and the ABI versions of <code>ymm</code> it works with. <code>yenv install json</code> takes the newest version whose ABI fits the installed <code>ymm</code>, builds it (a C++ library) or copies it (a <code>.ymm</code> library), installs the library’s own dependencies first, and writes <code>ylib.json</code> and the signature files next to it so that strict files can import it. <code>yenv install &lt;git URL&gt;</code> installs a library that is not in the index. When <code>ymm</code> is updated, <code>yenv update</code> rebuilds the installed libraries against it, because a library built against old headers is refused by the ABI stamp (section 13.5.1).</p>
-<p>To publish a library, put <code>ylib.json</code> in the root of its repository (the library kit writes it with <code>YMM_LIB_DESCRIBE=&lt;folder&gt;</code>), tag a release <code>v&lt;version&gt;</code>, and run <code>yenv submit &lt;folder&gt;</code>. It checks the manifest, the remote and the tag, prints the index entry and the pull-request steps, and changes nothing; you then open a pull request that adds <code>libs/&lt;name&gt;.json</code> to y-lib-index. A published version is never edited: a new version is another entry.</p>
 <h3 id="1556-when-to-use-yenv"><a class="header" href="#1556-when-to-use-yenv">15.5.6 When to use Yenv</a></h3>
 <p>Use plain <code>ymm</code> for scripts and for anything you are still experimenting with: it has no setup. Use Yenv when a program has become a project, when you want the same commands on every machine, or when you want Yenv to manage the compiler version for you. Everything Yenv does can be done by hand with <code>ymm</code>, <code>cp</code> and <code>mkdir</code>; it only saves you the typing.</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>

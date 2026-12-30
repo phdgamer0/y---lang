@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -261,7 +261,7 @@ define function main(): {
 false 3
 5 6
 </code></pre>
-<p><code>deep</code> is independent: <code>deep[0].n = 100</code> does not touch <code>xs</code>. <code>same</code> is the same list, so <code>same[1].n = 200</code> shows up in <code>xs</code>. A copied tuple holds copies of its objects, and so does a copied dictionary.</p>
+<p><code>deep</code> is independent: <code>deep[0].n = 100</code> does not touch <code>xs</code>. <code>same</code> is a new list that holds the same two boxes, so <code>same[1].n = 200</code> shows up in <code>xs</code>; <code>same.append(...)</code> would not. A copied tuple holds copies of its objects, and so does a copied dictionary.</p>
 <p>Sometimes you want a different kind of copy: one that shares some parts, or resets others. Write a method that builds the object the way you want. This <code>copy</code> keeps the number and copies the list, so the two boxes do not share <code>items</code>:</p>
 <pre><code class="language-ymm">define class Box: {
    #public:
@@ -412,7 +412,7 @@ define function main(): {
 2 1 1 1
 [[9, 0, 0], [0, 0, 0]]
 </code></pre>
-<p>A class that needs another notion of equality defines <code>__equals__</code>, <code>__identical__</code> and <code>__hash__</code> (Chapter 10).</p>
+<p>A class can redefine the operators with <code>__equals__</code> and <code>__identical__</code> (Chapter 10), but searching, sets and dictionary keys always compare class and fields. When you need another notion of equality there, use a field or a tuple of fields as the key.</p>
 <h3 id="975-const-objects"><a class="header" href="#975-const-objects">9.7.5 Const objects</a></h3>
 <p>You can make an object constant with <code>let const</code>. Nothing reachable through that name may then be changed: no field assignment, no method that assigns to a field, no mutating call on a list the object holds:</p>
 <pre><code class="language-ymm">define class Counter: {
@@ -580,7 +580,7 @@ after delete
 close d
 </code></pre>
 <p><code>inner</code> is closed as soon as <code>scoped</code> returns, because its only handle was the local <code>r</code>. Object <code>a</code> has two handles. Setting <code>a = None</code> removes one, and nothing happens (<code>a cleared</code> comes first); setting <code>b = None</code> removes the last, and <code>close a</code> runs at that moment. <code>delete c</code> is the explicit form: it destroys the object right away, and any other plain name that still referred to it then reads as <code>NoType</code> (a reference to it is dead). Object <code>d</code> is still alive when <code>main</code> ends; objects that are still alive at the end of the program are destructed then, newest first. The garbage collector also runs the destructor of objects that kept each other alive in a cycle.</p>
-<p>A destructor cannot stop the object from going away. If it throws, the error is reported as a warning and the program carries on, so do not rely on a destructor for anything the program must get right; use an explicit <code>close</code> method for that and keep <code>__destruct__</code> as a safety net.</p>
+<p>An error in a destructor does not stop the object from going away. If it throws, the error is reported as a warning and the program carries on, so do not rely on a destructor for anything the program must get right; use an explicit <code>close</code> method for that and keep <code>__destruct__</code> as a safety net.</p>
 <p>That warning is a value you can catch. A <code>catch Warning</code> around the code that drops the last handle receives it, with the failure named in its message:</p>
 <pre><code class="language-ymm">define class Res: {
    #public:
@@ -594,23 +594,25 @@ define function main(): {
       let r = Res(1)
       println("made", r.n)
       r = None
+      println("still in the block")
    } catch Warning as e do: { println("caught:", e.message) }
    println("after")
 }
 </code></pre>
 <pre><code class="language-text">made 1
+still in the block
 caught: __destruct__ of Res failed: ValueError: cannot close 1
 after
 </code></pre>
-<p><code>r = None</code> removes the last handle, so <code>__destruct__</code> runs at that line, throws, and the failure surfaces as a <code>Warning</code> at the same place. The <code>try</code> block stops there, the handler prints the message, and the program goes on. Without the <code>catch</code>, the warning is printed and the program carries on.</p>
+<p><code>r = None</code> removes the last handle, so <code>__destruct__</code> runs at that line and throws. The failure is kept as a <code>Warning</code>: the rest of the <code>try</code> block still runs, and the handler receives the warning when the block ends (after a <code>delete</code>, or when a function returns, it is raised at once). Without the <code>catch</code>, the warning is printed and the program carries on.</p>
 <h3 id="979-common-mistakes"><a class="header" href="#979-common-mistakes">9.7.9 Common mistakes</a></h3>
 <p><strong>Expecting plain assignment to copy.</strong> <code>let b = a</code> shares the object (section 9.7.1). Use <code>$a</code> for an independent copy.</p>
 <p><strong>Using <code>==</code> to compare objects.</strong> It compares truthiness. Use <code>===</code>, or <code>is</code> for identity.</p>
-<p><strong>Sharing a list between objects by accident.</strong> If you write <code>let self.items = items</code> where <code>items</code> was passed in, the object keeps a handle to the caller’s list. Appending to it later changes the caller’s list too. Copy it: <code>let self.items = $items</code>.</p>
+<p><strong>Sharing a list between objects by accident.</strong> A plain parameter is already a copy of the caller’s list (section 5.3.4), so <code>let self.items = items</code> in a constructor gives the object a list of its own, and <code>self.items.append(x)</code> does not reach the caller. The elements are still shared: inner lists and objects are the same ones. Write <code>$items</code> when those must be copied too. The trap is a store that shares: <code>b.items = a.items</code> makes both objects hold one list, and so does a parameter written <code>@items</code>. Write <code>b.items = $a.items</code> for a separate list.</p>
 <p><strong>Thinking a function can replace the caller’s object.</strong> Assigning to a parameter (<code>b = Box(100)</code>) changes only the function’s own name.</p>
 <p><strong>Relying on a destructor for important work.</strong> It runs when the interpreter decides the object is gone, and an error inside it is only a warning (section 9.7.8).</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
-<p>Exercise 9-24. Write a class <code>Playlist</code> that holds a list of song titles. Create two playlists from the same list literal variable and show whether they share the list. Then fix the constructor so that they do not.</p>
+<p>Exercise 9-24. Write a class <code>Playlist</code> that holds a list of lists of song titles. Create two playlists from the same list variable and show what they share and what they do not: append to a playlist’s outer list, then append to one of its inner lists. Then change the constructor so that they share nothing.</p>
 <p>Exercise 9-25. Write a <code>copy</code> method for a class with a field that is a list of objects. Is <code>$self.items</code> enough to make the copy independent? Test by changing a field of an object inside the copied list.</p>
 <p>Exercise 9-26. Build a queue (first in, first out) from linked nodes, with <code>enqueue</code>, <code>dequeue</code> and a <code>size</code> field. Keep a handle to both the head and the tail node.</p>
 <p>Exercise 9-27. Make a <code>let const</code> object of a class with a list field and try every way you can think of to change it. Which attempts raise <code>ConstError</code>?</p>

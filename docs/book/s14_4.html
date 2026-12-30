@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -184,15 +184,15 @@
 </thead>
 <tbody>
 <tr><td><code>Now()</code></td><td><code>() -&gt; float</code></td><td>seconds since the epoch, with a fraction; wall-clock time that can jump when the system clock changes</td></tr>
-<tr><td><code>Clock()</code></td><td><code>() -&gt; float</code></td><td>milliseconds on a high-resolution clock with an arbitrary start; subtract two readings to time something</td></tr>
-<tr><td><code>Sleep(ms)</code></td><td><code>(num) -&gt; None</code></td><td>pauses for <code>ms</code> milliseconds (a fraction is allowed); <code>Sleep(0)</code> returns at once; a negative value is a <code>ValueError</code>; a bool, string or <code>None</code> is a <code>TypeError</code></td></tr>
-<tr><td><code>Format(t, pattern)</code></td><td><code>(num, str) -&gt; str</code></td><td>the local time of <code>t</code> written with <code>strftime</code> codes; the fraction of <code>t</code> is dropped; a timestamp the system cannot convert is a <code>ValueError</code></td></tr>
-<tr><td><code>Local(t)</code></td><td><code>(num) -&gt; dict[str, int]</code></td><td>the local calendar fields of <code>t</code>; same <code>ValueError</code></td></tr>
-<tr><td><code>Parse(text, format)</code></td><td><code>(str, str) -&gt; float</code></td><td>the timestamp of <code>text</code> read with the <code>Format</code> codes, as UTC; <code>ValueError</code> when it does not match (section 14.4.7)</td></tr>
+<tr><td><code>Clock()</code></td><td><code>() -&gt; float</code></td><td>milliseconds on a steady clock (it does not jump) with an arbitrary start; subtract two readings to time something</td></tr>
+<tr><td><code>Sleep(ms)</code></td><td><code>(num) -&gt; None</code></td><td>pauses for <code>ms</code> milliseconds (a fraction is allowed); <code>Sleep(0)</code> returns at once; a negative value is a <code>ValueError</code>; a bool, string or <code>None</code> is a <code>TypeError</code>; in a VM program it stops all tasks, so inside a task use <code>sleep(seconds)</code>, section 17.10.2</td></tr>
+<tr><td><code>Format(time, pattern)</code></td><td><code>(num, str) -&gt; str</code></td><td>the local time of <code>t</code> written with <code>strftime</code> codes; the fraction of <code>t</code> is dropped; a timestamp the system cannot convert is a <code>ValueError</code></td></tr>
+<tr><td><code>Local(time)</code></td><td><code>(num) -&gt; dict[str, int]</code></td><td>the local calendar fields of <code>t</code>; same <code>ValueError</code></td></tr>
+<tr><td><code>Parse(text, pattern)</code></td><td><code>(str, str) -&gt; float</code></td><td>the timestamp of <code>text</code> read with the <code>Format</code> codes, as UTC; <code>ValueError</code> when it does not match (section 14.4.7)</td></tr>
 </tbody>
 </table>
 </div>
-<p>There are no constants. <code>Now</code>, <code>Clock</code>, <code>Sleep</code>, <code>Format</code> and <code>Local</code> take a timestamp or duration as an <code>int</code> or a <code>float</code>. <code>Sleep(Math.NAN)</code> returns at once; a huge value such as <code>Math.INF</code> or <code>1e300</code> sleeps for as long as the machine runs, so do not pass one.</p>
+<p>There are no constants. <code>Now()</code> and <code>Clock()</code> take no argument. <code>Sleep</code>, <code>Format</code> and <code>Local</code> take an <code>int</code> or a <code>float</code>. <code>Sleep(Math.NAN)</code> is a <code>ValueError</code>; a huge value such as <code>Math.INF</code> or <code>1e300</code> sleeps for as long as the machine runs, so do not pass one.</p>
 <h3 id="1442-now-and-clock"><a class="header" href="#1442-now-and-clock">14.4.2 Now and Clock</a></h3>
 <p><code>Now()</code> is wall-clock time, the thing you would print as a date. It is a float with a fractional part for sub-second precision. <code>Clock()</code> counts milliseconds from an arbitrary starting point; its only use is to subtract two readings to find how long something took:</p>
 <pre><code class="language-ymm">import Time
@@ -221,13 +221,13 @@ true true
 </code></pre>
 <p>The elapsed time itself is not printed because it differs on every run. The program prints only whether it was non-negative. In your own timing code you would print <code>elapsed</code> and read the number in milliseconds.</p>
 <p><code>Sleep(200)</code> pauses for two hundred milliseconds, and the second measurement shows the pause really took about 0.2 seconds (and <code>Now()</code> is in seconds, so <code>gap</code> is <code>0.2</code>-ish).</p>
-<p>Always use <code>Clock()</code> for timing and <code>Now()</code> for dates. <code>Now()</code> can jump when the system clock is adjusted; <code>Clock()</code> is meant for intervals.</p>
+<p>Always use <code>Clock()</code> for timing and <code>Now()</code> for dates. <code>Now()</code> can jump when the system clock is adjusted; <code>Clock()</code> is a steady clock and never jumps.</p>
 <h3 id="1443-formatting-with-format"><a class="header" href="#1443-formatting-with-format">14.4.3 Formatting with Format</a></h3>
-<p><code>Format(timestamp, pattern)</code> produces text using the same percent codes as the C function <code>strftime</code>, so the codes are the standard ones. The timestamp is turned into <strong>local time</strong> by the operating system, so the output depends on your time zone. The examples use the timestamp <code>1000000000.0</code>, which is September 9, 2001 in most of the world’s time zones:</p>
+<p><code>Format(timestamp, pattern)</code> produces text using the same percent codes as the C function <code>strftime</code>, so the codes are the standard ones. The timestamp is turned into <strong>local time</strong> by the operating system, so the output depends on your time zone. The examples use the timestamp <code>1000036800.0</code>, which is noon UTC on Sunday, September 9, 2001, so the date is the same in every zone from UTC-11 to UTC+11:</p>
 <pre><code class="language-ymm">import Time
 
 define function main(): {
-   let stamp = 1000000000.0
+   let stamp = 1000036800.0
    println(Time.Format(stamp, "%Y-%m-%d"))
    println(Time.Format(stamp, "%A, %d %B %Y"))
    println(Time.Format(stamp, "%j"))
@@ -275,7 +275,7 @@ define function main(): {
    println(Time.Format(noon + 0.9, "%Y") === Time.Format(noon, "%Y"))
    println(Time.Format(-216000.0, "%F"))
    println(Time.Format(0, "plain text") === "plain text", Time.Format(0, "") === "")
-   println(Time.Format(0, "%Q"), length(Time.Format(0, "%A" * 200)))
+   println(Time.Format(0, "%Q"), length(Time.Format(43200, "%A" * 200)))
    try: { Time.Format(1e30, "%Y") } catch ValueError as e do: { println(e.message) }
    try: { Time.Format("0", "%Y") } catch TypeError as e do: { println(e.message) }
    try: { Time.Format(0, 5) } catch TypeError as e do: { println(e.message) }
@@ -289,16 +289,16 @@ true
 true true
 %Q 1600
 Format() timestamp is out of range
-Time.Format() needs a number for 'timestamp', got string()
-Time.Format() needs a string for 'format', got int()
-Time.Format() is missing the argument 'format'
+Time.Format() needs a number for 'time', got string()
+Time.Format() needs a string for 'pattern', got int()
+Time.Format() is missing the argument 'pattern'
 </code></pre>
 <h3 id="1444-calendar-fields-with-local"><a class="header" href="#1444-calendar-fields-with-local">14.4.4 Calendar fields with Local</a></h3>
 <p><code>Local(timestamp)</code> returns a dictionary with exactly seven integer keys: <code>year</code>, <code>month</code> (1 to 12), <code>day</code> (1 to 31), <code>weekday</code> (0 is Sunday, 6 is Saturday), <code>hour</code> (0 to 23), <code>min</code> and <code>sec</code> (0 to 60). Use it when you need to compute with the parts of a date instead of printing them:</p>
 <pre><code class="language-ymm">import Time
 
 define function main(): {
-   let const parts = Time.Local(1000000000.0)
+   let const parts = Time.Local(1000036800.0)
    println(parts["year"], parts["month"], parts["day"], parts["weekday"])
    let const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
    println(days[parts["weekday"]])
@@ -339,11 +339,11 @@ define function main(): {
 9 1969
 28 29
 Local() timestamp is out of range
-Time.Local() needs a number for 'timestamp', got string()
+Time.Local() needs a number for 'time', got string()
 TooManyArgumentsError Time.Local() takes at most 1 argument, got 2
 </code></pre>
 <h3 id="1445-number-types-sleeping-and-errors"><a class="header" href="#1445-number-types-sleeping-and-errors">14.4.5 Number types, sleeping and errors</a></h3>
-<p>The functions check their arguments like every other module (section 14.2.1). Timestamps and durations are “numbers”: an integer is accepted wherever a float is expected, but a string, <code>None</code> or a bool is a <code>TypeError</code> that names the parameter. A missing or extra argument is a <code>MissingArgumentError</code> or <code>TooManyArgumentsError</code>, and a negative sleep time is a <code>ValueError</code>:</p>
+<p>The functions check their arguments like every other module (section 14.2.1). Timestamps and durations are “numbers”: an integer is accepted wherever a float is expected, but a string, <code>None</code> or a bool is a <code>TypeError</code> that names the parameter. A missing or extra argument is a <code>MissingArgumentError</code> or <code>TooManyArgumentsError</code>, and a negative sleep time (or <code>Math.NAN</code>) is a <code>ValueError</code>:</p>
 <pre><code class="language-ymm">import Time
 
 define function main(): {
@@ -358,9 +358,9 @@ define function main(): {
 <pre><code class="language-text">2001
 2001
 None
-Time.Sleep() needs a number for 'milliseconds', got string()
+Time.Sleep() needs a number for 'ms', got string()
 Sleep() cannot wait a negative time
-Time.Local() is missing the argument 'timestamp'
+Time.Local() is missing the argument 'time'
 </code></pre>
 <p><code>Sleep</code> returns <code>None</code>. Milliseconds are the unit throughout, and the duration may have a fractional part. This program measures two sleeps with <code>Clock</code>; it prints only comparisons, because the exact times vary:</p>
 <pre><code class="language-ymm">import Time
@@ -390,7 +390,7 @@ define function main(): {
 </code></pre>
 <pre><code class="language-text">float float true
 None
-Time.Sleep() needs a number for 'milliseconds', got None
+Time.Sleep() needs a number for 'ms', got None
 TooManyArgumentsError Time.Now() takes no arguments, got 1
 </code></pre>
 <h3 id="1446-strict-mode-and-native-code"><a class="header" href="#1446-strict-mode-and-native-code">14.4.6 Strict mode and native code</a></h3>
@@ -423,7 +423,7 @@ define function main() -&gt; None: {
 5 |    Time.Sleep("1")
   |        ^
   = help: the signatures are:
-  @Time.Sleep(num) -&gt; None
+  @Time.Sleep(ms: num) -&gt; None
 
 error[S0017 type-mismatch]: cannot initialise 't': found float, expected int
  --&gt; time_strict_bad.ymm:6:27

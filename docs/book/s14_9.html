@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -234,6 +234,7 @@ Direction has no member with value 16
 </tbody>
 </table>
 </div>
+<p>Text mode (the default) and binary mode differ in one thing: the line functions (<code>read_line</code>, <code>read_lines</code>, <code>for line in f</code>) drop the <code>\r</code> of a Windows line end in text mode, and <code>Mode.BINARY</code> keeps it. <code>read</code>, <code>read_bytes</code> and <code>read_raw</code> return the bytes as they are in both modes.</p>
 <p><code>safe_open</code> returns the failure value for <code>FileNotFoundError</code>, <code>PermissionError</code> and <code>IOError</code> only. A flag that is not a flag (<code>open(f, "text")</code>, a <code>TypeError</code>; <code>open(f, 12345)</code>, a <code>ValueError</code>) is an error in both functions.</p>
 <p>There is one rule that catches newcomers: <strong>without flags the file must already exist</strong>. <code>open</code> does not create files unless you pass <code>Direction.CREATE</code>. Create an empty one first with <code>Os.Make(dir, name)</code> (section 14.8) and then open it.</p>
 <p>A directory is not a file you can open, and <code>Path(part...)</code> makes a <code>Path</code> object that <code>open</code>, <code>safe_open</code> and the other path methods take wherever they take a string (14.9.6).</p>
@@ -256,7 +257,7 @@ define function main(): {
 false
 Cannot find or open file: /tmp/definitely_missing.txt
 </code></pre>
-<p><code>safe_open</code> returned <code>None</code> for the missing file, <code>false</code> when given <code>false</code> as the fallback, and <code>open</code> raised <code>FileNotFoundError</code>. The fallback can be any value, so you can pass a sentinel your code understands. A directory is not a file you can open: <code>open("/tmp")</code> is a <code>FileNotFoundError</code> too. Both functions check their arguments like the rest of the standard library: the path must be a string (a number is a <code>TypeError</code>), and a missing path is a <code>MissingArgumentError</code>. With flags the fallback comes first and the flags after it: <code>FileStream.safe_open(path, "none", Direction.READ)</code>.</p>
+<p><code>safe_open</code> returned <code>None</code> for the missing file, <code>false</code> when given <code>false</code> as the fallback, and <code>open</code> raised <code>FileNotFoundError</code>. The fallback can be any value, so you can pass a sentinel your code understands. A directory is not a file you can open: <code>open("/tmp")</code> is a <code>FileNotFoundError</code> when <code>open</code> gets no flags and an <code>IOError</code> (<code>cannot open '/tmp': it is a directory</code>) when it gets one; <code>catch IOError</code> covers both. Both functions check their arguments like the rest of the standard library: the path must be a string or a <code>Path</code> (a number is a <code>TypeError</code>), and a missing path is a <code>MissingArgumentError</code>. With flags the fallback comes first and the flags after it: <code>FileStream.safe_open(path, "none", Direction.READ)</code>.</p>
 <h3 id="1493-file-handle-methods"><a class="header" href="#1493-file-handle-methods">14.9.3 File handle methods</a></h3>
 <div class="table-wrapper">
 <table>
@@ -297,7 +298,7 @@ Cannot find or open file: /tmp/definitely_missing.txt
 </tbody>
 </table>
 </div>
-<p>A <code>for</code> loop over a handle visits the remaining lines without their newlines. Every method except <code>is_open</code> and <code>close</code> raises <code>FileClosedError</code> (code -3300400) on a closed handle.</p>
+<p>A <code>for</code> loop over a handle visits the remaining lines without their newlines. Every method except <code>is_open</code>, <code>close</code>, <code>path</code>, <code>flags</code> and <code>is_binary</code> raises <code>FileClosedError</code> (code -3300400) on a closed handle.</p>
 <p>The next program uses the basic methods on a file it creates, reads the content back in several ways, replaces it and empties it:</p>
 <pre><code class="language-ymm">import FileStream
 import Os
@@ -343,8 +344,8 @@ false
 </code></pre>
 <p>Walk through the output.</p>
 <ol>
-<li><code>write</code> puts the text at the current position of the handle. A new handle starts at the beginning, and the position moves past each write, so the three writes follow each other. <code>write</code> never adds a newline, which is why the program writes <code>"first\n"</code> itself. <code>write(42)</code> writes the characters <code>42</code>, because any value is converted to text.</li>
-<li><code>read()</code> returns everything from the current position to the end of the file and leaves the position at the end. After the writes the position is at the end, so the program calls <code>rewind()</code> (back to position 0) before each read; without it <code>read()</code> would return an empty string. The file ends with <code>42</code> and no newline.</li>
+<li><code>write</code> puts the text at the current position of the handle. The position moves past each write (section 14.9.4), so the three writes follow each other. <code>write</code> never adds a newline, which is why the program writes <code>"first\n"</code> itself. <code>write(42)</code> writes the characters <code>42</code>, because any value is converted to text.</li>
+<li><code>read()</code> returns everything from the current position to the end of the file. After the writes the position is at the end, so the program calls <code>rewind()</code> before each read; without it <code>read()</code> would return an empty string. The file ends with <code>42</code> and no newline.</li>
 <li><code>read_lines()</code> reads the same way and splits into a list of three strings. With <code>true</code>, each line keeps its <code>\n</code>, which the printed list shows as a line break inside the element. The last line, <code>"42"</code>, has none because the file has none after it.</li>
 <li><code>write("fresh", true)</code> replaced the <strong>whole content</strong>: the file held three lines and now holds only <code>fresh</code>. The second argument means “replace what is there”. Without it, <code>write</code> continues at the current position.</li>
 <li><code>clear()</code> leaves a file of zero bytes, and <code>FileSize</code> confirms it after <code>close()</code>.</li>
@@ -380,7 +381,8 @@ zztail["a", 1]None
 </code></pre>
 <p>The file held <code>abcdef</code>; <code>write("zz", true)</code> left exactly <code>zz</code>, two bytes, not <code>zzcdef</code>. The next plain <code>write</code> appended <code>tail</code>. Any value can be written: a list is written as its printed text (<code>["a", 1]</code>) and <code>None</code> as the text <code>None</code>.</p>
 <h3 id="1494-the-position-closed-handles-and-arguments"><a class="header" href="#1494-the-position-closed-handles-and-arguments">14.9.4 The position, closed handles and arguments</a></h3>
-<p>Using a closed handle raises a <code>FileClosedError</code> that you can catch. It applies to every method except <code>is_open</code> and <code>close</code>. A second <code>close()</code> is allowed and does nothing:</p>
+<p>One position serves reading and writing. A new handle is at 0, and each read (<code>read</code>, <code>read_lines</code>, <code>read_line</code>, <code>read_bytes</code>, <code>read_raw</code>, <code>for line in f</code>) and each write (<code>write</code>, <code>write_bytes</code>) starts there and moves it past what it handled. So <code>write</code> on an existing file overwrites from the start, a second <code>read()</code> returns an empty string until you call <code>rewind()</code>, and a handle that is only read from after <code>open</code> needs nothing. A handle opened with <code>Direction.APPEND</code> starts at the end and always writes at the end, wherever <code>seek</code> has moved the read position.</p>
+<p>Using a closed handle raises a <code>FileClosedError</code> that you can catch. It applies to every method except <code>is_open</code>, <code>close</code>, <code>path</code>, <code>flags</code> and <code>is_binary</code>, which still answer. A second <code>close()</code> is allowed and does nothing:</p>
 <pre><code class="language-ymm">import FileStream
 import Os
 
@@ -404,7 +406,7 @@ Cannot perform operation on closed file
 closed twice, no error
 </code></pre>
 <p>The method calls check their arguments too: the replace flag of <code>write</code> and the flag of <code>read_lines</code> must be bools, and a string there is an error. <code>write()</code> with nothing to write, <code>read(1)</code> and <code>read_lines(1, 2)</code> raise an <code>ArgumentError</code>, and an unknown method name raises an <code>AttributeError</code>.</p>
-<p>Two more behaviours worth knowing. Opening a file does not lock it. And a new handle starts at position 0, so <code>write</code> on an existing file overwrites from the start; <code>read()</code> and <code>read_lines()</code> read from the current position to the end and leave the position at the end of the file, so a <code>write</code> after them adds to the end, and a second <code>read()</code> returns an empty string until you call <code>rewind()</code>. To add to a file without reading it first, open it with <code>Direction.APPEND</code> (section 14.9.1):</p>
+<p>Opening a file does not lock it. To add to a file without reading it first, open it with <code>Direction.APPEND</code> (section 14.9.1):</p>
 <pre><code class="language-ymm">import FileStream
 import Os
 
@@ -438,7 +440,6 @@ define function main(): {
 </code></pre>
 <p><code>g.write("ONE")</code> replaced the first three characters of the file, because the position was 0. <code>rewind()</code> and <code>read_lines()</code> read the whole file and moved the position to the end, so <code>write("three\n")</code> added a line. <code>h</code>, opened with <code>Direction.APPEND</code>, wrote <code>four</code> at the end without a read. The last line shows that <code>Os.ListNames</code> on a file gives the same lines as <code>read_lines</code>.</p>
 <p><code>close()</code> is optional: a handle flushes and closes by itself when the last variable that holds it goes away (the end of the function that opened it, or the variable set to <code>None</code>). Call it when the file must be closed at a known point. Closing twice does nothing. A file handle is not a context manager (no <code>with</code>); wrap the work in <code>try</code>/<code>finally</code> when failure is possible (Chapter 11).</p>
-<p><code>write(x)</code> and <code>write_bytes(x)</code> write at the current position and overwrite what is there, as file writes do in other languages. Every read (<code>read</code>, <code>read_lines</code>, <code>read_line</code>, <code>read_bytes</code>, <code>read_raw</code> and <code>for line in f</code>) starts at the current position too, so after a write call <code>rewind()</code> (or <code>seek(0)</code>) to read the file from the top; a handle that is only read from after <code>open</code> needs nothing. A handle opened with <code>Direction.APPEND</code> starts at the end and always writes at the end, wherever <code>seek</code> has moved the read position.</p>
 <p><strong><code>APPEND</code> is the operating system’s append mode.</strong> The file is opened with <code>O_APPEND</code>, so the system moves every write to the current end of the file by itself, and two handles that append to one file never write over each other. That matters since big file writes of a task run on a helper thread while the task waits (Chapter 17, section 17.12.1): two tasks with a handle each, appending 20 KB blocks to one file, lose nothing. Each of the two tasks below writes 30 blocks of 200 lines of 99 letters to the same file; all 1,200,000 bytes and all 12,000 lines are there, in the order the writes happened to land:</p>
 <pre><code class="language-ymm">import FileStream
 import Os
@@ -471,7 +472,7 @@ define function main(): {
 594000 594000 12000
 </code></pre>
 <p>(Reads of an <code>APPEND</code> handle are unchanged. Which task’s block lands first is not fixed, so a program should not depend on the order of the blocks.)</p>
-<p>One position serves reading and writing. A new handle is at 0, each read or write moves it, and <code>Direction.APPEND</code> makes every write go to the end anyway. After writing, call <code>rewind()</code> to read from the top:</p>
+<p>After writing, call <code>rewind()</code> (or <code>seek(0)</code>) to read from the top; <code>seek</code> and <code>tell</code> move and report the position:</p>
 <pre><code class="language-ymm">import FileStream
 import Os
 
@@ -482,7 +483,6 @@ define function main(): {
    let f = FileStream.open(dir + "/p.txt", D.CREATE, D.TRUNCATE)
    println(f.size(), f.tell(), f.eof())
    f.write("alpha\nbeta\ngamma\n")
-   f.flush()
    println(f.size(), f.tell())
    f.rewind()
    println(f.read_line(), f.tell())
@@ -512,7 +512,7 @@ gamma true None
 alp ha
 0
 </code></pre>
-<p><code>size()</code> reports 17 only after <code>flush()</code>; the 0 on the first line is the size right after <code>TRUNCATE</code>. <code>seek(-6, Whence.END)</code> went six bytes before the end (the word <code>gamma</code> and its newline), and <code>read_line</code> returned <code>None</code> at the end of the file.</p>
+<p><code>size()</code> is 17 right after the write: it flushes first, so no <code>flush()</code> is needed for it. The 0 on the first line is the size right after <code>TRUNCATE</code>. <code>seek(-6, Whence.END)</code> went six bytes before the end (the word <code>gamma</code> and its newline), and <code>read_line</code> returned <code>None</code> at the end of the file.</p>
 <p>Reading has more forms than <code>read</code> and <code>read_lines</code>. <code>read_bytes</code> gives a <code>bytes</code> value (section 14.9.8), <code>read_raw</code> a string, and <code>write_bytes</code> takes a string, a list of ints or a <code>bytes</code>:</p>
 <pre><code class="language-ymm">import FileStream
 import Os
@@ -730,7 +730,7 @@ Permission() needs a Permission or an octal int, got string()
 </code></pre>
 <p>There is no <code>|</code> operator on permissions: combine constants as several arguments (<code>has</code>, <code>add</code>, <code>set_permissions</code>). <code>Permission(bits)</code> takes an int from <code>0</code> to <code>0o7777</code>; any other number is a <code>ValueError</code>, and a value that is neither an int nor a <code>Permission</code> is a <code>TypeError</code>. Special bits print as <code>s</code>/<code>S</code> (set-user-id and set-group-id) and <code>t</code>/<code>T</code> (sticky); the lower-case letter means the execute bit is also set.</p>
 <p><code>f.permissions()</code> and <code>path.permissions()</code> return a <code>Permission</code> object, not a number. <code>set_permissions</code>, <code>add_permissions</code> and <code>remove_permissions</code> accept a <code>Permission</code>, an octal number or several constants. <code>owner_id()</code> and <code>group_id()</code> on a handle or a <code>Path</code> return the numeric user and group id as plain ints (<code>-1</code> on Windows), and <code>set_owner(uid)</code> or <code>set_owner(uid, gid)</code> changes them; only the superuser may give a file to another user, and <code>set_owner</code> raises an <code>IOError</code> on Windows.</p>
-<p>The next program uses flags, <code>seek</code> and permissions together. Its output depends on the <code>umask</code> of the shell (the third and fourth lines of permissions), so a different machine may print <code>rw-r--r--</code> as something else. The first two writes followed each other because the position moved on after each one; after <code>seek(0)</code> the next write replaced the <code>h</code> and after <code>seek(6)</code> the <code>w</code>:</p>
+<p>The next program uses flags, <code>seek</code> and permissions together. Its output depends on the <code>umask</code> of the shell (the first line of permissions, <code>rw-r--r-- 0o644 420</code>), so a different machine may print <code>rw-r--r--</code> as something else. The first two writes followed each other because the position moved on after each one; after <code>seek(0)</code> the next write replaced the <code>h</code> and after <code>seek(6)</code> the <code>w</code>:</p>
 <pre><code class="language-ymm">import FileStream
 import Os
 
@@ -782,7 +782,7 @@ Permission() needs permission bits between 0 and 0o7777, got 4096
 </code></pre>
 <h3 id="1498-binary-data-bytes"><a class="header" href="#1498-binary-data-bytes">14.9.8 Binary data: <code>bytes</code></a></h3>
 <p><code>read_bytes</code> returns a <code>bytes</code> value: a mutable array that holds one byte per element, like Python’s <code>bytearray</code>. A <code>list</code> of small numbers costs 32 bytes for every element, because every y– value is 32 bytes wide; a <code>bytes</code> costs one, so ten million bytes take about ten megabytes. <code>write_bytes</code> takes a <code>bytes</code>, a list of ints from 0 to 255, or a string.</p>
-<p><code>bytes()</code> makes an empty one, <code>bytes(n)</code> makes <code>n</code> zero bytes, <code>bytes(list)</code> converts each element (an int from 0 to 255, or a fixed-width integer that fits) and <code>bytes(text)</code> gives the UTF-8 bytes of a string. There is no literal form. An element reads as a <code>uint8</code> (an unsigned 8-bit number, also spelled <code>byte</code>; <code>typeof</code> says <code>"uint8"</code>), a store takes an int that fits and raises <code>OverflowError</code> or <code>TypeError</code> otherwise, and the usual list operations work: <code>b[i]</code>, slices (also as the target of an assignment), <code>length</code>, <code>for</code>, <code>is in</code>, <code>+</code>, <code>*</code>, <code>===</code>, <code>&lt;</code>, <code>list(b)</code>, and the methods <code>append</code>, <code>extend</code>, <code>insert</code>, <code>remove</code>, <code>pop</code>, <code>clear</code>, <code>find</code>, <code>index</code>, <code>count</code>, <code>reverse</code> and <code>sort</code>. <code>hex()</code> gives the text <code>"0102ff"</code>, and <code>to_str()</code> decodes UTF-8 (a <code>ValueError</code> names the first bad byte). A binding copies a <code>bytes</code> and <code>$</code> and <code>@</code> behave as they do for lists. It prints as <code>bytes([1, 2, 255])</code> and <code>typeof</code> gives <code>"bytes"</code>.</p>
+<p><code>bytes()</code> makes an empty one, <code>bytes(n)</code> makes <code>n</code> zero bytes, <code>bytes(list)</code> converts each element (an int from 0 to 255, or a fixed-width integer that fits) and <code>bytes(text)</code> gives the UTF-8 bytes of a string. The literal form is <code>b"..."</code> (below). An element reads as a <code>uint8</code> (an unsigned 8-bit number, also spelled <code>byte</code>; <code>typeof</code> says <code>"uint8"</code>), a store takes an int that fits and raises <code>OverflowError</code> or <code>TypeError</code> otherwise, and the usual list operations work: <code>b[i]</code>, slices (also as the target of an assignment), <code>length</code>, <code>for</code>, <code>is in</code>, <code>+</code>, <code>*</code>, <code>===</code>, <code>&lt;</code>, <code>list(b)</code>, and the methods <code>append</code>, <code>extend</code>, <code>insert</code>, <code>remove</code>, <code>pop</code>, <code>clear</code>, <code>find</code>, <code>index</code>, <code>count</code>, <code>reverse</code> and <code>sort</code>. <code>hex()</code> gives the text <code>"0102ff"</code>, and <code>to_str()</code> decodes UTF-8 (a <code>ValueError</code> names the first bad byte). A binding copies a <code>bytes</code> and <code>$</code> and <code>@</code> behave as they do for lists. It prints as <code>bytes([1, 2, 255])</code> and <code>typeof</code> gives <code>"bytes"</code>.</p>
 <pre><code class="language-ymm">import FileStream
 import Os
 
@@ -812,7 +812,7 @@ bytes([9, 1, 2, 250, 251, 255, 104, 105, 7]) false [9, 1, 2]
 uint8(256) does not fit uint8 (0 to 255)
 a bytes element must be an int from 0 to 255, got string()
 </code></pre>
-<p><code>f.write_bytes(data)</code> wrote six bytes and <code>write_bytes("hi")</code> two more. <code>read_bytes()</code> without an argument reads the rest of the file, and <code>back[6:].to_str()</code> turned the last two bytes back into text. In a strict file (Chapter 4, section 4.5) <code>bytes</code> is a type (<code>let data: bytes = ...</code>), its elements are <code>uint8</code>, and a native build (<code>ymm -t</code>) holds the value without changing it, and refuses, with the reason, a program that stores into a <code>bytes</code>, loops over one with <code>for</code> or calls a method that changes one.</p>
+<p><code>f.write_bytes(data)</code> wrote six bytes and <code>write_bytes("hi")</code> two more. <code>read_bytes()</code> without an argument reads the rest of the file, and <code>back[6:].to_str()</code> turned the last two bytes back into text. In a strict file (Chapter 4, section 4.5) <code>bytes</code> is a type (<code>let data: bytes = ...</code>), its elements are <code>uint8</code>, and a native build of a strict file (<code>ymm -t</code>) supports stores, slices, the in-place methods and <code>for</code>, and refuses <code>for @x in b</code>, <code>@b[i]</code> and a <code>bytes</code> inside a list, a dict or a tuple or in <code>bytes | None</code>.</p>
 <p>A <code>bytes</code> constant can be written in the source as <code>b"..."</code> (or <code>b'...'</code>). The text holds ASCII characters and escapes: <code>\xNN</code> for any byte from 0 to 255, and the usual <code>\n \t \r \a \b \f \v \0 \\ \" \'</code>. A raw non-ASCII character, an unknown escape or a missing closing quote is a compile error. <code>b""</code> is an empty <code>bytes</code>. The literal is a constant of the compiled <code>.ymc</code> and <code>.yb</code> files, and every evaluation gives a fresh object, so changing the result does not change the literal. The letter <code>b</code> stays an ordinary name when no quote follows it directly. The macro <code>&lt;&lt;engrave&gt;&gt; "file" as "name"</code> (section 3.15.6) declares a <code>let const</code> <code>bytes</code> holding a whole file in the same way.</p>
 <pre><code class="language-ymm">define function main(): {
    let const magic = b"\x89PNG\r\n"
@@ -879,7 +879,7 @@ define function main(): {
 17 Cannot find file: /tmp/ymm_ch16_ferr/none
 18 'FileStream' object has no attribute 'Open'
 </code></pre>
-<p><code>FileNotFoundError</code> covers a missing file and a directory given to <code>open</code>. <code>PermissionError</code> covers a handle used against its flags. Use <code>catch IOError</code> to catch both.</p>
+<p><code>FileNotFoundError</code> covers a missing file, and a directory given to <code>open</code> without flags; with a flag a directory is an <code>IOError</code> (<code>it is a directory</code>). <code>PermissionError</code> covers a handle used against its flags. Use <code>catch IOError</code> to catch both.</p>
 <h3 id="14910-strict-mode-and-native-code"><a class="header" href="#14910-strict-mode-and-native-code">14.9.10 Strict mode and native code</a></h3>
 <p><code>file</code>, <code>Path</code> and <code>Permission</code> are type names in strict files, alone or in <code>list[...]</code>. The checker knows that <code>safe_open</code> can return <code>None</code> and requires the test:</p>
 <pre><code class="language-ymm">#mode=strict
@@ -953,7 +953,7 @@ define function main() -&gt; None: {
 <pre><code class="language-text">2 true true
 </code></pre>
 <p>Passing the wrong kind of value is a type error like any other: <code>name_of("a.txt")</code> for a parameter <code>p: Path</code> stops with <code>S0017 type-mismatch: cannot call 'name_of': argument 1 ('p') is str but the parameter is Path</code>. A class of your own named <code>Path</code> or <code>Permission</code> takes the name in your program. The names are the single words <code>Path</code> and <code>Permission</code>; a dotted <code>FileStream.Path</code> is not a type name.</p>
-<p><code>bytes</code> is a type too (<code>let data: bytes = ...</code>), its elements are <code>uint8</code>, and a native build (<code>ymm -t</code>) holds the value without changing it. It refuses, with the reason, a program that stores into a <code>bytes</code>, loops over one with <code>for</code> or calls a method that changes one.</p>
+<p><code>bytes</code> is a type too (<code>let data: bytes = ...</code>), its elements are <code>uint8</code>, and a native build of a strict file (<code>ymm -t</code>) supports stores, slices, the in-place methods and <code>for</code>. It refuses <code>for @x in b</code>, <code>@b[i]</code>, and a <code>bytes</code> inside a list, a dict or a tuple or in <code>bytes | None</code>.</p>
 <h3 id="14911-buffered-writes-modebuffered"><a class="header" href="#14911-buffered-writes-modebuffered">14.9.11 Buffered writes: <code>Mode.BUFFERED</code></a></h3>
 <p>By default every <code>write()</code> is sent to the file at once, so a second reader (another handle, <code>Os.FileSize</code>, <code>Hash.sha256_file</code>) sees the data immediately. That costs a system call for every line. <code>FileStream.Mode.BUFFERED</code> is a flag that leaves the text in the stream’s buffer until <code>flush()</code>, a read through the same handle, <code>close()</code> or the end of the handle, so many small writes become much cheaper. Other readers see the data only after the flush. <code>write_bytes</code> never flushed per call and is unchanged.</p>
 <pre><code class="language-ymm">import FileStream

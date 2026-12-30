@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -187,10 +187,10 @@
 }
 </code></pre>
 <pre><code class="language-text">warning[W0039 const-reassignment]: 'c' is const and cannot be assigned
- --&gt; const_ref_var.ymm:7:6
+ --&gt; const_ref_var.ymm:7:4
   |
 7 |    c = 5
-  |      ^
+  |    ^
   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
 warning: const_ref_var.ymm (1 warning)
@@ -223,7 +223,7 @@ Program crashed: error code -3060000, process exit status 1
 error: could not compile const_syntax.ymm (1 error)
 </code></pre>
 <h3 id="5102-const-reference-parameters"><a class="header" href="#5102-const-reference-parameters">5.10.2 Const reference parameters</a></h3>
-<p>For parameters, <code>@const</code> means “give me the caller’s value without copying it, and I promise (and the compiler enforces) that I will not change it.” It is the right way to pass a large structure to a function that only reads it.</p>
+<p>For parameters, <code>@const</code> means “give me the caller’s value without copying it, and I promise that I will not change it, and the VM enforces it when the function runs.” It is the right way to pass a large structure to a function that only reads it.</p>
 <pre><code class="language-ymm">define function show(@const v): { println(v) v = 2 }
 
 define function main(): {
@@ -260,7 +260,7 @@ define function main(): {
 <pre><code class="language-text">12
 [3, 4, 5]
 </code></pre>
-<p>This is the equivalent of <code>const std::vector&lt;int&gt; &amp;</code> in C++ and of <code>&amp;[i32]</code> in Rust. It copies nothing, and the compiler guarantees that the function cannot change the list.</p>
+<p>This is the equivalent of <code>const std::vector&lt;int&gt; &amp;</code> in C++ and of <code>&amp;[i32]</code> in Rust. It copies nothing, and any attempt to change the list raises a <code>ConstError</code>.</p>
 <h3 id="5103-const-reaches-the-methods"><a class="header" href="#5103-const-reaches-the-methods">5.10.3 Const reaches the methods</a></h3>
 <p>A const container refuses <em>mutating methods</em>, not just assignment. The error names the method:</p>
 <pre><code class="language-ymm">define function grow(@const l): { l.append(1) }
@@ -322,7 +322,7 @@ Cannot call mutating method 'append' on const object
 false true
 [[1, 9], [2]] [[1], [2]]
 </code></pre>
-<p>A deep copy is mutable all the way down. So the rule is: const follows the name and follows references to the name, and a plain copy frees only its own top level. To get something you can change throughout, copy with <code>$</code>. A const variable also cannot be deleted:</p>
+<p>A deep copy is mutable all the way down (section 4.8.3 teaches copies of const lists in full). So the rule is: const follows the name and follows references to the name, and a plain copy frees only its own top level. To get something you can change throughout, copy with <code>$</code>. A const variable also cannot be deleted:</p>
 <pre><code class="language-ymm">define function main(): {
    let const k = 1
    try: { delete k } catch ConstError as e do: { println(e.message) }

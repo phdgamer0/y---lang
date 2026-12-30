@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -184,7 +184,7 @@
 <tbody>
 <tr><td><code>c.send(v)</code></td><td>put a copy of <code>v</code> in the channel; wait while the channel is full</td></tr>
 <tr><td><code>c.recv()</code></td><td>take the oldest value; wait while the channel is empty</td></tr>
-<tr><td><code>c.send(v, timeout: s)</code>, <code>c.recv(timeout: s)</code></td><td>give up after <code>s</code> seconds with <code>TimeoutError</code></td></tr>
+<tr><td><code>c.send(v, %timeout = s)</code>, <code>c.recv(%timeout = s)</code></td><td>give up after <code>s</code> seconds with <code>TimeoutError</code></td></tr>
 <tr><td><code>c.try_send(v)</code></td><td>send if there is room; returns <code>true</code> or <code>false</code>, never waits</td></tr>
 <tr><td><code>c.try_recv()</code></td><td>receive if a value is there, never waits</td></tr>
 <tr><td><code>c.close()</code></td><td>no more sends; receivers drain what is left</td></tr>
@@ -254,9 +254,9 @@ send: channel is closed
 <h3 id="1754-timeouts"><a class="header" href="#1754-timeouts">17.5.4 Timeouts</a></h3>
 <pre><code class="language-ymm">define function main(): {
    let c = Channel[int](1)
-   try: { c.recv(timeout: 1.5) } catch TimeoutError as e do: { println(e.message) }
+   try: { c.recv(%timeout = 1.5) } catch TimeoutError as e do: { println(e.message) }
    let t = spawn&lt;&lt;@c&gt;&gt;: { sleep(0.5) c.send(7) }
-   println(c.recv(timeout: 2.0))
+   println(c.recv(%timeout = 2.0))
    t.join()
 }
 </code></pre>

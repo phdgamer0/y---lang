@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -236,7 +236,7 @@ warning: g02_range_empty.ymm (2 warnings)
 [5, 4, 3, 2, 1]
 [0, 1, 2, 3, 4] [0, 1, 2, 3, 4]
 </code></pre>
-<p>The range operator has the <strong>lowest precedence</strong> of all operators in an expression. That is why <code>0...n - 1</code> means <code>0...(n - 1)</code>. It also means that you must put parentheses around a range whenever it is part of a larger expression, such as an <code>is in</code> test. Without them the parser would read <code>3 is in 1...5</code> as <code>(3 is in 1)...5</code>, so it refuses the program and tells you to add the parentheses:</p>
+<p>The range operator has the <strong>lowest precedence</strong> of all operators in an expression except the conditional expression (<code>a if c else b</code>), which binds even looser. That is why <code>0...n - 1</code> means <code>0...(n - 1)</code>. It also means that you must put parentheses around a range whenever it is part of a larger expression, such as an <code>is in</code> test. Without them the parser would read <code>3 is in 1...5</code> as <code>(3 is in 1)...5</code>, so it refuses the program and tells you to add the parentheses:</p>
 <pre><code class="language-ymm">define function main(): {
    println(3 is in 1...5)
 }
@@ -261,7 +261,7 @@ false
 true
 </code></pre>
 <h3 id="672-reading-a-range"><a class="header" href="#672-reading-a-range">6.7.2 Reading a range</a></h3>
-<p><code>length(r)</code> gives the number of values. <code>r[i]</code> computes the <code>i</code>-th value, and a negative index counts from the end, as for a list. The index is checked against the length: one past either end throws an <code>IndexError</code>. A slice of a range is a <em>list</em> of the selected values (section 6.9), and so is a range used as an index into a list or another range: <code>[10, 20, 30, 40][1...2]</code> is <code>[20, 30]</code>. Anything other than an int, a slice or a range as the index is a <code>TypeError</code>; a float such as <code>1.0</code> counts too.</p>
+<p><code>length(r)</code> gives the number of values. <code>r[i]</code> computes the <code>i</code>-th value, and a negative index counts from the end, as for a list. The index is checked against the length: one past either end throws an <code>IndexError</code>. A slice of a range is a <em>list</em> of the selected values (section 6.9), and so is a range used as an index into a list, tuple, string or vector: <code>[10, 20, 30, 40][1...2]</code> is <code>[20, 30]</code>. A range cannot be the index of another range: write <code>r[1:3]</code>. Anything other than an int or a slice as the index of a range is a <code>TypeError</code>; a float such as <code>1.0</code> counts too.</p>
 <pre><code class="language-ymm">define function main(): {
    let const big = 0...1000000000
    println(length(big), big[999999999], 999999 is in big)

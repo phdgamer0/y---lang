@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -221,13 +221,13 @@ List assignment index out of range
 <tr><td><code>append(x)</code></td><td>adds <code>x</code> at the end</td><td>the list</td></tr>
 <tr><td><code>insert(i, x)</code></td><td>puts <code>x</code> before index <code>i</code> (negative <code>i</code> counts from the end)</td><td>the list</td></tr>
 <tr><td><code>pop()</code> / <code>pop(i)</code></td><td>removes and returns an element (the last by default; <code>i</code> may be negative)</td><td>the element</td></tr>
-<tr><td><code>remove(x)</code></td><td>removes the first element strictly equal to <code>x</code></td><td><code>None</code></td></tr>
+<tr><td><code>remove(x)</code></td><td>removes the first element strictly equal to <code>x</code></td><td>the list</td></tr>
 <tr><td><code>clear()</code></td><td>removes everything</td><td>the list</td></tr>
 <tr><td><code>extend(c)</code></td><td>appends every element of a list, tuple, set, vector or range</td><td>the list</td></tr>
 </tbody>
 </table>
 </div>
-<p>Because <code>append</code>, <code>insert</code>, <code>clear</code> and <code>extend</code> return the list itself, you can chain them or print the result. The returned list is the same list, not a copy, which has a consequence shown below.</p>
+<p>Because <code>append</code>, <code>insert</code>, <code>remove</code>, <code>clear</code> and <code>extend</code> return the list itself, you can chain them or print the result. The returned list is the same list, not a copy, which has a consequence shown below.</p>
 <pre><code class="language-ymm">define function main(): {
    let l = [5, 3, 8]
    l.append(1)
@@ -344,7 +344,7 @@ q: ReferenceError
 r: ReferenceError
 </code></pre>
 <h3 id="624-joining-and-repeating-lists"><a class="header" href="#624-joining-and-repeating-lists">6.2.4 Joining and repeating lists</a></h3>
-<p><code>+</code> makes a new list from two lists, <code>*</code> repeats a list, and <code>+=</code> appends to the left-hand list in place. Neither side of a <code>+</code> is changed. The new list is a new container, but it is only a <em>shallow</em> copy: the elements are shared. If an element is itself a list, the new list and the old one hold the same inner list. The program <code>tests/list_concat.ymm</code> that ships with the language checks this; the same behavior in a smaller form:</p>
+<p><code>+</code> makes a new list from two lists, <code>*</code> repeats a list, and <code>+=</code> makes the longer list and stores it in the variable. Neither side of a <code>+</code> is changed, and <code>+=</code> does not change the old list either: use <code>append</code> or <code>extend</code> to change the list itself, which is also faster in a loop. The new list is a new container, but it is only a <em>shallow</em> copy: the elements are shared. If an element is itself a list, the new list and the old one hold the same inner list. The program <code>tests/list_concat.ymm</code> that ships with the language checks this; the same behavior in a smaller form:</p>
 <pre><code class="language-ymm">define function main(): {
    let const a = [1, 2]
    let b = [0, [4]]
@@ -365,7 +365,7 @@ r: ReferenceError
 [[5, 0, 0], [0, 0, 0]]
 </code></pre>
 <p>The second line shows the sharing: appending to <code>c[3]</code> also changed <code>b</code>, because both lists hold the same inner list. Chapter 5, Ownership, Copies and References, explains how to make a deep copy with <code>$</code> when you need an independent one.</p>
-<p>Repetition behaves differently. The last two lines show that <code>[[0] * 3] * 2</code> makes two independent rows. In Python, the same expression makes two references to one inner list, so changing one row changes both. In y– each repeated list is copied, so each row is independent. (Only lists, dictionaries and strings are copied per slot. A class instance is not: <code>[obj] * 3</code> holds the same instance three times, in the VM and in native builds, and <code>[$obj for i in 0..3]</code> is the way to get independent copies; section 9.7.4 has a run example.)</p>
+<p>Repetition behaves differently. The last two lines show that <code>[[0] * 3] * 2</code> makes two independent rows. In Python, the same expression makes two references to one inner list, so changing one row changes both. In y– each repeated list is copied, so each row is independent. (Every element is copied for each slot, whatever its type, except an instance of a class: <code>[obj] * 3</code> holds the same instance three times, in the VM and in native builds, and <code>[$obj for i in 0..3]</code> is the way to get independent copies; section 9.7.4 has a run example.)</p>
 <h3 id="625-searching-and-counting"><a class="header" href="#625-searching-and-counting">6.2.5 Searching and counting</a></h3>
 <p><code>count(x)</code> returns how many elements are strictly equal to <code>x</code>. <code>index(x)</code> returns the position of the first one, or <code>-1</code> if there is none. Both compare with <code>===</code> rules, so <code>1</code> and <code>1.0</code> are different.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -618,7 +618,7 @@ true
 <pre><code class="language-text">[1, 2, 3, NoType, NoType] 5
 NoType
 </code></pre>
-<p>Both methods return <code>None</code>, so do not write <code>l = l.resize(3)</code>.</p>
+<p>Both methods return the list itself, so a call can be chained.</p>
 <p>Two cases raise a warning instead of failing. Asking <code>reserve</code> for room the list already has raises a warning (“reserve() has no effect”). Asking <code>resize</code> for a <em>smaller</em> length raises a <code>DeprecationWarning</code> that says the cut might lose data. The list is shortened first and the warning follows, so the shrink happens whether or not anything catches the warning. An uncaught warning prints and the program carries on. The program below shrinks a list and a string. The warnings go to standard error, which is why they appear in the output block:</p>
 <pre><code class="language-ymm">define function main(): {
    let l = [1, 2, 3, 4, 5]
@@ -681,19 +681,22 @@ caught: reserve() has no effect: the container already has at least the requeste
 1 2 6 8
 </code></pre>
 <p>Pop from the heap with the matching method. If you heapify a list as a max-heap and then call <code>MinHeapPop</code>, the answer is not meaningful. Pick one flavor per list.</p>
-<p>A short priority-queue example. Each task has an urgency number, and a smaller number means more urgent. The program heaps the numbers and pops the three most urgent.</p>
+<p>A short priority-queue example. Each task is a <code>(urgency, name)</code> tuple, and a smaller number means more urgent. The program heaps the tuples and pops the three most urgent (file <code>b21_priority_v2.ymm</code>).</p>
 <pre><code class="language-ymm">define function main(): {
-   let tasks = [(3, "write"), (1, "fix"), (2, "test"), (5, "relax")]
-   let keys = [t[0] for t in tasks]
-   keys.MinHeapify()
+   let tasks = [(3, "write"), (1, "fix"), (2, "test"), (5, "relax"), (1, "build")]
+   tasks.MinHeapify()
    let order = []
-   for _ in 1...3 do: { order.append(keys.MinHeapPop()) }
+   for _ in 1...3 do: { order.append(tasks.MinHeapPop()) }
    println(order)
+   for const t in order do: { println(t[1]) }
 }
 </code></pre>
-<pre><code class="language-text">[1, 2, 3]
+<pre><code class="language-text">[(1, "build"), (1, "fix"), (2, "test")]
+build
+fix
+test
 </code></pre>
-<p>(Heaps compare their elements with the ordinary ordering, so numbers and strings work; whole tuples are not ordered, which is why the example heaps only the numeric keys.)</p>
+<p>Heaps use the same order as <code>sort</code>, so a list of tuples can be heaped directly: the first element decides, and the next ones break ties (<code>"build"</code> comes before <code>"fix"</code> at urgency 1).</p>
 <h3 id="6211-the-extended-methods"><a class="header" href="#6211-the-extended-methods">6.2.11 The extended methods</a></h3>
 <p>Beyond the core methods above, a list has about eighty more. They follow one convention, the same on every collection: a method that <em>changes</em> the receiver says so in its description and returns the receiver itself, and a method that is a <em>query</em> returns a new value and leaves the receiver alone. The next three programs show the families. The man page <code>ValueTypeDoc/list</code> lists every method with its argument rules.</p>
 <p><strong>Access and slicing.</strong> <code>first()</code> and <code>last()</code> read the ends, <code>take(n)</code> and <code>drop(n)</code> return the first <code>n</code> elements or everything after them, and <code>windows(n)</code>, <code>pairs()</code>, <code>zip(...)</code> and <code>enumerate(start)</code> build lists of sub-lists or tuples. All of them return new lists, so <code>l</code> is unchanged at the end.</p>
@@ -748,7 +751,7 @@ true false false true true
 [4, 1, 3, 2, 2]
 </code></pre>
 <p><code>any</code>, <code>all</code> and <code>none</code> without an argument test the truthiness of the elements; <code>all</code> of an empty list is true. <code>sorted()</code>, <code>sorted_by(f)</code> and <code>reversed()</code> are the copying twins of <code>sort</code> and <code>reverse</code>: they return a new list and never touch the receiver. <code>variance</code> and <code>stddev</code> are the population versions. The grouping dictionaries print their keys in the order the groups first appeared (section 6.5.2).</p>
-<p>The <code>Math</code> library has statistics for lists as well (<code>Math.Mean</code>, <code>Math.Median</code>, <code>Math.Gcd</code>, <code>Math.Clamp</code>; Chapter 14). The same query names also exist as built-in functions that take any collection: <code>sorted(l)</code>, <code>reversed(l)</code>, <code>enumerate(l)</code>, <code>zip(a, b)</code>, <code>any(l)</code>, <code>all(l)</code>, <code>abs(x)</code>, <code>round(x, digits)</code>, <code>chr(n)</code>, <code>ord(s)</code>, <code>divmod(a, b)</code>, <code>repr(x)</code> and <code>clamp(x, lo, hi)</code>. Chapter 13 describes them.</p>
+<p>The <code>Math</code> library has statistics for lists as well (<code>Math.Mean</code>, <code>Math.Median</code>, <code>Math.Variance</code>, <code>Math.StdDev</code>, <code>Math.Product</code>; Chapter 14). The same query names also exist as built-in functions that take any collection: <code>sorted(l)</code>, <code>reversed(l)</code>, <code>enumerate(l)</code>, <code>zip(a, b)</code>, <code>any(l)</code>, <code>all(l)</code>, <code>abs(x)</code>, <code>round(x, digits)</code>, <code>chr(n)</code>, <code>ord(s)</code>, <code>divmod(a, b)</code>, <code>repr(x)</code> and <code>clamp(x, lo, hi)</code>. Chapter 13 describes them.</p>
 <pre><code class="language-ymm">define function main(): {
    let l = [4, 1, 3, 2, 2]
    println(sorted(l), reversed(l), enumerate(l))
@@ -760,7 +763,7 @@ true false false true true
 [(4, 4), (1, 1), (3, 3), (2, 2), (2, 2)] true true
 3 2.6 A 65 (3, 2) "a" 10
 </code></pre>
-<p><strong>Editing in place.</strong> These methods change the list and return it, so a call can sit in a chain or in a <code>println</code>. Do not write <code>let t = l.swap(0, 1)</code> expecting a copy: <code>t</code> and <code>l</code> would be the same list, and the compiler warns about it (lint <code>inplace-result</code>). When you need a changed copy, copy first: <code>($l).swap(0, 1)</code>.</p>
+<p><strong>Editing in place.</strong> These methods change the list and return it, so a call can sit in a chain or in a <code>println</code>. Do not write <code>let t = l.swap(0, 1)</code> expecting a changed copy: <code>l</code> itself is changed, and <code>t</code> is a copy of the changed list. For some methods the compiler warns about this (lint <code>inplace-result</code>; not for <code>swap</code>). When you need a changed copy and an untouched original, copy first: <code>($l).swap(0, 1)</code>.</p>
 <pre><code class="language-ymm">define function main(): {
    let l = [3, 1, 2]
    l.swap(0, -1)

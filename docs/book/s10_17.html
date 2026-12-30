@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -179,42 +179,13 @@
 <p><strong>Defining <code>__equals__</code> without <code>__differs__</code>.</strong> <code>!=</code> does not call <code>__equals__</code>; define both (and both of the strict pair).</p>
 <p><strong>Writing <code>__r_minus__</code> and expecting it to be the only hook for <code>-x</code>.</strong> <code>__negative__</code> is asked first. If both exist and disagree, <code>-x</code> follows <code>__negative__</code>.</p>
 <p><strong>Defining only <code>__r_nand__</code> and expecting <code>s nand 1</code> to call it.</strong> The reverse form runs only when the object is on the right; with the object on the left the VM looks for <code>__nand__</code>.</p>
-<p><strong>Starting a line with <code>++</code> or <code>--</code>.</strong> It joins the line before it. Use <code>x++</code>, or put <code>++x</code> at the start of a block.</p>
 <p><strong>Assuming <code>__display__</code> is for <code>println</code> only, or <code>__to_string__</code> for <code>string()</code> only.</strong> <code>__display__</code> is tried first by <code>println</code>, f-strings and <code>string()</code>, and <code>__to_string__</code> is the fallback for all three. Section 10.4.4 has the table.</p>
 <p><strong>Putting <code>f"{self}"</code> inside <code>__display__</code>.</strong> It calls <code>__display__</code> again and ends in a <code>RecursionError</code>.</p>
-<p><strong>Relying on <code>__destruct__</code> order between independent objects, or on catching its errors.</strong> Locals go in the reverse of their declaration order, and an error in the destructor is a printed warning that no <code>try</code> sees.</p>
+<p><strong>Relying on <code>__destruct__</code> order between independent objects, or on catching its errors.</strong> Locals go in the reverse of their declaration order, and an error in the destructor arrives as a <code>Warning</code>, so write <code>catch Warning</code> (or <code>catch Error</code>), not a <code>catch</code> for the original error type (Section 10.3.6).</p>
 <p><strong>Expecting <code>let b = a</code> to copy an object.</strong> It shares the object unless <code>__copy__</code> exists; use <code>$a</code> for an independent one.</p>
-<p><strong>Defining only <code>__advance__</code>.</strong> Add <code>__traverse__</code>.</p>
+<p><strong>Defining only <code>__advance__</code>.</strong> The object cannot be looped over: <code>Object is not iterable</code>. Add <code>__traverse__</code> (Section 10.9.4).</p>
 <p><strong>Reading reflection properties on values that are not objects.</strong> Each one is an <code>AttributeError</code>.</p>
 <p><strong>Declaring a class with its parents in an inconsistent order.</strong> The class is refused; list the more specific parent first.</p>
-<p>Here is one of them as a runnable program, since the error message is the lesson:</p>
-<pre><code class="language-ymm">define class Countdown: {
-   #public:
-      define function __construct__(n): { let self.n = n }
-      define function __advance__(const step): {
-         if step &gt;= self.n: { throw IteratorError, "done" }
-         return self.n - step
-      }
-   #private:
-   #protected:
-}
-define function main(): {
-   for const x in Countdown(4) do: { println(x) }
-   let total = 0
-   for a, b in Countdown(3), [10, 20, 30] do: { total += a * b }
-   println(total)
-}
-</code></pre>
-<pre><code class="language-text">error[E0017 TypeError]: Object is not iterable
-  --&gt; iter1.ymm:12:4  in main()
-   |
-12 |    for const x in Countdown(4) do: { println(x) }
-   |    ^^^
-   = note: TypeError (code -3030000): a value has the wrong type for the operation
-
-Program crashed: error code -3030000, process exit status 1
-</code></pre>
-<p>The runtime says <code>Object is not iterable</code> and points at the <code>for</code>. The fix is to add <code>__traverse__</code>, as Section 10.9 showed.</p>
 
                     </main>
 

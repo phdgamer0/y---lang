@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -193,7 +193,7 @@ big
 10
 </code></pre>
 <p>The condition may be any value: <code>1 if 0 else 2</code> is 2 because 0 is falsy, <code>1 if [0] else 2</code> is 1 because the list is non-empty, <code>"y" if "" else "n"</code> is <code>"n"</code>. Parentheses make a conditional expression part of a larger one. On the last two lines <code>(10 if n &gt; 5 else 20) + 1</code> is 11, while <code>10 if n &gt; 5 else 20 + 1</code> is 10, since the <code>+ 1</code> is part of the else branch, which is never taken.</p>
-<p>The conditional expression has the lowest precedence of all the operators except the range operators, which sit just above it. Everything to its left is the “then” value, everything between <code>if</code> and <code>else</code> is the condition, and everything after <code>else</code> is the “else” value. <code>1 + 2 if n else 0</code> is <code>(1 + 2) if n else 0</code>.</p>
+<p>The conditional expression has the lowest precedence of all operators; the range operators come next. Everything to its left is the “then” value, everything between <code>if</code> and <code>else</code> is the condition, and everything after <code>else</code> is the “else” value. <code>1 + 2 if n else 0</code> is <code>(1 + 2) if n else 0</code>.</p>
 <h3 id="3122-chaining"><a class="header" href="#3122-chaining">3.12.2 Chaining</a></h3>
 <p>The expression is right associative: <code>a if c1 else b if c2 else c</code> means <code>a if c1 else (b if c2 else c)</code>. That lets you write a chain of tests without nesting parentheses.</p>
 <pre><code class="language-ymm">define function grade(const score): {
@@ -211,7 +211,7 @@ define function main(): {
 3
 [1, 4, 3, 8]
 </code></pre>
-<p><code>grade</code> returns “A” for 90 and above, “B” for 80 and above, and so on. The program also shows a conditional expression inside a list comprehension (<code>[k * 2 if k % 2 == 0 else k for k in ...]</code>), where it selects the value. Chapter 6 explains comprehensions and their own optional <code>if</code> filter, which is not a conditional expression.</p>
+<p><code>grade</code> returns “A” for 90 and above, “B” for 80 and above, and so on. The program also shows a conditional expression inside a list comprehension (<code>[k * 2 if k % 2 === 0 else k for k in ...]</code>), where it selects the value. Chapter 6 explains comprehensions and their own optional <code>if</code> filter, which is not a conditional expression.</p>
 <pre><code class="language-ymm">define function describe(const n): {
    return "zero" if n === 0 else "positive" if n &gt; 0 else "negative"
 }
@@ -224,7 +224,7 @@ define function main(): {
 <pre><code class="language-text">zero positive negative
 positive
 </code></pre>
-<p>The second line is <code>describe(0 == 0)</code>, which gives “positive”. The reason is that <code>0 == 0</code> is <code>true</code>, and the function tests <code>n == 0</code>, where <code>true == 0</code> is false (true is truthy, 0 is falsy); <code>n &gt; 0</code> then compares <code>true &gt; 0</code>, which is true. It is a reminder that <code>==</code> compares truthiness, and that mixing booleans and numbers produces nonsense.</p>
+<p>The second line is <code>describe(0 === 0)</code>, which gives “positive”. <code>0 === 0</code> is <code>true</code>, and <code>true === 0</code> is false because a boolean is not an integer; <code>true &gt; 0</code> is then true. It is a reminder that mixing booleans and numbers produces nonsense.</p>
 <h3 id="3123-the-else-is-required"><a class="header" href="#3123-the-else-is-required">3.12.3 The <code>else</code> is required</a></h3>
 <p>Unlike Python, there is no form that has an <code>if</code> without an <code>else</code>. Where the <code>else</code> is missing the parser stops with a generic message.</p>
 <pre><code class="language-ymm">define function main(): {
@@ -256,14 +256,7 @@ error: could not compile tern3.ymm (1 error)
    println(1.5..4)
 }
 </code></pre>
-<pre><code class="language-text">[0..5) [0..5] [5..0) [0..10..2)
-range 5 6
-[0..3) [0..3]
-[2..6)
-[2..6) [2..6]
-true
-[1.5..4.0)
-warning[W0042 negative-step-range]: this range is empty
+<pre><code class="language-text">warning[W0042 negative-step-range]: this range is empty
  --&gt; range1.ymm:2:25
   |
 2 |    println(0..5, 0...5, 5..0, 0..10..2)
@@ -271,6 +264,13 @@ warning[W0042 negative-step-range]: this range is empty
   = help: a range counts upwards: 5 to 0 holds nothing; swap the bounds, or count down with range(5, 0, -1)
 
 warning: range1.ymm (1 warning)
+[0..5) [0..5] [5..0) [0..10..2)
+range 5 6
+[0..3) [0..3]
+[2..6)
+[2..6) [2..6]
+true
+[1.5..4.0)
 </code></pre>
 <p>You can leave out the start: <code>..3</code> is the range from 0 to 3 and <code>...3</code> includes 3. Range bounds can be any expression that does not contain a conditional or another range: arithmetic works (<code>1 + 1 .. 2 * 3</code> is <code>[2..6)</code>), and so do variables and calls. A conditional expression as a bound needs parentheses, as in <code>0..(1 if c else 2)</code>. A range may have float bounds (<code>1.5..4</code>). And <code>5..0</code> is a range that is empty; it prints with its bounds, <code>[5..0)</code>, and <code>ymm</code> warns about it with the <code>negative-step-range</code> lint (Chapter 12), whose help line suggests <code>range(5, 0, -1)</code> for counting down. A negative step walks downward.</p>
 <pre><code class="language-ymm">define function main(): {

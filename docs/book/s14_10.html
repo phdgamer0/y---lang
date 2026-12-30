@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-11a92e09.js";
+            window.path_to_searchindex_js = "searchindex-abe242be.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -193,14 +193,14 @@ define function main(): {
 <tr><th>Function</th><th>Strict signature</th><th>Effect (not run)</th></tr>
 </thead>
 <tbody>
-<tr><td><code>key_down(key)</code></td><td><code>key_down(int) -&gt; None</code></td><td>presses and holds a key</td></tr>
-<tr><td><code>key_up(key)</code></td><td><code>key_up(int) -&gt; None</code></td><td>releases it</td></tr>
-<tr><td><code>key_press(key)</code></td><td><code>key_press(int) -&gt; None</code></td><td>presses and releases</td></tr>
+<tr><td><code>key_down(code)</code></td><td><code>key_down(int) -&gt; None</code></td><td>presses and holds a key</td></tr>
+<tr><td><code>key_up(code)</code></td><td><code>key_up(int) -&gt; None</code></td><td>releases it</td></tr>
+<tr><td><code>key_press(code)</code></td><td><code>key_press(int) -&gt; None</code></td><td>presses and releases</td></tr>
 <tr><td><code>mouse_move(x, y)</code></td><td><code>mouse_move(int, int) -&gt; None</code></td><td>moves the pointer to screen position <code>x</code>, <code>y</code></td></tr>
 <tr><td><code>mouse_down(button)</code></td><td><code>mouse_down(int) -&gt; None</code></td><td>presses a button: 0 left, 1 right, 2 middle</td></tr>
 <tr><td><code>mouse_up(button)</code></td><td><code>mouse_up(int) -&gt; None</code></td><td>releases it</td></tr>
 <tr><td><code>mouse_click(button)</code></td><td><code>mouse_click(int) -&gt; None</code></td><td>presses and releases</td></tr>
-<tr><td><code>mouse_click_every(button, ms, escape_key)</code></td><td><code>mouse_click_every(int, int, int) -&gt; None</code></td><td>clicks every <code>ms</code> milliseconds until <code>escape_key</code> is held down</td></tr>
+<tr><td><code>mouse_click_every(button, interval, escape_key)</code></td><td><code>mouse_click_every(int, int, int) -&gt; None</code></td><td>clicks every <code>interval</code> milliseconds until <code>escape_key</code> is held down</td></tr>
 </tbody>
 </table>
 </div>
@@ -240,8 +240,8 @@ define function main(): {
    try: { Events.type_text("x") } catch AttributeError as e do: { println(e.message) }
 }
 </code></pre>
-<pre><code class="language-text">Events.key_press() needs an integer for 'key', got string()
-Events.key_down() is missing the argument 'key'
+<pre><code class="language-text">Events.key_press() needs an integer for 'code', got string()
+Events.key_down() is missing the argument 'code'
 Events.key_up() takes at most 1 argument, got 2
 Events.mouse_move() is missing the argument 'y'
 Events.mouse_move() needs an integer for 'x', got float()
@@ -269,7 +269,7 @@ define function main() -&gt; None: {
 5 |    Events.key_press("a")
   |          ^
   = help: the signatures are:
-  @Events.key_press(int) -&gt; None
+  @Events.key_press(code: int) -&gt; None
 
 error[S0019 bad-call]: wrong number of arguments for Events.mouse_click: got 2
  --&gt; events_strict_bad.ymm:6:10
@@ -277,7 +277,7 @@ error[S0019 bad-call]: wrong number of arguments for Events.mouse_click: got 2
 6 |    Events.mouse_click(Events.Key.A, 1)
   |          ^
   = help: the signatures are:
-  @Events.mouse_click(int) -&gt; None
+  @Events.mouse_click(button: int) -&gt; None
 
 error: could not compile events_strict_bad.ymm (2 errors)
 </code></pre>
