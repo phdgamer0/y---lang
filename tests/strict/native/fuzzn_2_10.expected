@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'gk' is never changed
   |
 3 | let gk: int = 8
   |     ^^ only read
-  = help: a variable that is only read can be `let const gk = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const gk = ...`; a later write is then an error
   = suggestion: make it const: `let const gk`
 3 ~ let const gk: int = 8
 

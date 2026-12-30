@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'b' is never changed
    |
 19 |    let b : tuple[int, ...] = mk(3)
    |        ^ only read
-   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const b = ...`; a later write is then an error
    = suggestion: make it const: `let const b`
 19 ~    let const b : tuple[int, ...] = mk(3)
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'h' is never changed
    |
 24 |    let h : H = H(tuple(["x", "y"]))
    |        ^ only read
-   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const h = ...`; a later write is then an error
    = suggestion: make it const: `let const h`
 24 ~    let const h : H = H(tuple(["x", "y"]))
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'f' is never changed
    |
 26 |    let f : tuple[float, ...] = tuple([1.5, 2.5])
    |        ^ only read
-   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const f = ...`; a later write is then an error
    = suggestion: make it const: `let const f`
 26 ~    let const f : tuple[float, ...] = tuple([1.5, 2.5])
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'bs' is never changed
    |
 27 |    let bs : tuple[bool, ...] = tuple([true, false])
    |        ^^ only read
-   = help: a variable that is only read can be `let const bs = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const bs = ...`; a later write is then an error
    = suggestion: make it const: `let const bs`
 27 ~    let const bs : tuple[bool, ...] = tuple([true, false])
 

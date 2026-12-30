@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'x' is never changed
   |
 4 |    try: { let x: list[int] = [-1, 0, 7, -1] println("f_min", min(x), x) } catch Error as e do: { println("E", e.message,...
   |               ^ only read
-  = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const x = ...`; a later write is then an error
   = suggestion: make it const: `let const x`
 4 ~    try: { let const x: list[int] = [-1, 0, 7, -1] println("f_min", min(x), x) } catch Error as e do: { println("E", e.me...
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'x' is never changed
   |
 5 |    try: { let x: list[int] = [4611686018427387904, 4611686018427387904, 1] println("sum", x.sum(), x) } catch Error as e...
   |               ^ only read
-  = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const x = ...`; a later write is then an error
   = suggestion: make it const: `let const x`
 5 ~    try: { let const x: list[int] = [4611686018427387904, 4611686018427387904, 1] println("sum", x.sum(), x) } catch Erro...
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 14 |    try: { let x: list[float] = [1e308, 1e308] println("count", x.count(1.5), x) } catch Error as e do: { println("E", e....
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 14 ~    try: { let const x: list[float] = [1e308, 1e308] println("count", x.count(1.5), x) } catch Error as e do: { println("...
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 25 |    try: { let x: list[int] = [] println("average", x.average(), x) } catch Error as e do: { println("E", e.message, e.li...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 25 ~    try: { let const x: list[int] = [] println("average", x.average(), x) } catch Error as e do: { println("E", e.message...
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 31 |    try: { let x: list[int] = [] println("index", x.index(2), x) } catch Error as e do: { println("E", e.message, e.line,...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 31 ~    try: { let const x: list[int] = [] println("index", x.index(2), x) } catch Error as e do: { println("E", e.message, e...
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 32 |    try: { let x: list[str] = ["hello", "Hello", "hello"] println("f_min", min(x), x) } catch Error as e do: { println("E...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 32 ~    try: { let const x: list[str] = ["hello", "Hello", "hello"] println("f_min", min(x), x) } catch Error as e do: { prin...
 
@@ -57,7 +57,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 34 |    try: { let x: list[str] = ["x", "x", "y"] println("f_min", min(x), x) } catch Error as e do: { println("E", e.message...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 34 ~    try: { let const x: list[str] = ["x", "x", "y"] println("f_min", min(x), x) } catch Error as e do: { println("E", e.m...
 
@@ -66,7 +66,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 41 |    try: { let x: list[int] = [3, 1, 2] println("f_max", max(x), x) } catch Error as e do: { println("E", e.message, e.li...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 41 ~    try: { let const x: list[int] = [3, 1, 2] println("f_max", max(x), x) } catch Error as e do: { println("E", e.message...
 
@@ -75,7 +75,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 46 |    try: { let x: list[str] = ["a"] println("f_max", max(x), x) } catch Error as e do: { println("E", e.message, e.line, ...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 46 ~    try: { let const x: list[str] = ["a"] println("f_max", max(x), x) } catch Error as e do: { println("E", e.message, e....
 
@@ -84,7 +84,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 53 |    try: { let x: list[int] = [-1, 0, 7, -1] println("f_min", min(x), x) } catch Error as e do: { println("E", e.message,...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 53 ~    try: { let const x: list[int] = [-1, 0, 7, -1] println("f_min", min(x), x) } catch Error as e do: { println("E", e.me...
 
@@ -93,7 +93,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 54 |    try: { let x: list[int] = [9223372036854775807, 1] println("index", x.index(100), x) } catch Error as e do: { println...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 54 ~    try: { let const x: list[int] = [9223372036854775807, 1] println("index", x.index(100), x) } catch Error as e do: { p...
 
@@ -102,7 +102,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 57 |    try: { let x: list[int] = [-1, 0, 7, -1] println("average", x.average(), x) } catch Error as e do: { println("E", e.m...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 57 ~    try: { let const x: list[int] = [-1, 0, 7, -1] println("average", x.average(), x) } catch Error as e do: { println("E...
 
@@ -111,7 +111,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 58 |    try: { let x: list[int] = [-1, 0, 7, -1] println("f_min", min(x), x) } catch Error as e do: { println("E", e.message,...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 58 ~    try: { let const x: list[int] = [-1, 0, 7, -1] println("f_min", min(x), x) } catch Error as e do: { println("E", e.me...
 
@@ -120,7 +120,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 59 |    try: { let x: list[int] = [] println("average", x.average(), x) } catch Error as e do: { println("E", e.message, e.li...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 59 ~    try: { let const x: list[int] = [] println("average", x.average(), x) } catch Error as e do: { println("E", e.message...
 
@@ -129,7 +129,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 61 |    try: { let x: list[str] = ["é", "e", "z", ""] println("index", x.index("hello"), x) } catch Error as e do: { println(...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 61 ~    try: { let const x: list[str] = ["é", "e", "z", ""] println("index", x.index("hello"), x) } catch Error as e do: { pr...
 
@@ -138,7 +138,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 62 |    try: { let x: list[float] = [2.5, 2.5, 0.5] println("f_max", max(x), x) } catch Error as e do: { println("E", e.messa...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 62 ~    try: { let const x: list[float] = [2.5, 2.5, 0.5] println("f_max", max(x), x) } catch Error as e do: { println("E", e...
 
@@ -147,7 +147,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 66 |    try: { let x: list[int] = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1] println("f_sum", sum(x), x) } catch Error as e do: { printl...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 66 ~    try: { let const x: list[int] = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1] println("f_sum", sum(x), x) } catch Error as e do: { ...
 
@@ -156,7 +156,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 69 |    try: { let x: list[int] = [3, 1, 2] println("average", x.average(), x) } catch Error as e do: { println("E", e.messag...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 69 ~    try: { let const x: list[int] = [3, 1, 2] println("average", x.average(), x) } catch Error as e do: { println("E", e....
 
@@ -165,7 +165,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 70 |    try: { let x: list[str] = ["hello", "Hello", "hello"] println("count", x.count("a"), x) } catch Error as e do: { prin...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 70 ~    try: { let const x: list[str] = ["hello", "Hello", "hello"] println("count", x.count("a"), x) } catch Error as e do: ...
 
@@ -174,7 +174,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 73 |    try: { let x: list[int] = [-1, 0, 7, -1] println("find", x.find(define lambda function(x: int) -> bool: { return x > ...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 73 ~    try: { let const x: list[int] = [-1, 0, 7, -1] println("find", x.find(define lambda function(x: int) -> bool: { retur...
 
@@ -183,7 +183,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 79 |    try: { let x: list[str] = ["x", "x", "y"] println("find", x.find(define lambda function(x: str) -> bool: { return x =...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 79 ~    try: { let const x: list[str] = ["x", "x", "y"] println("find", x.find(define lambda function(x: str) -> bool: { retu...
 
@@ -192,7 +192,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 90 |    try: { let x: list[str] = ["x", "x", "y"] println("f_max", max(x), x) } catch Error as e do: { println("E", e.message...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 90 ~    try: { let const x: list[str] = ["x", "x", "y"] println("f_max", max(x), x) } catch Error as e do: { println("E", e.m...
 
@@ -201,7 +201,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 96 |    try: { let x: list[int] = [3, 1, 2] println("find", x.find(define lambda function(x: int) -> bool: { return x === 5 }...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 96 ~    try: { let const x: list[int] = [3, 1, 2] println("find", x.find(define lambda function(x: int) -> bool: { return x =...
 
@@ -210,7 +210,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 97 |    try: { let x: list[int] = [0, -5, 5] println("find", x.find(define lambda function(x: int) -> bool: { return x === 5 ...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 97 ~    try: { let const x: list[int] = [0, -5, 5] println("find", x.find(define lambda function(x: int) -> bool: { return x ...
 

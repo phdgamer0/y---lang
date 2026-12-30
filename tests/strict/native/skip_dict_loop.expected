@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'n' is never changed
    |
 12 |     let n : int = 3
    |         ^ only read
-   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const n = ...`; a later write is then an error
    = suggestion: make it const: `let const n`
 12 ~     let const n : int = 3
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'm' is never changed
    |
 17 |     let m : int = 0
    |         ^ only read
-   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const m = ...`; a later write is then an error
    = suggestion: make it const: `let const m`
 17 ~     let const m : int = 0
 

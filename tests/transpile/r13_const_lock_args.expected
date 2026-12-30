@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'fv' is never changed
    |
 34 |    let fv = inner
    |        ^^ only read
-   = help: a variable that is only read can be `let const fv = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const fv = ...`; a later write is then an error
    = suggestion: make it const: `let const fv`
 34 ~    let const fv = inner
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'lam' is never changed
    |
 36 |    let lam = define lambda function(a): { a += 1 return a }
    |        ^^^ only read
-   = help: a variable that is only read can be `let const lam = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const lam = ...`; a later write is then an error
    = suggestion: make it const: `let const lam`
 36 ~    let const lam = define lambda function(a): { a += 1 return a }
 

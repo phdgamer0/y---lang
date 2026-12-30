@@ -23,7 +23,7 @@ Math.Clamp() needs a number for 'x', got string()
 1.0 true true
 -1 0 1 -1 2 -2 7 1000000000000000019884624838656
 Math.Trunc() needs a finite number
-Math.Hypot() is missing the argument 'y'
+Math.Hypot() is missing the argument 'b'
 5.0 4.5 4.0 2.0 24 1 5.0
 1.5 4.0 2.5 2.0 1.5 64000000000000000000000000000
 Math.Mean() needs at least one number
@@ -31,7 +31,7 @@ Math.Median() needs at least one number
 Math.StdDev() needs a number, got string()
 Math.Variance() needs an iterable (list, tuple, set, range, string), got int()
 Math.Product() needs a number, got string()
-Math.Mean() is missing the argument 'values'
+Math.Mean() is missing the argument 'items'
 -1 2 3.0 3.0 3
 Program finished successfully in X seconds with code 0
 rc=0

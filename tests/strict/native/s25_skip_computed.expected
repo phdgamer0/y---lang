@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'step' is never changed
   |
 4 |     let step : int = 2
   |         ^^^^ only read
-  = help: a variable that is only read can be `let const step = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const step = ...`; a later write is then an error
   = suggestion: make it const: `let const step`
 4 ~     let const step : int = 2
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'big' is never changed
    |
 30 |     let big : int = 4611686018427387904
    |         ^^^ only read
-   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const big = ...`; a later write is then an error
    = suggestion: make it const: `let const big`
 30 ~     let const big : int = 4611686018427387904
 

@@ -66,7 +66,7 @@ warning[W0044 never-changed]: 'fn1' is never changed
    |
 20 |    let fn1: function[(int) -> bool] = isodd
    |        ^^^ only read
-   = help: a variable that is only read can be `let const fn1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const fn1 = ...`; a later write is then an error
    = suggestion: make it const: `let const fn1`
 20 ~    let const fn1: function[(int) -> bool] = isodd
 
@@ -75,7 +75,7 @@ warning[W0044 never-changed]: 'fg1' is never changed
    |
 21 |    let fg1: function[(int) -> int] = sq
    |        ^^^ only read
-   = help: a variable that is only read can be `let const fg1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const fg1 = ...`; a later write is then an error
    = suggestion: make it const: `let const fg1`
 21 ~    let const fg1: function[(int) -> int] = sq
 
@@ -145,7 +145,7 @@ warning[W0044 never-changed]: 'fn9' is never changed
    |
 64 |    let fn9: function[(int) -> bool] = isodd
    |        ^^^ only read
-   = help: a variable that is only read can be `let const fn9 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const fn9 = ...`; a later write is then an error
    = suggestion: make it const: `let const fn9`
 64 ~    let const fn9: function[(int) -> bool] = isodd
 
@@ -154,7 +154,7 @@ warning[W0044 never-changed]: 'fg9' is never changed
    |
 65 |    let fg9: function[(int) -> int] = sq
    |        ^^^ only read
-   = help: a variable that is only read can be `let const fg9 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const fg9 = ...`; a later write is then an error
    = suggestion: make it const: `let const fg9`
 65 ~    let const fg9: function[(int) -> int] = sq
 

@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'e' is never changed
    |
 18 |    let e : tuple[str, ...] = tuple(["a", "b"])
    |        ^ only read
-   = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const e = ...`; a later write is then an error
    = suggestion: make it const: `let const e`
 18 ~    let const e : tuple[str, ...] = tuple(["a", "b"])
 

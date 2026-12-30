@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'n' is never changed
    |
 32 |    let n = p["public"]["instance"]["n"]
    |        ^ only read
-   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const n = ...`; a later write is then an error
    = suggestion: make it const: `let const n`
 32 ~    let const n = p["public"]["instance"]["n"]
 

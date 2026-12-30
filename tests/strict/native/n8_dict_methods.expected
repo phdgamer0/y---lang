@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'd' is never changed
   |
 3 |    try: { let d: dict[str, int] = {"x": 5} let d2: dict[str, int] = {"x": 5} println("is_empty", d.is_empty(), d) } catc...
   |               ^ only read
-  = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const d = ...`; a later write is then an error
   = suggestion: make it const: `let const d`
 3 ~    try: { let const d: dict[str, int] = {"x": 5} let d2: dict[str, int] = {"x": 5} println("is_empty", d.is_empty(), d) ...
 
@@ -93,7 +93,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 14 |    try: { let d: dict[int, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("is...
    |               ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 14 ~    try: { let const d: dict[int, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} print...
 
@@ -120,7 +120,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 16 |    try: { let d: dict[str, float] = {"x": 0.5} let d2: dict[str, float] = {"x": 0.5} println("is_empty", d.is_empty(), d...
    |               ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 16 ~    try: { let const d: dict[str, float] = {"x": 0.5} let d2: dict[str, float] = {"x": 0.5} println("is_empty", d.is_empt...
 
@@ -219,7 +219,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 27 |    try: { let d: dict[str, float] = {"x": 0.5} let d2: dict[str, float] = {"x": 0.5} println("is_empty", d.is_empty(), d...
    |               ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 27 ~    try: { let const d: dict[str, float] = {"x": 0.5} let d2: dict[str, float] = {"x": 0.5} println("is_empty", d.is_empt...
 
@@ -237,7 +237,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 28 |    try: { let d: dict[str, float] = {"a": 1.5, "b": 2.5} let d2: dict[str, float] = {"x": 0.5} println("has_key", d.has_...
    |               ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 28 ~    try: { let const d: dict[str, float] = {"a": 1.5, "b": 2.5} let d2: dict[str, float] = {"x": 0.5} println("has_key", ...
 
@@ -264,7 +264,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 30 |    try: { let d: dict[str, int] = {"a": 1, "b": 2} let d2: dict[str, int] = {"a": 1, "b": 2} println("has_key", d.has_ke...
    |               ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 30 ~    try: { let const d: dict[str, int] = {"a": 1, "b": 2} let d2: dict[str, int] = {"a": 1, "b": 2} println("has_key", d....
 
@@ -345,7 +345,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 39 |    try: { let d: dict[str, int] = {"x": 5} let d2: dict[str, int] = {"x": 5} println("has_key", d.has_key("z"), d) } cat...
    |               ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 39 ~    try: { let const d: dict[str, int] = {"x": 5} let d2: dict[str, int] = {"x": 5} println("has_key", d.has_key("z"), d)...
 
@@ -381,7 +381,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 42 |    try: { let d: dict[int, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} println("ha...
    |               ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 42 ~    try: { let const d: dict[int, str] = {5: "q", 1: "a", 2: "a"} let d2: dict[int, str] = {5: "q", 1: "a", 2: "a"} print...
 
@@ -426,7 +426,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 46 |    try: { let d: dict[int, str] = {1: "a", 2: "b"} let d2: dict[int, str] = {3: "x"} println("is_empty", d.is_empty(), d...
    |               ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 46 ~    try: { let const d: dict[int, str] = {1: "a", 2: "b"} let d2: dict[int, str] = {3: "x"} println("is_empty", d.is_empt...
 
@@ -453,7 +453,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 48 |    try: { let d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {1: 10, 2: 20} println("is_empty", d.is_empty(...
    |               ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 48 ~    try: { let const d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {1: 10, 2: 20} println("is_empty", d.is_...
 
@@ -480,7 +480,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 51 |    try: { let d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("is_empty", d.is_em...
    |               ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 51 ~    try: { let const d: dict[int, int] = {1: 10, 2: 20} let d2: dict[int, int] = {7: 7, 3: 3, 5: 5} println("is_empty", d...
 
@@ -507,7 +507,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 53 |    try: { let d: dict[int, str] = {1: "a", 2: "b"} let d2: dict[int, str] = {1: "a", 2: "b"} println("is_empty", d.is_em...
    |               ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 53 ~    try: { let const d: dict[int, str] = {1: "a", 2: "b"} let d2: dict[int, str] = {1: "a", 2: "b"} println("is_empty", d...
 

@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'big' is never changed
    |
 17 |    let big := 2 ** 70
    |        ^^^ only read
-   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const big = ...`; a later write is then an error
    = suggestion: make it const: `let const big`
 17 ~    let const big := 2 ** 70
 

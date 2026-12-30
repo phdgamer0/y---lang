@@ -115,7 +115,7 @@ warning[W0044 never-changed]: 't2' is never changed
    |
 14 |    let t2 := s2
    |        ^^ only read
-   = help: a variable that is only read can be `let const t2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t2 = ...`; a later write is then an error
    = suggestion: make it const: `let const t2`
 14 ~    let const t2 := s2
 
@@ -124,7 +124,7 @@ warning[W0044 never-changed]: 'a3' is never changed
    |
 16 |    let a3: tuple[str, int, float] = ("héllo", 0, -0.0)
    |        ^^ only read
-   = help: a variable that is only read can be `let const a3 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const a3 = ...`; a later write is then an error
    = suggestion: make it const: `let const a3`
 16 ~    let const a3: tuple[str, int, float] = ("héllo", 0, -0.0)
 
@@ -133,7 +133,7 @@ warning[W0044 never-changed]: 'a6' is never changed
    |
 20 |    let a6: tuple[str, int, float] = ("x y", 4611686018427387904, -2.25)
    |        ^^ only read
-   = help: a variable that is only read can be `let const a6 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const a6 = ...`; a later write is then an error
    = suggestion: make it const: `let const a6`
 20 ~    let const a6: tuple[str, int, float] = ("x y", 4611686018427387904, -2.25)
 
@@ -142,7 +142,7 @@ warning[W0044 never-changed]: 't13' is never changed
    |
 34 |    let t13 := s13
    |        ^^^ only read
-   = help: a variable that is only read can be `let const t13 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t13 = ...`; a later write is then an error
    = suggestion: make it const: `let const t13`
 34 ~    let const t13 := s13
 
@@ -151,7 +151,7 @@ warning[W0044 never-changed]: 'a15' is never changed
    |
 37 |    let a15: tuple[str, int, float] = ("héllo", 7, 0.0)
    |        ^^^ only read
-   = help: a variable that is only read can be `let const a15 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const a15 = ...`; a later write is then an error
    = suggestion: make it const: `let const a15`
 37 ~    let const a15: tuple[str, int, float] = ("héllo", 7, 0.0)
 
@@ -160,7 +160,7 @@ warning[W0044 never-changed]: 'a16' is never changed
    |
 39 |    let a16: tuple[str, int, float] = ("q\"z", 0, 0.0)
    |        ^^^ only read
-   = help: a variable that is only read can be `let const a16 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const a16 = ...`; a later write is then an error
    = suggestion: make it const: `let const a16`
 39 ~    let const a16: tuple[str, int, float] = ("q\"z", 0, 0.0)
 
@@ -176,7 +176,7 @@ warning[W0044 never-changed]: 't17' is never changed
    |
 43 |    let t17 := s17
    |        ^^^ only read
-   = help: a variable that is only read can be `let const t17 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t17 = ...`; a later write is then an error
    = suggestion: make it const: `let const t17`
 43 ~    let const t17 := s17
 

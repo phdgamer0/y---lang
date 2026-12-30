@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'a' is never changed
   |
 4 |    let a: uint8 = 200
   |        ^ only read
-  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const a = ...`; a later write is then an error
   = suggestion: make it const: `let const a`
 4 ~    let const a: uint8 = 200
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'b' is never changed
   |
 5 |    let b: int16 = 5
   |        ^ only read
-  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const b = ...`; a later write is then an error
   = suggestion: make it const: `let const b`
 5 ~    let const b: int16 = 5
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'f' is never changed
   |
 7 |    let f: float32 = 1.5
   |        ^ only read
-  = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const f = ...`; a later write is then an error
   = suggestion: make it const: `let const f`
 7 ~    let const f: float32 = 1.5
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'd' is never changed
   |
 8 |    let d: float = 2.5
   |        ^ only read
-  = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const d = ...`; a later write is then an error
   = suggestion: make it const: `let const d`
 8 ~    let const d: float = 2.5
 

@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'alias' is never changed
    |
 14 |    let alias : V = b
    |        ^^^^^ only read
-   = help: a variable that is only read can be `let const alias = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const alias = ...`; a later write is then an error
    = suggestion: make it const: `let const alias`
 14 ~    let const alias : V = b
 

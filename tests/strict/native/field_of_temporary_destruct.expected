@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 23 |    let x := mk("c").s println(x)
    |        ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 23 ~    let const x := mk("c").s println(x)
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'y' is never changed
    |
 26 |    let y := mk("f").inner println(y.n, one())
    |        ^ only read
-   = help: a variable that is only read can be `let const y = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const y = ...`; a later write is then an error
    = suggestion: make it const: `let const y`
 26 ~    let const y := mk("f").inner println(y.n, one())
 

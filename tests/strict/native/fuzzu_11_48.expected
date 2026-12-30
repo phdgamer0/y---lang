@@ -84,7 +84,7 @@ warning[W0044 never-changed]: 'c1' is never changed
    |
 48 |    let c1: int | bool = a and b
    |        ^^ only read
-   = help: a variable that is only read can be `let const c1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const c1 = ...`; a later write is then an error
    = suggestion: make it const: `let const c1`
 48 ~    let const c1: int | bool = a and b
 
@@ -93,7 +93,7 @@ warning[W0044 never-changed]: 'd1' is never changed
    |
 49 |    let d1: int | bool = a or b
    |        ^^ only read
-   = help: a variable that is only read can be `let const d1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d1 = ...`; a later write is then an error
    = suggestion: make it const: `let const d1`
 49 ~    let const d1: int | bool = a or b
 
@@ -111,7 +111,7 @@ warning[W0044 never-changed]: 't3' is never changed
    |
 54 |    let t3: int | bool = (1 if a === b else false)
    |        ^^ only read
-   = help: a variable that is only read can be `let const t3 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t3 = ...`; a later write is then an error
    = suggestion: make it const: `let const t3`
 54 ~    let const t3: int | bool = (1 if a === b else false)
 
@@ -120,7 +120,7 @@ warning[W0044 never-changed]: 'c4' is never changed
    |
 57 |    let c4: int | bool = a and b
    |        ^^ only read
-   = help: a variable that is only read can be `let const c4 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const c4 = ...`; a later write is then an error
    = suggestion: make it const: `let const c4`
 57 ~    let const c4: int | bool = a and b
 
@@ -129,7 +129,7 @@ warning[W0044 never-changed]: 'd4' is never changed
    |
 58 |    let d4: int | bool = a or b
    |        ^^ only read
-   = help: a variable that is only read can be `let const d4 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d4 = ...`; a later write is then an error
    = suggestion: make it const: `let const d4`
 58 ~    let const d4: int | bool = a or b
 

@@ -10,7 +10,7 @@ warning[W0044 never-changed]: 'deep' is never changed
    |
 46 |  let deep := $ps
    |      ^^^^ only read
-   = help: a variable that is only read can be `let const deep = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const deep = ...`; a later write is then an error
    = suggestion: make it const: `let const deep`
 46 ~  let const deep := $ps
 
@@ -19,7 +19,7 @@ warning[W0044 never-changed]: 'far' is never changed
    |
 77 |  let far := Seg(P(1, 1), P(2, 2)).flip().a
    |      ^^^ only read
-   = help: a variable that is only read can be `let const far = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const far = ...`; a later write is then an error
    = suggestion: make it const: `let const far`
 77 ~  let const far := Seg(P(1, 1), P(2, 2)).flip().a
 

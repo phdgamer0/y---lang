@@ -955,11 +955,11 @@ void Interpreter::registerStdlib2Modules() {
 #endif
 #if YLANG_WITH_HASH
 	mod("Hash", [](const Def &define) {
-		define("sha256", [](const vector<Value> &a, int, int) { return Value::String(ylt::Sha256(a[0].asString())); }, "data:s");
-		define("sha1", [](const vector<Value> &a, int, int) { return Value::String(ylt::Sha1(a[0].asString())); }, "data:s");
-		define("md5", [](const vector<Value> &a, int, int) { return Value::String(ylt::Md5(a[0].asString())); }, "data:s");
-		define("fast", [](const vector<Value> &a, int, int) { return Value::Int(ylt::Fnv(a[0].asString())); }, "data:s");
-		define("crc32", [](const vector<Value> &a, int, int) { return Value::Int(ylt::Crc32(a[0].asString())); }, "data:s");
+		define("sha256", [](const vector<Value> &a, int, int) { return Value::String(ylt::Sha256(a[0].asString())); }, "text:s");
+		define("sha1", [](const vector<Value> &a, int, int) { return Value::String(ylt::Sha1(a[0].asString())); }, "text:s");
+		define("md5", [](const vector<Value> &a, int, int) { return Value::String(ylt::Md5(a[0].asString())); }, "text:s");
+		define("fast", [](const vector<Value> &a, int, int) { return Value::Int(ylt::Fnv(a[0].asString())); }, "text:s");
+		define("crc32", [](const vector<Value> &a, int, int) { return Value::Int(ylt::Crc32(a[0].asString())); }, "text:s");
 		auto fileHash = [](const char *fn, string (*h)(const string &)) {
 			return [fn, h](const vector<Value> &a, int l, int c) {
 				const string path = a[0].asString();
@@ -978,13 +978,13 @@ void Interpreter::registerStdlib2Modules() {
 		define("md5_file", fileHash("md5_file", ylt::Md5), "path:s");
 	});
 	mod("Encoding", [](const Def &define) {
-		define("base64_encode", [](const vector<Value> &a, int, int) { return Value::String(ylt::Base64Encode(a[0].asString(), a.size() > 1 && a[1].asBool())); }, "data:s, ?url_safe:b");
+		define("base64_encode", [](const vector<Value> &a, int, int) { return Value::String(ylt::Base64Encode(a[0].asString(), a.size() > 1 && a[1].asBool())); }, "text:s, ?url_safe:b");
 		define("base64_decode", [](const vector<Value> &a, int l, int c) {
 			string out;
 			if (!ylt::Base64Decode(a[0].asString(), out)) throw ValueError("Encoding.base64_decode: not valid base64", l, c);
 			return Value::String(out);
 		}, "text:s");
-		define("hex_encode", [](const vector<Value> &a, int, int) { return Value::String(ylt::HexEncode(a[0].asString())); }, "data:s");
+		define("hex_encode", [](const vector<Value> &a, int, int) { return Value::String(ylt::HexEncode(a[0].asString())); }, "text:s");
 		define("hex_decode", [](const vector<Value> &a, int l, int c) {
 			string out;
 			if (!ylt::HexDecode(a[0].asString(), out)) throw ValueError("Encoding.hex_decode: not valid hex text", l, c);
@@ -1095,7 +1095,7 @@ void Interpreter::registerStdlib2Modules() {
 			vector<Value> r;
 			for (size_t i = 0; i + (size_t)n <= v.size(); i++) r.push_back(Value::List(vector<Value>(v.begin() + (long)i, v.begin() + (long)i + n)));
 			return Value::List(r);
-		}, "items:a, size:i");
+		}, "items:a, n:i");
 		define("group_runs", [](const vector<Value> &a, int l, int c) { // consecutive equal elements together, like Python's groupby on sorted data
 			auto &v = elemsOf(a[0], "Itertools.group_runs", l, c);
 			vector<Value> r, cur;
@@ -1144,7 +1144,7 @@ void Interpreter::registerStdlib2Modules() {
 				return Value::Int((long long)lo);
 			};
 		};
-		define("bisect_left", bisect(false), "sorted:a, x:a");
-		define("bisect_right", bisect(true), "sorted:a, x:a");
+		define("bisect_left", bisect(false), "items:a, value:a");
+		define("bisect_right", bisect(true), "items:a, value:a");
 	});
 }

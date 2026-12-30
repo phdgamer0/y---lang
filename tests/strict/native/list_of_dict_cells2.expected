@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'w' is never changed
    |
 11 |    let w : list[list[dict[str, int]]] = [xs]
    |        ^ only read
-   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const w = ...`; a later write is then an error
    = suggestion: make it const: `let const w`
 11 ~    let const w : list[list[dict[str, int]]] = [xs]
 

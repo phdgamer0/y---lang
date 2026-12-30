@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'r' is never changed
    |
 21 |    let r : int = two(@a, @s)
    |        ^ only read
-   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const r = ...`; a later write is then an error
    = suggestion: make it const: `let const r`
 21 ~    let const r : int = two(@a, @s)
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'r2' is never changed
    |
 23 |    let r2 : int = two(a, @s)
    |        ^^ only read
-   = help: a variable that is only read can be `let const r2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const r2 = ...`; a later write is then an error
    = suggestion: make it const: `let const r2`
 23 ~    let const r2 : int = two(a, @s)
 

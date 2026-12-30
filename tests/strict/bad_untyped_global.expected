@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'limit' is never changed
   |
 2 | let limit = 10
   |     ^^^^^ only read
-  = help: a variable that is only read can be `let const limit = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const limit = ...`; a later write is then an error
   = suggestion: make it const: `let const limit`
 2 ~ let const limit = 10
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'ok' is never changed
   |
 4 | let ok := 1
   |     ^^ only read
-  = help: a variable that is only read can be `let const ok = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const ok = ...`; a later write is then an error
   = suggestion: make it const: `let const ok`
 4 ~ let const ok := 1
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'ok2' is never changed
   |
 5 | let ok2: int = 2
   |     ^^^ only read
-  = help: a variable that is only read can be `let const ok2 = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const ok2 = ...`; a later write is then an error
   = suggestion: make it const: `let const ok2`
 5 ~ let const ok2: int = 2
 

@@ -35,7 +35,7 @@ warning[W0044 never-changed]: 'abs' is never changed
   |
 9 |    let abs = 10
   |        ^^^ only read
-  = help: a variable that is only read can be `let const abs = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const abs = ...`; a later write is then an error
   = suggestion: make it const: `let const abs`
 9 ~    let const abs = 10
 
@@ -87,7 +87,7 @@ warning[W0044 never-changed]: 'big' is never changed
    |
 56 |    let big = 9223372036854775807
    |        ^^^ only read
-   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const big = ...`; a later write is then an error
    = suggestion: make it const: `let const big`
 56 ~    let const big = 9223372036854775807
 
@@ -141,7 +141,7 @@ warning[W0044 never-changed]: 'r' is never changed
    |
 70 |    let r = range
    |        ^ only read
-   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const r = ...`; a later write is then an error
    = suggestion: make it const: `let const r`
 70 ~    let const r = range
 
@@ -159,7 +159,7 @@ warning[W0044 never-changed]: 'abs2' is never changed
    |
 73 |    let abs2 = abs
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const abs2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const abs2 = ...`; a later write is then an error
    = suggestion: make it const: `let const abs2`
 73 ~    let const abs2 = abs
 

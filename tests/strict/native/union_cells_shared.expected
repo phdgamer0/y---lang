@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'v' is never changed
     |
 112 | ... try: { let n: list[int | str] = [] let v: int | str = n.pop() println(v) } catch Error as e do: { println(e.message, e....
     |                                            ^ only read
-    = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
     = suggestion: make it const: `let const v`
 112 ~ ... try: { let n: list[int | str] = [] let const v: int | str = n.pop() println(v) } catch Error as e do: { println(e.messa...
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'v' is never changed
     |
 113 | ...try: { let n: list[int | str] = [1] let v: int | str = n[3] println(v) } catch Error as e do: { println(e.message, e.lin...
     |                                            ^ only read
-    = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
     = suggestion: make it const: `let const v`
 113 ~ ...try: { let n: list[int | str] = [1] let const v: int | str = n[3] println(v) } catch Error as e do: { println(e.message,...
 
@@ -57,7 +57,7 @@ warning[W0044 never-changed]: 'more' is never changed
     |
 122 |    let more := [v for v in ys if v is str]
     |        ^^^^ only read
-    = help: a variable that is only read can be `let const more = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const more = ...`; a later write is then an error
     = suggestion: make it const: `let const more`
 122 ~    let const more := [v for v in ys if v is str]
 

@@ -57,7 +57,7 @@ warning[W0044 never-changed]: 'o' is never changed
    |
 34 |    let o := Box(1, 2)
    |        ^ only read
-   = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const o = ...`; a later write is then an error
    = suggestion: make it const: `let const o`
 34 ~    let const o := Box(1, 2)
 
@@ -66,7 +66,7 @@ warning[W0044 never-changed]: 'p' is never changed
    |
 35 |    let p := Pt(3)
    |        ^ only read
-   = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const p = ...`; a later write is then an error
    = suggestion: make it const: `let const p`
 35 ~    let const p := Pt(3)
 
@@ -75,7 +75,7 @@ warning[W0044 never-changed]: 'q' is never changed
    |
 36 |    let q := Pt(3, 4)
    |        ^ only read
-   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const q = ...`; a later write is then an error
    = suggestion: make it const: `let const q`
 36 ~    let const q := Pt(3, 4)
 
@@ -84,7 +84,7 @@ warning[W0044 never-changed]: 'r' is never changed
    |
 37 |    let r := Pt_1(6)
    |        ^ only read
-   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const r = ...`; a later write is then an error
    = suggestion: make it const: `let const r`
 37 ~    let const r := Pt_1(6)
 
@@ -93,7 +93,7 @@ warning[W0044 never-changed]: 's' is never changed
    |
 38 |    let s := Pt_()
    |        ^ only read
-   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const s = ...`; a later write is then an error
    = suggestion: make it const: `let const s`
 38 ~    let const s := Pt_()
 

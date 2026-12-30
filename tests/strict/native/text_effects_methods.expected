@@ -17,7 +17,7 @@ warning[W0044 never-changed]: 'big' is never changed
    |
 29 |    let big := 9223372036854775807
    |        ^^^ only read
-   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const big = ...`; a later write is then an error
    = suggestion: make it const: `let const big`
 29 ~    let const big := 9223372036854775807
 
@@ -26,7 +26,7 @@ warning[W0044 never-changed]: 'name' is never changed
    |
 34 |    let name := "n"
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const name = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const name = ...`; a later write is then an error
    = suggestion: make it const: `let const name`
 34 ~    let const name := "n"
 
@@ -35,7 +35,7 @@ warning[W0044 never-changed]: 't' is never changed
    |
 35 |    let t := name + "=" + name + "," + name * 3 + "." + name.uppered() + name.padded_left(4) + string(length(name))
    |        ^ only read
-   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t = ...`; a later write is then an error
    = suggestion: make it const: `let const t`
 35 ~    let const t := name + "=" + name + "," + name * 3 + "." + name.uppered() + name.padded_left(4) + string(length(name))
 
@@ -44,7 +44,7 @@ warning[W0044 never-changed]: 'flag' is never changed
    |
 38 |    let flag := true
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const flag = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const flag = ...`; a later write is then an error
    = suggestion: make it const: `let const flag`
 38 ~    let const flag := true
 

@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'm11' is never changed
   |
 4 |    let m11: float = 5e-324
   |        ^^^ only read
-  = help: a variable that is only read can be `let const m11 = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const m11 = ...`; a later write is then an error
   = suggestion: make it const: `let const m11`
 4 ~    let const m11: float = 5e-324
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'm12' is never changed
   |
 5 |    let m12: int = 9007199254740993
   |        ^^^ only read
-  = help: a variable that is only read can be `let const m12 = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const m12 = ...`; a later write is then an error
   = suggestion: make it const: `let const m12`
 5 ~    let const m12: int = 9007199254740993
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'f' is never changed
   |
 6 |    let f: float = 1e15 * m11
   |        ^ only read
-  = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const f = ...`; a later write is then an error
   = suggestion: make it const: `let const f`
 6 ~    let const f: float = 1e15 * m11
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'g' is never changed
   |
 8 |    let g: float = f * (m12 * m12)
   |        ^ only read
-  = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const g = ...`; a later write is then an error
   = suggestion: make it const: `let const g`
 8 ~    let const g: float = f * (m12 * m12)
 

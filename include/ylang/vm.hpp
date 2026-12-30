@@ -42,6 +42,7 @@ struct VM {
 	std::vector<Value> stack;
 	std::shared_ptr<Env> globals;
 	string moduleDir; // directory of the module this VM runs ("" for the main program)
+	std::unordered_set<std::string> libraryNames; // "Math.Sqrt": the named imports of libraries this VM has done
 	std::vector<std::shared_ptr<Env>> globalsStack; // the globals of callers, one per frame with switchedGlobals
 	std::shared_ptr<Env> homeGlobals; // the main program's globals, once a module has been imported
 	std::function<Value(MethodCallExpr *)> methodResolver;

@@ -10,7 +10,7 @@ warning[W0044 never-changed]: 'g' is never changed
    |
 19 |  let g: list[list[M]] = [[M(1)], [M(3), M(4)], []]
    |      ^ only read
-   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
    = suggestion: make it const: `let const g`
 19 ~  let const g: list[list[M]] = [[M(1)], [M(3), M(4)], []]
 
@@ -19,7 +19,7 @@ warning[W0044 never-changed]: 'h' is never changed
    |
 22 |  let h: list[list[list[M]]] = [[[M(1)], []], [[M(3), M(4)]]]
    |      ^ only read
-   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const h = ...`; a later write is then an error
    = suggestion: make it const: `let const h`
 22 ~  let const h: list[list[list[M]]] = [[[M(1)], []], [[M(3), M(4)]]]
 
@@ -28,7 +28,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 26 |  let d: dict[str, list[M]] = {"a": [M(1), M(2)], "b": []}
    |      ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 26 ~  let const d: dict[str, list[M]] = {"a": [M(1), M(2)], "b": []}
 
@@ -37,7 +37,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 31 |  let d: dict[str, dict[str, M]] = {"a": {"x": M(1)}, "b": {}}
    |      ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 31 ~  let const d: dict[str, dict[str, M]] = {"a": {"x": M(1)}, "b": {}}
 
@@ -46,7 +46,7 @@ warning[W0044 never-changed]: 'g' is never changed
    |
 40 |  let g: list[list[M | None]] = [[M(1), None], [None]]
    |      ^ only read
-   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
    = suggestion: make it const: `let const g`
 40 ~  let const g: list[list[M | None]] = [[M(1), None], [None]]
 
@@ -55,7 +55,7 @@ warning[W0044 never-changed]: 'u' is never changed
    |
 42 |  let u: list[M | int] = [M(1), 5]
    |      ^ only read
-   = help: a variable that is only read can be `let const u = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const u = ...`; a later write is then an error
    = suggestion: make it const: `let const u`
 42 ~  let const u: list[M | int] = [M(1), 5]
 
@@ -64,7 +64,7 @@ warning[W0044 never-changed]: 'r' is never changed
    |
 44 |  let r: list[list[M | int]] = [[M(1), 5], [6]]
    |      ^ only read
-   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const r = ...`; a later write is then an error
    = suggestion: make it const: `let const r`
 44 ~  let const r: list[list[M | int]] = [[M(1), 5], [6]]
 
@@ -73,7 +73,7 @@ warning[W0044 never-changed]: 'g' is never changed
    |
 48 |  let g: list[list[Q]] = [[Q(1)], [Q(3), Q(4)], []]
    |      ^ only read
-   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
    = suggestion: make it const: `let const g`
 48 ~  let const g: list[list[Q]] = [[Q(1)], [Q(3), Q(4)], []]
 
@@ -82,7 +82,7 @@ warning[W0044 never-changed]: 'h' is never changed
    |
 51 |  let h: list[list[list[Q]]] = [[[Q(1)], []], [[Q(3), Q(4)]]]
    |      ^ only read
-   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const h = ...`; a later write is then an error
    = suggestion: make it const: `let const h`
 51 ~  let const h: list[list[list[Q]]] = [[[Q(1)], []], [[Q(3), Q(4)]]]
 
@@ -91,7 +91,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 55 |  let d: dict[str, list[Q]] = {"a": [Q(1), Q(2)], "b": []}
    |      ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 55 ~  let const d: dict[str, list[Q]] = {"a": [Q(1), Q(2)], "b": []}
 
@@ -100,7 +100,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 60 |  let d: dict[str, dict[str, Q]] = {"a": {"x": Q(1)}, "b": {}}
    |      ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 60 ~  let const d: dict[str, dict[str, Q]] = {"a": {"x": Q(1)}, "b": {}}
 
@@ -109,7 +109,7 @@ warning[W0044 never-changed]: 'g' is never changed
    |
 69 |  let g: list[list[Q | None]] = [[Q(1), None], [None]]
    |      ^ only read
-   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
    = suggestion: make it const: `let const g`
 69 ~  let const g: list[list[Q | None]] = [[Q(1), None], [None]]
 
@@ -118,7 +118,7 @@ warning[W0044 never-changed]: 'u' is never changed
    |
 71 |  let u: list[Q | int] = [Q(1), 5]
    |      ^ only read
-   = help: a variable that is only read can be `let const u = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const u = ...`; a later write is then an error
    = suggestion: make it const: `let const u`
 71 ~  let const u: list[Q | int] = [Q(1), 5]
 
@@ -127,7 +127,7 @@ warning[W0044 never-changed]: 'r' is never changed
    |
 73 |  let r: list[list[Q | int]] = [[Q(1), 5], [6]]
    |      ^ only read
-   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const r = ...`; a later write is then an error
    = suggestion: make it const: `let const r`
 73 ~  let const r: list[list[Q | int]] = [[Q(1), 5], [6]]
 

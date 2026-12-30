@@ -8,7 +8,7 @@ Direct()
 Color()
 many: Random.RandFloat() takes no arguments, got 1
 Sample()
-missing: Time.Sleep() is missing the argument 'milliseconds'
+missing: Time.Sleep() is missing the argument 'ms'
 Format()
 missing: Regex.match() is missing the argument 'subject'
 Regex type

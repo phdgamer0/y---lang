@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'total' is never changed
   |
 2 | let total : int = 0
   |     ^^^^^ only read
-  = help: a variable that is only read can be `let const total = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const total = ...`; a later write is then an error
   = suggestion: make it const: `let const total`
 2 ~ let const total : int = 0
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'handler' is never changed
   |
 3 | let handler := later
   |     ^^^^^^^ only read
-  = help: a variable that is only read can be `let const handler = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const handler = ...`; a later write is then an error
   = suggestion: make it const: `let const handler`
 3 ~ let const handler := later
 

@@ -75,7 +75,7 @@ warning[W0044 never-changed]: 'pp1' is never changed
    |
 29 |    let pp1 := lt1.pop()
    |        ^^^ only read
-   = help: a variable that is only read can be `let const pp1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const pp1 = ...`; a later write is then an error
    = suggestion: make it const: `let const pp1`
 29 ~    let const pp1 := lt1.pop()
 
@@ -102,7 +102,7 @@ warning[W0044 never-changed]: 'fn3' is never changed
    |
 38 |    let fn3: function[(int) -> bool] = isodd
    |        ^^^ only read
-   = help: a variable that is only read can be `let const fn3 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const fn3 = ...`; a later write is then an error
    = suggestion: make it const: `let const fn3`
 38 ~    let const fn3: function[(int) -> bool] = isodd
 
@@ -111,7 +111,7 @@ warning[W0044 never-changed]: 'fg3' is never changed
    |
 39 |    let fg3: function[(int) -> int] = sq
    |        ^^^ only read
-   = help: a variable that is only read can be `let const fg3 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const fg3 = ...`; a later write is then an error
    = suggestion: make it const: `let const fg3`
 39 ~    let const fg3: function[(int) -> int] = sq
 
@@ -196,7 +196,7 @@ warning[W0044 never-changed]: 'fn9' is never changed
    |
 70 |    let fn9: function[(int) -> bool] = isodd
    |        ^^^ only read
-   = help: a variable that is only read can be `let const fn9 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const fn9 = ...`; a later write is then an error
    = suggestion: make it const: `let const fn9`
 70 ~    let const fn9: function[(int) -> bool] = isodd
 
@@ -205,7 +205,7 @@ warning[W0044 never-changed]: 'fg9' is never changed
    |
 71 |    let fg9: function[(int) -> int] = sq
    |        ^^^ only read
-   = help: a variable that is only read can be `let const fg9 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const fg9 = ...`; a later write is then an error
    = suggestion: make it const: `let const fg9`
 71 ~    let const fg9: function[(int) -> int] = sq
 

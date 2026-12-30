@@ -115,7 +115,7 @@ void Interpreter::registerEventsModule() {
 			}
 #endif
 			return Value::None();
-		}, "key:i");
+		}, "code:i");
 
 		define("key_up", [=](const vector<Value> &args, int /*l*/, int /*c*/) {
 			int key = (int)platformKey(args[0].asInt());
@@ -132,7 +132,7 @@ void Interpreter::registerEventsModule() {
 			}
 #endif
 			return Value::None();
-		}, "key:i");
+		}, "code:i");
 
 		define("key_press", [=](const vector<Value> &args, int /*l*/, int /*c*/) {
 			int key = (int)platformKey(args[0].asInt());
@@ -155,7 +155,7 @@ void Interpreter::registerEventsModule() {
 			}
 #endif
 			return Value::None();
-		}, "key:i");
+		}, "code:i");
 
 		define("mouse_move", [=](const vector<Value> &args, int /*l*/, int /*c*/) {
 			int x = (int)args[0].asInt();

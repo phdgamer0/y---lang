@@ -10,7 +10,7 @@ warning[W0044 never-changed]: 'None' is never changed
   |
 3 |  let None = 3
   |      ^^^^ only read
-  = help: a variable that is only read can be `let const None = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const None = ...`; a later write is then an error
   = suggestion: make it const: `let const None`
 3 ~  let const None = 3
 

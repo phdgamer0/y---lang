@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'rs' is never changed
   |
 4 |    let rs: list[int] = [@a]
   |        ^^ only read
-  = help: a variable that is only read can be `let const rs = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const rs = ...`; a later write is then an error
   = suggestion: make it const: `let const rs`
 4 ~    let const rs: list[int] = [@a]
 

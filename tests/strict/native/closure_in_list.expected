@@ -57,7 +57,7 @@ warning[W0044 never-changed]: 'last' is never changed
    |
 37 |    let last: function[(int) -> int] = ops.pop()
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const last = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const last = ...`; a later write is then an error
    = suggestion: make it const: `let const last`
 37 ~    let const last: function[(int) -> int] = ops.pop()
 
@@ -66,7 +66,7 @@ warning[W0044 never-changed]: 'tbl' is never changed
    |
 44 |    let tbl: list[function[(int, int) -> int]] = [add, define lambda function(a: int, b: int) -> int: { return a - b }]
    |        ^^^ only read
-   = help: a variable that is only read can be `let const tbl = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const tbl = ...`; a later write is then an error
    = suggestion: make it const: `let const tbl`
 44 ~    let const tbl: list[function[(int, int) -> int]] = [add, define lambda function(a: int, b: int) -> int: { return a - b }]
 

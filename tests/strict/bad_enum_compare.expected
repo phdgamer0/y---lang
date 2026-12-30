@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 's' is never changed
    |
 25 |    let s: Shape = Shape.SQUARE
    |        ^ only read
-   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const s = ...`; a later write is then an error
    = suggestion: make it const: `let const s`
 25 ~    let const s: Shape = Shape.SQUARE
 
@@ -33,7 +33,7 @@ warning[W0044 never-changed]: 'w' is never changed
    |
 27 |    let w: Color = Warm.ORANGE
    |        ^ only read
-   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const w = ...`; a later write is then an error
    = suggestion: make it const: `let const w`
 27 ~    let const w: Color = Warm.ORANGE
 

@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'type' is never changed
   |
 7 |    let type = 5                    ~ `type` is still an ordinary name
   |        ^^^^ only read
-  = help: a variable that is only read can be `let const type = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const type = ...`; a later write is then an error
   = suggestion: make it const: `let const type`
 7 ~    let const type = 5                    ~ `type` is still an ordinary name
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'a' is never changed
   |
 8 |    let a: Num = 3
   |        ^ only read
-  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const a = ...`; a later write is then an error
   = suggestion: make it const: `let const a`
 8 ~    let const a: Num = 3
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'p' is never changed
    |
 10 |    let p: Pair = (1, "x")
    |        ^ only read
-   = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const p = ...`; a later write is then an error
    = suggestion: make it const: `let const p`
 10 ~    let const p: Pair = (1, "x")
 
@@ -66,7 +66,7 @@ warning[W0044 never-changed]: 'w' is never changed
    |
 15 |    let w: Wide = "s"
    |        ^ only read
-   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const w = ...`; a later write is then an error
    = suggestion: make it const: `let const w`
 15 ~    let const w: Wide = "s"
 

@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 't' is never changed
   |
 4 |    let t : tuple[list[int], int] = (a, 2)
   |        ^ only read
-  = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const t = ...`; a later write is then an error
   = suggestion: make it const: `let const t`
 4 ~    let const t : tuple[list[int], int] = (a, 2)
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'copy' is never changed
   |
 5 |    let copy : tuple[list[int], int] = $t
   |        ^^^^ only read
-  = help: a variable that is only read can be `let const copy = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const copy = ...`; a later write is then an error
   = suggestion: make it const: `let const copy`
 5 ~    let const copy : tuple[list[int], int] = $t
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'v' is never changed
    |
 14 |    let v : tuple[int, list[float], list[int]] = u
    |        ^ only read
-   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const v = ...`; a later write is then an error
    = suggestion: make it const: `let const v`
 14 ~    let const v : tuple[int, list[float], list[int]] = u
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'w' is never changed
    |
 17 |    let w : tuple[int, list[float], list[int]] = $u
    |        ^ only read
-   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const w = ...`; a later write is then an error
    = suggestion: make it const: `let const w`
 17 ~    let const w : tuple[int, list[float], list[int]] = $u
 

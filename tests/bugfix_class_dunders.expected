@@ -37,7 +37,7 @@ warning[W0044 never-changed]: 'p' is never changed
    |
 96 |    let p = Plain(1)
    |        ^ only read
-   = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const p = ...`; a later write is then an error
    = suggestion: make it const: `let const p`
 96 ~    let const p = Plain(1)
 
@@ -46,7 +46,7 @@ warning[W0044 never-changed]: 'b' is never changed
     |
 101 |    let b = Bag()
     |        ^ only read
-    = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const b = ...`; a later write is then an error
     = suggestion: make it const: `let const b`
 101 ~    let const b = Bag()
 
@@ -55,7 +55,7 @@ warning[W0044 never-changed]: 'g' is never changed
     |
 103 |    let g = Gap()
     |        ^ only read
-    = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const g = ...`; a later write is then an error
     = suggestion: make it const: `let const g`
 103 ~    let const g = Gap()
 
@@ -64,7 +64,7 @@ warning[W0044 never-changed]: 'y' is never changed
     |
 111 |    let y = x
     |        ^ only read
-    = help: a variable that is only read can be `let const y = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const y = ...`; a later write is then an error
     = suggestion: make it const: `let const y`
 111 ~    let const y = x
 
@@ -73,7 +73,7 @@ warning[W0044 never-changed]: 't' is never changed
     |
 117 |    let t = (1, [2])
     |        ^ only read
-    = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const t = ...`; a later write is then an error
     = suggestion: make it const: `let const t`
 117 ~    let const t = (1, [2])
 
@@ -82,7 +82,7 @@ warning[W0044 never-changed]: 't2' is never changed
     |
 118 |    let t2 = $t
     |        ^^ only read
-    = help: a variable that is only read can be `let const t2 = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const t2 = ...`; a later write is then an error
     = suggestion: make it const: `let const t2`
 118 ~    let const t2 = $t
 
@@ -91,7 +91,7 @@ warning[W0044 never-changed]: 'objs' is never changed
     |
 120 |    let objs = [Holder()]
     |        ^^^^ only read
-    = help: a variable that is only read can be `let const objs = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const objs = ...`; a later write is then an error
     = suggestion: make it const: `let const objs`
 120 ~    let const objs = [Holder()]
 
@@ -100,7 +100,7 @@ warning[W0044 never-changed]: 'snap' is never changed
     |
 127 |    let snap = $h.__variable_pairs__
     |        ^^^^ only read
-    = help: a variable that is only read can be `let const snap = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const snap = ...`; a later write is then an error
     = suggestion: make it const: `let const snap`
 127 ~    let const snap = $h.__variable_pairs__
 
@@ -109,7 +109,7 @@ warning[W0044 never-changed]: 'l' is never changed
     |
 133 |    try: { let l = [1]
     |               ^ only read
-    = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const l = ...`; a later write is then an error
     = suggestion: make it const: `let const l`
 133 ~    try: { let const l = [1]
 
@@ -118,7 +118,7 @@ warning[W0044 never-changed]: 'q' is never changed
     |
 138 |    let q = Eq()
     |        ^ only read
-    = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const q = ...`; a later write is then an error
     = suggestion: make it const: `let const q`
 138 ~    let const q = Eq()
 

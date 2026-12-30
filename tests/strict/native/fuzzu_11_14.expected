@@ -75,7 +75,7 @@ warning[W0044 never-changed]: 't2' is never changed
    |
 54 |    let t2: str | bool = ("zed" if a === b else false)
    |        ^^ only read
-   = help: a variable that is only read can be `let const t2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t2 = ...`; a later write is then an error
    = suggestion: make it const: `let const t2`
 54 ~    let const t2: str | bool = ("zed" if a === b else false)
 

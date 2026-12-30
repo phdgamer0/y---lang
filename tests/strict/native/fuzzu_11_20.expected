@@ -75,7 +75,7 @@ warning[W0044 never-changed]: 'xs' is never changed
    |
 42 |    let xs: list[str | bool] = [false]
    |        ^^ only read
-   = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const xs = ...`; a later write is then an error
    = suggestion: make it const: `let const xs`
 42 ~    let const xs: list[str | bool] = [false]
 
@@ -84,7 +84,7 @@ warning[W0044 never-changed]: 't0' is never changed
    |
 45 |    let t0: str | bool = ("7" if a === b else "bb")
    |        ^^ only read
-   = help: a variable that is only read can be `let const t0 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t0 = ...`; a later write is then an error
    = suggestion: make it const: `let const t0`
 45 ~    let const t0: str | bool = ("7" if a === b else "bb")
 
@@ -93,7 +93,7 @@ warning[W0044 never-changed]: 'c1' is never changed
    |
 47 |    let c1: str | bool = a and b
    |        ^^ only read
-   = help: a variable that is only read can be `let const c1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const c1 = ...`; a later write is then an error
    = suggestion: make it const: `let const c1`
 47 ~    let const c1: str | bool = a and b
 
@@ -102,7 +102,7 @@ warning[W0044 never-changed]: 'd1' is never changed
    |
 48 |    let d1: str | bool = a or b
    |        ^^ only read
-   = help: a variable that is only read can be `let const d1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d1 = ...`; a later write is then an error
    = suggestion: make it const: `let const d1`
 48 ~    let const d1: str | bool = a or b
 

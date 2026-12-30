@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'l' is never changed
   |
 9 |    let l : list[int] = [4, 5]
   |        ^ only read
-  = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const l = ...`; a later write is then an error
   = suggestion: make it const: `let const l`
 9 ~    let const l : list[int] = [4, 5]
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'q' is never changed
    |
 11 |       let q : list[int] = [9223372036854775807, l[0] + 9223372036854775807]
    |           ^ only read
-   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const q = ...`; a later write is then an error
    = suggestion: make it const: `let const q`
 11 ~       let const q : list[int] = [9223372036854775807, l[0] + 9223372036854775807]
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'ok' is never changed
    |
 14 |    let ok : list[int] = [l[0] + 1, l[1] * 2]
    |        ^^ only read
-   = help: a variable that is only read can be `let const ok = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const ok = ...`; a later write is then an error
    = suggestion: make it const: `let const ok`
 14 ~    let const ok : list[int] = [l[0] + 1, l[1] * 2]
 

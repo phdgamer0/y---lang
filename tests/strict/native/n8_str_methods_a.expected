@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'x' is never changed
   |
 4 |    try: { let x: str = s println("lines", x.lines(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) ...
   |               ^ only read
-  = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const x = ...`; a later write is then an error
   = suggestion: make it const: `let const x`
 4 ~    try: { let const x: str = s println("lines", x.lines(), x) } catch Error as e do: { println("E", e.message, e.line, e...
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'x' is never changed
   |
 7 |    try: { let x: str = s println("titled", x.titled(), x) } catch Error as e do: { println("E", e.message, e.line, e.col...
   |               ^ only read
-  = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const x = ...`; a later write is then an error
   = suggestion: make it const: `let const x`
 7 ~    try: { let const x: str = s println("titled", x.titled(), x) } catch Error as e do: { println("E", e.message, e.line,...
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 18 |    try: { let x: str = s println("rfind", x.rfind("a b  c d"), x) } catch Error as e do: { println("E", e.message, e.lin...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 18 ~    try: { let const x: str = s println("rfind", x.rfind("a b  c d"), x) } catch Error as e do: { println("E", e.message,...
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 19 |    try: { let x: str = s println("lines", x.lines(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) ...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 19 ~    try: { let const x: str = s println("lines", x.lines(), x) } catch Error as e do: { println("E", e.message, e.line, e...
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 22 |    try: { let x: str = s println("ljusted", x.ljusted((-100)), x) } catch Error as e do: { println("E", e.message, e.lin...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 22 ~    try: { let const x: str = s println("ljusted", x.ljusted((-100)), x) } catch Error as e do: { println("E", e.message,...
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 24 |    try: { let x: str = s println("rfind", x.rfind("a"), x) } catch Error as e do: { println("E", e.message, e.line, e.co...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 24 ~    try: { let const x: str = s println("rfind", x.rfind("a"), x) } catch Error as e do: { println("E", e.message, e.line...
 
@@ -57,7 +57,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 26 |    try: { let x: str = s println("index", x.index("--"), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 26 ~    try: { let const x: str = s println("index", x.index("--"), x) } catch Error as e do: { println("E", e.message, e.lin...
 
@@ -66,7 +66,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 27 |    try: { let x: str = s println("words", x.words(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) ...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 27 ~    try: { let const x: str = s println("words", x.words(), x) } catch Error as e do: { println("E", e.message, e.line, e...
 
@@ -75,7 +75,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 29 |    try: { let x: str = s println("endswith", x.endswith("ABC"), x) } catch Error as e do: { println("E", e.message, e.li...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 29 ~    try: { let const x: str = s println("endswith", x.endswith("ABC"), x) } catch Error as e do: { println("E", e.message...
 
@@ -84,7 +84,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 31 |    try: { let x: str = s println("lines", x.lines(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) ...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 31 ~    try: { let const x: str = s println("lines", x.lines(), x) } catch Error as e do: { println("E", e.message, e.line, e...
 
@@ -93,7 +93,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 41 |    try: { let x: str = s println("titled", x.titled(), x) } catch Error as e do: { println("E", e.message, e.line, e.col...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 41 ~    try: { let const x: str = s println("titled", x.titled(), x) } catch Error as e do: { println("E", e.message, e.line,...
 
@@ -102,7 +102,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 43 |    try: { let x: str = s println("find", x.find("   ", 20), x) } catch Error as e do: { println("E", e.message, e.line, ...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 43 ~    try: { let const x: str = s println("find", x.find("   ", 20), x) } catch Error as e do: { println("E", e.message, e....
 
@@ -111,7 +111,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 44 |    try: { let x: str = s println("isspace", x.isspace(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 44 ~    try: { let const x: str = s println("isspace", x.isspace(), x) } catch Error as e do: { println("E", e.message, e.lin...
 
@@ -120,7 +120,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 46 |    try: { let x: str = s println("chars", x.chars(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) ...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 46 ~    try: { let const x: str = s println("chars", x.chars(), x) } catch Error as e do: { println("E", e.message, e.line, e...
 
@@ -129,7 +129,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 51 |    try: { let x: str = s println("contains", x.contains("   "), x) } catch Error as e do: { println("E", e.message, e.li...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 51 ~    try: { let const x: str = s println("contains", x.contains("   "), x) } catch Error as e do: { println("E", e.message...
 
@@ -138,7 +138,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 52 |    try: { let x: str = s println("split", x.split("A,B,,C"), x) } catch Error as e do: { println("E", e.message, e.line,...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 52 ~    try: { let const x: str = s println("split", x.split("A,B,,C"), x) } catch Error as e do: { println("E", e.message, e...
 
@@ -147,7 +147,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 54 |    try: { let x: str = s println("contains", x.contains("x--y--z"), x) } catch Error as e do: { println("E", e.message, ...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 54 ~    try: { let const x: str = s println("contains", x.contains("x--y--z"), x) } catch Error as e do: { println("E", e.mes...
 
@@ -156,7 +156,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 58 |    try: { let x: str = s println("words", x.words(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) ...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 58 ~    try: { let const x: str = s println("words", x.words(), x) } catch Error as e do: { println("E", e.message, e.line, e...
 
@@ -165,7 +165,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 59 |    try: { let x: str = s println("isalpha", x.isalpha(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 59 ~    try: { let const x: str = s println("isalpha", x.isalpha(), x) } catch Error as e do: { println("E", e.message, e.lin...
 
@@ -174,7 +174,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 61 |    try: { let x: str = s println("stripped", x.stripped("\t tab\n"), x) } catch Error as e do: { println("E", e.message,...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 61 ~    try: { let const x: str = s println("stripped", x.stripped("\t tab\n"), x) } catch Error as e do: { println("E", e.me...
 
@@ -183,7 +183,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 62 |    try: { let x: str = s println("chars", x.chars(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) ...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 62 ~    try: { let const x: str = s println("chars", x.chars(), x) } catch Error as e do: { println("E", e.message, e.line, e...
 
@@ -192,7 +192,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 63 |    try: { let x: str = s println("isnumeric", x.isnumeric(), x) } catch Error as e do: { println("E", e.message, e.line,...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 63 ~    try: { let const x: str = s println("isnumeric", x.isnumeric(), x) } catch Error as e do: { println("E", e.message, e...
 
@@ -201,7 +201,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 65 |    try: { let x: str = s println("index", x.index("a"), x) } catch Error as e do: { println("E", e.message, e.line, e.co...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 65 ~    try: { let const x: str = s println("index", x.index("a"), x) } catch Error as e do: { println("E", e.message, e.line...
 
@@ -210,7 +210,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 70 |    try: { let x: str = s println("split", x.split(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) ...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 70 ~    try: { let const x: str = s println("split", x.split(), x) } catch Error as e do: { println("E", e.message, e.line, e...
 
@@ -219,7 +219,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 71 |    try: { let x: str = s println("trimmed", x.trimmed(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 71 ~    try: { let const x: str = s println("trimmed", x.trimmed(), x) } catch Error as e do: { println("E", e.message, e.lin...
 
@@ -228,7 +228,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 73 |    try: { let x: str = s println("ljusted", x.ljusted((-5), "*"), x) } catch Error as e do: { println("E", e.message, e....
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 73 ~    try: { let const x: str = s println("ljusted", x.ljusted((-5), "*"), x) } catch Error as e do: { println("E", e.messa...
 
@@ -237,7 +237,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 76 |    try: { let x: str = s println("stripped", x.stripped("1.2.3"), x) } catch Error as e do: { println("E", e.message, e....
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 76 ~    try: { let const x: str = s println("stripped", x.stripped("1.2.3"), x) } catch Error as e do: { println("E", e.messa...
 
@@ -246,7 +246,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 77 |    try: { let x: str = s println("replaced", x.replaced("aaa", ""), x) } catch Error as e do: { println("E", e.message, ...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 77 ~    try: { let const x: str = s println("replaced", x.replaced("aaa", ""), x) } catch Error as e do: { println("E", e.mes...
 
@@ -255,7 +255,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 79 |    try: { let x: str = s println("uppered", x.uppered(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 79 ~    try: { let const x: str = s println("uppered", x.uppered(), x) } catch Error as e do: { println("E", e.message, e.lin...
 
@@ -264,7 +264,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 82 |    try: { let x: str = s println("startswith", x.startswith("hello world"), x) } catch Error as e do: { println("E", e.m...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 82 ~    try: { let const x: str = s println("startswith", x.startswith("hello world"), x) } catch Error as e do: { println("E...
 
@@ -273,7 +273,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 83 |    try: { let x: str = s println("isnumeric", x.isnumeric(), x) } catch Error as e do: { println("E", e.message, e.line,...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 83 ~    try: { let const x: str = s println("isnumeric", x.isnumeric(), x) } catch Error as e do: { println("E", e.message, e...
 
@@ -282,7 +282,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 86 |    try: { let x: str = s println("lowered", x.lowered(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 86 ~    try: { let const x: str = s println("lowered", x.lowered(), x) } catch Error as e do: { println("E", e.message, e.lin...
 
@@ -291,7 +291,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 87 |    try: { let x: str = s println("rfind", x.rfind("a"), x) } catch Error as e do: { println("E", e.message, e.line, e.co...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 87 ~    try: { let const x: str = s println("rfind", x.rfind("a"), x) } catch Error as e do: { println("E", e.message, e.line...
 
@@ -300,7 +300,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 89 |    try: { let x: str = s println("isalnum", x.isalnum(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 89 ~    try: { let const x: str = s println("isalnum", x.isalnum(), x) } catch Error as e do: { println("E", e.message, e.lin...
 
@@ -309,7 +309,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 92 |    try: { let x: str = s println("stripped", x.stripped("abc123"), x) } catch Error as e do: { println("E", e.message, e...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 92 ~    try: { let const x: str = s println("stripped", x.stripped("abc123"), x) } catch Error as e do: { println("E", e.mess...
 
@@ -318,7 +318,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 94 |    try: { let x: str = s println("isspace", x.isspace(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 94 ~    try: { let const x: str = s println("isspace", x.isspace(), x) } catch Error as e do: { println("E", e.message, e.lin...
 
@@ -327,7 +327,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 95 |    try: { let x: str = s println("count", x.count(" ", (-1), 0), x) } catch Error as e do: { println("E", e.message, e.l...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 95 ~    try: { let const x: str = s println("count", x.count(" ", (-1), 0), x) } catch Error as e do: { println("E", e.messag...
 
@@ -336,7 +336,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 98 |    try: { let x: str = s println("ljusted", x.ljusted(3, "*"), x) } catch Error as e do: { println("E", e.message, e.lin...
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 98 ~    try: { let const x: str = s println("ljusted", x.ljusted(3, "*"), x) } catch Error as e do: { println("E", e.message,...
 
@@ -345,7 +345,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 99 |    try: { let x: str = s println("rfind", x.rfind("xyz"), x) } catch Error as e do: { println("E", e.message, e.line, e....
    |               ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 99 ~    try: { let const x: str = s println("rfind", x.rfind("xyz"), x) } catch Error as e do: { println("E", e.message, e.li...
 
@@ -354,7 +354,7 @@ warning[W0044 never-changed]: 'x' is never changed
     |
 100 |    try: { let x: str = s println("uppered", x.uppered(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
     |               ^ only read
-    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const x = ...`; a later write is then an error
     = suggestion: make it const: `let const x`
 100 ~    try: { let const x: str = s println("uppered", x.uppered(), x) } catch Error as e do: { println("E", e.message, e.lin...
 
@@ -363,7 +363,7 @@ warning[W0044 never-changed]: 'x' is never changed
     |
 104 |    try: { let x: str = s println("count", x.count("éé", (-5), 100), x) } catch Error as e do: { println("E", e.message, ...
     |               ^ only read
-    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const x = ...`; a later write is then an error
     = suggestion: make it const: `let const x`
 104 ~    try: { let const x: str = s println("count", x.count("éé", (-5), 100), x) } catch Error as e do: { println("E", e.mes...
 
@@ -372,7 +372,7 @@ warning[W0044 never-changed]: 'x' is never changed
     |
 106 |    try: { let x: str = s println("isalnum", x.isalnum(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
     |               ^ only read
-    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const x = ...`; a later write is then an error
     = suggestion: make it const: `let const x`
 106 ~    try: { let const x: str = s println("isalnum", x.isalnum(), x) } catch Error as e do: { println("E", e.message, e.lin...
 
@@ -381,7 +381,7 @@ warning[W0044 never-changed]: 'x' is never changed
     |
 107 |    try: { let x: str = s println("count", x.count("--"), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
     |               ^ only read
-    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const x = ...`; a later write is then an error
     = suggestion: make it const: `let const x`
 107 ~    try: { let const x: str = s println("count", x.count("--"), x) } catch Error as e do: { println("E", e.message, e.lin...
 
@@ -390,7 +390,7 @@ warning[W0044 never-changed]: 'x' is never changed
     |
 108 |    try: { let x: str = s println("lowered", x.lowered(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
     |               ^ only read
-    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const x = ...`; a later write is then an error
     = suggestion: make it const: `let const x`
 108 ~    try: { let const x: str = s println("lowered", x.lowered(), x) } catch Error as e do: { println("E", e.message, e.lin...
 
@@ -399,7 +399,7 @@ warning[W0044 never-changed]: 'x' is never changed
     |
 109 |    try: { let x: str = s println("contains", x.contains("1.2.3"), x) } catch Error as e do: { println("E", e.message, e....
     |               ^ only read
-    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const x = ...`; a later write is then an error
     = suggestion: make it const: `let const x`
 109 ~    try: { let const x: str = s println("contains", x.contains("1.2.3"), x) } catch Error as e do: { println("E", e.messa...
 
@@ -408,7 +408,7 @@ warning[W0044 never-changed]: 'x' is never changed
     |
 112 |    try: { let x: str = s println("chars", x.chars(), x) } catch Error as e do: { println("E", e.message, e.line, e.col) ...
     |               ^ only read
-    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const x = ...`; a later write is then an error
     = suggestion: make it const: `let const x`
 112 ~    try: { let const x: str = s println("chars", x.chars(), x) } catch Error as e do: { println("E", e.message, e.line, e...
 
@@ -417,7 +417,7 @@ warning[W0044 never-changed]: 'x' is never changed
     |
 115 |    try: { let x: str = s println("stripped", x.stripped(""), x) } catch Error as e do: { println("E", e.message, e.line,...
     |               ^ only read
-    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const x = ...`; a later write is then an error
     = suggestion: make it const: `let const x`
 115 ~    try: { let const x: str = s println("stripped", x.stripped(""), x) } catch Error as e do: { println("E", e.message, e...
 
@@ -426,7 +426,7 @@ warning[W0044 never-changed]: 'x' is never changed
     |
 116 |    try: { let x: str = s println("chars", x.chars((-5)), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
     |               ^ only read
-    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const x = ...`; a later write is then an error
     = suggestion: make it const: `let const x`
 116 ~    try: { let const x: str = s println("chars", x.chars((-5)), x) } catch Error as e do: { println("E", e.message, e.lin...
 
@@ -435,7 +435,7 @@ warning[W0044 never-changed]: 'x' is never changed
     |
 117 |    try: { let x: str = s println("rfind", x.rfind("  "), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
     |               ^ only read
-    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const x = ...`; a later write is then an error
     = suggestion: make it const: `let const x`
 117 ~    try: { let const x: str = s println("rfind", x.rfind("  "), x) } catch Error as e do: { println("E", e.message, e.lin...
 
@@ -444,7 +444,7 @@ warning[W0044 never-changed]: 'x' is never changed
     |
 119 |    try: { let x: str = s println("find", x.find("Hello World", 8), x) } catch Error as e do: { println("E", e.message, e...
     |               ^ only read
-    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const x = ...`; a later write is then an error
     = suggestion: make it const: `let const x`
 119 ~    try: { let const x: str = s println("find", x.find("Hello World", 8), x) } catch Error as e do: { println("E", e.mess...
 
@@ -453,7 +453,7 @@ warning[W0044 never-changed]: 'x' is never changed
     |
 121 |    try: { let x: str = s println("isalnum", x.isalnum(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
     |               ^ only read
-    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const x = ...`; a later write is then an error
     = suggestion: make it const: `let const x`
 121 ~    try: { let const x: str = s println("isalnum", x.isalnum(), x) } catch Error as e do: { println("E", e.message, e.lin...
 
@@ -462,7 +462,7 @@ warning[W0044 never-changed]: 'x' is never changed
     |
 122 |    try: { let x: str = s println("lowered", x.lowered(), x) } catch Error as e do: { println("E", e.message, e.line, e.c...
     |               ^ only read
-    = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const x = ...`; a later write is then an error
     = suggestion: make it const: `let const x`
 122 ~    try: { let const x: str = s println("lowered", x.lowered(), x) } catch Error as e do: { println("E", e.message, e.lin...
 

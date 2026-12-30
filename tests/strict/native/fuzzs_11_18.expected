@@ -102,7 +102,7 @@ warning[W0044 never-changed]: 'ax1' is never changed
    |
 60 |    let ax1: float = 2.0
    |        ^^^ only read
-   = help: a variable that is only read can be `let const ax1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const ax1 = ...`; a later write is then an error
    = suggestion: make it const: `let const ax1`
 60 ~    let const ax1: float = 2.0
 
@@ -111,7 +111,7 @@ warning[W0044 never-changed]: 'bx1' is never changed
    |
 61 |    let bx1: float = 2.0
    |        ^^^ only read
-   = help: a variable that is only read can be `let const bx1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const bx1 = ...`; a later write is then an error
    = suggestion: make it const: `let const bx1`
 61 ~    let const bx1: float = 2.0
 
@@ -129,7 +129,7 @@ warning[W0044 never-changed]: 'ax3' is never changed
    |
 64 |    let ax3: int = 1
    |        ^^^ only read
-   = help: a variable that is only read can be `let const ax3 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const ax3 = ...`; a later write is then an error
    = suggestion: make it const: `let const ax3`
 64 ~    let const ax3: int = 1
 
@@ -138,7 +138,7 @@ warning[W0044 never-changed]: 'bx3' is never changed
    |
 65 |    let bx3: int = 1
    |        ^^^ only read
-   = help: a variable that is only read can be `let const bx3 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const bx3 = ...`; a later write is then an error
    = suggestion: make it const: `let const bx3`
 65 ~    let const bx3: int = 1
 
@@ -156,7 +156,7 @@ warning[W0044 never-changed]: 'ca8' is never changed
    |
 71 |    let ca8 := Sub(5)
    |        ^^^ only read
-   = help: a variable that is only read can be `let const ca8 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const ca8 = ...`; a later write is then an error
    = suggestion: make it const: `let const ca8`
 71 ~    let const ca8 := Sub(5)
 
@@ -165,7 +165,7 @@ warning[W0044 never-changed]: 'cb8' is never changed
    |
 72 |    let cb8 := Sub(5)
    |        ^^^ only read
-   = help: a variable that is only read can be `let const cb8 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const cb8 = ...`; a later write is then an error
    = suggestion: make it const: `let const cb8`
 72 ~    let const cb8 := Sub(5)
 

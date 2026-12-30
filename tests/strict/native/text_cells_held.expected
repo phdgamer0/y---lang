@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'get' is never changed
    |
 26 |    let get := define lambda function<<s>>() -> int: { return length(s) }
    |        ^^^ only read
-   = help: a variable that is only read can be `let const get = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const get = ...`; a later write is then an error
    = suggestion: make it const: `let const get`
 26 ~    let const get := define lambda function<<s>>() -> int: { return length(s) }
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'last' is never changed
    |
 39 |    let last := ps.pop()
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const last = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const last = ...`; a later write is then an error
    = suggestion: make it const: `let const last`
 39 ~    let const last := ps.pop()
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 's' is never changed
    |
 73 |       let s := xs.pop()
    |           ^ only read
-   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const s = ...`; a later write is then an error
    = suggestion: make it const: `let const s`
 73 ~       let const s := xs.pop()
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 's' is never changed
    |
 78 |    try: { let s := xs.pop() println(s) } catch Error as e do: { println(e.message, e.line, e.col) }
    |               ^ only read
-   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const s = ...`; a later write is then an error
    = suggestion: make it const: `let const s`
 78 ~    try: { let const s := xs.pop() println(s) } catch Error as e do: { println(e.message, e.line, e.col) }
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'b' is never changed
    |
 80 |    let b := a[0]
    |        ^ only read
-   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const b = ...`; a later write is then an error
    = suggestion: make it const: `let const b`
 80 ~    let const b := a[0]
 
@@ -64,7 +64,7 @@ warning[W0044 never-changed]: 'b' is never changed
    |
 84 |    for const i in 0..2 do: { let b := a[i] a[i] = f"{i}" println(b) }
    |                                  ^ only read
-   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const b = ...`; a later write is then an error
    = suggestion: make it const: `let const b`
 84 ~    for const i in 0..2 do: { let const b := a[i] a[i] = f"{i}" println(b) }
 

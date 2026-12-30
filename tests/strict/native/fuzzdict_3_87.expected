@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'acc' is never changed
    |
 16 |    let acc := 0
    |        ^^^ only read
-   = help: a variable that is only read can be `let const acc = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const acc = ...`; a later write is then an error
    = suggestion: make it const: `let const acc`
 16 ~    let const acc := 0
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'm2' is never changed
    |
 23 |    let m2: dict[str, int] = {"hello": -1, "": -1}
    |        ^^ only read
-   = help: a variable that is only read can be `let const m2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const m2 = ...`; a later write is then an error
    = suggestion: make it const: `let const m2`
 23 ~    let const m2: dict[str, int] = {"hello": -1, "": -1}
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'm10' is never changed
    |
 40 |    let m10: dict[str, int] = {"key": -1099511627776, "x2": -1099511627776}
    |        ^^^ only read
-   = help: a variable that is only read can be `let const m10 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const m10 = ...`; a later write is then an error
    = suggestion: make it const: `let const m10`
 40 ~    let const m10: dict[str, int] = {"key": -1099511627776, "x2": -1099511627776}
 

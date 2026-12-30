@@ -84,7 +84,7 @@ warning[W0044 never-changed]: 'ax1' is never changed
    |
 43 |    let ax1: float = 2.0
    |        ^^^ only read
-   = help: a variable that is only read can be `let const ax1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const ax1 = ...`; a later write is then an error
    = suggestion: make it const: `let const ax1`
 43 ~    let const ax1: float = 2.0
 
@@ -93,7 +93,7 @@ warning[W0044 never-changed]: 'bx1' is never changed
    |
 44 |    let bx1: int = 2
    |        ^^^ only read
-   = help: a variable that is only read can be `let const bx1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const bx1 = ...`; a later write is then an error
    = suggestion: make it const: `let const bx1`
 44 ~    let const bx1: int = 2
 
@@ -102,7 +102,7 @@ warning[W0044 never-changed]: 'rr1' is never changed
    |
 45 |    let rr1: int | float = ax1 & bx1
    |        ^^^ only read
-   = help: a variable that is only read can be `let const rr1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const rr1 = ...`; a later write is then an error
    = suggestion: make it const: `let const rr1`
 45 ~    let const rr1: int | float = ax1 & bx1
 
@@ -111,7 +111,7 @@ warning[W0044 never-changed]: 'la4' is never changed
    |
 49 |    let la4: list[int] = [1]
    |        ^^^ only read
-   = help: a variable that is only read can be `let const la4 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const la4 = ...`; a later write is then an error
    = suggestion: make it const: `let const la4`
 49 ~    let const la4: list[int] = [1]
 
@@ -120,7 +120,7 @@ warning[W0044 never-changed]: 'lb4' is never changed
    |
 50 |    let lb4: list[int] = [2, 2, 1, 2]
    |        ^^^ only read
-   = help: a variable that is only read can be `let const lb4 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const lb4 = ...`; a later write is then an error
    = suggestion: make it const: `let const lb4`
 50 ~    let const lb4: list[int] = [2, 2, 1, 2]
 
@@ -129,7 +129,7 @@ warning[W0044 never-changed]: 'sx5' is never changed
    |
 52 |    let sx5: str = "a"
    |        ^^^ only read
-   = help: a variable that is only read can be `let const sx5 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sx5 = ...`; a later write is then an error
    = suggestion: make it const: `let const sx5`
 52 ~    let const sx5: str = "a"
 
@@ -138,7 +138,7 @@ warning[W0044 never-changed]: 'sy5' is never changed
    |
 53 |    let sy5: str = "q"
    |        ^^^ only read
-   = help: a variable that is only read can be `let const sy5 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sy5 = ...`; a later write is then an error
    = suggestion: make it const: `let const sy5`
 53 ~    let const sy5: str = "q"
 
@@ -147,7 +147,7 @@ warning[W0044 never-changed]: 'ax8' is never changed
    |
 57 |    let ax8: float = 1.5
    |        ^^^ only read
-   = help: a variable that is only read can be `let const ax8 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const ax8 = ...`; a later write is then an error
    = suggestion: make it const: `let const ax8`
 57 ~    let const ax8: float = 1.5
 
@@ -156,7 +156,7 @@ warning[W0044 never-changed]: 'bx8' is never changed
    |
 58 |    let bx8: int = 3
    |        ^^^ only read
-   = help: a variable that is only read can be `let const bx8 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const bx8 = ...`; a later write is then an error
    = suggestion: make it const: `let const bx8`
 58 ~    let const bx8: int = 3
 
@@ -165,7 +165,7 @@ warning[W0044 never-changed]: 'rr8' is never changed
    |
 59 |    let rr8: int | float = ax8 and bx8
    |        ^^^ only read
-   = help: a variable that is only read can be `let const rr8 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const rr8 = ...`; a later write is then an error
    = suggestion: make it const: `let const rr8`
 59 ~    let const rr8: int | float = ax8 and bx8
 
@@ -174,7 +174,7 @@ warning[W0044 never-changed]: 'la10' is never changed
    |
 62 |    let la10: list[float] = [1.0, 0.0, 2.5, 1.0]
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const la10 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const la10 = ...`; a later write is then an error
    = suggestion: make it const: `let const la10`
 62 ~    let const la10: list[float] = [1.0, 0.0, 2.5, 1.0]
 
@@ -183,7 +183,7 @@ warning[W0044 never-changed]: 'lb10' is never changed
    |
 63 |    let lb10: list[float] = []
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const lb10 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const lb10 = ...`; a later write is then an error
    = suggestion: make it const: `let const lb10`
 63 ~    let const lb10: list[float] = []
 
@@ -192,7 +192,7 @@ warning[W0044 never-changed]: 'oa13' is never changed
    |
 67 |    let oa13: set[int] = {-1, 40}
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const oa13 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const oa13 = ...`; a later write is then an error
    = suggestion: make it const: `let const oa13`
 67 ~    let const oa13: set[int] = {-1, 40}
 
@@ -201,7 +201,7 @@ warning[W0044 never-changed]: 'ob13' is never changed
    |
 68 |    let ob13: set[int] = {1, 7}
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const ob13 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const ob13 = ...`; a later write is then an error
    = suggestion: make it const: `let const ob13`
 68 ~    let const ob13: set[int] = {1, 7}
 
@@ -224,7 +224,7 @@ warning[W0044 never-changed]: 'la14' is never changed
    |
 70 |    let la14: list[bool] = []
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const la14 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const la14 = ...`; a later write is then an error
    = suggestion: make it const: `let const la14`
 70 ~    let const la14: list[bool] = []
 
@@ -233,7 +233,7 @@ warning[W0044 never-changed]: 'lb14' is never changed
    |
 71 |    let lb14: list[bool] = [false, true, true, true]
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const lb14 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const lb14 = ...`; a later write is then an error
    = suggestion: make it const: `let const lb14`
 71 ~    let const lb14: list[bool] = [false, true, true, true]
 
@@ -242,7 +242,7 @@ warning[W0044 never-changed]: 'sx16' is never changed
    |
 74 |    let sx16: str = "q"
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const sx16 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sx16 = ...`; a later write is then an error
    = suggestion: make it const: `let const sx16`
 74 ~    let const sx16: str = "q"
 
@@ -251,7 +251,7 @@ warning[W0044 never-changed]: 'sy16' is never changed
    |
 75 |    let sy16: str = ""
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const sy16 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sy16 = ...`; a later write is then an error
    = suggestion: make it const: `let const sy16`
 75 ~    let const sy16: str = ""
 

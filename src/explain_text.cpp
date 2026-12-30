@@ -3681,7 +3681,7 @@ Capture it with `@const` (`ymm fix file.ymm` applies it):
     define lambda function<<@const total>>() -> None: { println(total) }
 The check is conservative: a name that the body assigns, increments, indexes for a write, passes on
 as `@x` or to user code, or calls a method that is not known to be read-only on counts as changed.
-It looks at explicit `@a` items only, not at `@*`.
+Of a wildcard capture (`@*`) it names the variables that the body only reads.
 In a `#mode=strict` file, and under `--release`, this is an error; elsewhere a warning.
 
 False alarm: none known; write `@a` only when the body writes `a`.

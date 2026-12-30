@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'table' is never changed
   |
 2 | let table = make_table()
   |     ^^^^^ only read
-  = help: a variable that is only read can be `let const table = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const table = ...`; a later write is then an error
   = suggestion: make it const: `let const table`
 2 ~ let const table = make_table()
 

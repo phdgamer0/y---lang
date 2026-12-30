@@ -287,7 +287,7 @@ warning[W0044 never-changed]: 'a' is never changed
     |
 225 |       let a = tab(t)
     |           ^ only read
-    = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const a = ...`; a later write is then an error
     = suggestion: make it const: `let const a`
 225 ~       let const a = tab(t)
 
@@ -296,7 +296,7 @@ warning[W0044 never-changed]: 'b' is never changed
     |
 226 |       let b = chn(t, "~never~")
     |           ^ only read
-    = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const b = ...`; a later write is then an error
     = suggestion: make it const: `let const b`
 226 ~       let const b = chn(t, "~never~")
 
@@ -409,7 +409,7 @@ warning[W0044 never-changed]: 'Color' is never changed
     |
 307 |    let Color = Flag
     |        ^^^^^ only read
-    = help: a variable that is only read can be `let const Color = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const Color = ...`; a later write is then an error
     = suggestion: make it const: `let const Color`
 307 ~    let const Color = Flag
 
@@ -454,7 +454,7 @@ warning[W0044 never-changed]: 'ints' is never changed
     |
 349 |    let ints = [265, 266, 1, 2, 3, 5, 20, -4, 0, 4, 8, 9, 19, 21, -5, 100, 103, 94, 10, 11, 12, 50, 51, 7, 300, 254, 255,...
     |        ^^^^ only read
-    = help: a variable that is only read can be `let const ints = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const ints = ...`; a later write is then an error
     = suggestion: make it const: `let const ints`
 349 ~    let const ints = [265, 266, 1, 2, 3, 5, 20, -4, 0, 4, 8, 9, 19, 21, -5, 100, 103, 94, 10, 11, 12, 50, 51, 7, 300, 254...
 
@@ -463,7 +463,7 @@ warning[W0044 never-changed]: 'others' is never changed
     |
 350 |    let others = [1.0, 2.0, 2.5, 3.0, -4.0, 10.0, true, false, "1", "2", "", None, bigint(2), [2], (2,), {1: 2}, {1}, Pla...
     |        ^^^^^^ only read
-    = help: a variable that is only read can be `let const others = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const others = ...`; a later write is then an error
     = suggestion: make it const: `let const others`
 350 ~    let const others = [1.0, 2.0, 2.5, 3.0, -4.0, 10.0, true, false, "1", "2", "", None, bigint(2), [2], (2,), {1: 2}, {1...
 

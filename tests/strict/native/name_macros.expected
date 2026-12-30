@@ -17,7 +17,7 @@ warning[W0044 never-changed]: 'errno' is never changed
    |
 24 |    let errno: int = 1
    |        ^^^^^ only read
-   = help: a variable that is only read can be `let const errno = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const errno = ...`; a later write is then an error
    = suggestion: make it const: `let const errno`
 24 ~    let const errno: int = 1
 
@@ -26,7 +26,7 @@ warning[W0044 never-changed]: 'NULL' is never changed
    |
 25 |    let NULL: int = 2
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const NULL = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const NULL = ...`; a later write is then an error
    = suggestion: make it const: `let const NULL`
 25 ~    let const NULL: int = 2
 
@@ -35,7 +35,7 @@ warning[W0044 never-changed]: 'EOF' is never changed
    |
 26 |    let EOF: int = 3
    |        ^^^ only read
-   = help: a variable that is only read can be `let const EOF = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const EOF = ...`; a later write is then an error
    = suggestion: make it const: `let const EOF`
 26 ~    let const EOF: int = 3
 
@@ -44,7 +44,7 @@ warning[W0044 never-changed]: 'linux' is never changed
    |
 27 |    let linux: int = 4
    |        ^^^^^ only read
-   = help: a variable that is only read can be `let const linux = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const linux = ...`; a later write is then an error
    = suggestion: make it const: `let const linux`
 27 ~    let const linux: int = 4
 
@@ -53,7 +53,7 @@ warning[W0044 never-changed]: 'unix' is never changed
    |
 28 |    let unix: int = 5
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const unix = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const unix = ...`; a later write is then an error
    = suggestion: make it const: `let const unix`
 28 ~    let const unix: int = 5
 
@@ -62,7 +62,7 @@ warning[W0044 never-changed]: 'assert_' is never changed
    |
 29 |    let assert_: int = 6
    |        ^^^^^^^ only read
-   = help: a variable that is only read can be `let const assert_ = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const assert_ = ...`; a later write is then an error
    = suggestion: make it const: `let const assert_`
 29 ~    let const assert_: int = 6
 
@@ -71,7 +71,7 @@ warning[W0044 never-changed]: 'INT_MAX' is never changed
    |
 30 |    let INT_MAX: int = 7
    |        ^^^^^^^ only read
-   = help: a variable that is only read can be `let const INT_MAX = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const INT_MAX = ...`; a later write is then an error
    = suggestion: make it const: `let const INT_MAX`
 30 ~    let const INT_MAX: int = 7
 
@@ -80,7 +80,7 @@ warning[W0044 never-changed]: 'BUFSIZ' is never changed
    |
 31 |    let BUFSIZ: int = 8
    |        ^^^^^^ only read
-   = help: a variable that is only read can be `let const BUFSIZ = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const BUFSIZ = ...`; a later write is then an error
    = suggestion: make it const: `let const BUFSIZ`
 31 ~    let const BUFSIZ: int = 8
 
@@ -89,7 +89,7 @@ warning[W0044 never-changed]: 'RAND_MAX' is never changed
    |
 32 |    let RAND_MAX: int = 9
    |        ^^^^^^^^ only read
-   = help: a variable that is only read can be `let const RAND_MAX = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const RAND_MAX = ...`; a later write is then an error
    = suggestion: make it const: `let const RAND_MAX`
 32 ~    let const RAND_MAX: int = 9
 
@@ -98,7 +98,7 @@ warning[W0044 never-changed]: 'TRUE' is never changed
    |
 33 |    let TRUE: int = 10
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const TRUE = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const TRUE = ...`; a later write is then an error
    = suggestion: make it const: `let const TRUE`
 33 ~    let const TRUE: int = 10
 
@@ -107,7 +107,7 @@ warning[W0044 never-changed]: 'FALSE' is never changed
    |
 34 |    let FALSE: int = 11
    |        ^^^^^ only read
-   = help: a variable that is only read can be `let const FALSE = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const FALSE = ...`; a later write is then an error
    = suggestion: make it const: `let const FALSE`
 34 ~    let const FALSE: int = 11
 
@@ -116,7 +116,7 @@ warning[W0044 never-changed]: 'ERROR' is never changed
    |
 35 |    let ERROR: int = 12
    |        ^^^^^ only read
-   = help: a variable that is only read can be `let const ERROR = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const ERROR = ...`; a later write is then an error
    = suggestion: make it const: `let const ERROR`
 35 ~    let const ERROR: int = 12
 
@@ -125,7 +125,7 @@ warning[W0044 never-changed]: 'DOMAIN' is never changed
    |
 36 |    let DOMAIN: int = 13
    |        ^^^^^^ only read
-   = help: a variable that is only read can be `let const DOMAIN = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const DOMAIN = ...`; a later write is then an error
    = suggestion: make it const: `let const DOMAIN`
 36 ~    let const DOMAIN: int = 13
 
@@ -134,7 +134,7 @@ warning[W0044 never-changed]: 'SIGINT' is never changed
    |
 37 |    let SIGINT: int = 14
    |        ^^^^^^ only read
-   = help: a variable that is only read can be `let const SIGINT = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const SIGINT = ...`; a later write is then an error
    = suggestion: make it const: `let const SIGINT`
 37 ~    let const SIGINT: int = 14
 
@@ -143,7 +143,7 @@ warning[W0044 never-changed]: 'major' is never changed
    |
 38 |    let major: int = 15
    |        ^^^^^ only read
-   = help: a variable that is only read can be `let const major = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const major = ...`; a later write is then an error
    = suggestion: make it const: `let const major`
 38 ~    let const major: int = 15
 
@@ -152,7 +152,7 @@ warning[W0044 never-changed]: 'minor' is never changed
    |
 39 |    let minor: int = 16
    |        ^^^^^ only read
-   = help: a variable that is only read can be `let const minor = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const minor = ...`; a later write is then an error
    = suggestion: make it const: `let const minor`
 39 ~    let const minor: int = 16
 
@@ -161,7 +161,7 @@ warning[W0044 never-changed]: 'stat' is never changed
    |
 40 |    let stat: int = 17
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const stat = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const stat = ...`; a later write is then an error
    = suggestion: make it const: `let const stat`
 40 ~    let const stat: int = 17
 
@@ -170,7 +170,7 @@ warning[W0044 never-changed]: 'environ' is never changed
    |
 41 |    let environ: int = 18
    |        ^^^^^^^ only read
-   = help: a variable that is only read can be `let const environ = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const environ = ...`; a later write is then an error
    = suggestion: make it const: `let const environ`
 41 ~    let const environ: int = 18
 
@@ -179,7 +179,7 @@ warning[W0044 never-changed]: 'signal' is never changed
    |
 42 |    let signal: int = 19
    |        ^^^^^^ only read
-   = help: a variable that is only read can be `let const signal = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const signal = ...`; a later write is then an error
    = suggestion: make it const: `let const signal`
 42 ~    let const signal: int = 19
 

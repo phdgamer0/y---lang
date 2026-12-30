@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'nan' is never changed
    |
 42 |    let nan = float32("nan")
    |        ^^^ only read
-   = help: a variable that is only read can be `let const nan = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const nan = ...`; a later write is then an error
    = suggestion: make it const: `let const nan`
 42 ~    let const nan = float32("nan")
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'n64' is never changed
    |
 43 |    let n64 = float64("nan")
    |        ^^^ only read
-   = help: a variable that is only read can be `let const n64 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const n64 = ...`; a later write is then an error
    = suggestion: make it const: `let const n64`
 43 ~    let const n64 = float64("nan")
 
@@ -46,7 +46,7 @@ warning[W0044 never-changed]: 'pn' is never changed
    |
 45 |    let pn = float("nan")
    |        ^^ only read
-   = help: a variable that is only read can be `let const pn = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const pn = ...`; a later write is then an error
    = suggestion: make it const: `let const pn`
 45 ~    let const pn = float("nan")
 

@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'm' is never changed
    |
 27 |    let m : tuple[float, list[float], bool, str, list[bool]] = (1.5, [2.5], true, "x", [false])
    |        ^ only read
-   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const m = ...`; a later write is then an error
    = suggestion: make it const: `let const m`
 27 ~    let const m : tuple[float, list[float], bool, str, list[bool]] = (1.5, [2.5], true, "x", [false])
 

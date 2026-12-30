@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'l' is never changed
    |
 30 |    let l: list[int] = [f(x) for x in Self(2)]
    |        ^ only read
-   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const l = ...`; a later write is then an error
    = suggestion: make it const: `let const l`
 30 ~    let const l: list[int] = [f(x) for x in Self(2)]
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'l2' is never changed
    |
 33 |    let l2: list[int] = [f(x) for x in Self(4) if x > 1]
    |        ^^ only read
-   = help: a variable that is only read can be `let const l2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const l2 = ...`; a later write is then an error
    = suggestion: make it const: `let const l2`
 33 ~    let const l2: list[int] = [f(x) for x in Self(4) if x > 1]
 

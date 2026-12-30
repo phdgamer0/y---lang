@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'u' is never changed
    |
 12 |    let u: C | str | None = w
    |        ^ only read
-   = help: a variable that is only read can be `let const u = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const u = ...`; a later write is then an error
    = suggestion: make it const: `let const u`
 12 ~    let const u: C | str | None = w
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'v' is never changed
    |
 13 |    let v: C | int | None = pick(w) println(u is None, v is None)
    |        ^ only read
-   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const v = ...`; a later write is then an error
    = suggestion: make it const: `let const v`
 13 ~    let const v: C | int | None = pick(w) println(u is None, v is None)
 

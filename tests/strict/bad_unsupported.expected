@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'f' is never changed
    |
 22 |    let f := m.go
    |        ^ only read
-   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const f = ...`; a later write is then an error
    = suggestion: make it const: `let const f`
 22 ~    let const f := m.go
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 't' is never changed
    |
 23 |    let t := print
    |        ^ only read
-   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t = ...`; a later write is then an error
    = suggestion: make it const: `let const t`
 23 ~    let const t := print
 

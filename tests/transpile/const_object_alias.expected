@@ -10,7 +10,7 @@ warning[W0044 never-changed]: 'g' is never changed
     |
 149 |    let g = define lambda function<<b>>(): { b.n = 8  println(b.n) }
     |        ^ only read
-    = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const g = ...`; a later write is then an error
     = suggestion: make it const: `let const g`
 149 ~    let const g = define lambda function<<b>>(): { b.n = 8  println(b.n) }
 

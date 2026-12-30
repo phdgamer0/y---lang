@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'local' is never changed
    |
 43 |    let local = 40
    |        ^^^^^ only read
-   = help: a variable that is only read can be `let const local = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const local = ...`; a later write is then an error
    = suggestion: make it const: `let const local`
 43 ~    let const local = 40
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'inner' is never changed
    |
 45 |       let inner = 2
    |           ^^^^^ only read
-   = help: a variable that is only read can be `let const inner = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const inner = ...`; a later write is then an error
    = suggestion: make it const: `let const inner`
 45 ~       let const inner = 2
 
@@ -53,7 +53,7 @@ warning[W0044 never-changed]: 'tmp' is never changed
     |
 109 |          let tmp = v * 10
     |              ^^^ only read
-    = help: a variable that is only read can be `let const tmp = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const tmp = ...`; a later write is then an error
     = suggestion: make it const: `let const tmp`
 109 ~          let const tmp = v * 10
 
@@ -62,7 +62,7 @@ warning[W0044 never-changed]: 'after' is never changed
     |
 118 |    let after = "after"
     |        ^^^^^ only read
-    = help: a variable that is only read can be `let const after = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const after = ...`; a later write is then an error
     = suggestion: make it const: `let const after`
 118 ~    let const after = "after"
 

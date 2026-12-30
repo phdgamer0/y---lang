@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'g' is never changed
    |
 69 |    let g = t.get
    |        ^ only read
-   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
    = suggestion: make it const: `let const g`
 69 ~    let const g = t.get
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'h' is never changed
    |
 72 |    let h = T.get
    |        ^ only read
-   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const h = ...`; a later write is then an error
    = suggestion: make it const: `let const h`
 72 ~    let const h = T.get
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'tup' is never changed
    |
 74 |    let tup = (N(1), N(2))
    |        ^^^ only read
-   = help: a variable that is only read can be `let const tup = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const tup = ...`; a later write is then an error
    = suggestion: make it const: `let const tup`
 74 ~    let const tup = (N(1), N(2))
 

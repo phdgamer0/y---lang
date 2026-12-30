@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'c1' is never changed
    |
 27 |    let c1 = make_counter()
    |        ^^ only read
-   = help: a variable that is only read can be `let const c1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const c1 = ...`; a later write is then an error
    = suggestion: make it const: `let const c1`
 27 ~    let const c1 = make_counter()
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'c2' is never changed
    |
 28 |    let c2 = make_counter()
    |        ^^ only read
-   = help: a variable that is only read can be `let const c2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const c2 = ...`; a later write is then an error
    = suggestion: make it const: `let const c2`
 28 ~    let const c2 = make_counter()
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'p' is never changed
    |
 30 |    let p = make_pair()
    |        ^ only read
-   = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const p = ...`; a later write is then an error
    = suggestion: make it const: `let const p`
 30 ~    let const p = make_pair()
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'g' is never changed
    |
 40 |    let g = define lambda function<<o, l, ll, d, st, s, n>>() -> None: {
    |        ^ only read
-   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
    = suggestion: make it const: `let const g`
 40 ~    let const g = define lambda function<<o, l, ll, d, st, s, n>>() -> None: {
 
@@ -57,7 +57,7 @@ warning[W0044 never-changed]: 'h' is never changed
    |
 53 |    let h = define lambda function<<$o, $l, $ll, $d>>() -> None: {
    |        ^ only read
-   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const h = ...`; a later write is then an error
    = suggestion: make it const: `let const h`
 53 ~    let const h = define lambda function<<$o, $l, $ll, $d>>() -> None: {
 
@@ -66,7 +66,7 @@ warning[W0044 never-changed]: 'show' is never changed
    |
 65 |    let show = define lambda function<<@const a, @const items>>() -> int: { return a + length(items) }
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const show = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const show = ...`; a later write is then an error
    = suggestion: make it const: `let const show`
 65 ~    let const show = define lambda function<<@const a, @const items>>() -> int: { return a + length(items) }
 

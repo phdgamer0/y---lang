@@ -3,14 +3,14 @@ warning[W0003 shadowed-builtin]: 'pair' hides the built-in of the same name
    |
 10 | define function pair(): { return (1, 2) }
    |                 ^^^^
-   = help: rename it; while it exists, calls to the built-in 'pair' reach this variable instead
+   = help: rename it; while it exists, calls to 'pair' that fit its parameters reach this function, only the others reach the built-in
 
 warning[W0044 never-changed]: 'a' is never changed
   --> bugfix3_containers.Y:15:8
    |
 15 |    let a = f()
    |        ^ only read
-   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const a = ...`; a later write is then an error
    = suggestion: make it const: `let const a`
 15 ~    let const a = f()
 
@@ -19,7 +19,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 19 |    let x = d()
    |        ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 19 ~    let const x = d()
 
@@ -28,7 +28,7 @@ warning[W0044 never-changed]: 't1' is never changed
    |
 23 |    let t1 = s()
    |        ^^ only read
-   = help: a variable that is only read can be `let const t1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t1 = ...`; a later write is then an error
    = suggestion: make it const: `let const t1`
 23 ~    let const t1 = s()
 
@@ -37,7 +37,7 @@ warning[W0044 never-changed]: 't2' is never changed
    |
 24 |    let t2 = s()
    |        ^^ only read
-   = help: a variable that is only read can be `let const t2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t2 = ...`; a later write is then an error
    = suggestion: make it const: `let const t2`
 24 ~    let const t2 = s()
 
@@ -46,7 +46,7 @@ warning[W0044 never-changed]: 'w1' is never changed
    |
 26 |    let w1 = v()
    |        ^^ only read
-   = help: a variable that is only read can be `let const w1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const w1 = ...`; a later write is then an error
    = suggestion: make it const: `let const w1`
 26 ~    let const w1 = v()
 
@@ -55,7 +55,7 @@ warning[W0044 never-changed]: 'w2' is never changed
    |
 27 |    let w2 = v()
    |        ^^ only read
-   = help: a variable that is only read can be `let const w2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const w2 = ...`; a later write is then an error
    = suggestion: make it const: `let const w2`
 27 ~    let const w2 = v()
 
@@ -64,7 +64,7 @@ warning[W0044 never-changed]: 'm' is never changed
    |
 30 |    let m = grid()
    |        ^ only read
-   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const m = ...`; a later write is then an error
    = suggestion: make it const: `let const m`
 30 ~    let const m = grid()
 

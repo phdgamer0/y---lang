@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'i' is never changed
    |
 18 |    let i : int = 3
    |        ^ only read
-   = help: a variable that is only read can be `let const i = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const i = ...`; a later write is then an error
    = suggestion: make it const: `let const i`
 18 ~    let const i : int = 3
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'f' is never changed
    |
 19 |    let f : float = 1.5
    |        ^ only read
-   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const f = ...`; a later write is then an error
    = suggestion: make it const: `let const f`
 19 ~    let const f : float = 1.5
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'b' is never changed
    |
 20 |    let b : bool = true
    |        ^ only read
-   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const b = ...`; a later write is then an error
    = suggestion: make it const: `let const b`
 20 ~    let const b : bool = true
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 's' is never changed
    |
 21 |    let s : str = "x"
    |        ^ only read
-   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const s = ...`; a later write is then an error
    = suggestion: make it const: `let const s`
 21 ~    let const s : str = "x"
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'l' is never changed
    |
 22 |    let l : list[int] = [1]
    |        ^ only read
-   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const l = ...`; a later write is then an error
    = suggestion: make it const: `let const l`
 22 ~    let const l : list[int] = [1]
 
@@ -57,7 +57,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 23 |    let d : dict[str, int] = {"a": 1}
    |        ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 23 ~    let const d : dict[str, int] = {"a": 1}
 
@@ -66,7 +66,7 @@ warning[W0044 never-changed]: 't' is never changed
    |
 24 |    let t : tuple[int, int] = (1, 2)
    |        ^ only read
-   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t = ...`; a later write is then an error
    = suggestion: make it const: `let const t`
 24 ~    let const t : tuple[int, int] = (1, 2)
 
@@ -75,7 +75,7 @@ warning[W0044 never-changed]: 'st' is never changed
    |
 25 |    let st : set[int] = {1}
    |        ^^ only read
-   = help: a variable that is only read can be `let const st = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const st = ...`; a later write is then an error
    = suggestion: make it const: `let const st`
 25 ~    let const st : set[int] = {1}
 
@@ -84,7 +84,7 @@ warning[W0044 never-changed]: 'o2' is never changed
    |
 35 |    let o2 : A = o
    |        ^^ only read
-   = help: a variable that is only read can be `let const o2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const o2 = ...`; a later write is then an error
    = suggestion: make it const: `let const o2`
 35 ~    let const o2 : A = o
 
@@ -93,7 +93,7 @@ warning[W0044 never-changed]: 'o3' is never changed
    |
 36 |    let o3 : A = A()
    |        ^^ only read
-   = help: a variable that is only read can be `let const o3 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const o3 = ...`; a later write is then an error
    = suggestion: make it const: `let const o3`
 36 ~    let const o3 : A = A()
 
@@ -102,7 +102,7 @@ warning[W0044 never-changed]: 'c' is never changed
    |
 37 |    let c : A = $o
    |        ^ only read
-   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const c = ...`; a later write is then an error
    = suggestion: make it const: `let const c`
 37 ~    let const c : A = $o
 
@@ -111,7 +111,7 @@ warning[W0044 never-changed]: 'up' is never changed
    |
 39 |    let up : A = bb
    |        ^^ only read
-   = help: a variable that is only read can be `let const up = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const up = ...`; a later write is then an error
    = suggestion: make it const: `let const up`
 39 ~    let const up : A = bb
 

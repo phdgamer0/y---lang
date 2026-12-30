@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'p' is never changed
    |
 30 |    let p := 3 ** 81
    |        ^ only read
-   = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const p = ...`; a later write is then an error
    = suggestion: make it const: `let const p`
 30 ~    let const p := 3 ** 81
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'n' is never changed
    |
 36 |    let n := 9223372036854775807
    |        ^ only read
-   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const n = ...`; a later write is then an error
    = suggestion: make it const: `let const n`
 36 ~    let const n := 9223372036854775807
 

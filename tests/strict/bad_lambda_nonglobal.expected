@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'add' is never changed
   |
 4 |    let add := define lambda function(a: int) -> int: { return a + k }
   |        ^^^ only read
-  = help: a variable that is only read can be `let const add = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const add = ...`; a later write is then an error
   = suggestion: make it const: `let const add`
 4 ~    let const add := define lambda function(a: int) -> int: { return a + k }
 

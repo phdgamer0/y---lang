@@ -96,7 +96,7 @@ void Interpreter::registerRegexModule() {
 			const string &subject = getSubject(args[1], file, l, c);
 			string repl = args[2].asString();
 			return Value::String(ylt::RegexReplace(pattern, subject, repl, l, c));
-		}, "pattern:s, subject:a, replacement:s");
+		}, "pattern:s, subject:a, repl:s");
 
 		auto strList = [](const std::vector<std::string> &v) {
 			std::vector<Value> r;

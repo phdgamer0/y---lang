@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 't' is never changed
   |
 1 | define function a(s: str) -> str: { let t = s.strip()
   |                                         ^ only read
-  = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const t = ...`; a later write is then an error
   = suggestion: make it const: `let const t`
 1 ~ define function a(s: str) -> str: { let const t = s.strip()
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'k' is never changed
    |
 17 | define function h(s: str) -> str: { let k = define lambda function<<s>>(): { return s }
    |                                         ^ only read
-   = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const k = ...`; a later write is then an error
    = suggestion: make it const: `let const k`
 17 ~ define function h(s: str) -> str: { let const k = define lambda function<<s>>(): { return s }
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'r' is never changed
    |
 25 |    let r = s.upper(false)
    |        ^ only read
-   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const r = ...`; a later write is then an error
    = suggestion: make it const: `let const r`
 25 ~    let const r = s.upper(false)
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'lam' is never changed
    |
 49 |    let lam = define lambda function(s: str) -> str: { s.strip()
    |        ^^^ only read
-   = help: a variable that is only read can be `let const lam = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const lam = ...`; a later write is then an error
    = suggestion: make it const: `let const lam`
 49 ~    let const lam = define lambda function(s: str) -> str: { s.strip()
 

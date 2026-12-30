@@ -17,7 +17,7 @@ warning[W0044 never-changed]: 'a' is never changed
   |
 4 |    let a : str = "s" + string(a)
   |        ^ only read
-  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const a = ...`; a later write is then an error
   = suggestion: make it const: `let const a`
 4 ~    let const a : str = "s" + string(a)
 
@@ -33,7 +33,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 10 |    let x : str = string(x) + "!"
    |        ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 10 ~    let const x : str = string(x) + "!"
 
@@ -56,7 +56,7 @@ warning[W0044 never-changed]: 'y' is never changed
    |
 15 |       let y : bool = y > 1.0
    |           ^ only read
-   = help: a variable that is only read can be `let const y = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const y = ...`; a later write is then an error
    = suggestion: make it const: `let const y`
 15 ~       let const y : bool = y > 1.0
 
@@ -72,7 +72,7 @@ warning[W0044 never-changed]: 'z' is never changed
    |
 20 |       let z : int = z * z
    |           ^ only read
-   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const z = ...`; a later write is then an error
    = suggestion: make it const: `let const z`
 20 ~       let const z : int = z * z
 
@@ -88,7 +88,7 @@ warning[W0044 never-changed]: 't' is never changed
    |
 24 |    let t := t + 10
    |        ^ only read
-   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t = ...`; a later write is then an error
    = suggestion: make it const: `let const t`
 24 ~    let const t := t + 10
 

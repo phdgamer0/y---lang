@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'r' is never changed
    |
 15 |  let r = d.merge(m)
    |      ^ only read
-   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const r = ...`; a later write is then an error
    = suggestion: make it const: `let const r`
 15 ~  let const r = d.merge(m)
 
@@ -57,7 +57,7 @@ warning[W0044 never-changed]: 'two' is never changed
    |
 46 |  let two = define lambda function(k, v): { return v > 2 }
    |      ^^^ only read
-   = help: a variable that is only read can be `let const two = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const two = ...`; a later write is then an error
    = suggestion: make it const: `let const two`
 46 ~  let const two = define lambda function(k, v): { return v > 2 }
 

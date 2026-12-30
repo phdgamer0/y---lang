@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'STEPS' is never changed
    |
 18 |    let STEPS: list[int] = [11, 22, 33, 44, 55, 66]
    |        ^^^^^ only read
-   = help: a variable that is only read can be `let const STEPS = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const STEPS = ...`; a later write is then an error
    = suggestion: make it const: `let const STEPS`
 18 ~    let const STEPS: list[int] = [11, 22, 33, 44, 55, 66]
 

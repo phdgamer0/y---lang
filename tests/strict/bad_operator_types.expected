@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'a' is never changed
    |
 10 |    let a := "a" - 1
    |        ^ only read
-   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const a = ...`; a later write is then an error
    = suggestion: make it const: `let const a`
 10 ~    let const a := "a" - 1
 
@@ -19,7 +19,7 @@ warning[W0044 never-changed]: 'b' is never changed
    |
 11 |    let b := [1] + [1.5]
    |        ^ only read
-   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const b = ...`; a later write is then an error
    = suggestion: make it const: `let const b`
 11 ~    let const b := [1] + [1.5]
 
@@ -35,7 +35,7 @@ warning[W0044 never-changed]: 'v' is never changed
    |
 12 |    let v := V(1)
    |        ^ only read
-   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const v = ...`; a later write is then an error
    = suggestion: make it const: `let const v`
 12 ~    let const v := V(1)
 
@@ -44,7 +44,7 @@ warning[W0044 never-changed]: 'c' is never changed
    |
 13 |    let c := v + v
    |        ^ only read
-   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const c = ...`; a later write is then an error
    = suggestion: make it const: `let const c`
 13 ~    let const c := v + v
 
@@ -60,7 +60,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 14 |    let d := 1 < "a"
    |        ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 14 ~    let const d := 1 < "a"
 
@@ -76,7 +76,7 @@ warning[W0044 never-changed]: 'e' is never changed
    |
 15 |    let e := -"s"
    |        ^ only read
-   = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const e = ...`; a later write is then an error
    = suggestion: make it const: `let const e`
 15 ~    let const e := -"s"
 
@@ -91,7 +91,7 @@ warning[W0044 never-changed]: 'f' is never changed
    |
 16 |    let f := [1] < (1,)
    |        ^ only read
-   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const f = ...`; a later write is then an error
    = suggestion: make it const: `let const f`
 16 ~    let const f := [1] < (1,)
 
@@ -107,7 +107,7 @@ warning[W0044 never-changed]: 'g' is never changed
    |
 17 |    let g := 1.5 << 2
    |        ^ only read
-   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
    = suggestion: make it const: `let const g`
 17 ~    let const g := 1.5 << 2
 
@@ -123,7 +123,7 @@ warning[W0044 never-changed]: 'h' is never changed
    |
 18 |    let h := None + 1
    |        ^ only read
-   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const h = ...`; a later write is then an error
    = suggestion: make it const: `let const h`
 18 ~    let const h := None + 1
 
@@ -139,7 +139,7 @@ warning[W0044 never-changed]: 'i' is never changed
    |
 19 |    let i := 3 * "ab"
    |        ^ only read
-   = help: a variable that is only read can be `let const i = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const i = ...`; a later write is then an error
    = suggestion: make it const: `let const i`
 19 ~    let const i := 3 * "ab"
 

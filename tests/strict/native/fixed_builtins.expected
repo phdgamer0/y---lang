@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'y' is never changed
   |
 9 |    let y: int16 = -7
   |        ^ only read
-  = help: a variable that is only read can be `let const y = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const y = ...`; a later write is then an error
   = suggestion: make it const: `let const y`
 9 ~    let const y: int16 = -7
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'l' is never changed
    |
 11 |    let l: list[int32] = [3, 1, 2]
    |        ^ only read
-   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const l = ...`; a later write is then an error
    = suggestion: make it const: `let const l`
 11 ~    let const l: list[int32] = [3, 1, 2]
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'big' is never changed
    |
 24 |    let big: list[int8] = [100, 100]
    |        ^^^ only read
-   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const big = ...`; a later write is then an error
    = suggestion: make it const: `let const big`
 24 ~    let const big: list[int8] = [100, 100]
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'low' is never changed
    |
 30 |    let low: int8 = -128
    |        ^^^ only read
-   = help: a variable that is only read can be `let const low = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const low = ...`; a later write is then an error
    = suggestion: make it const: `let const low`
 30 ~    let const low: int8 = -128
 

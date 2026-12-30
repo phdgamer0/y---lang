@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'q' is never changed
    |
 18 |    let q: dict[str, str] = {"k\"q": "v\n", "": ""}
    |        ^ only read
-   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const q = ...`; a later write is then an error
    = suggestion: make it const: `let const q`
 18 ~    let const q: dict[str, str] = {"k\"q": "v\n", "": ""}
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'sq' is never changed
    |
 26 |    let sq := [length(string(n)) for n in bd]
    |        ^^ only read
-   = help: a variable that is only read can be `let const sq = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sq = ...`; a later write is then an error
    = suggestion: make it const: `let const sq`
 26 ~    let const sq := [length(string(n)) for n in bd]
 

@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'a0' is never changed
    |
 10 |    let a0: tuple[int, float, str, tuple[bool, int, float, str]] = (4611686018427387904, 0.1, "a", (true, 5, 3.0, "x y"))
    |        ^^ only read
-   = help: a variable that is only read can be `let const a0 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const a0 = ...`; a later write is then an error
    = suggestion: make it const: `let const a0`
 10 ~    let const a0: tuple[int, float, str, tuple[bool, int, float, str]] = (4611686018427387904, 0.1, "a", (true, 5, 3.0, "x y"))
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 't1' is never changed
    |
 14 |    let t1 := s1
    |        ^^ only read
-   = help: a variable that is only read can be `let const t1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t1 = ...`; a later write is then an error
    = suggestion: make it const: `let const t1`
 14 ~    let const t1 := s1
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'a2' is never changed
    |
 16 |    let a2: tuple[int, float, str, tuple[bool, int, float, str]] = (5, 3.0, "x y", (true, 100, -2.25, "q\"z"))
    |        ^^ only read
-   = help: a variable that is only read can be `let const a2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const a2 = ...`; a later write is then an error
    = suggestion: make it const: `let const a2`
 16 ~    let const a2: tuple[int, float, str, tuple[bool, int, float, str]] = (5, 3.0, "x y", (true, 100, -2.25, "q\"z"))
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'a4' is never changed
    |
 19 |    let a4: tuple[int, float, str, tuple[bool, int, float, str]] = (1099511627776, 1.5, "q\"z", (true, 100, 0.1, "q\"z"))
    |        ^^ only read
-   = help: a variable that is only read can be `let const a4 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const a4 = ...`; a later write is then an error
    = suggestion: make it const: `let const a4`
 19 ~    let const a4: tuple[int, float, str, tuple[bool, int, float, str]] = (1099511627776, 1.5, "q\"z", (true, 100, 0.1, "q\"z"))
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'a6' is never changed
    |
 24 |    let a6: tuple[int, float, str, tuple[bool, int, float, str]] = (-1, 1e10, "x y", (true, 100, 0.1, "héllo"))
    |        ^^ only read
-   = help: a variable that is only read can be `let const a6 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const a6 = ...`; a later write is then an error
    = suggestion: make it const: `let const a6`
 24 ~    let const a6: tuple[int, float, str, tuple[bool, int, float, str]] = (-1, 1e10, "x y", (true, 100, 0.1, "héllo"))
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 't7' is never changed
    |
 28 |    let t7 := s7
    |        ^^ only read
-   = help: a variable that is only read can be `let const t7 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t7 = ...`; a later write is then an error
    = suggestion: make it const: `let const t7`
 28 ~    let const t7 := s7
 

@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'b' is never changed
    |
 34 |    let b : Bag = Bag()
    |        ^ only read
-   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const b = ...`; a later write is then an error
    = suggestion: make it const: `let const b`
 34 ~    let const b : Bag = Bag()
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'g' is never changed
    |
 37 |    let g : Gap = Gap()
    |        ^ only read
-   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
    = suggestion: make it const: `let const g`
 37 ~    let const g : Gap = Gap()
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'both' is never changed
    |
 40 |    let both : Both = Both()
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const both = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const both = ...`; a later write is then an error
    = suggestion: make it const: `let const both`
 40 ~    let const both : Both = Both()
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'n' is never changed
    |
 42 |    let n : Neither = Neither()
    |        ^ only read
-   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const n = ...`; a later write is then an error
    = suggestion: make it const: `let const n`
 42 ~    let const n : Neither = Neither()
 

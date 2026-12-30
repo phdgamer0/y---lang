@@ -170,7 +170,7 @@ void Interpreter::registerMathModules() {
 			double out_min = valueToFloat(args[3], l, c);
 			double out_max = valueToFloat(args[4], l, c);
 			return Value::Float(ylt::MapRange(num, in_min, in_max, out_min, out_max));
-		}, "num:a, in_min:a, in_max:a, out_min:a, out_max:a");
+		}, "x:a, in_lo:a, in_hi:a, out_lo:a, out_hi:a");
 		define("RoundToPower", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 2)
 				throw ArgumentError("RoundToPower() expects exactly 2 arguments (number, power)", l, c);
@@ -183,12 +183,12 @@ void Interpreter::registerMathModules() {
 				return Value::Int((long long)result);
 			}
 			return Value::Float(result);
-		}, "number:a, power:a");
+		}, "x:a, power:a");
 		define("ConvertToBase", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 3)
 				throw ArgumentError("ConvertToBase() expects exactly 3 arguments (string_num, curr_base, target_base)", l, c);
 			return Value::String(ylt::ConvertToBase(args[0].asString(), args[1].asInt(), args[2].asInt(), l, c));
-		}, "num_str:s, curr_base:i, target_base:i");
+		}, "text:s, from_base:i, to_base:i");
 		// Trig
 		define("Sin", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
@@ -364,7 +364,7 @@ void Interpreter::registerMathModules() {
 				"RandChoice requires a container (list, set, tuple, string, "
 				"range)",
 				l, c);
-		}, "container:a");
+		}, "items:a");
 		define("Shuffle", [=](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Shuffle() expects 1 argument", l, c);
@@ -388,7 +388,7 @@ void Interpreter::registerMathModules() {
 				return Value::String(s);
 			}
 			if (v.type == ValueType::SET) {
-				throw TypeError("Sets are unordered collections and cannot be shuffled. Cast to a list first using list(my_set).", l, c);
+				throw TypeError("A set cannot be shuffled: turn it into a list first, list(my_set)", l, c);
 			}
 			if (v.type == ValueType::RANGE) {
 				Value listVer = Value::List({});
@@ -398,7 +398,7 @@ void Interpreter::registerMathModules() {
 					l, c);
 			}
 			throw TypeError("Shuffle requires a mutable sequence or string", l, c);
-		}, "container:a");
+		}, "items:a");
 		define("Sample", [=](const vector<Value> &args, int l, int c) {
 			if (args.size() != 2)
 				throw ArgumentError(
@@ -464,7 +464,7 @@ void Interpreter::registerMathModules() {
 				return Value::String(s);
 			}
 			return Value::None();
-		}, "container:a, count:i");
+		}, "items:a, k:i");
 		Value modVal;
 		modVal.type = ValueType::CLASS;
 		modVal.ref = moduleNamespace;
@@ -491,7 +491,7 @@ void Interpreter::registerMathModules() {
 			}
 			return Value::Vector(elems);
 		};
-		if (symbols.empty())
+		if (symbols.empty() || (symbols.size() == 1 && symbols[0] == "*"))
 			env->set("vector", Value::Native(vecConstructor), true);
 		else
 			for (const auto &s : symbols)

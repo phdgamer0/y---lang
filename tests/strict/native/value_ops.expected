@@ -37,7 +37,7 @@ warning[W0044 never-changed]: 'c' is never changed
    |
 30 |  let c := a.x > 3
    |      ^ only read
-   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const c = ...`; a later write is then an error
    = suggestion: make it const: `let const c`
 30 ~  let const c := a.x > 3
 

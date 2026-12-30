@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 't' is never changed
    |
 15 |   let t := (bump(@n), i)
    |       ^ only read
-   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t = ...`; a later write is then an error
    = suggestion: make it const: `let const t`
 15 ~   let const t := (bump(@n), i)
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 't' is never changed
    |
 26 |    let t := (xs.pop(), i)
    |        ^ only read
-   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t = ...`; a later write is then an error
    = suggestion: make it const: `let const t`
 26 ~    let const t := (xs.pop(), i)
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 37 |    let d := {"a": xs.pop()}
    |        ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 37 ~    let const d := {"a": xs.pop()}
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 't' is never changed
    |
 44 |  let t := (show("a", 1), show("b", 2), show("c", 3))
    |      ^ only read
-   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t = ...`; a later write is then an error
    = suggestion: make it const: `let const t`
 44 ~  let const t := (show("a", 1), show("b", 2), show("c", 3))
 
@@ -57,7 +57,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 46 |  let d := {show("k", 1): show("v", 2), show("k2", 3): show("v2", 4)}
    |      ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 46 ~  let const d := {show("k", 1): show("v", 2), show("k2", 3): show("v2", 4)}
 
@@ -66,7 +66,7 @@ warning[W0044 never-changed]: 's' is never changed
    |
 48 |  let s := {show("x", 1), show("y", 2)}
    |      ^ only read
-   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const s = ...`; a later write is then an error
    = suggestion: make it const: `let const s`
 48 ~  let const s := {show("x", 1), show("y", 2)}
 
@@ -75,7 +75,7 @@ warning[W0044 never-changed]: 't' is never changed
    |
 54 |  let t := (s.upper(), 1)
    |      ^ only read
-   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t = ...`; a later write is then an error
    = suggestion: make it const: `let const t`
 54 ~  let const t := (s.upper(), 1)
 
@@ -84,7 +84,7 @@ warning[W0044 never-changed]: 't' is never changed
    |
 60 |   let t := (bump(@i), bump(@i))
    |       ^ only read
-   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t = ...`; a later write is then an error
    = suggestion: make it const: `let const t`
 60 ~   let const t := (bump(@i), bump(@i))
 
@@ -93,7 +93,7 @@ warning[W0044 never-changed]: 'r' is never changed
    |
 64 |  let r := 10 / j
    |      ^ only read
-   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const r = ...`; a later write is then an error
    = suggestion: make it const: `let const r`
 64 ~  let const r := 10 / j
 
@@ -102,7 +102,7 @@ warning[W0044 never-changed]: 'z' is never changed
    |
 65 |  let z := (bump(@j), j)
    |      ^ only read
-   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const z = ...`; a later write is then an error
    = suggestion: make it const: `let const z`
 65 ~  let const z := (bump(@j), j)
 

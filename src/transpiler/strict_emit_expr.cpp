@@ -1179,10 +1179,9 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 						for (LetStmt *l : (*it)->cfields) {
 							std::string n = l->name.substr(5);
 							if (!rs.insert(n).second) continue;
-							int own = 0, nearAcc = 0;
-							accOfInst(&ci, n, own);
+							int nearAcc = 0;
 							for (CInfo *x : ci.mro) if (accOfInst(x, n, nearAcc) || (stAcc.count(x) && stAcc[x].count(n) && (nearAcc = stAcc[x][n], true))) break;
-							items.push_back(It{n, "o_->" + FLD(n) + fsfx(n, l->sty) + (l->isWeak ? ".lock()" : ""), l->sty, own, nearAcc, true});
+							items.push_back(It{n, "o_->" + FLD(n) + fsfx(n, l->sty) + (l->isWeak ? ".lock()" : ""), l->sty, nearAcc, nearAcc, true});
 						}
 					for (CInfo *x : ci.mro) {
 						int perSection[3] = {0, 0, 0}; // the VM walks a class's variables in hash order: one per section is safe

@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'e' is never changed
   |
 9 |    let e = {k2: 1}
   |        ^ only read
-  = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const e = ...`; a later write is then an error
   = suggestion: make it const: `let const e`
 9 ~    let const e = {k2: 1}
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'g' is never changed
    |
 24 |    let g = {k5: 1 for _ in 1..2}
    |        ^ only read
-   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
    = suggestion: make it const: `let const g`
 24 ~    let const g = {k5: 1 for _ in 1..2}
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'sc' is never changed
    |
 34 |    let sc = {k7}
    |        ^^ only read
-   = help: a variable that is only read can be `let const sc = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sc = ...`; a later write is then an error
    = suggestion: make it const: `let const sc`
 34 ~    let const sc = {k7}
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'gb' is never changed
    |
 38 |    let gb = ["x", "xy", k8].group_by(ident)
    |        ^^ only read
-   = help: a variable that is only read can be `let const gb = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const gb = ...`; a later write is then an error
    = suggestion: make it const: `let const gb`
 38 ~    let const gb = ["x", "xy", k8].group_by(ident)
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'inv' is never changed
    |
 42 |    let inv = {1: k9}.invert()
    |        ^^^ only read
-   = help: a variable that is only read can be `let const inv = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const inv = ...`; a later write is then an error
    = suggestion: make it const: `let const inv`
 42 ~    let const inv = {1: k9}.invert()
 

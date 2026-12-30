@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'a' is never changed
   |
 9 |    let a: list[int] = [7] * 5
   |        ^ only read
-  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const a = ...`; a later write is then an error
   = suggestion: make it const: `let const a`
 9 ~    let const a: list[int] = [7] * 5
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'b' is never changed
    |
 10 |    let b: list[int] = [1, 2, 3] * 4
    |        ^ only read
-   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const b = ...`; a later write is then an error
    = suggestion: make it const: `let const b`
 10 ~    let const b: list[int] = [1, 2, 3] * 4
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'c' is never changed
    |
 11 |    let c: list[int] = [1, 2, 3, 4, 5] * 7
    |        ^ only read
-   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const c = ...`; a later write is then an error
    = suggestion: make it const: `let const c`
 11 ~    let const c: list[int] = [1, 2, 3, 4, 5] * 7
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'z' is never changed
    |
 12 |    let z: list[int] = [9] * 0
    |        ^ only read
-   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const z = ...`; a later write is then an error
    = suggestion: make it const: `let const z`
 12 ~    let const z: list[int] = [9] * 0
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'neg' is never changed
    |
 13 |    let neg: list[int] = [9] * -3
    |        ^^^ only read
-   = help: a variable that is only read can be `let const neg = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const neg = ...`; a later write is then an error
    = suggestion: make it const: `let const neg`
 13 ~    let const neg: list[int] = [9] * -3
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'one' is never changed
    |
 14 |    let one: list[int] = [4, 5] * 1
    |        ^^^ only read
-   = help: a variable that is only read can be `let const one = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const one = ...`; a later write is then an error
    = suggestion: make it const: `let const one`
 14 ~    let const one: list[int] = [4, 5] * 1
 
@@ -57,7 +57,7 @@ warning[W0044 never-changed]: 'f' is never changed
    |
 17 |    let f: list[float] = [0.5] * 3
    |        ^ only read
-   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const f = ...`; a later write is then an error
    = suggestion: make it const: `let const f`
 17 ~    let const f: list[float] = [0.5] * 3
 
@@ -66,7 +66,7 @@ warning[W0044 never-changed]: 't' is never changed
    |
 18 |    let t: list[bool] = [true] * 4
    |        ^ only read
-   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t = ...`; a later write is then an error
    = suggestion: make it const: `let const t`
 18 ~    let const t: list[bool] = [true] * 4
 
@@ -75,7 +75,7 @@ warning[W0044 never-changed]: 's' is never changed
    |
 19 |    let s: list[str] = ["ab"] * 3
    |        ^ only read
-   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const s = ...`; a later write is then an error
    = suggestion: make it const: `let const s`
 19 ~    let const s: list[str] = ["ab"] * 3
 
@@ -84,7 +84,7 @@ warning[W0044 never-changed]: 'k' is never changed
    |
 29 |    let k: int = 50000001
    |        ^ only read
-   = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const k = ...`; a later write is then an error
    = suggestion: make it const: `let const k`
 29 ~    let const k: int = 50000001
 
@@ -93,7 +93,7 @@ warning[W0044 never-changed]: 'big' is never changed
    |
 31 |       let big: str = "x" * k
    |           ^^^ only read
-   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const big = ...`; a later write is then an error
    = suggestion: make it const: `let const big`
 31 ~       let const big: str = "x" * k
 
@@ -102,7 +102,7 @@ warning[W0044 never-changed]: 'big' is never changed
    |
 37 |       let big: list[int] = [0] * k
    |           ^^^ only read
-   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const big = ...`; a later write is then an error
    = suggestion: make it const: `let const big`
 37 ~       let const big: list[int] = [0] * k
 

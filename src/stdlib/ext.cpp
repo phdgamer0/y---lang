@@ -294,7 +294,7 @@ void registerMathExt(const std::function<void(string, NativeFunc, const char *)>
 		return clampValue(a, "Math.Clamp", l, c);
 	}, "x:n, lo:n, hi:n");
 	define("Lerp", [](Args a, int, int) { return Value::Float(ylt::Lerp(a[0].asFloat(), a[1].asFloat(), a[2].asFloat())); }, "a:n, b:n, t:n");
-	define("Hypot", [](Args a, int, int) { return Value::Float(std::hypot(a[0].asFloat(), a[1].asFloat())); }, "x:n, y:n");
+	define("Hypot", [](Args a, int, int) { return Value::Float(std::hypot(a[0].asFloat(), a[1].asFloat())); }, "a:n, b:n");
 	define("Exp", [](Args a, int, int) { return Value::Float(std::exp(a[0].asFloat())); }, "x:n");
 	define("Sign", [](Args a, int, int) { double v = a[0].asFloat(); return Value::Int(v > 0 ? 1 : v < 0 ? -1 : 0); }, "x:n");
 	define("Trunc", [](Args a, int l, int c) {
@@ -340,13 +340,13 @@ void registerMathExt(const std::function<void(string, NativeFunc, const char *)>
 	};
 	define("Comb", [=](Args a, int l, int c) { return comb(a, false, "Math.Comb", l, c); }, "n:a, k:a");
 	define("Perm", [=](Args a, int l, int c) { return comb(a, true, "Math.Perm", l, c); }, "n:a, k:a");
-	define("Mean", [](Args a, int l, int c) { auto v = numList(a, "Math.Mean", l, c); return Value::Float(std::accumulate(v.begin(), v.end(), 0.0) / (double)v.size()); }, "values:a");
+	define("Mean", [](Args a, int l, int c) { auto v = numList(a, "Math.Mean", l, c); return Value::Float(std::accumulate(v.begin(), v.end(), 0.0) / (double)v.size()); }, "items:a");
 	define("Median", [](Args a, int l, int c) {
 		auto v = numList(a, "Math.Median", l, c);
 		std::sort(v.begin(), v.end());
 		size_t h = v.size() / 2;
 		return Value::Float(v.size() % 2 ? v[h] : (v[h - 1] + v[h]) / 2);
-	}, "values:a");
+	}, "items:a");
 	auto variance = [](Args a, const char *fn, int l, int c) {
 		auto v = numList(a, fn, l, c);
 		double mean = std::accumulate(v.begin(), v.end(), 0.0) / (double)v.size(), s = 0;
@@ -354,8 +354,8 @@ void registerMathExt(const std::function<void(string, NativeFunc, const char *)>
 			s += (d - mean) * (d - mean);
 		return s / (double)v.size();
 	};
-	define("Variance", [=](Args a, int l, int c) { return Value::Float(variance(a, "Math.Variance", l, c)); }, "values:a");
-	define("StdDev", [=](Args a, int l, int c) { return Value::Float(std::sqrt(variance(a, "Math.StdDev", l, c))); }, "values:a");
+	define("Variance", [=](Args a, int l, int c) { return Value::Float(variance(a, "Math.Variance", l, c)); }, "items:a");
+	define("StdDev", [=](Args a, int l, int c) { return Value::Float(std::sqrt(variance(a, "Math.StdDev", l, c))); }, "items:a");
 	define("Product", [](Args a, int l, int c) {
 		Value acc = emptyFloatSeq(a[0]) ? Value::Float(1.0) : Value::Int(1);
 		for (auto &e : seqArg(a, 0, "Math.Product", l, c)) {
@@ -363,5 +363,5 @@ void registerMathExt(const std::function<void(string, NativeFunc, const char *)>
 			acc = numMul(acc, e);
 		}
 		return acc;
-	}, "values:a");
+	}, "items:a");
 }

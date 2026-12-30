@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'big' is never changed
    |
 35 |    let big: int = 9223372036854775807
    |        ^^^ only read
-   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const big = ...`; a later write is then an error
    = suggestion: make it const: `let const big`
 35 ~    let const big: int = 9223372036854775807
 
@@ -57,7 +57,7 @@ warning[W0044 never-changed]: 'z' is never changed
    |
 37 |       let z := big + 1
    |           ^ only read
-   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const z = ...`; a later write is then an error
    = suggestion: make it const: `let const z`
 37 ~       let const z := big + 1
 
@@ -66,7 +66,7 @@ warning[W0044 never-changed]: 'q' is never changed
    |
 40 |    let q := 4611686018427387904
    |        ^ only read
-   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const q = ...`; a later write is then an error
    = suggestion: make it const: `let const q`
 40 ~    let const q := 4611686018427387904
 
@@ -75,7 +75,7 @@ warning[W0044 never-changed]: 'n' is never changed
    |
 47 |    let n := length(xs)
    |        ^ only read
-   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const n = ...`; a later write is then an error
    = suggestion: make it const: `let const n`
 47 ~    let const n := length(xs)
 
@@ -147,7 +147,7 @@ warning[W0044 never-changed]: 'k' is never changed
    |
 86 |    let k := 17
    |        ^ only read
-   = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const k = ...`; a later write is then an error
    = suggestion: make it const: `let const k`
 86 ~    let const k := 17
 
@@ -174,7 +174,7 @@ warning[W0044 never-changed]: 'v' is never changed
    |
 99 |    let v := 1
    |        ^ only read
-   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const v = ...`; a later write is then an error
    = suggestion: make it const: `let const v`
 99 ~    let const v := 1
 
@@ -197,7 +197,7 @@ warning[W0044 never-changed]: 'v' is never changed
     |
 101 |       let v := 9223372036854775807
     |           ^ only read
-    = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
     = suggestion: make it const: `let const v`
 101 ~       let const v := 9223372036854775807
 

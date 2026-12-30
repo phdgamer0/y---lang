@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'w' is never changed
    |
 15 |    let w : dict[int, list[str]] = {1: s}
    |        ^ only read
-   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const w = ...`; a later write is then an error
    = suggestion: make it const: `let const w`
 15 ~    let const w : dict[int, list[str]] = {1: s}
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'm' is never changed
    |
 21 |    let m : dict[str, list[int]] = {"k": n, "j": [4]}
    |        ^ only read
-   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const m = ...`; a later write is then an error
    = suggestion: make it const: `let const m`
 21 ~    let const m : dict[str, list[int]] = {"k": n, "j": [4]}
 

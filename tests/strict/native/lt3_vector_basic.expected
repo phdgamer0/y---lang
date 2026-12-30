@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'g' is never changed
    |
 13 |    let g : vector[float] = <0.5, 1.5>
    |        ^ only read
-   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
    = suggestion: make it const: `let const g`
 13 ~    let const g : vector[float] = <0.5, 1.5>
 

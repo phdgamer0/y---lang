@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'at' is never changed
    |
 16 |    let at := [1, 0]
    |        ^^ only read
-   = help: a variable that is only read can be `let const at = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const at = ...`; a later write is then an error
    = suggestion: make it const: `let const at`
 16 ~    let const at := [1, 0]
 

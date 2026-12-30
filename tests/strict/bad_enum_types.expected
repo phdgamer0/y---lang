@@ -10,7 +10,7 @@ warning[W0044 never-changed]: 'a' is never changed
    |
 19 |    let a: Color = 5
    |        ^ only read
-   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const a = ...`; a later write is then an error
    = suggestion: make it const: `let const a`
 19 ~    let const a: Color = 5
 
@@ -26,7 +26,7 @@ warning[W0044 never-changed]: 'b' is never changed
    |
 20 |    let b: Color = "RED"
    |        ^ only read
-   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const b = ...`; a later write is then an error
    = suggestion: make it const: `let const b`
 20 ~    let const b: Color = "RED"
 
@@ -42,7 +42,7 @@ warning[W0044 never-changed]: 'c' is never changed
    |
 21 |    let c: Color = Shape.CIRCLE
    |        ^ only read
-   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const c = ...`; a later write is then an error
    = suggestion: make it const: `let const c`
 21 ~    let const c: Color = Shape.CIRCLE
 
@@ -72,7 +72,7 @@ warning[W0044 never-changed]: 'xs' is never changed
    |
 24 |    let xs: list[Color] = [Color.RED, Shape.CIRCLE]
    |        ^^ only read
-   = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const xs = ...`; a later write is then an error
    = suggestion: make it const: `let const xs`
 24 ~    let const xs: list[Color] = [Color.RED, Shape.CIRCLE]
 
@@ -88,7 +88,7 @@ warning[W0044 never-changed]: 'ys' is never changed
    |
 25 |    let ys: list[Color] = [0, 1]
    |        ^^ only read
-   = help: a variable that is only read can be `let const ys = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const ys = ...`; a later write is then an error
    = suggestion: make it const: `let const ys`
 25 ~    let const ys: list[Color] = [0, 1]
 

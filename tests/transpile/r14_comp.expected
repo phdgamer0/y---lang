@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'zs' is never changed
    |
 30 |    let zs = ys
    |        ^^ only read
-   = help: a variable that is only read can be `let const zs = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const zs = ...`; a later write is then an error
    = suggestion: make it const: `let const zs`
 30 ~    let const zs = ys
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'out' is never changed
    |
 34 |    let out = [x for x in live if length(live) > 6 or live.append(x + 10)]
    |        ^^^ only read
-   = help: a variable that is only read can be `let const out = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const out = ...`; a later write is then an error
    = suggestion: make it const: `let const out`
 34 ~    let const out = [x for x in live if length(live) > 6 or live.append(x + 10)]
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'i' is never changed
    |
 40 |    let i = 7
    |        ^ only read
-   = help: a variable that is only read can be `let const i = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const i = ...`; a later write is then an error
    = suggestion: make it const: `let const i`
 40 ~    let const i = 7
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'sq' is never changed
    |
 41 |    let sq = [i * i for i in range(3)]
    |        ^^ only read
-   = help: a variable that is only read can be `let const sq = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sq = ...`; a later write is then an error
    = suggestion: make it const: `let const sq`
 41 ~    let const sq = [i * i for i in range(3)]
 
@@ -64,7 +64,7 @@ warning[W0044 never-changed]: 'range' is never changed
    |
 51 |    let range = myrange
    |        ^^^^^ only read
-   = help: a variable that is only read can be `let const range = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const range = ...`; a later write is then an error
    = suggestion: make it const: `let const range`
 51 ~    let const range = myrange
 

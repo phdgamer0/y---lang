@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'a' is never changed
    |
 19 |    let a : Animal = Animal("generic")
    |        ^ only read
-   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const a = ...`; a later write is then an error
    = suggestion: make it const: `let const a`
 19 ~    let const a : Animal = Animal("generic")
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'same' is never changed
    |
 24 |    let same : Dog = d
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const same = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const same = ...`; a later write is then an error
    = suggestion: make it const: `let const same`
 24 ~    let const same : Dog = d
 

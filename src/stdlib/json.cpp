@@ -221,7 +221,7 @@ void Interpreter::registerJsonModule() {
 			string o;
 			jsonWrite(a[0], o, a.size() > 1 ? (int)std::max(0LL, (long long)a[1].asInt()) : 0, l, c);
 			return Value::String(o);
-		}, "value:a, ?indent:i");
+		}, "data:a, ?indent:i");
 		Value modVal;
 		modVal.type = ValueType::CLASS;
 		modVal.ref = ns;

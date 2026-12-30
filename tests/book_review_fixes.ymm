@@ -1,0 +1,31 @@
+import * from Vector
+~ faults found by the review of the book (30 Dec 2026)
+define class Base: {
+   #public:
+      define function __construct__() -> object: { let self.shown = 1 let private self.hidden = 2 let protected self.guarded = 3 }
+   #protected:
+   #private:
+}
+define class Child: inherits Base: {
+   #public:
+      define function __construct__() -> object: { super().__construct__() let self.own = 4 let private self.secret = 5 }
+   #protected:
+   #private:
+}
+define function main(): {
+   ~ the older reflection views list public names only, also for the fields a parent made
+   let const c = Child()
+   println(c.__ordered_var_names__, c.__var_count__, c.__var_pairs__)
+   ~ a dictionary has no slices
+   let d = {"a": 1}
+   try: { println(d[1:2]) } catch TypeError as e do: { println(e.message) }
+   try: { d[1:2] = 3 } catch TypeError as e do: { println(e.message) }
+   println(d)
+   ~ expand keeps a float vector a float vector; `import *` brings in vector()
+   let v = <1.5, 2.5>
+   v.expand(2)
+   let w = vector(1, 2)
+   w.expand(1)
+   println(v, w)
+   try: { println({1, 2}[0]) } catch TypeError as e do: { println(e.message) }
+}

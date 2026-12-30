@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'h' is never changed
    |
 21 |       let h = define lambda function<<@o>>(): { return o.s }
    |           ^ only read
-   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const h = ...`; a later write is then an error
    = suggestion: make it const: `let const h`
 21 ~       let const h = define lambda function<<@o>>(): { return o.s }
 

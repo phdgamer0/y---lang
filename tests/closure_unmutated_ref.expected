@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'f' is never changed
   |
 6 |    let f = define lambda function<<@a, @b>>() -> int: {
   |        ^ only read
-  = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const f = ...`; a later write is then an error
   = suggestion: make it const: `let const f`
 6 ~    let const f = define lambda function<<@a, @b>>() -> int: {
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'g' is never changed
    |
 10 |    let g = define lambda function<<@const a>>() -> int: { return a }
    |        ^ only read
-   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
    = suggestion: make it const: `let const g`
 10 ~    let const g = define lambda function<<@const a>>() -> int: { return a }
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'h' is never changed
    |
 11 |    let h = define lambda function<<@*>>() -> int: { return c + 1 }
    |        ^ only read
-   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const h = ...`; a later write is then an error
    = suggestion: make it const: `let const h`
 11 ~    let const h = define lambda function<<@*>>() -> int: { return c + 1 }
 

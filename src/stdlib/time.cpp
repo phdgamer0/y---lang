@@ -35,10 +35,10 @@ void Interpreter::registerTimeModule() {
 		};
 		define("Sleep", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
-				throw ArgumentError("Sleep(milliseconds)", l, c);
+				throw ArgumentError("Sleep(ms)", l, c);
 			ylt::TimeSleep(args[0].asFloat(), l, c);
 			return Value::None();
-		}, "milliseconds:n");
+		}, "ms:n");
 		define("Now", [](const vector<Value> &/*args*/, int /*l*/, int /*c*/) {
 			return Value::Float(ylt::TimeNow());
 		}, "");
@@ -47,16 +47,16 @@ void Interpreter::registerTimeModule() {
 		}, "");
 		define("Format", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 2)
-				throw ArgumentError("Format(timestamp, formatStr)", l, c);
+				throw ArgumentError("Format(time, pattern)", l, c);
 			return Value::String(ylt::TimeFormat(args[0].asFloat(), valueToString(args[1]), l, c));
-		}, "timestamp:n, format:s");
+		}, "time:n, pattern:s");
 		// Stdlib 2: Time.Parse(text, format) -> seconds since the epoch, the text read as UTC with the strftime codes of Time.Format (%Y %m %d %H %M %S %y %b %B %j %p %%)
 		define("Parse", [](const vector<Value> &args, int l, int c) {
 			return Value::Float(ylt::TimeParse(args[0].asString(), args[1].asString(), l, c));
-		}, "text:s, format:s");
+		}, "text:s, pattern:s");
 		define("Local", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
-				throw ArgumentError("Local(timestamp)", l, c);
+				throw ArgumentError("Local(time)", l, c);
 			std::tm tm, *t = &tm;
 			if (!ylt::LocalTime(args[0].asFloat(), tm))
 				throw ValueError("Local() timestamp is out of range", l, c);
@@ -69,7 +69,7 @@ void Interpreter::registerTimeModule() {
 			parts[Value::String("min")] = Value::Int(t->tm_min);
 			parts[Value::String("sec")] = Value::Int(t->tm_sec);
 			return Value::Dict(parts);
-		}, "timestamp:n");
+		}, "time:n");
 		// D188: seconds east of UTC that the machine's local time has at `timestamp` (DST included; the TZ variable is read at each call)
 		define("UtcOffset", [](const vector<Value> &args, int l, int c) {
 			time_t raw = (time_t)std::floor(args[0].asFloat());
@@ -83,7 +83,7 @@ void Interpreter::registerTimeModule() {
 			time_t asUtc = timegm(&lt);
 #endif
 			return Value::Int((long long)(asUtc - raw));
-		}, "timestamp:n");
+		}, "time:n");
 		Value modVal;
 		modVal.type = ValueType::CLASS;
 		modVal.ref = moduleNamespace;

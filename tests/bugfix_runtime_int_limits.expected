@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'big' is never changed
   |
 7 |    let big = 9223372036854775807
   |        ^^^ only read
-  = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const big = ...`; a later write is then an error
   = suggestion: make it const: `let const big`
 7 ~    let const big = 9223372036854775807
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'w' is never changed
    |
 33 |    try: { let w: int() = 92233720368547758070 println(w) } catch TypeError as e do: { println("big value", e.message) }
    |               ^ only read
-   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const w = ...`; a later write is then an error
    = suggestion: make it const: `let const w`
 33 ~    try: { let const w: int() = 92233720368547758070 println(w) } catch TypeError as e do: { println("big value", e.messa...
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'fits' is never changed
    |
 34 |    let fits: int() = u - u + 5
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const fits = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const fits = ...`; a later write is then an error
    = suggestion: make it const: `let const fits`
 34 ~    let const fits: int() = u - u + 5
 

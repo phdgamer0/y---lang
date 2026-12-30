@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'z' is never changed
    |
 37 |    let z := Noisy(h)
    |        ^ only read
-   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const z = ...`; a later write is then an error
    = suggestion: make it const: `let const z`
 37 ~    let const z := Noisy(h)
 

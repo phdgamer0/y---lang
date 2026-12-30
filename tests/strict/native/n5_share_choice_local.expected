@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'other' is never changed
    |
 11 |    let other: list[int] = []
    |        ^^^^^ only read
-   = help: a variable that is only read can be `let const other = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const other = ...`; a later write is then an error
    = suggestion: make it const: `let const other`
 11 ~    let const other: list[int] = []
 

@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'm8' is never changed
    |
 30 |    let m8: dict[str, str] = {"": "", " ": "a"}
    |        ^^ only read
-   = help: a variable that is only read can be `let const m8 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const m8 = ...`; a later write is then an error
    = suggestion: make it const: `let const m8`
 30 ~    let const m8: dict[str, str] = {"": "", " ": "a"}
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'm9' is never changed
    |
 35 |    let m9: dict[str, str] = {"ba": "q", "b": "x y"}
    |        ^^ only read
-   = help: a variable that is only read can be `let const m9 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const m9 = ...`; a later write is then an error
    = suggestion: make it const: `let const m9`
 35 ~    let const m9: dict[str, str] = {"ba": "q", "b": "x y"}
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'm20' is never changed
    |
 54 |    let m20: dict[str, str] = {"hello": "a", "zz": "a"}
    |        ^^^ only read
-   = help: a variable that is only read can be `let const m20 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const m20 = ...`; a later write is then an error
    = suggestion: make it const: `let const m20`
 54 ~    let const m20: dict[str, str] = {"hello": "a", "zz": "a"}
 

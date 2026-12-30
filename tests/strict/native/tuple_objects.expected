@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 't' is never changed
    |
 10 |    let t : tuple[Box, int, Box] = (Box(1), 7, Box(2))
    |        ^ only read
-   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t = ...`; a later write is then an error
    = suggestion: make it const: `let const t`
 10 ~    let const t : tuple[Box, int, Box] = (Box(1), 7, Box(2))
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'u' is never changed
    |
 17 |    let u : tuple[Box, str] = $t
    |        ^ only read
-   = help: a variable that is only read can be `let const u = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const u = ...`; a later write is then an error
    = suggestion: make it const: `let const u`
 17 ~    let const u : tuple[Box, str] = $t
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'v' is never changed
    |
 19 |    let v : tuple[Box, str] = t
    |        ^ only read
-   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const v = ...`; a later write is then an error
    = suggestion: make it const: `let const v`
 19 ~    let const v : tuple[Box, str] = t
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'sh' is never changed
    |
 22 |    let sh : tuple[int, Box] = (3, own)
    |        ^^ only read
-   = help: a variable that is only read can be `let const sh = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sh = ...`; a later write is then an error
    = suggestion: make it const: `let const sh`
 22 ~    let const sh : tuple[int, Box] = (3, own)
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'w' is never changed
    |
 31 |    let w : tuple[Box, Box] = (Box(30), Box(31))
    |        ^ only read
-   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const w = ...`; a later write is then an error
    = suggestion: make it const: `let const w`
 31 ~    let const w : tuple[Box, Box] = (Box(30), Box(31))
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 32 |    let x : tuple[Box, Box] = $w
    |        ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 32 ~    let const x : tuple[Box, Box] = $w
 

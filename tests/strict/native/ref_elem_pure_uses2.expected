@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 's' is never changed
   |
 8 |   let s : list[int] = xs[0..2]
   |       ^ only read
-  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const s = ...`; a later write is then an error
   = suggestion: make it const: `let const s`
 8 ~   let const s : list[int] = xs[0..2]
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'big' is never changed
    |
 13 |   let big : bigint = 2 ** 70
    |       ^^^ only read
-   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const big = ...`; a later write is then an error
    = suggestion: make it const: `let const big`
 13 ~   let const big : bigint = 2 ** 70
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'fl' is never changed
    |
 14 |   let fl : float = 1.5 * 2
    |       ^^ only read
-   = help: a variable that is only read can be `let const fl = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const fl = ...`; a later write is then an error
    = suggestion: make it const: `let const fl`
 14 ~   let const fl : float = 1.5 * 2
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'o' is never changed
    |
 15 |   let o : bool = a is in xs
    |       ^ only read
-   = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const o = ...`; a later write is then an error
    = suggestion: make it const: `let const o`
 15 ~   let const o : bool = a is in xs
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'l' is never changed
    |
 16 |   let l := (define lambda function(q: int) -> int: { return q + 1 })
    |       ^ only read
-   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const l = ...`; a later write is then an error
    = suggestion: make it const: `let const l`
 16 ~   let const l := (define lambda function(q: int) -> int: { return q + 1 })
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'n' is never changed
    |
 19 |   let n : int | None = None
    |       ^ only read
-   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const n = ...`; a later write is then an error
    = suggestion: make it const: `let const n`
 19 ~   let const n : int | None = None
 

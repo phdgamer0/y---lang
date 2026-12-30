@@ -3,7 +3,7 @@ error[S0027 no-signature]: the library 'Socket' has no strict signatures yet
   |
 2 | import Socket
   |        ^^^^^^ no signatures
-  = help: covered: Math, Random, Time, Os, System, Regex, FileStream, Vector, Events, Serial (see docs/strict-mode-log-s2.md and -s19.md); the rest need a file without `#mode=strict`
+  = help: covered: the modules of the standard library and every library with a signature file (docs/libraries.md); the rest need a file without `#mode=strict`
 
 warning[W0044 never-changed]: 'f' is never changed
  --> bad_no_signature.Y:3:23

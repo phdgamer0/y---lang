@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'a' is never changed
   |
 3 |    let a : set[int] = {1, 2, 3}
   |        ^ only read
-  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const a = ...`; a later write is then an error
   = suggestion: make it const: `let const a`
 3 ~    let const a : set[int] = {1, 2, 3}
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'b' is never changed
   |
 4 |    let b : set[int] = {3, 2, 1}
   |        ^ only read
-  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const b = ...`; a later write is then an error
   = suggestion: make it const: `let const b`
 4 ~    let const b : set[int] = {3, 2, 1}
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'c' is never changed
   |
 5 |    let c : set[int] = {1, 2}
   |        ^ only read
-  = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const c = ...`; a later write is then an error
   = suggestion: make it const: `let const c`
 5 ~    let const c : set[int] = {1, 2}
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 's' is never changed
   |
 6 |    let s : set[str] = {"x", "y"}
   |        ^ only read
-  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const s = ...`; a later write is then an error
   = suggestion: make it const: `let const s`
 6 ~    let const s : set[str] = {"x", "y"}
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'l' is never changed
   |
 9 |    let l : list[int] = [1, 2]
   |        ^ only read
-  = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const l = ...`; a later write is then an error
   = suggestion: make it const: `let const l`
 9 ~    let const l : list[int] = [1, 2]
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 't' is never changed
    |
 10 |    let t : tuple[int, int] = (1, 2)
    |        ^ only read
-   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t = ...`; a later write is then an error
    = suggestion: make it const: `let const t`
 10 ~    let const t : tuple[int, int] = (1, 2)
 

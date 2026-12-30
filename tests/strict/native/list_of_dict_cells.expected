@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'zs' is never changed
    |
 12 |    let zs : list[dict[str, int]] = xs.copy()
    |        ^^ only read
-   = help: a variable that is only read can be `let const zs = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const zs = ...`; a later write is then an error
    = suggestion: make it const: `let const zs`
 12 ~    let const zs : list[dict[str, int]] = xs.copy()
 

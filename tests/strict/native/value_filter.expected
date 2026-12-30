@@ -19,7 +19,7 @@ warning[W0044 never-changed]: 'qs' is never changed
    |
 17 |  let qs: list[P] = ps.filter(pos)
    |      ^^ only read
-   = help: a variable that is only read can be `let const qs = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const qs = ...`; a later write is then an error
    = suggestion: make it const: `let const qs`
 17 ~  let const qs: list[P] = ps.filter(pos)
 

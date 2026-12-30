@@ -969,7 +969,7 @@ vector[T].map(fn: function[(T) -> U]) -> list[U]
 ### vector[int]
 
 ```
-vector[int].expand(n: int) -> self
+vector[T].expand(n: int) -> self
 vector[int].dot(other: vector[int]) -> int
 vector[int].cross(other: vector[int]) -> float | vector[int]
 ```

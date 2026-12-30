@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'make' is never changed
    |
 45 |    let make = define lambda function(cls, n): { return cls(n) }
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const make = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const make = ...`; a later write is then an error
    = suggestion: make it const: `let const make`
 45 ~    let const make = define lambda function(cls, n): { return cls(n) }
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'peek' is never changed
    |
 52 |       let peek = define lambda function(n): { return Box(n) }
    |           ^^^^ only read
-   = help: a variable that is only read can be `let const peek = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const peek = ...`; a later write is then an error
    = suggestion: make it const: `let const peek`
 52 ~       let const peek = define lambda function(n): { return Box(n) }
 
@@ -51,7 +51,7 @@ warning[W0044 never-changed]: 'later' is never changed
    |
 73 |    let later = captured()
    |        ^^^^^ only read
-   = help: a variable that is only read can be `let const later = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const later = ...`; a later write is then an error
    = suggestion: make it const: `let const later`
 73 ~    let const later = captured()
 

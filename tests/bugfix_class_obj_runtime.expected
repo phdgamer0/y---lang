@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'k2' is never changed
    |
 51 |    let k2 = Kid()
    |        ^^ only read
-   = help: a variable that is only read can be `let const k2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const k2 = ...`; a later write is then an error
    = suggestion: make it const: `let const k2`
 51 ~    let const k2 = Kid()
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'f' is never changed
    |
 73 |    let f = g.whoami
    |        ^ only read
-   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const f = ...`; a later write is then an error
    = suggestion: make it const: `let const f`
 73 ~    let const f = g.whoami
 

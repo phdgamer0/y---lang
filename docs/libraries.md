@@ -100,7 +100,7 @@ The checker reads `ylib.json` as before (`<Module>.json`, `<module>.json`, `<mod
 ### Installed `.ymm` libraries
 
 `yenv install <name>` of a `kind: ymm` library copies its files to `~/.yenv/lib/ymm/<name>/`. `import "mathx.ymm"` (and
-`import triple from "mathx.ymm"`) looks in the working directory, then next to the importing module, then in
+`import triple from "mathx.ymm"`) looks next to the importing file, then in the working directory, then in
 `~/.yenv/lib/ymm/mathx.ymm` and `~/.yenv/lib/ymm/mathx/mathx.ymm` (VM, `ymm -c`, the strict checker and `ymm -t`).
 The library's own imports of its other files resolve next to it.
 
@@ -121,7 +121,7 @@ and every call goes through the VM's value bridge:
 
 Current limits (the program falls back to the old backend, or is refused with the reason, when it uses them):
 
-- a library object as a class field, in a closure capture, in a list or dict, or compared;
+- a library object in a list or dict, or compared;
 - `delete`, `$obj` (copy) and `@obj` on a library object;
 - `any` results used for anything but showing;
 - a reference out-parameter of any type but `int`, `float`, `bool`, `str` held in a plain local variable.

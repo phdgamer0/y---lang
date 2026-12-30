@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'a' is never changed
   |
 4 |    let a = -(2**70)
   |        ^ only read
-  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const a = ...`; a later write is then an error
   = suggestion: make it const: `let const a`
 4 ~    let const a = -(2**70)
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'n' is never changed
   |
 7 |    let n = 2.0 ** 63
   |        ^ only read
-  = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const n = ...`; a later write is then an error
   = suggestion: make it const: `let const n`
 7 ~    let const n = 2.0 ** 63
 

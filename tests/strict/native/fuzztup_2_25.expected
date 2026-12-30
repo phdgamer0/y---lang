@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'a0' is never changed
    |
 10 |    let a0: tuple[float, int, float, bool] = (0.0, 1099511627776, 1e10, true)
    |        ^^ only read
-   = help: a variable that is only read can be `let const a0 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const a0 = ...`; a later write is then an error
    = suggestion: make it const: `let const a0`
 10 ~    let const a0: tuple[float, int, float, bool] = (0.0, 1099511627776, 1e10, true)
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'a1' is never changed
    |
 12 |    let a1: tuple[float, int, float, bool] = (0.1, 0, 0.0, false)
    |        ^^ only read
-   = help: a variable that is only read can be `let const a1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const a1 = ...`; a later write is then an error
    = suggestion: make it const: `let const a1`
 12 ~    let const a1: tuple[float, int, float, bool] = (0.1, 0, 0.0, false)
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'a4' is never changed
    |
 18 |    let a4: tuple[float, int, float, bool] = (-2.25, -1, 1e10, true)
    |        ^^ only read
-   = help: a variable that is only read can be `let const a4 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const a4 = ...`; a later write is then an error
    = suggestion: make it const: `let const a4`
 18 ~    let const a4: tuple[float, int, float, bool] = (-2.25, -1, 1e10, true)
 
@@ -51,7 +51,7 @@ warning[W0044 never-changed]: 't13' is never changed
    |
 32 |    let t13 := s13
    |        ^^^ only read
-   = help: a variable that is only read can be `let const t13 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t13 = ...`; a later write is then an error
    = suggestion: make it const: `let const t13`
 32 ~    let const t13 := s13
 

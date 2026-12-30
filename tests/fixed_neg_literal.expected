@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'u' is never changed
   |
 5 |    let u: uint8 = 5
   |        ^ only read
-  = help: a variable that is only read can be `let const u = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const u = ...`; a later write is then an error
   = suggestion: make it const: `let const u`
 5 ~    let const u: uint8 = 5
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'f' is never changed
   |
 6 |    let f: float32 = 1.5
   |        ^ only read
-  = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const f = ...`; a later write is then an error
   = suggestion: make it const: `let const f`
 6 ~    let const f: float32 = 1.5
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'g' is never changed
   |
 7 |    let g: float64 = 1.5
   |        ^ only read
-  = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const g = ...`; a later write is then an error
   = suggestion: make it const: `let const g`
 7 ~    let const g: float64 = 1.5
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'k' is never changed
   |
 8 |    let k: int8 = 100
   |        ^ only read
-  = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const k = ...`; a later write is then an error
   = suggestion: make it const: `let const k`
 8 ~    let const k: int8 = 100
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'v' is never changed
   |
 9 |    let v: int = 2
   |        ^ only read
-  = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const v = ...`; a later write is then an error
   = suggestion: make it const: `let const v`
 9 ~    let const v: int = 2
 

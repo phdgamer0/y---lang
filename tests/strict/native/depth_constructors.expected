@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'n' is never changed
    |
 52 | let n: N = N()
    |     ^ only read
-   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const n = ...`; a later write is then an error
    = suggestion: make it const: `let const n`
 52 ~ let const n: N = N()
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'q' is never changed
    |
 78 | define function k_err() -> int: { let q: MyErr = MyErr("a") return length(q.message) }
    |                                       ^ only read
-   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const q = ...`; a later write is then an error
    = suggestion: make it const: `let const q`
 78 ~ define function k_err() -> int: { let const q: MyErr = MyErr("a") return length(q.message) }
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'q' is never changed
    |
 79 | define function k_err2() -> int: { let q: MyErr2 = MyErr2("a") return length(q.message) }
    |                                        ^ only read
-   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const q = ...`; a later write is then an error
    = suggestion: make it const: `let const q`
 79 ~ define function k_err2() -> int: { let const q: MyErr2 = MyErr2("a") return length(q.message) }
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'q' is never changed
    |
 80 | define function k_err3() -> int: { let q: ValueError = ValueError("a") return length(q.message) }
    |                                        ^ only read
-   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const q = ...`; a later write is then an error
    = suggestion: make it const: `let const q`
 80 ~ define function k_err3() -> int: { let const q: ValueError = ValueError("a") return length(q.message) }
 

@@ -93,7 +93,7 @@ warning[W0044 never-changed]: 'oa3' is never changed
    |
 62 |    let oa3: set[int] = {40}
    |        ^^^ only read
-   = help: a variable that is only read can be `let const oa3 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const oa3 = ...`; a later write is then an error
    = suggestion: make it const: `let const oa3`
 62 ~    let const oa3: set[int] = {40}
 
@@ -102,7 +102,7 @@ warning[W0044 never-changed]: 'ob3' is never changed
    |
 63 |    let ob3: set[int] = {2, 7, 10}
    |        ^^^ only read
-   = help: a variable that is only read can be `let const ob3 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const ob3 = ...`; a later write is then an error
    = suggestion: make it const: `let const ob3`
 63 ~    let const ob3: set[int] = {2, 7, 10}
 
@@ -125,7 +125,7 @@ warning[W0044 never-changed]: 'sa4' is never changed
    |
 65 |    let sa4: set[int] = {-1, 0, 2, 7, 100}
    |        ^^^ only read
-   = help: a variable that is only read can be `let const sa4 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sa4 = ...`; a later write is then an error
    = suggestion: make it const: `let const sa4`
 65 ~    let const sa4: set[int] = {-1, 0, 2, 7, 100}
 
@@ -134,7 +134,7 @@ warning[W0044 never-changed]: 'sb4' is never changed
    |
 66 |    let sb4: set[int] = {7, 40, 100}
    |        ^^^ only read
-   = help: a variable that is only read can be `let const sb4 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sb4 = ...`; a later write is then an error
    = suggestion: make it const: `let const sb4`
 66 ~    let const sb4: set[int] = {7, 40, 100}
 
@@ -143,7 +143,7 @@ warning[W0044 never-changed]: 'sa6' is never changed
    |
 69 |    let sa6: set[int] = {2, 40}
    |        ^^^ only read
-   = help: a variable that is only read can be `let const sa6 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sa6 = ...`; a later write is then an error
    = suggestion: make it const: `let const sa6`
 69 ~    let const sa6: set[int] = {2, 40}
 
@@ -152,7 +152,7 @@ warning[W0044 never-changed]: 'sb6' is never changed
    |
 70 |    let sb6: set[int] = {-1}
    |        ^^^ only read
-   = help: a variable that is only read can be `let const sb6 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sb6 = ...`; a later write is then an error
    = suggestion: make it const: `let const sb6`
 70 ~    let const sb6: set[int] = {-1}
 
@@ -161,7 +161,7 @@ warning[W0044 never-changed]: 'sx9' is never changed
    |
 74 |    let sx9: str = "x y"
    |        ^^^ only read
-   = help: a variable that is only read can be `let const sx9 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sx9 = ...`; a later write is then an error
    = suggestion: make it const: `let const sx9`
 74 ~    let const sx9: str = "x y"
 
@@ -170,7 +170,7 @@ warning[W0044 never-changed]: 'sy9' is never changed
    |
 75 |    let sy9: str = "kiwi"
    |        ^^^ only read
-   = help: a variable that is only read can be `let const sy9 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sy9 = ...`; a later write is then an error
    = suggestion: make it const: `let const sy9`
 75 ~    let const sy9: str = "kiwi"
 
@@ -179,7 +179,7 @@ warning[W0044 never-changed]: 'ca11' is never changed
    |
 78 |    let ca11 := Sub(1)
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const ca11 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const ca11 = ...`; a later write is then an error
    = suggestion: make it const: `let const ca11`
 78 ~    let const ca11 := Sub(1)
 
@@ -188,7 +188,7 @@ warning[W0044 never-changed]: 'cb11' is never changed
    |
 79 |    let cb11 := Sub(0)
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const cb11 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const cb11 = ...`; a later write is then an error
    = suggestion: make it const: `let const cb11`
 79 ~    let const cb11 := Sub(0)
 

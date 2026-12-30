@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'big' is never changed
   |
 7 |    let big: int = 4611686018427387904
   |        ^^^ only read
-  = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const big = ...`; a later write is then an error
   = suggestion: make it const: `let const big`
 7 ~    let const big: int = 4611686018427387904
 
@@ -91,7 +91,7 @@ warning[W0044 never-changed]: 'l' is never changed
    |
 16 |    try: { let l: list[int] = [i for i in range(0, hi)]
    |               ^ only read
-   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const l = ...`; a later write is then an error
    = suggestion: make it const: `let const l`
 16 ~    try: { let const l: list[int] = [i for i in range(0, hi)]
 
@@ -100,7 +100,7 @@ warning[W0044 never-changed]: 'l' is never changed
    |
 18 |    try: { let l: list[int] = [i * 2 for i in range(hi, 0, -1) if i > 3]
    |               ^ only read
-   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const l = ...`; a later write is then an error
    = suggestion: make it const: `let const l`
 18 ~    try: { let const l: list[int] = [i * 2 for i in range(hi, 0, -1) if i > 3]
 
@@ -109,7 +109,7 @@ warning[W0044 never-changed]: 'l' is never changed
    |
 20 |    try: { let l: list[int] = [i for i in range(0, 5, z)]
    |               ^ only read
-   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const l = ...`; a later write is then an error
    = suggestion: make it const: `let const l`
 20 ~    try: { let const l: list[int] = [i for i in range(0, 5, z)]
 
@@ -118,7 +118,7 @@ warning[W0044 never-changed]: 'l' is never changed
    |
 22 |    try: { let l: list[int] = [i for i in 0..5..z]
    |               ^ only read
-   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const l = ...`; a later write is then an error
    = suggestion: make it const: `let const l`
 22 ~    try: { let const l: list[int] = [i for i in 0..5..z]
 
@@ -127,7 +127,7 @@ warning[W0044 never-changed]: 'l' is never changed
    |
 24 |    try: { let l: list[int] = list(range(0, 5, z))
    |               ^ only read
-   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const l = ...`; a later write is then an error
    = suggestion: make it const: `let const l`
 24 ~    try: { let const l: list[int] = list(range(0, 5, z))
 
@@ -136,7 +136,7 @@ warning[W0044 never-changed]: 'l' is never changed
    |
 26 |    try: { let l: list[int] = list(0..5..z)
    |               ^ only read
-   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const l = ...`; a later write is then an error
    = suggestion: make it const: `let const l`
 26 ~    try: { let const l: list[int] = list(0..5..z)
 
@@ -145,7 +145,7 @@ warning[W0044 never-changed]: 'l' is never changed
    |
 28 |    try: { let l: list[int] = list(range(0, hi))
    |               ^ only read
-   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const l = ...`; a later write is then an error
    = suggestion: make it const: `let const l`
 28 ~    try: { let const l: list[int] = list(range(0, hi))
 
@@ -154,7 +154,7 @@ warning[W0044 never-changed]: 'l' is never changed
    |
 30 |    try: { let l: list[int] = list(0..hi)
    |               ^ only read
-   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const l = ...`; a later write is then an error
    = suggestion: make it const: `let const l`
 30 ~    try: { let const l: list[int] = list(0..hi)
 
@@ -181,7 +181,7 @@ warning[W0044 never-changed]: 'l' is never changed
    |
 34 |    try: { let l: list[int] = [i for i in big * 4..big * 4 + 2]
    |               ^ only read
-   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const l = ...`; a later write is then an error
    = suggestion: make it const: `let const l`
 34 ~    try: { let const l: list[int] = [i for i in big * 4..big * 4 + 2]
 
@@ -190,7 +190,7 @@ warning[W0044 never-changed]: 'l' is never changed
    |
 36 |    try: { let l: list[int] = [i for i in range(0, big * 4)]
    |               ^ only read
-   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const l = ...`; a later write is then an error
    = suggestion: make it const: `let const l`
 36 ~    try: { let const l: list[int] = [i for i in range(0, big * 4)]
 

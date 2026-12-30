@@ -102,7 +102,7 @@ warning[W0044 never-changed]: 'sx1' is never changed
    |
 60 |    let sx1: str = "p"
    |        ^^^ only read
-   = help: a variable that is only read can be `let const sx1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sx1 = ...`; a later write is then an error
    = suggestion: make it const: `let const sx1`
 60 ~    let const sx1: str = "p"
 
@@ -111,7 +111,7 @@ warning[W0044 never-changed]: 'sy1' is never changed
    |
 61 |    let sy1: str = "a"
    |        ^^^ only read
-   = help: a variable that is only read can be `let const sy1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sy1 = ...`; a later write is then an error
    = suggestion: make it const: `let const sy1`
 61 ~    let const sy1: str = "a"
 
@@ -120,7 +120,7 @@ warning[W0044 never-changed]: 'sx2' is never changed
    |
 63 |    let sx2: str = "zed"
    |        ^^^ only read
-   = help: a variable that is only read can be `let const sx2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sx2 = ...`; a later write is then an error
    = suggestion: make it const: `let const sx2`
 63 ~    let const sx2: str = "zed"
 
@@ -129,7 +129,7 @@ warning[W0044 never-changed]: 'sy2' is never changed
    |
 64 |    let sy2: str = "x y"
    |        ^^^ only read
-   = help: a variable that is only read can be `let const sy2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sy2 = ...`; a later write is then an error
    = suggestion: make it const: `let const sy2`
 64 ~    let const sy2: str = "x y"
 
@@ -138,7 +138,7 @@ warning[W0044 never-changed]: 'sa5' is never changed
    |
 68 |    let sa5: set[int] = {-1, 40, 100}
    |        ^^^ only read
-   = help: a variable that is only read can be `let const sa5 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sa5 = ...`; a later write is then an error
    = suggestion: make it const: `let const sa5`
 68 ~    let const sa5: set[int] = {-1, 40, 100}
 
@@ -147,7 +147,7 @@ warning[W0044 never-changed]: 'sb5' is never changed
    |
 69 |    let sb5: set[int] = {-1, 0, 1, 5, 100}
    |        ^^^ only read
-   = help: a variable that is only read can be `let const sb5 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sb5 = ...`; a later write is then an error
    = suggestion: make it const: `let const sb5`
 69 ~    let const sb5: set[int] = {-1, 0, 1, 5, 100}
 
@@ -156,7 +156,7 @@ warning[W0044 never-changed]: 'ax8' is never changed
    |
 73 |    let ax8: float = -2.5
    |        ^^^ only read
-   = help: a variable that is only read can be `let const ax8 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const ax8 = ...`; a later write is then an error
    = suggestion: make it const: `let const ax8`
 73 ~    let const ax8: float = -2.5
 
@@ -165,7 +165,7 @@ warning[W0044 never-changed]: 'bx8' is never changed
    |
 74 |    let bx8: int = 7
    |        ^^^ only read
-   = help: a variable that is only read can be `let const bx8 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const bx8 = ...`; a later write is then an error
    = suggestion: make it const: `let const bx8`
 74 ~    let const bx8: int = 7
 
@@ -174,7 +174,7 @@ warning[W0044 never-changed]: 'rr8' is never changed
    |
 75 |    let rr8: int | float = ax8 and bx8
    |        ^^^ only read
-   = help: a variable that is only read can be `let const rr8 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const rr8 = ...`; a later write is then an error
    = suggestion: make it const: `let const rr8`
 75 ~    let const rr8: int | float = ax8 and bx8
 

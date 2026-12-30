@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'o' is never changed
    |
 53 |    let o: C = C()
    |        ^ only read
-   = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const o = ...`; a later write is then an error
    = suggestion: make it const: `let const o`
 53 ~    let const o: C = C()
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'o' is never changed
    |
 57 |    let o: C = C()
    |        ^ only read
-   = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const o = ...`; a later write is then an error
    = suggestion: make it const: `let const o`
 57 ~    let const o: C = C()
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'o' is never changed
    |
 61 |    let o: C = C()
    |        ^ only read
-   = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const o = ...`; a later write is then an error
    = suggestion: make it const: `let const o`
 61 ~    let const o: C = C()
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'o' is never changed
    |
 65 |    let o: C = C()
    |        ^ only read
-   = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const o = ...`; a later write is then an error
    = suggestion: make it const: `let const o`
 65 ~    let const o: C = C()
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'o' is never changed
    |
 69 |    let o: C = C()
    |        ^ only read
-   = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const o = ...`; a later write is then an error
    = suggestion: make it const: `let const o`
 69 ~    let const o: C = C()
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'o' is never changed
    |
 73 |    let o: C = C()
    |        ^ only read
-   = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const o = ...`; a later write is then an error
    = suggestion: make it const: `let const o`
 73 ~    let const o: C = C()
 
@@ -57,7 +57,7 @@ warning[W0044 never-changed]: 'o' is never changed
    |
 77 |    let o: C = C()
    |        ^ only read
-   = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const o = ...`; a later write is then an error
    = suggestion: make it const: `let const o`
 77 ~    let const o: C = C()
 
@@ -66,7 +66,7 @@ warning[W0044 never-changed]: 'o' is never changed
    |
 81 |    let o: C = C()
    |        ^ only read
-   = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const o = ...`; a later write is then an error
    = suggestion: make it const: `let const o`
 81 ~    let const o: C = C()
 
@@ -75,7 +75,7 @@ warning[W0044 never-changed]: 'o' is never changed
    |
 85 |    let o: C = C()
    |        ^ only read
-   = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const o = ...`; a later write is then an error
    = suggestion: make it const: `let const o`
 85 ~    let const o: C = C()
 
@@ -84,7 +84,7 @@ warning[W0044 never-changed]: 'o' is never changed
     |
 105 |    let o: C = C()
     |        ^ only read
-    = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const o = ...`; a later write is then an error
     = suggestion: make it const: `let const o`
 105 ~    let const o: C = C()
 
@@ -93,7 +93,7 @@ warning[W0044 never-changed]: 'o' is never changed
     |
 109 |    let o: C = C()
     |        ^ only read
-    = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const o = ...`; a later write is then an error
     = suggestion: make it const: `let const o`
 109 ~    let const o: C = C()
 
@@ -102,7 +102,7 @@ warning[W0044 never-changed]: 'o' is never changed
     |
 113 |    let o: C = C()
     |        ^ only read
-    = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const o = ...`; a later write is then an error
     = suggestion: make it const: `let const o`
 113 ~    let const o: C = C()
 
@@ -111,7 +111,7 @@ warning[W0044 never-changed]: 'o' is never changed
     |
 117 |    let o: C = C()
     |        ^ only read
-    = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const o = ...`; a later write is then an error
     = suggestion: make it const: `let const o`
 117 ~    let const o: C = C()
 
@@ -120,7 +120,7 @@ warning[W0044 never-changed]: 'o' is never changed
     |
 121 |    let o: C = C()
     |        ^ only read
-    = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const o = ...`; a later write is then an error
     = suggestion: make it const: `let const o`
 121 ~    let const o: C = C()
 
@@ -129,7 +129,7 @@ warning[W0044 never-changed]: 'o' is never changed
     |
 129 |    let o: C = C()
     |        ^ only read
-    = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const o = ...`; a later write is then an error
     = suggestion: make it const: `let const o`
 129 ~    let const o: C = C()
 
@@ -138,7 +138,7 @@ warning[W0044 never-changed]: 'o' is never changed
     |
 133 |    let o: C = C()
     |        ^ only read
-    = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const o = ...`; a later write is then an error
     = suggestion: make it const: `let const o`
 133 ~    let const o: C = C()
 
@@ -147,7 +147,7 @@ warning[W0044 never-changed]: 'o' is never changed
     |
 137 |    let o: C = C()
     |        ^ only read
-    = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const o = ...`; a later write is then an error
     = suggestion: make it const: `let const o`
 137 ~    let const o: C = C()
 
@@ -156,7 +156,7 @@ warning[W0044 never-changed]: 'o' is never changed
     |
 141 |    let o: C = C()
     |        ^ only read
-    = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const o = ...`; a later write is then an error
     = suggestion: make it const: `let const o`
 141 ~    let const o: C = C()
 
@@ -165,7 +165,7 @@ warning[W0044 never-changed]: 'o' is never changed
     |
 145 |    let o: C = C()
     |        ^ only read
-    = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const o = ...`; a later write is then an error
     = suggestion: make it const: `let const o`
 145 ~    let const o: C = C()
 
@@ -174,7 +174,7 @@ warning[W0044 never-changed]: 'o' is never changed
     |
 149 |    let o: C = C()
     |        ^ only read
-    = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const o = ...`; a later write is then an error
     = suggestion: make it const: `let const o`
 149 ~    let const o: C = C()
 
@@ -183,7 +183,7 @@ warning[W0044 never-changed]: 'o' is never changed
     |
 153 |    let o: C = C()
     |        ^ only read
-    = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const o = ...`; a later write is then an error
     = suggestion: make it const: `let const o`
 153 ~    let const o: C = C()
 
@@ -201,7 +201,7 @@ warning[W0044 never-changed]: 'o' is never changed
     |
 157 |    let o: C = C()
     |        ^ only read
-    = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const o = ...`; a later write is then an error
     = suggestion: make it const: `let const o`
 157 ~    let const o: C = C()
 

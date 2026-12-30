@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'b' is never changed
    |
 28 |    let b : Pt = w.one
    |        ^ only read
-   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const b = ...`; a later write is then an error
    = suggestion: make it const: `let const b`
 28 ~    let const b : Pt = w.one
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 32 |    let d : Pt = w.first()
    |        ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 32 ~    let const d : Pt = w.first()
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'e' is never changed
    |
 34 |    let e : Pt = c.me()
    |        ^ only read
-   = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const e = ...`; a later write is then an error
    = suggestion: make it const: `let const e`
 34 ~    let const e : Pt = c.me()
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'f' is never changed
    |
 36 |    let f : Pt = c.twin()
    |        ^ only read
-   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const f = ...`; a later write is then an error
    = suggestion: make it const: `let const f`
 36 ~    let const f : Pt = c.twin()
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'g' is never changed
    |
 38 |    let g : Pt = chain(c, 2)
    |        ^ only read
-   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
    = suggestion: make it const: `let const g`
 38 ~    let const g : Pt = chain(c, 2)
 
@@ -66,7 +66,7 @@ warning[W0044 never-changed]: 't' is never changed
    |
 42 |       let t : Pt = w.items[i]
    |           ^ only read
-   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t = ...`; a later write is then an error
    = suggestion: make it const: `let const t`
 42 ~       let const t : Pt = w.items[i]
 

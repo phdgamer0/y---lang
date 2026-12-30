@@ -93,7 +93,7 @@ warning[W0044 never-changed]: 'sa2' is never changed
    |
 61 |    let sa2: set[int] = {1, 2}
    |        ^^^ only read
-   = help: a variable that is only read can be `let const sa2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sa2 = ...`; a later write is then an error
    = suggestion: make it const: `let const sa2`
 61 ~    let const sa2: set[int] = {1, 2}
 
@@ -102,7 +102,7 @@ warning[W0044 never-changed]: 'sb2' is never changed
    |
 62 |    let sb2: set[int] = {7, 100}
    |        ^^^ only read
-   = help: a variable that is only read can be `let const sb2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sb2 = ...`; a later write is then an error
    = suggestion: make it const: `let const sb2`
 62 ~    let const sb2: set[int] = {7, 100}
 

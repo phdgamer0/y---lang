@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'd' is never changed
   |
 2 |     let d = {"a": 1, "b": 2, "a": 3}
   |         ^ only read
-  = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const d = ...`; a later write is then an error
   = suggestion: make it const: `let const d`
 2 ~     let const d = {"a": 1, "b": 2, "a": 3}
 
@@ -28,7 +28,7 @@ warning[W0044 never-changed]: 'g' is never changed
   |
 8 |     let g = 5
   |         ^ only read
-  = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const g = ...`; a later write is then an error
   = suggestion: make it const: `let const g`
 8 ~     let const g = 5
 

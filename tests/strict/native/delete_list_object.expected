@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'keep' is never changed
    |
 26 |    let keep : P = ps[2]
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const keep = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const keep = ...`; a later write is then an error
    = suggestion: make it const: `let const keep`
 26 ~    let const keep : P = ps[2]
 

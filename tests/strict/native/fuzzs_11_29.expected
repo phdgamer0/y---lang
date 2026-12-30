@@ -84,7 +84,7 @@ warning[W0044 never-changed]: 'la1' is never changed
    |
 43 |    let la1: list[float] = [1.0, 2.5]
    |        ^^^ only read
-   = help: a variable that is only read can be `let const la1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const la1 = ...`; a later write is then an error
    = suggestion: make it const: `let const la1`
 43 ~    let const la1: list[float] = [1.0, 2.5]
 
@@ -93,7 +93,7 @@ warning[W0044 never-changed]: 'lb1' is never changed
    |
 44 |    let lb1: list[float] = [2.5, 1.5, 0.0, 1.5]
    |        ^^^ only read
-   = help: a variable that is only read can be `let const lb1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const lb1 = ...`; a later write is then an error
    = suggestion: make it const: `let const lb1`
 44 ~    let const lb1: list[float] = [2.5, 1.5, 0.0, 1.5]
 
@@ -102,7 +102,7 @@ warning[W0044 never-changed]: 'la5' is never changed
    |
 49 |    let la5: list[int] = [3, 3, 1, 1]
    |        ^^^ only read
-   = help: a variable that is only read can be `let const la5 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const la5 = ...`; a later write is then an error
    = suggestion: make it const: `let const la5`
 49 ~    let const la5: list[int] = [3, 3, 1, 1]
 
@@ -111,7 +111,7 @@ warning[W0044 never-changed]: 'lb5' is never changed
    |
 50 |    let lb5: list[int] = [0, 3, 1, 2]
    |        ^^^ only read
-   = help: a variable that is only read can be `let const lb5 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const lb5 = ...`; a later write is then an error
    = suggestion: make it const: `let const lb5`
 50 ~    let const lb5: list[int] = [0, 3, 1, 2]
 

@@ -271,7 +271,7 @@ void Interpreter::registerIoModules() {
 			if (ec)
 				ioFail(ec.default_error_condition().value(), "cannot rename", oldP, l, c);
 			return Value::None();
-		}, "old:s, new:s");
+		}, "src:s, dst:s");
 		define("Env", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Env() expects 1 argument (name)", l, c);
@@ -305,7 +305,7 @@ void Interpreter::registerIoModules() {
 			if (ec)
 				ioFail(ec.default_error_condition().value(), "cannot copy", args[0].asString(), l, c);
 			return Value::None();
-		}, "from:s, to:s");
+		}, "src:s, dst:s");
 		define("FileSize", [](const vector<Value> &args, int l, int c) {
 			return Value::Int(ylt::OsFileSize(args[0].asString(), l, c));
 		}, "path:s");
@@ -487,7 +487,7 @@ void Interpreter::registerIoModules() {
 			std::cout << '\a' << std::flush;
 #endif
 			return Value::None();
-		}, "frequency:n, duration:n");
+		}, "freq:n, ms:n");
 		define("ReadKey", [](const vector<Value> &/*args*/, int l, int c) {
 			int ch = 0;
 #ifdef _WIN32

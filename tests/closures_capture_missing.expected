@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'missing' is never changed
   |
 3 |    try: { let missing = define lambda function<<nope>>(): { return nope } println(missing()) } catch NameError as e do: ...
   |               ^^^^^^^ only read
-  = help: a variable that is only read can be `let const missing = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const missing = ...`; a later write is then an error
   = suggestion: make it const: `let const missing`
 3 ~    try: { let const missing = define lambda function<<nope>>(): { return nope } println(missing()) } catch NameError as ...
 

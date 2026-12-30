@@ -93,7 +93,7 @@ warning[W0044 never-changed]: 't1' is never changed
    |
 52 |    let t1: int | str = ("" if a === b else 42)
    |        ^^ only read
-   = help: a variable that is only read can be `let const t1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t1 = ...`; a later write is then an error
    = suggestion: make it const: `let const t1`
 52 ~    let const t1: int | str = ("" if a === b else 42)
 

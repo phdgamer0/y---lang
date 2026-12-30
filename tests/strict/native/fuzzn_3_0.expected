@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'gk' is never changed
   |
 3 | let gk: int = 1
   |     ^^ only read
-  = help: a variable that is only read can be `let const gk = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const gk = ...`; a later write is then an error
   = suggestion: make it const: `let const gk`
 3 ~ let const gk: int = 1
 
@@ -105,7 +105,7 @@ warning[W0044 never-changed]: 'fn2' is never changed
    |
 24 |    let fn2: function[(int) -> bool] = isodd
    |        ^^^ only read
-   = help: a variable that is only read can be `let const fn2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const fn2 = ...`; a later write is then an error
    = suggestion: make it const: `let const fn2`
 24 ~    let const fn2: function[(int) -> bool] = isodd
 
@@ -114,7 +114,7 @@ warning[W0044 never-changed]: 'fg2' is never changed
    |
 25 |    let fg2: function[(int) -> int] = sq
    |        ^^^ only read
-   = help: a variable that is only read can be `let const fg2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const fg2 = ...`; a later write is then an error
    = suggestion: make it const: `let const fg2`
 25 ~    let const fg2: function[(int) -> int] = sq
 
@@ -146,7 +146,7 @@ warning[W0044 never-changed]: 'pp4' is never changed
    |
 40 |    let pp4 := lt4.pop()
    |        ^^^ only read
-   = help: a variable that is only read can be `let const pp4 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const pp4 = ...`; a later write is then an error
    = suggestion: make it const: `let const pp4`
 40 ~    let const pp4 := lt4.pop()
 

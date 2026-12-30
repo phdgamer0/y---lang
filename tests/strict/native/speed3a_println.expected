@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'big' is never changed
    |
 13 |    let big: int = 9223372036854775807
    |        ^^^ only read
-   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const big = ...`; a later write is then an error
    = suggestion: make it const: `let const big`
 13 ~    let const big: int = 9223372036854775807
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'lo' is never changed
    |
 14 |    let lo: int = -9223372036854775807 - 1
    |        ^^ only read
-   = help: a variable that is only read can be `let const lo = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const lo = ...`; a later write is then an error
    = suggestion: make it const: `let const lo`
 14 ~    let const lo: int = -9223372036854775807 - 1
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'huge' is never changed
    |
 15 |    let huge: bigint = 123456789012345678901234567890
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const huge = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const huge = ...`; a later write is then an error
    = suggestion: make it const: `let const huge`
 15 ~    let const huge: bigint = 123456789012345678901234567890
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'o' is never changed
    |
 25 |    let o := Loud(3)
    |        ^ only read
-   = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const o = ...`; a later write is then an error
    = suggestion: make it const: `let const o`
 25 ~    let const o := Loud(3)
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 't' is never changed
    |
 32 |    let t := (1, "two", 3.0)
    |        ^ only read
-   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t = ...`; a later write is then an error
    = suggestion: make it const: `let const t`
 32 ~    let const t := (1, "two", 3.0)
 
@@ -57,7 +57,7 @@ warning[W0044 never-changed]: 'n' is never changed
    |
 34 |    let n: int | None = None
    |        ^ only read
-   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const n = ...`; a later write is then an error
    = suggestion: make it const: `let const n`
 34 ~    let const n: int | None = None
 

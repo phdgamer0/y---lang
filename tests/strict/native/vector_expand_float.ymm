@@ -1,0 +1,9 @@
+#mode=strict
+~ expand appends 0.0 to a float vector, 0 to an int vector
+define function main() -> None: {
+   let v: vector[float] = <1.5, 2.5>
+   v.expand(2)
+   let w: vector[int] = <1, 2>
+   w.expand(1)
+   println(v, w, length(v), v[3] + 0.5)
+}

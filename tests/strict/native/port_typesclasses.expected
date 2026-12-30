@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'v' is never changed
    |
 15 |    let v: int | None = p.get()
    |        ^ only read
-   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const v = ...`; a later write is then an error
    = suggestion: make it const: `let const v`
 15 ~    let const v: int | None = p.get()
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'w' is never changed
    |
 17 |       let w := v + 1
    |           ^ only read
-   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const w = ...`; a later write is then an error
    = suggestion: make it const: `let const w`
 17 ~       let const w := v + 1
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'sq' is never changed
    |
 20 |    let sq := [n * n for n in range(0, 4) if n > 0]
    |        ^^ only read
-   = help: a variable that is only read can be `let const sq = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sq = ...`; a later write is then an error
    = suggestion: make it const: `let const sq`
 20 ~    let const sq := [n * n for n in range(0, 4) if n > 0]
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'up' is never changed
    |
 21 |    let up := define lambda function(s: str) -> str: { return s.upper(false) }
    |        ^^ only read
-   = help: a variable that is only read can be `let const up = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const up = ...`; a later write is then an error
    = suggestion: make it const: `let const up`
 21 ~    let const up := define lambda function(s: str) -> str: { return s.upper(false) }
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'pairs' is never changed
    |
 22 |    let pairs := {k: len2(k) for k in ["a", "bb"]}
    |        ^^^^^ only read
-   = help: a variable that is only read can be `let const pairs = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const pairs = ...`; a later write is then an error
    = suggestion: make it const: `let const pairs`
 22 ~    let const pairs := {k: len2(k) for k in ["a", "bb"]}
 

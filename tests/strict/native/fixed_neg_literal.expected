@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'f' is never changed
    |
 10 |    let f: float32 = 1.5
    |        ^ only read
-   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const f = ...`; a later write is then an error
    = suggestion: make it const: `let const f`
 10 ~    let const f: float32 = 1.5
 

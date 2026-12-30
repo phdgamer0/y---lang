@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'x' is never changed
   |
 3 |    let x = @a * 5 - 2
   |        ^ only read
-  = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const x = ...`; a later write is then an error
   = suggestion: make it const: `let const x`
 3 ~    let const x = @a * 5 - 2
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'e' is never changed
   |
 4 |    let e = @a == 1
   |        ^ only read
-  = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const e = ...`; a later write is then an error
   = suggestion: make it const: `let const e`
 4 ~    let const e = @a == 1
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'c' is never changed
   |
 5 |    let c = @a < 2
   |        ^ only read
-  = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const c = ...`; a later write is then an error
   = suggestion: make it const: `let const c`
 5 ~    let const c = @a < 2
 

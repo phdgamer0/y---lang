@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'm7' is never changed
   |
 3 |    let m7: float = 0.3
   |        ^^ only read
-  = help: a variable that is only read can be `let const m7 = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const m7 = ...`; a later write is then an error
   = suggestion: make it const: `let const m7`
 3 ~    let const m7: float = 0.3
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'm8' is never changed
   |
 4 |    let m8: int = 0
   |        ^^ only read
-  = help: a variable that is only read can be `let const m8 = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const m8 = ...`; a later write is then an error
   = suggestion: make it const: `let const m8`
 4 ~    let const m8: int = 0
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'z' is never changed
   |
 5 |    let z: float = -(m8 * 1.0)
   |        ^ only read
-  = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const z = ...`; a later write is then an error
   = suggestion: make it const: `let const z`
 5 ~    let const z: float = -(m8 * 1.0)
 

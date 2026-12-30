@@ -53,7 +53,7 @@ warning[W0044 never-changed]: 'sKys' is never changed
    |
 62 |    let sKys = tb.keys().sort()
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const sKys = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const sKys = ...`; a later write is then an error
    = suggestion: make it const: `let const sKys`
 62 ~    let const sKys = tb.keys().sort()
 
@@ -62,7 +62,7 @@ warning[W0044 never-changed]: 'h' is never changed
    |
 63 |    let h = sKys[1] - sKys[0]
    |        ^ only read
-   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const h = ...`; a later write is then an error
    = suggestion: make it const: `let const h`
 63 ~    let const h = sKys[1] - sKys[0]
 
@@ -71,7 +71,7 @@ warning[W0044 never-changed]: 'result1' is never changed
    |
 95 |    let result1 = simpson(0.0, 4.0, tb_one_third)
    |        ^^^^^^^ only read
-   = help: a variable that is only read can be `let const result1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const result1 = ...`; a later write is then an error
    = suggestion: make it const: `let const result1`
 95 ~    let const result1 = simpson(0.0, 4.0, tb_one_third)
 
@@ -80,7 +80,7 @@ warning[W0044 never-changed]: 'result2' is never changed
     |
 105 |    let result2 = simpson(0.0, 3.0, tb_three_eighths)
     |        ^^^^^^^ only read
-    = help: a variable that is only read can be `let const result2 = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const result2 = ...`; a later write is then an error
     = suggestion: make it const: `let const result2`
 105 ~    let const result2 = simpson(0.0, 3.0, tb_three_eighths)
 

@@ -184,7 +184,7 @@ warning[W0044 never-changed]: 'f' is never changed
    |
 35 |   let f = two
    |       ^ only read
-   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const f = ...`; a later write is then an error
    = suggestion: make it const: `let const f`
 35 ~   let const f = two
 
@@ -193,7 +193,7 @@ warning[W0044 never-changed]: 'g' is never changed
    |
 36 |   let g = two
    |       ^ only read
-   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
    = suggestion: make it const: `let const g`
 36 ~   let const g = two
 

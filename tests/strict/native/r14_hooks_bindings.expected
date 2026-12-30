@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'e' is never changed
    |
 34 |    let e : Pt = ident(a)
    |        ^ only read
-   = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const e = ...`; a later write is then an error
    = suggestion: make it const: `let const e`
 34 ~    let const e : Pt = ident(a)
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'h2' is never changed
    |
 38 |    let h2 : Holder = Holder(Pt(9))
    |        ^^ only read
-   = help: a variable that is only read can be `let const h2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const h2 = ...`; a later write is then an error
    = suggestion: make it const: `let const h2`
 38 ~    let const h2 : Holder = Holder(Pt(9))
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'n' is never changed
    |
 40 |    let n : int = h.put(a)
    |        ^ only read
-   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const n = ...`; a later write is then an error
    = suggestion: make it const: `let const n`
 40 ~    let const n : int = h.put(a)
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'n2' is never changed
    |
 41 |    let n2 : int = h.put(Pt(3))
    |        ^^ only read
-   = help: a variable that is only read can be `let const n2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const n2 = ...`; a later write is then an error
    = suggestion: make it const: `let const n2`
 41 ~    let const n2 : int = h.put(Pt(3))
 

@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'c' is never changed
    |
 23 |    let c : class = s.cls()
    |        ^ only read
-   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const c = ...`; a later write is then an error
    = suggestion: make it const: `let const c`
 23 ~    let const c : class = s.cls()
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'cs' is never changed
    |
 25 |    let cs : list[class] = [w.cls(), s.cls()]
    |        ^^ only read
-   = help: a variable that is only read can be `let const cs = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const cs = ...`; a later write is then an error
    = suggestion: make it const: `let const cs`
 25 ~    let const cs : list[class] = [w.cls(), s.cls()]
 

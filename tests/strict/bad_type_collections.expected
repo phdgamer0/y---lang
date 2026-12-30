@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'xs' is never changed
   |
 3 |    let xs: list[int] = [1, "a", 2.5]
   |        ^^ only read
-  = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const xs = ...`; a later write is then an error
   = suggestion: make it const: `let const xs`
 3 ~    let const xs: list[int] = [1, "a", 2.5]
 
@@ -26,7 +26,7 @@ warning[W0044 never-changed]: 'd' is never changed
   |
 4 |    let d: dict[str, int] = {"a": "b", 1: 2}
   |        ^ only read
-  = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const d = ...`; a later write is then an error
   = suggestion: make it const: `let const d`
 4 ~    let const d: dict[str, int] = {"a": "b", 1: 2}
 
@@ -49,7 +49,7 @@ warning[W0044 never-changed]: 't' is never changed
   |
 5 |    let t: tuple[int, str] = (1, 2)
   |        ^ only read
-  = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const t = ...`; a later write is then an error
   = suggestion: make it const: `let const t`
 5 ~    let const t: tuple[int, str] = (1, 2)
 
@@ -65,7 +65,7 @@ warning[W0044 never-changed]: 's' is never changed
   |
 6 |    let s: set[int] = {"x"}
   |        ^ only read
-  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const s = ...`; a later write is then an error
   = suggestion: make it const: `let const s`
 6 ~    let const s: set[int] = {"x"}
 
@@ -81,7 +81,7 @@ warning[W0044 never-changed]: 'zs' is never changed
   |
 8 |    let zs: list[float] = ys
   |        ^^ only read
-  = help: a variable that is only read can be `let const zs = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const zs = ...`; a later write is then an error
   = suggestion: make it const: `let const zs`
 8 ~    let const zs: list[float] = ys
 

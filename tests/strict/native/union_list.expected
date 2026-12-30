@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'shallow' is never changed
    |
 23 |    let shallow : list[list[int] | int] = outer
    |        ^^^^^^^ only read
-   = help: a variable that is only read can be `let const shallow = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const shallow = ...`; a later write is then an error
    = suggestion: make it const: `let const shallow`
 23 ~    let const shallow : list[list[int] | int] = outer
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'deep' is never changed
    |
 24 |    let deep : list[list[int] | int] = $outer
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const deep = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const deep = ...`; a later write is then an error
    = suggestion: make it const: `let const deep`
 24 ~    let const deep : list[list[int] | int] = $outer
 

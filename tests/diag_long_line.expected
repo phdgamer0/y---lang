@@ -363,7 +363,7 @@ warning[W0044 never-changed]: 's' is never changed
   |
 3 | define function g(): { let s = "é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é...
   |                            ^ only read
-  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const s = ...`; a later write is then an error
   = suggestion: make it const: `let const s`
 3 ~ define function g(): { let const s = "é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é世界é...
 
@@ -381,7 +381,7 @@ warning[W0044 never-changed]: 't' is never changed
   |
 3 | ...界é世界é世界é世界é世界é世界é世界" let unused = 1 let t = "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü...
   |                                            ^ only read
-  = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const t = ...`; a later write is then an error
   = suggestion: make it const: `let const t`
 3 ~ ...界é世界é世界é世界é世界é世界é世界" let unused = 1 let const t = "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü...
 

@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'words' is never changed
    |
 11 |    let words : dict[int, list[str]] = {1: ["x", "y"], 2: ["z"], 30: [], 4: ["w"], 55: ["q"]}
    |        ^^^^^ only read
-   = help: a variable that is only read can be `let const words = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const words = ...`; a later write is then an error
    = suggestion: make it const: `let const words`
 11 ~    let const words : dict[int, list[str]] = {1: ["x", "y"], 2: ["z"], 30: [], 4: ["w"], 55: ["q"]}
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'fl' is never changed
    |
 16 |    let fl : dict[str, list[float]] = {"p": [1.5], "q": [2.5, 3.5]}
    |        ^^ only read
-   = help: a variable that is only read can be `let const fl = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const fl = ...`; a later write is then an error
    = suggestion: make it const: `let const fl`
 16 ~    let const fl : dict[str, list[float]] = {"p": [1.5], "q": [2.5, 3.5]}
 

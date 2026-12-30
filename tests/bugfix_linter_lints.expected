@@ -47,7 +47,7 @@ warning[W0003 shadowed-builtin]: 'pair' hides the built-in of the same name
    |
 46 | define function pair(): { return 1 }
    |                 ^^^^
-   = help: rename it; while it exists, calls to the built-in 'pair' reach this variable instead
+   = help: rename it; while it exists, calls to 'pair' that fit its parameters reach this function, only the others reach the built-in
 
 warning[W0003 shadowed-builtin]: 'length' hides the built-in of the same name
   --> bugfix_linter_lints.Y:47:23
@@ -144,7 +144,7 @@ warning[W0044 never-changed]: 'b' is never changed
    |
 75 |    let b = Box([1, 2])
    |        ^ only read
-   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const b = ...`; a later write is then an error
    = suggestion: make it const: `let const b`
 75 ~    let const b = Box([1, 2])
 

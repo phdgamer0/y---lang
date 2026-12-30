@@ -84,7 +84,7 @@ warning[W0044 never-changed]: 'x' is never changed
    |
 34 |    let x = 10
    |        ^ only read
-   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const x = ...`; a later write is then an error
    = suggestion: make it const: `let const x`
 34 ~    let const x = 10
 
@@ -93,7 +93,7 @@ warning[W0044 never-changed]: 'y' is never changed
    |
 35 |    let y = 3
    |        ^ only read
-   = help: a variable that is only read can be `let const y = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const y = ...`; a later write is then an error
    = suggestion: make it const: `let const y`
 35 ~    let const y = 3
 
@@ -102,7 +102,7 @@ warning[W0044 never-changed]: 'f' is never changed
    |
 38 |    let f = 2.5
    |        ^ only read
-   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const f = ...`; a later write is then an error
    = suggestion: make it const: `let const f`
 38 ~    let const f = 2.5
 
@@ -111,7 +111,7 @@ warning[W0044 never-changed]: 'g' is never changed
    |
 39 |    let g = 0.5
    |        ^ only read
-   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
    = suggestion: make it const: `let const g`
 39 ~    let const g = 0.5
 
@@ -120,7 +120,7 @@ warning[W0044 never-changed]: 'n' is never changed
    |
 41 |    let n = -7
    |        ^ only read
-   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const n = ...`; a later write is then an error
    = suggestion: make it const: `let const n`
 41 ~    let const n = -7
 
@@ -129,7 +129,7 @@ warning[W0044 never-changed]: 'big' is never changed
    |
 46 |    let big = 9223372036854775807
    |        ^^^ only read
-   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const big = ...`; a later write is then an error
    = suggestion: make it const: `let const big`
 46 ~    let const big = 9223372036854775807
 
@@ -138,7 +138,7 @@ warning[W0044 never-changed]: 'u' is never changed
    |
 51 |    let u = 4611686018427387904
    |        ^ only read
-   = help: a variable that is only read can be `let const u = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const u = ...`; a later write is then an error
    = suggestion: make it const: `let const u`
 51 ~    let const u = 4611686018427387904
 
@@ -147,7 +147,7 @@ warning[W0044 never-changed]: 'm' is never changed
    |
 53 |    let m = 3037000500
    |        ^ only read
-   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const m = ...`; a later write is then an error
    = suggestion: make it const: `let const m`
 53 ~    let const m = 3037000500
 
@@ -156,7 +156,7 @@ warning[W0044 never-changed]: 'i' is never changed
    |
 57 |    let i = 3
    |        ^ only read
-   = help: a variable that is only read can be `let const i = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const i = ...`; a later write is then an error
    = suggestion: make it const: `let const i`
 57 ~    let const i = 3
 
@@ -165,7 +165,7 @@ warning[W0044 never-changed]: 'f' is never changed
    |
 58 |    let f = 1.5
    |        ^ only read
-   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const f = ...`; a later write is then an error
    = suggestion: make it const: `let const f`
 58 ~    let const f = 1.5
 
@@ -174,7 +174,7 @@ warning[W0044 never-changed]: 's' is never changed
    |
 60 |    let s = "ab"
    |        ^ only read
-   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const s = ...`; a later write is then an error
    = suggestion: make it const: `let const s`
 60 ~    let const s = "ab"
 
@@ -183,7 +183,7 @@ warning[W0044 never-changed]: 't' is never changed
    |
 61 |    let t = "cd"
    |        ^ only read
-   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t = ...`; a later write is then an error
    = suggestion: make it const: `let const t`
 61 ~    let const t = "cd"
 
@@ -192,7 +192,7 @@ warning[W0044 never-changed]: 'l' is never changed
    |
 63 |    let l = [1]
    |        ^ only read
-   = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const l = ...`; a later write is then an error
    = suggestion: make it const: `let const l`
 63 ~    let const l = [1]
 
@@ -201,7 +201,7 @@ warning[W0044 never-changed]: 'm' is never changed
    |
 64 |    let m = [2]
    |        ^ only read
-   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const m = ...`; a later write is then an error
    = suggestion: make it const: `let const m`
 64 ~    let const m = [2]
 
@@ -224,7 +224,7 @@ warning[W0044 never-changed]: 'a' is never changed
    |
 74 |    let a = V(3)
    |        ^ only read
-   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const a = ...`; a later write is then an error
    = suggestion: make it const: `let const a`
 74 ~    let const a = V(3)
 
@@ -233,7 +233,7 @@ warning[W0044 never-changed]: 'b' is never changed
    |
 75 |    let b = V(9)
    |        ^ only read
-   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const b = ...`; a later write is then an error
    = suggestion: make it const: `let const b`
 75 ~    let const b = V(9)
 
@@ -242,7 +242,7 @@ warning[W0044 never-changed]: 'k' is never changed
    |
 78 |    let k = 4
    |        ^ only read
-   = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const k = ...`; a later write is then an error
    = suggestion: make it const: `let const k`
 78 ~    let const k = 4
 
@@ -251,22 +251,22 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 89 |    let d = 2
    |        ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 89 ~    let const d = 2
 
 warning[W0039 const-reassignment]: 'c' is const and cannot be assigned
-  --> vm_super.Y:91:15
+  --> vm_super.Y:91:11
    |
 91 |    try: { c = c + 1 } catch Error as e do: { println(e.message, e.line, e.col) }
-   |               ^
+   |           ^
    = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
 warning[W0039 const-reassignment]: 'c' is const and cannot be assigned
-  --> vm_super.Y:92:13
+  --> vm_super.Y:92:11
    |
 92 |    try: { c = d + 1 } catch Error as e do: { println(e.message, e.line, e.col) }
-   |             ^
+   |           ^
    = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
 warning[W0044 never-changed]: 'i' is never changed
@@ -279,17 +279,17 @@ warning[W0044 never-changed]: 'i' is never changed
 93 ~    for const i in range(2) do: {
 
 warning[W0039 const-reassignment]: 'c' is const and cannot be assigned
-  --> vm_super.Y:94:18
+  --> vm_super.Y:94:14
    |
 94 |       try: { c = c + i } catch Error as e do: { println(e.message, e.line, e.col) }
-   |                  ^
+   |              ^
    = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
 warning[W0039 const-reassignment]: 'f' is const and cannot be assigned
-  --> vm_super.Y:98:15
+  --> vm_super.Y:98:11
    |
 98 |    try: { f = f * 2.0 } catch Error as e do: { println(e.message, e.line, e.col) }
-   |               ^
+   |           ^
    = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
 warning[W0044 never-changed]: 'i' is never changed
@@ -306,7 +306,7 @@ warning[W0044 never-changed]: 'n' is never changed
     |
 129 |    let n: int = 5
     |        ^ only read
-    = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const n = ...`; a later write is then an error
     = suggestion: make it const: `let const n`
 129 ~    let const n: int = 5
 
@@ -342,7 +342,7 @@ warning[W0044 never-changed]: 'n' is never changed
     |
 182 |    let n = 10
     |        ^ only read
-    = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const n = ...`; a later write is then an error
     = suggestion: make it const: `let const n`
 182 ~    let const n = 10
 
@@ -396,7 +396,7 @@ warning[W0044 never-changed]: 'lim' is never changed
     |
 227 |    let lim = 2.5
     |        ^^^ only read
-    = help: a variable that is only read can be `let const lim = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const lim = ...`; a later write is then an error
     = suggestion: make it const: `let const lim`
 227 ~    let const lim = 2.5
 

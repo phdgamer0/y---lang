@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 't' is never changed
    |
 12 |    let t := (g[0].g0(), 1)
    |        ^ only read
-   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t = ...`; a later write is then an error
    = suggestion: make it const: `let const t`
 12 ~    let const t := (g[0].g0(), 1)
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 15 |    let d := {"a": g[0].g0()}
    |        ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 15 ~    let const d := {"a": g[0].g0()}
 

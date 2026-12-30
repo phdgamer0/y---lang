@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'a' is never changed
   |
 7 |    let a := {k % 3: k for k in range(10)}
   |        ^ only read
-  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const a = ...`; a later write is then an error
   = suggestion: make it const: `let const a`
 7 ~    let const a := {k % 3: k for k in range(10)}
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'b' is never changed
   |
 9 |    let b := {f(k): g(k) for k in [3, 1, 2]}
   |        ^ only read
-  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const b = ...`; a later write is then an error
   = suggestion: make it const: `let const b`
 9 ~    let const b := {f(k): g(k) for k in [3, 1, 2]}
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 14 |    let d := {length(w): w for w in words if length(w) > 3}
    |        ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 14 ~    let const d := {length(w): w for w in words if length(w) > 3}
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'big' is never changed
    |
 16 |    let big := {i * 7: i for i in range(40)}
    |        ^^^ only read
-   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const big = ...`; a later write is then an error
    = suggestion: make it const: `let const big`
 16 ~    let const big := {i * 7: i for i in range(40)}
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'n' is never changed
    |
 21 |    let n := {x: y for x in [1, 2] for y in [3, 4]}
    |        ^ only read
-   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const n = ...`; a later write is then an error
    = suggestion: make it const: `let const n`
 21 ~    let const n := {x: y for x in [1, 2] for y in [3, 4]}
 
@@ -57,7 +57,7 @@ warning[W0044 never-changed]: 's' is never changed
    |
 23 |    let s := {x % 4 for x in range(10)}
    |        ^ only read
-   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const s = ...`; a later write is then an error
    = suggestion: make it const: `let const s`
 23 ~    let const s := {x % 4 for x in range(10)}
 

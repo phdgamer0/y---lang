@@ -1311,7 +1311,7 @@ vector[T].dimension() -> int
 vector[T].magnitude() -> float
 vector[T].unitVec() -> vector[float]
 !vector[T].vector_reversal() -> self
-!vector[int].expand(n: int) -> self
+!vector[T].expand(n: int) -> self
 !vector[T].shrink(n: int) -> self
 vector[int].dot(other: vector[int]) -> int
 vector[T].dot(other: vector[U]) -> float

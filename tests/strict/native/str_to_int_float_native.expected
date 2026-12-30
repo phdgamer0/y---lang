@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'v' is never changed
   |
 3 |    try: { let v := s.to_int() println("int", repr(s), v, typeof(v)) } catch ValueError as e do: { println("ERR", e.messa...
   |               ^ only read
-  = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const v = ...`; a later write is then an error
   = suggestion: make it const: `let const v`
 3 ~    try: { let const v := s.to_int() println("int", repr(s), v, typeof(v)) } catch ValueError as e do: { println("ERR", e...
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'v' is never changed
   |
 6 |    try: { let v := s.to_float() println("float", repr(s), v) } catch ValueError as e do: { println("ERR", e.message) }
   |               ^ only read
-  = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const v = ...`; a later write is then an error
   = suggestion: make it const: `let const v`
 6 ~    try: { let const v := s.to_float() println("float", repr(s), v) } catch ValueError as e do: { println("ERR", e.messag...
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'n' is never changed
    |
 11 |    let n := "41".to_int() + 1
    |        ^ only read
-   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const n = ...`; a later write is then an error
    = suggestion: make it const: `let const n`
 11 ~    let const n := "41".to_int() + 1
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 't' is never changed
    |
 14 |    let t: list[str] = "3,4".split(",")
    |        ^ only read
-   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t = ...`; a later write is then an error
    = suggestion: make it const: `let const t`
 14 ~    let const t: list[str] = "3,4".split(",")
 

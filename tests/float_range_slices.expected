@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'a' is never changed
   |
 3 |    let a = list(range(1, 2, 0.1))
   |        ^ only read
-  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const a = ...`; a later write is then an error
   = suggestion: make it const: `let const a`
 3 ~    let const a = list(range(1, 2, 0.1))
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'c' is never changed
   |
 9 |    let c = [x for x in range(0, 1, 0.1)]
   |        ^ only read
-  = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const c = ...`; a later write is then an error
   = suggestion: make it const: `let const c`
 9 ~    let const c = [x for x in range(0, 1, 0.1)]
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 's' is never changed
    |
 21 |    let s = [0, 1, 2, 3, 4, 5]
    |        ^ only read
-   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const s = ...`; a later write is then an error
    = suggestion: make it const: `let const s`
 21 ~    let const s = [0, 1, 2, 3, 4, 5]
 

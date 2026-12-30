@@ -2084,8 +2084,9 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				error("Cannot expand by negative amount", "ValueError");
 			if (n > 50000000)
 				throw MemoryError("expand() amount too large", m->line, m->col);
+			const bool floats = !v->elements.empty() && v->elements[0].type == ValueType::FLOAT; // a vector with one float holds only floats
 			for (int i = 0; i < n; i++)
-				v->elements.push_back(Value::Int(0));
+				v->elements.push_back(floats ? Value::Float(0.0) : Value::Int(0));
 			return target;
 		}
 		if (m->method == "shrink") {

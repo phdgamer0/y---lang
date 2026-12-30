@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'b' is never changed
   |
 4 |    let b : int = @a + 1
   |        ^ only read
-  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const b = ...`; a later write is then an error
   = suggestion: make it const: `let const b`
 4 ~    let const b : int = @a + 1
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'e' is never changed
   |
 5 |    let e : bool = @a === 1
   |        ^ only read
-  = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const e = ...`; a later write is then an error
   = suggestion: make it const: `let const e`
 5 ~    let const e : bool = @a === 1
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'f' is never changed
   |
 6 |    let f : bool = @a < 2
   |        ^ only read
-  = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const f = ...`; a later write is then an error
   = suggestion: make it const: `let const f`
 6 ~    let const f : bool = @a < 2
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'g' is never changed
   |
 7 |    let g : int = -@a
   |        ^ only read
-  = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const g = ...`; a later write is then an error
   = suggestion: make it const: `let const g`
 7 ~    let const g : int = -@a
 
@@ -60,7 +60,7 @@ warning[W0044 never-changed]: 't' is never changed
    |
 22 |    try: { let t := (@a, 2)  println(t) } catch OwnershipError as e do: { println(e.message) }
    |               ^ only read
-   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t = ...`; a later write is then an error
    = suggestion: make it const: `let const t`
 22 ~    try: { let const t := (@a, 2)  println(t) } catch OwnershipError as e do: { println(e.message) }
 

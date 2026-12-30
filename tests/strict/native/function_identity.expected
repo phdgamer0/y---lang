@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'f' is never changed
    |
 20 |    let f: function[(int) -> int] = triple
    |        ^ only read
-   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const f = ...`; a later write is then an error
    = suggestion: make it const: `let const f`
 20 ~    let const f: function[(int) -> int] = triple
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'g' is never changed
    |
 21 |    let g: function[(int) -> int] = triple
    |        ^ only read
-   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
    = suggestion: make it const: `let const g`
 21 ~    let const g: function[(int) -> int] = triple
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'h' is never changed
    |
 22 |    let h: function[(int) -> int] = other
    |        ^ only read
-   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const h = ...`; a later write is then an error
    = suggestion: make it const: `let const h`
 22 ~    let const h: function[(int) -> int] = other
 
@@ -55,7 +55,7 @@ warning[W0044 never-changed]: 'l2' is never changed
    |
 25 |    let l2: function[(int) -> int] = l1
    |        ^^ only read
-   = help: a variable that is only read can be `let const l2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const l2 = ...`; a later write is then an error
    = suggestion: make it const: `let const l2`
 25 ~    let const l2: function[(int) -> int] = l1
 
@@ -64,7 +64,7 @@ warning[W0044 never-changed]: 'l3' is never changed
    |
 26 |    let l3: function[(int) -> int] = define lambda function(a: int) -> int: { return a }
    |        ^^ only read
-   = help: a variable that is only read can be `let const l3 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const l3 = ...`; a later write is then an error
    = suggestion: make it const: `let const l3`
 26 ~    let const l3: function[(int) -> int] = define lambda function(a: int) -> int: { return a }
 
@@ -73,7 +73,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 37 |    let d: Button = Button("d", triple)
    |        ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 37 ~    let const d: Button = Button("d", triple)
 

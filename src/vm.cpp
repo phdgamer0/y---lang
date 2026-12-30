@@ -1459,7 +1459,12 @@ void VM::run(Chunk &chunk) {
 									if (wantsVars) {
 										if (inst) {
 											for (const auto &pair : orderedFields(inst)) {
-												AccessLevel acc = cls->fieldAccess.count(pair.first) ? cls->fieldAccess[pair.first] : AccessLevel::PUBLIC;
+												AccessLevel acc = AccessLevel::PUBLIC; // the nearest class that declares the field, like __variable_names__
+												for (auto *c : cls->mro)
+													if (auto fa = c->fieldAccess.find(pair.first); fa != c->fieldAccess.end()) {
+														acc = fa->second;
+														break;
+													}
 												if (acc == AccessLevel::PUBLIC) {
 													if (wantsValues) {
 														addVal(pair.second);
@@ -2215,7 +2220,7 @@ void VM::run(Chunk &chunk) {
 							}
 							if (!fs::is_regular_file(p, ec))
 								throw ModuleNotFoundError("Module file not found: " + libName, line, col)
-									.help("the path is relative to the directory the program is run from" + (moduleDir.empty() ? string("") : " (or to " + moduleDir + ")"));
+									.help(moduleDir.empty() ? string("the path is relative to the directory the program is run from") : "looked in the folder of the importing file (" + moduleDir + ") and in the directory the program is run from");
 							std::string absPath = fs::weakly_canonical(fs::absolute(p, ec), ec).string();
 							std::shared_ptr<ModuleInfo> mod;
 							for (auto &m : loadedModules)
@@ -2352,7 +2357,12 @@ void VM::run(Chunk &chunk) {
 												if (!scratch->existsLocal(sym))
 													throw InvalidImportError("Module '" + libName + "' does not export '" + sym + "'", line, col);
 											}
-									this->importResolver(libName, symbols, importTarget);
+									std::vector<std::string> fresh; // `import Sqrt from Math` a second time: the name is there already
+									for (auto &sym : symbols)
+										if (isStar || localImport || libraryNames.insert(libName + "." + sym).second || !globals->exists(sym))
+											fresh.push_back(sym);
+									if (symbols.empty() || !fresh.empty())
+										this->importResolver(libName, fresh, importTarget);
 								} catch (LangError &e) {
 									if (e.line == 0) { // the resolver does not know where the import is
 										e.line = line;
@@ -5009,6 +5019,8 @@ void VM::run(Chunk &chunk) {
 								}
 							} else if (base.type == ValueType::DICT) {
 								auto *dict = static_cast<DictObject *>(base.ref.get());
+								if (index.type == ValueType::SLICE)
+									throw TypeError("A dictionary has no slices: index it with one key", line, col);
 								if (index.type == ValueType::LIST || index.type == ValueType::BYTES ||
 									 index.type == ValueType::SET) {
 									index = deepCopy(index);
@@ -5052,7 +5064,7 @@ void VM::run(Chunk &chunk) {
 									throw OverflowError("an int element of a vector must fit 64 bits", line, col);
 								vec->elements[idx] = val;
 							} else if (base.type == ValueType::SET) {
-								throw TypeError("Sets are unordered collections and do not support indexing or slicing.", line, col);
+								throw TypeError("A set has no positions: it does not support indexing or slicing", line, col);
 							} else if (base.type == ValueType::TUPLE)
 								throw MutationError("Tuple object does not support item assignment", line, col);
 							else

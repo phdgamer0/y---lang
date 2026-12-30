@@ -66,7 +66,7 @@ warning[W0044 never-changed]: 'zs' is never changed
    |
 51 |    let zs: list[int] = [a * x for a in c for x in [1, 2]]
    |        ^^ only read
-   = help: a variable that is only read can be `let const zs = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const zs = ...`; a later write is then an error
    = suggestion: make it const: `let const zs`
 51 ~    let const zs: list[int] = [a * x for a in c for x in [1, 2]]
 

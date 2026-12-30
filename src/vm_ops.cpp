@@ -2222,7 +2222,7 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 			break;
 		}
 		case ValueType::SET: {
-			throw TypeError("Sets are unordered collections and do not support indexing or slicing.", line, col);
+			throw TypeError("A set has no positions: it does not support indexing or slicing", line, col);
 		}
 		case ValueType::VECTOR: {
 			auto *vec = static_cast<VectorObject *>(base.ref.get());
@@ -2276,6 +2276,8 @@ Value indexValue(Value base, const Value &index0, int line, int col) {
 		}
 		case ValueType::DICT: {
 			auto *dict = static_cast<DictObject *>(base.ref.get());
+			if (index.type == ValueType::SLICE)
+				throw TypeError("A dictionary has no slices: index it with one key", line, col);
 			dict->refreshModule(index);
 			if (dict->items.count(index) == 0)
 				throw KeyError(

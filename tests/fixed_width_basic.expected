@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'a' is never changed
    |
 11 |    let a = 255u8
    |        ^ only read
-   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const a = ...`; a later write is then an error
    = suggestion: make it const: `let const a`
 11 ~    let const a = 255u8
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'b' is never changed
    |
 12 |    let b = -128i8
    |        ^ only read
-   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const b = ...`; a later write is then an error
    = suggestion: make it const: `let const b`
 12 ~    let const b = -128i8
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'c' is never changed
    |
 13 |    let c = 1.5f32
    |        ^ only read
-   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const c = ...`; a later write is then an error
    = suggestion: make it const: `let const c`
 13 ~    let const c = 1.5f32
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 14 |    let d = 7u64
    |        ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 14 ~    let const d = 7u64
 
@@ -57,7 +57,7 @@ warning[W0044 never-changed]: 'e' is never changed
    |
 15 |    let e = -3i16
    |        ^ only read
-   = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const e = ...`; a later write is then an error
    = suggestion: make it const: `let const e`
 15 ~    let const e = -3i16
 
@@ -91,7 +91,7 @@ warning[W0044 never-changed]: 'd1' is never changed
    |
 63 |    let d1 = {uint8(1): "a", int8(1): "b", 1: "c"}
    |        ^^ only read
-   = help: a variable that is only read can be `let const d1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d1 = ...`; a later write is then an error
    = suggestion: make it const: `let const d1`
 63 ~    let const d1 = {uint8(1): "a", int8(1): "b", 1: "c"}
 
@@ -100,7 +100,7 @@ warning[W0044 never-changed]: 's' is never changed
    |
 65 |    let s = {uint8(1), uint8(1), int8(1), uint8(2)}
    |        ^ only read
-   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const s = ...`; a later write is then an error
    = suggestion: make it const: `let const s`
 65 ~    let const s = {uint8(1), uint8(1), int8(1), uint8(2)}
 

@@ -96,7 +96,7 @@ std::string ConvertToBase(const std::string &num, long long n, long long m, int 
 double TimeNow() { return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count(); }
 double TimeClock() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 void TimeSleep(double ms, int l, int c) {
-	if (!(ms >= 0)) fail("ValueError", "Sleep() cannot wait a negative time", l, c);
+	if (!(ms >= 0)) fail("ValueError", ms < 0 ? "Sleep() cannot wait a negative time" : "Sleep() cannot wait NaN milliseconds", l, c);
 	ms = std::min(ms, 3e12); // 95 years: a longer wait overflows the clock and would return at once
 	std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(ms));
 }

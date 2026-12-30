@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 't' is never changed
    |
 43 |    let t = s
    |        ^ only read
-   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const t = ...`; a later write is then an error
    = suggestion: make it const: `let const t`
 43 ~    let const t = s
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'xs' is never changed
    |
 53 |    let xs = [0, 1, true, false, None, "s", "", [], [1], 2.5, 0.0, Counter(), 9223372036854775807]
    |        ^^ only read
-   = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const xs = ...`; a later write is then an error
    = suggestion: make it const: `let const xs`
 53 ~    let const xs = [0, 1, true, false, None, "s", "", [], [1], 2.5, 0.0, Counter(), 9223372036854775807]
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'k' is never changed
    |
 60 |    let k = 3
    |        ^ only read
-   = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const k = ...`; a later write is then an error
    = suggestion: make it const: `let const k`
 60 ~    let const k = 3
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'ds' is never changed
    |
 63 |    let ds = {"a": 1, "b": 0}
    |        ^^ only read
-   = help: a variable that is only read can be `let const ds = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const ds = ...`; a later write is then an error
    = suggestion: make it const: `let const ds`
 63 ~    let const ds = {"a": 1, "b": 0}
 
@@ -57,7 +57,7 @@ warning[W0044 never-changed]: 'str' is never changed
    |
 66 |    let str = "abc"
    |        ^^^ only read
-   = help: a variable that is only read can be `let const str = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const str = ...`; a later write is then an error
    = suggestion: make it const: `let const str`
 66 ~    let const str = "abc"
 
@@ -66,7 +66,7 @@ warning[W0044 never-changed]: 'ys' is never changed
    |
 70 |    let ys = [1, 2, 3, 2.5, 9223372036854775807, 4, "x"]
    |        ^^ only read
-   = help: a variable that is only read can be `let const ys = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const ys = ...`; a later write is then an error
    = suggestion: make it const: `let const ys`
 70 ~    let const ys = [1, 2, 3, 2.5, 9223372036854775807, 4, "x"]
 
@@ -111,7 +111,7 @@ warning[W0044 never-changed]: 'ys' is never changed
     |
 114 |    let ys = xs
     |        ^^ only read
-    = help: a variable that is only read can be `let const ys = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const ys = ...`; a later write is then an error
     = suggestion: make it const: `let const ys`
 114 ~    let const ys = xs
 
@@ -120,7 +120,7 @@ warning[W0044 never-changed]: 'n' is never changed
     |
 117 |    let n = xs.append(7)
     |        ^ only read
-    = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+    = help: a variable that is only read can be `let const n = ...`; a later write is then an error
     = suggestion: make it const: `let const n`
 117 ~    let const n = xs.append(7)
 

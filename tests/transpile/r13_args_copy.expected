@@ -64,7 +64,7 @@ warning[W0044 never-changed]: 'r' is never changed
    |
 46 |    let r = plain(s, l, nested, d, st, t, b)
    |        ^ only read
-   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const r = ...`; a later write is then an error
    = suggestion: make it const: `let const r`
 46 ~    let const r = plain(s, l, nested, d, st, t, b)
 
@@ -73,7 +73,7 @@ warning[W0044 never-changed]: 'fv' is never changed
    |
 59 |    let fv = plain
    |        ^^ only read
-   = help: a variable that is only read can be `let const fv = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const fv = ...`; a later write is then an error
    = suggestion: make it const: `let const fv`
 59 ~    let const fv = plain
 
@@ -82,7 +82,7 @@ warning[W0044 never-changed]: 'lam' is never changed
    |
 62 |    let lam = define lambda function(s, l, nested, d, st): { s.upper() l.append(9) nested[0].append(7) d["l"] = 1 st.add(99) return s }
    |        ^^^ only read
-   = help: a variable that is only read can be `let const lam = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const lam = ...`; a later write is then an error
    = suggestion: make it const: `let const lam`
 62 ~    let const lam = define lambda function(s, l, nested, d, st): { s.upper() l.append(9) nested[0].append(7) d["l"] = 1 st.add(99) return s }
 

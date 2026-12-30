@@ -10,7 +10,7 @@ warning[W0044 never-changed]: 'f' is never changed
    |
 43 |    let f = define lambda function(x): { return x + 1 }
    |        ^ only read
-   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const f = ...`; a later write is then an error
    = suggestion: make it const: `let const f`
 43 ~    let const f = define lambda function(x): { return x + 1 }
 
@@ -19,7 +19,7 @@ warning[W0044 never-changed]: 'g' is never changed
    |
 45 |    let g = num
    |        ^ only read
-   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
    = suggestion: make it const: `let const g`
 45 ~    let const g = num
 

@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'a' is never changed
    |
 53 |    let a : Sq | Ci = l[0]
    |        ^ only read
-   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const a = ...`; a later write is then an error
    = suggestion: make it const: `let const a`
 53 ~    let const a : Sq | Ci = l[0]
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'f1' is never changed
    |
 57 |    let f1 : Flag = Flag(true)
    |        ^^ only read
-   = help: a variable that is only read can be `let const f1 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const f1 = ...`; a later write is then an error
    = suggestion: make it const: `let const f1`
 57 ~    let const f1 : Flag = Flag(true)
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 'f0' is never changed
    |
 58 |    let f0 : Flag = Flag(false)
    |        ^^ only read
-   = help: a variable that is only read can be `let const f0 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const f0 = ...`; a later write is then an error
    = suggestion: make it const: `let const f0`
 58 ~    let const f0 : Flag = Flag(false)
 
@@ -57,7 +57,7 @@ warning[W0044 never-changed]: 'p' is never changed
    |
 59 |    let p : Plain = Plain()
    |        ^ only read
-   = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const p = ...`; a later write is then an error
    = suggestion: make it const: `let const p`
 59 ~    let const p : Plain = Plain()
 

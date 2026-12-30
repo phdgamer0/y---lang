@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 't' is never changed
   |
 3 |    let t : tuple[int, list[int], dict[int, int]] = (1, [2, 3], {4: 5})
   |        ^ only read
-  = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const t = ...`; a later write is then an error
   = suggestion: make it const: `let const t`
 3 ~    let const t : tuple[int, list[int], dict[int, int]] = (1, [2, 3], {4: 5})
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'u' is never changed
   |
 6 |    let u : tuple[dict[str, int], list[float]] = ({"a": 1, "b": 2}, [1.5])
   |        ^ only read
-  = help: a variable that is only read can be `let const u = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const u = ...`; a later write is then an error
   = suggestion: make it const: `let const u`
 6 ~    let const u : tuple[dict[str, int], list[float]] = ({"a": 1, "b": 2}, [1.5])
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'w' is never changed
   |
 8 |    let w : tuple[int, list[int], dict[int, int]] = $t
   |        ^ only read
-  = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const w = ...`; a later write is then an error
   = suggestion: make it const: `let const w`
 8 ~    let const w : tuple[int, list[int], dict[int, int]] = $t
 

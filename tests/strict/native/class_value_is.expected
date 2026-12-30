@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'd' is never changed
    |
 12 |    let d : Dog = Dog()
    |        ^ only read
-   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
    = suggestion: make it const: `let const d`
 12 ~    let const d : Dog = Dog()
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'c' is never changed
    |
 17 |    let c : Cat = Cat()
    |        ^ only read
-   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const c = ...`; a later write is then an error
    = suggestion: make it const: `let const c`
 17 ~    let const c : Cat = Cat()
 

@@ -71,12 +71,13 @@ struct Linter {
 	}
 
 	// shadow: also check names that are never reported as unused (functions, parameters, globals)
-	void declare(const string &name, int line, int col, bool report, bool shadow = false, bool isLet = false) {
+	void declare(const string &name, int line, int col, bool report, bool shadow = false, bool isLet = false, bool isFunc = false) {
 		if (name.find('.') != string::npos)
 			return; // self.x / obj.x are fields
 		if (builtins.count(name) && (report || shadow) && line > 0)
 			warn("shadowed-builtin", "'" + name + "' hides the built-in of the same name", line, col,
-				"rename it; while it exists, calls to the built-in '" + name + "' reach this variable instead", "", name);
+				isFunc ? "rename it; while it exists, calls to '" + name + "' that fit its parameters reach this function, only the others reach the built-in"
+						 : "rename it; while it exists, calls to the built-in '" + name + "' reach this variable instead", "", name);
 		if (isLet && line > 0) {
 			bool again = scopes.empty() ? !letGlobals.insert(name).second : scopes.back().count(name) && (scopes.back()[name].isLet || scopes.back()[name].isArg);
 			if (again && !scopes.empty() && scopes.back()[name].isArg)
@@ -291,7 +292,7 @@ struct Linter {
 	}
 	void callCheck(CallExpr *c, int line, int col) {
 		auto f = topFuncs.find(c->name);
-		if (c->callee || f == topFuncs.end() || lookedUp(c->name))
+		if (c->callee || f == topFuncs.end() || lookedUp(c->name) || builtins.count(c->name)) // (a function named like a built-in is an overload of it)
 			return;
 		size_t positional = 0, keywords = 0;
 		for (auto a : c->args) {
@@ -1042,7 +1043,7 @@ struct Linter {
 					}
 				}
 				if (isConst || (!local && constGlobals.count(tn)))
-					warn("const-reassignment", "'" + tn + "' is const and cannot be assigned", s->line, s->col,
+					warn("const-reassignment", "'" + tn + "' is const and cannot be assigned", s->line, a->target->line == s->line && a->target->col > 0 ? a->target->col : s->col,
 						"this raises ConstError when it runs; declare it with a plain `let` if it has to change", "", tn);
 			}
 			if (a->op == TokenType::ASSIGN && sameTarget(a->target, a->value) && (a->target->type == ExprType::VAR || a->target->type == ExprType::GET || a->target->type == ExprType::INDEX))
@@ -1090,10 +1091,10 @@ struct Linter {
 			methodNext = false;
 			if (!isMethod && funcDepth > 0 && funcLine.count(f->name)) {
 				warn("nested-function-clash", "nested function '" + f->name + "' has the same name as a global function", s->line, s->col,
-					"rename the nested function; the global one on line " + std::to_string(funcLine[f->name]) + " would get an extra overload", "", f->name);
+					"rename the nested function; a call of '" + f->name + "' would not say whether it means this one or the global one on line " + std::to_string(funcLine[f->name]), "", f->name);
 				out.back().severity = Severity::Error;
 			}
-			declare(f->name, s->line, s->col, false, true);
+			declare(f->name, s->line, s->col, false, true, false, !isMethod && funcDepth == 0);
 			if (!scopes.empty())
 				scopes.back()[f->name].isFunc = true;
 			// stubs (empty, or only a throw) keep their parameters for the signature's sake
@@ -1691,7 +1692,7 @@ struct ConstLint {
 		g.col = d->col;
 		g.focus = d->name;
 		g.label = "only read";
-		string help = d->kind == 0 ? "a variable that is only read can be `let const " + d->name + " = ...`; the compiler then refuses a later write"
+		string help = d->kind == 0 ? "a variable that is only read can be `let const " + d->name + " = ...`; a later write is then an error"
 						: d->kind == 1 ? "write `const " + d->name + "` in the parameter list; a write in the body then raises an error at once"
 						: d->kind == 2 ? string(d->ref ? "write `for @const " : "write `for const ") + d->name + " in ...`"
 										  : string(d->ref ? "bind it with `as @const " : "bind it with `as const ") + d->name + "`";

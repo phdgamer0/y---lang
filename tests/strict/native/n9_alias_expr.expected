@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'q' is never changed
    |
 26 |    let q: str = s.upper()
    |        ^ only read
-   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const q = ...`; a later write is then an error
    = suggestion: make it const: `let const q`
 26 ~    let const q: str = s.upper()
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'z' is never changed
    |
 29 |    let z: str = s.upper() + s.lower()
    |        ^ only read
-   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const z = ...`; a later write is then an error
    = suggestion: make it const: `let const z`
 29 ~    let const z: str = s.upper() + s.lower()
 

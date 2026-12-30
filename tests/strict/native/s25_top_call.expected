@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'base' is never changed
   |
 9 | let base : int = 10
   |     ^^^^ only read
-  = help: a variable that is only read can be `let const base = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const base = ...`; a later write is then an error
   = suggestion: make it const: `let const base`
 9 ~ let const base : int = 10
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'table' is never changed
    |
 20 | let table : list[int] = make_table(3)
    |     ^^^^^ only read
-   = help: a variable that is only read can be `let const table = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const table = ...`; a later write is then an error
    = suggestion: make it const: `let const table`
 20 ~ let const table : list[int] = make_table(3)
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 'origin' is never changed
    |
 21 | let origin : Point = Point(limit)
    |     ^^^^^^ only read
-   = help: a variable that is only read can be `let const origin = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const origin = ...`; a later write is then an error
    = suggestion: make it const: `let const origin`
 21 ~ let const origin : Point = Point(limit)
 

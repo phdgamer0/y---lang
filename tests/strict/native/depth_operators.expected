@@ -3,7 +3,7 @@ warning[W0044 never-changed]: 'v' is never changed
    |
 37 | let v: V = V(3)
    |     ^ only read
-   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const v = ...`; a later write is then an error
    = suggestion: make it const: `let const v`
 37 ~ let const v: V = V(3)
 
@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'h' is never changed
    |
 39 | let h: H = H(w)
    |     ^ only read
-   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const h = ...`; a later write is then an error
    = suggestion: make it const: `let const h`
 39 ~ let const h: H = H(w)
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'ws' is never changed
    |
 41 | let ws: list[W] = [w]
    |     ^^ only read
-   = help: a variable that is only read can be `let const ws = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const ws = ...`; a later write is then an error
    = suggestion: make it const: `let const ws`
 41 ~ let const ws: list[W] = [w]
 

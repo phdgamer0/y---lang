@@ -1436,7 +1436,7 @@ void Env::set(const string &n, Value v, bool locked, bool isConstVar) {
 			}
 
 			if (existing.isConst) {
-				if (existing.value.type == v.type && existing.value.ref == v.ref) {
+				if (existing.value.type == v.type && existing.value.ref == v.ref && (v.ref || existing.value.strictEquals(v))) {
 					return; // Already set to the exact same constant reference, safely skip!
 				}
 				throw RuntimeError("Cannot reassign a constant variable '" + n + "'", 0, 0);

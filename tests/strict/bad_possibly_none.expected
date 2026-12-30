@@ -33,7 +33,7 @@ warning[W0044 never-changed]: 'xs' is never changed
    |
 18 |    let xs: list[int] | None = None
    |        ^^ only read
-   = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const xs = ...`; a later write is then an error
    = suggestion: make it const: `let const xs`
 18 ~    let const xs: list[int] | None = None
 

@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'd1' is never changed
   |
 6 |    let d1: dict[str, int] = {}
   |        ^^ only read
-  = help: a variable that is only read can be `let const d1 = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const d1 = ...`; a later write is then an error
   = suggestion: make it const: `let const d1`
 6 ~    let const d1: dict[str, int] = {}
 
@@ -30,7 +30,7 @@ warning[W0044 never-changed]: 'd2' is never changed
   |
 7 |    let d2: dict[str, int] = {"a": 1}
   |        ^^ only read
-  = help: a variable that is only read can be `let const d2 = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const d2 = ...`; a later write is then an error
   = suggestion: make it const: `let const d2`
 7 ~    let const d2: dict[str, int] = {"a": 1}
 
@@ -39,7 +39,7 @@ warning[W0044 never-changed]: 's1' is never changed
   |
 8 |    let s1: set[int] = set()
   |        ^^ only read
-  = help: a variable that is only read can be `let const s1 = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const s1 = ...`; a later write is then an error
   = suggestion: make it const: `let const s1`
 8 ~    let const s1: set[int] = set()
 
@@ -48,7 +48,7 @@ warning[W0044 never-changed]: 's2' is never changed
   |
 9 |    let s2: set[int] = {4}
   |        ^^ only read
-  = help: a variable that is only read can be `let const s2 = ...`; the compiler then refuses a later write
+  = help: a variable that is only read can be `let const s2 = ...`; a later write is then an error
   = suggestion: make it const: `let const s2`
 9 ~    let const s2: set[int] = {4}
 
@@ -57,7 +57,7 @@ warning[W0044 never-changed]: 'q' is never changed
    |
 15 |    let q := s1 or s2
    |        ^ only read
-   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const q = ...`; a later write is then an error
    = suggestion: make it const: `let const q`
 15 ~    let const q := s1 or s2
 
@@ -66,7 +66,7 @@ warning[W0044 never-changed]: 'w' is never changed
    |
 17 |    let w := d2 and d1
    |        ^ only read
-   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const w = ...`; a later write is then an error
    = suggestion: make it const: `let const w`
 17 ~    let const w := d2 and d1
 
@@ -75,7 +75,7 @@ warning[W0044 never-changed]: 'z' is never changed
    |
 19 |    let z := e and f
    |        ^ only read
-   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const z = ...`; a later write is then an error
    = suggestion: make it const: `let const z`
 19 ~    let const z := e and f
 

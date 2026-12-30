@@ -11,7 +11,7 @@ warning[W0044 never-changed]: 'back' is never changed
    |
 30 |    let back: Box[Circle] = ok
    |        ^^^^ only read
-   = help: a variable that is only read can be `let const back = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const back = ...`; a later write is then an error
    = suggestion: make it const: `let const back`
 30 ~    let const back: Box[Circle] = ok
 

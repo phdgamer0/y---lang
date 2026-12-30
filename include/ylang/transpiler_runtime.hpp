@@ -1692,6 +1692,7 @@ inline void __y_set_index(const Value& base0, const Value& index0, const Value& 
         checkRefLoop(val, &list->elements[idx], 0, 0);
         list->elements[idx] = val;
     } else if (base.type == ValueType::DICT) {
+        if (index.type == ValueType::SLICE) throw TypeError("A dictionary has no slices: index it with one key", 0, 0);
         auto *dict = static_cast<DictObject *>(base.ref.get());
         if (index.type == ValueType::LIST || index.type == ValueType::SET) {
             index = deepCopy(index);
@@ -1719,7 +1720,7 @@ inline void __y_set_index(const Value& base0, const Value& index0, const Value& 
         checkElementWrite(base, val, 0, 0);
         vec->elements[idx] = val;
     } else if (base.type == ValueType::SET) {
-        throw TypeError("Sets are unordered collections and do not support indexing or slicing.", 0, 0);
+        throw TypeError("A set has no positions: it does not support indexing or slicing", 0, 0);
     } else if (base.type == ValueType::TUPLE) {
         throw MutationError("Tuple object does not support item assignment", 0, 0);
     } else {

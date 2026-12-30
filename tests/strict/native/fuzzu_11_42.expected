@@ -75,7 +75,7 @@ warning[W0044 never-changed]: 'b' is never changed
    |
 41 |    let b: float | str = ""
    |        ^ only read
-   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const b = ...`; a later write is then an error
    = suggestion: make it const: `let const b`
 41 ~    let const b: float | str = ""
 
@@ -84,7 +84,7 @@ warning[W0044 never-changed]: 'xs' is never changed
    |
 42 |    let xs: list[float | str] = ["zed", 10.25, "", 0.0]
    |        ^^ only read
-   = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const xs = ...`; a later write is then an error
    = suggestion: make it const: `let const xs`
 42 ~    let const xs: list[float | str] = ["zed", 10.25, "", 0.0]
 
@@ -102,7 +102,7 @@ warning[W0044 never-changed]: 'c3' is never changed
    |
 56 |    let c3: float | str = a and b
    |        ^^ only read
-   = help: a variable that is only read can be `let const c3 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const c3 = ...`; a later write is then an error
    = suggestion: make it const: `let const c3`
 56 ~    let const c3: float | str = a and b
 
@@ -111,7 +111,7 @@ warning[W0044 never-changed]: 'd3' is never changed
    |
 57 |    let d3: float | str = a or b
    |        ^^ only read
-   = help: a variable that is only read can be `let const d3 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d3 = ...`; a later write is then an error
    = suggestion: make it const: `let const d3`
 57 ~    let const d3: float | str = a or b
 
@@ -120,7 +120,7 @@ warning[W0044 never-changed]: 'c5' is never changed
    |
 62 |    let c5: float | str = a and b
    |        ^^ only read
-   = help: a variable that is only read can be `let const c5 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const c5 = ...`; a later write is then an error
    = suggestion: make it const: `let const c5`
 62 ~    let const c5: float | str = a and b
 
@@ -129,7 +129,7 @@ warning[W0044 never-changed]: 'd5' is never changed
    |
 63 |    let d5: float | str = a or b
    |        ^^ only read
-   = help: a variable that is only read can be `let const d5 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const d5 = ...`; a later write is then an error
    = suggestion: make it const: `let const d5`
 63 ~    let const d5: float | str = a or b
 

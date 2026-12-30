@@ -1,0 +1,8 @@
+["shown", "own"] 2 {"shown" : 1, "own" : 4}
+A dictionary has no slices: index it with one key
+A dictionary has no slices: index it with one key
+{"a" : 1}
+<1.5, 2.5, 0.0, 0.0> <1, 2, 0>
+A set has no positions: it does not support indexing or slicing
+Program finished successfully in X seconds with code 0
+rc=0

@@ -12,7 +12,7 @@ warning[W0044 never-changed]: 'r' is never changed
    |
 54 |    try: { let r : int = second(@nums)  println(r) } catch IndexError as e do: { println("caught", e.message) }
    |               ^ only read
-   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const r = ...`; a later write is then an error
    = suggestion: make it const: `let const r`
 54 ~    try: { let const r : int = second(@nums)  println(r) } catch IndexError as e do: { println("caught", e.message) }
 
@@ -21,7 +21,7 @@ warning[W0044 never-changed]: 'r2' is never changed
    |
 55 |    try: { let r2 : int = pick(@nums, 5)  println(r2) } catch IndexError as e do: { println("caught", e.message) }
    |               ^^ only read
-   = help: a variable that is only read can be `let const r2 = ...`; the compiler then refuses a later write
+   = help: a variable that is only read can be `let const r2 = ...`; a later write is then an error
    = suggestion: make it const: `let const r2`
 55 ~    try: { let const r2 : int = pick(@nums, 5)  println(r2) } catch IndexError as e do: { println("caught", e.message) }
 
