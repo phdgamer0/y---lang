@@ -955,8 +955,8 @@ template <class T> inline T &at_w(std::vector<T> &v, i64 i, int line, int col) {
 	return v[(size_t)i];
 }
 template <class T> inline T &at_w(std::vector<T> &v, I i, int line, int col) { if (i.b) { big_free(i.b); raise_index_w(line, col); } return at_w(v, i.v, line, col); }
-// `xs[i] = v` with a v that left 64 bits: the VM looks at the index first (l, c), then at the value
-template <class T, class N> [[noreturn]] __attribute__((noinline, cold)) void raise_put(std::vector<T> &v, N i, Big *b, int l, int c, int line, int col) {
+// `xs[i] = v` with a v that left 64 bits: the VM looks at the index first (l, c), then at the value. L: a list, a stack_array, a span
+template <class L, class N> [[noreturn]] __attribute__((noinline, cold)) void raise_put(L &&v, N i, Big *b, int l, int c, int line, int col) {
 	IOwn held(I{0, b});
 	(void)at_w(v, i, l, c);
 	held.b = nullptr;

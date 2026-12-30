@@ -1,0 +1,24 @@
+1 IndexError: List assignment index out of range 17 18
+2 TypeError: Cannot put bigint() into list()[int()] 18 17
+3 IndexError: List assignment index out of range 19 21
+4 TypeError: Cannot put bigint() into list()[int()] 20 19
+5 IndexError: List index out of range 21 12
+6 IndexError: List assignment index out of range 7 80
+7 TypeError: Cannot put bigint() into list()[int()] 7 80
+8 IndexError: List assignment index out of range 24 23
+9 TypeError: Cannot put bigint() into list()[int()] 25 20
+10 IndexError: List assignment index out of range 11 83
+11 TypeError: Cannot put bigint() into list()[int()] 11 83
+12 IndexError: List assignment index out of range 11 83
+13 TypeError: Cannot put bigint() into list()[int()] 11 83
+[1, 2, 3] [[1, 2], [3, 4]] [1, 2, 3] [1, 2, 3] [1, 2, 3]
+1 IndexError: List assignment index out of range 17 18
+3 IndexError: List assignment index out of range 19 21
+5 IndexError: List index out of range 21 12
+6 IndexError: List assignment index out of range 7 80
+8 IndexError: List assignment index out of range 24 23
+10 IndexError: List assignment index out of range 11 83
+12 IndexError: List assignment index out of range 11 83
+[1, 20, 20] [[1, 2], [20, 4]] [1, 2, 20] [20, 2, 3] [20, 2, 3]
+Program finished successfully in X seconds with code 0
+rc=0
