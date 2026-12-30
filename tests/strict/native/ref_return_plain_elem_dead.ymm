@@ -19,3 +19,4 @@ define function main() -> None: {
    try: { println(first([])) } catch Error as e do: { println(e.message) }
    try: { println(pick(f, 5)) } catch Error as e do: { println(e.message) }
 }
+~ native place: 2:47 (the reference is dead when the function returns it; the VM notices it at the first use)

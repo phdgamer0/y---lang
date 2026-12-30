@@ -577,14 +577,14 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 						if (dictArg) {
 							if (idx.k != kindOf(lv->ty->args[0]) || idx.big) unsup("dict key of this kind", line, col);
 							std::string t = tmp();
-							ar.refDecl = std::string(ar.want == K::I ? "long long" : "double") + " &" + t + " = ys::dref_arg(" + lv->cpp + ", " + conv(idx, idx.k, Sink{"ys::S_TYPED", "", ix->line, ix->col}, line, col, lv->ty->args[0]) + ", " + loc(ix) + "); ";
+							ar.refDecl = std::string(ar.want == K::I ? "long long" : "double") + " &" + t + " = ys::dref_arg(" + lv->cpp + ", " + conv(idx, idx.k, Sink{"ys::S_TYPED", "", ix->line, ix->col}, line, col, lv->ty->args[0]) + ", " + std::to_string(line) + ", " + std::to_string(col) + "); ";
 							ar.refName = t;
 							ar.ref = true;
 							continue;
 						}
 						if (idx.k != K::I) unsup("reference index of this type", line, col);
 						std::string t = tmp();
-						ar.refDecl = std::string(ar.want == K::I ? "long long" : ar.want == K::S ? "std::string" : "double") + " &" + t + " = " + (ar.want == K::S ? "*" : "") + "ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + "); ";
+						ar.refDecl = std::string(ar.want == K::I ? "long long" : ar.want == K::S ? "std::string" : "double") + " &" + t + " = " + (ar.want == K::S ? "*" : "") + "ys::at(" + lv->cpp + ", " + idx.c + ", " + std::to_string(line) + ", " + std::to_string(col) + "); ";
 						ar.refName = t;
 					} else {
 						auto *g = static_cast<GetExpr *>(x);

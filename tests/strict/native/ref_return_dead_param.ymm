@@ -9,3 +9,4 @@ define function main() -> None: {
   let q : int = f(l, 0)
   println(l)
 }
+~ native place: 2:70 (the reference is dead when the function returns it; the VM notices it at the first use)

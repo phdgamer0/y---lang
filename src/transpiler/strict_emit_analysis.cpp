@@ -1706,15 +1706,16 @@ bool Emitter::hookWrites(TypeP t) {
 		return false;
 	}
 
+bool Emitter::storesNothing(const FuncStmt *d) { // a method and every one that overrides it
+		directWrites(d); // fills wMethods
+		for (const FuncStmt *g : wMethods[d->name]) if (sameTree(g, d) && !writesNothing(g)) return false;
+		return writesNothing(d);
+	}
+
 bool Emitter::cellsStay(ForEachStmt *f, const std::string &var, TypeP et, TypeP coll) {
 		const std::vector<Stmt *> &body = f->body;
 		bool ok = !gSpawnTicks && !mutatedNames(body).count(var) && !reassigns(body, var); // (with tasks, another one can run at each turn)
 		const std::string te = cppT(et), tc = coll ? cppT(coll) : std::string();
-		auto storesNothing = [&](const FuncStmt *d) { // the method and every one that overrides it
-			directWrites(d); // fills wMethods
-			for (const FuncStmt *g : wMethods[d->name]) if (sameTree(g, d) && !writesNothing(g)) return false;
-			return writesNothing(d);
-		};
 		auto same = [&](const SType *t) { if (!t) return false; std::string c = cppT(t); return c == te || (!tc.empty() && c == tc); };
 		visitStmts(body, [&](Stmt *st) {
 			switch (st->type) {

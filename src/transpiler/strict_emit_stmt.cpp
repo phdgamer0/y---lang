@@ -1251,7 +1251,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				Em idx = ex(ix->index), val = ex(a->value);
 				auto drop = [](const Em &e) { return e.big ? "ys::drop(" + e.c + ")" : "(void)(" + e.c + ")"; };
 				out += I + drop(idx) + ";\n" + I + drop(val) + ";\n";
-				out += I + "ys::raise(\"MutationError\", \"Tuple object does not support item assignment\", " + std::to_string(ix->line) + ", " + std::to_string(ix->col) + ");\n";
+				out += I + "ys::raise(\"MutationError\", \"Tuple object does not support item assignment\", " + std::to_string(a->line) + ", " + std::to_string(a->col) + ");\n";
 				return;
 			}
 			if (ix->base->sty && ix->base->sty->k == TK::Bytes) { // a store into a bytes: the VM's own checks and errors (ys::bytes_store), index and slice (step 1)

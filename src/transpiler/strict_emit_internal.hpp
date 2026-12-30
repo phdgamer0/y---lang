@@ -568,6 +568,7 @@ public:
 	// `let` throws ys::Deopt and the call runs again from the start in the ordinary copy (nothing was changed, so the second run is the same call)
 	bool deoptPure(const FuncStmt *f);
 	bool writesNothing(const FuncStmt *f);
+	bool storesNothing(const FuncStmt *method);
 	bool hookWrites(TypeP t);
 	bool readsOnly(ForEachStmt *f); // readOnlyBody, and no hook that the body can run (`println(x)` runs __display__) stores anything
 	bool cellsStay(ForEachStmt *f, const std::string &var, TypeP et, TypeP coll); // sp15: nothing in a loop body can change the element cell the variable `var` names, or the collection that holds it

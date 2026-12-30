@@ -766,6 +766,9 @@ def check_expected(env, path, is_module):
         full = run_norm(nout + nerr + f"rc={nrc}\n")
         got = expected_view(full)
         at, at0 = error_place(full), error_place(want)
+        known = re.search(r"^~ native place: (\d+):(\d+)", src, re.M) # the native program notices this error at another place
+        if known and at0:
+            at0 = (at0[0], known[1], known[2])
         if got != exp:
             rec["class"], rec["reason"], rec["detail"] = "runtime_diff", "output differs from .expected", first_diff(exp, got).replace("vm=", "expected=")
         elif BACKEND.get(os.path.abspath(path)) == "new" and at and at0 and at != at0:

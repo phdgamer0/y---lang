@@ -29,6 +29,7 @@ struct Pure {
 	bool ret = false; // a function body: `return x` is allowed, a store into a list is not
 	const std::function<bool(CallExpr *)> *helper = nullptr; // a call of a small function that only computes (D236)
 	const std::function<bool(GetExpr *)> *field = nullptr; // is this the plain member of an object (no hook, no effect)?
+	const std::function<bool(Expr *)> *quiet = nullptr; // a call of a user's function or method that stores nothing outside its own variables: what it gives is not known
 };
 
 bool builtinFn(Expr *x) {
@@ -62,10 +63,18 @@ bool pureExpr(Expr *e, Pure &p) { // an expression of a scalar type that touches
 		if (b->bar || b->res || b->argForm || b->rowRepeat || !b->right) return false;
 		return (b->unary || pureExpr(b->left, p)) && pureExpr(b->right, p);
 	}
+	case ExprType::METHOD_CALL:
+		if (!p.quiet || !(*p.quiet)(e)) return false;
+		for (Expr *a : static_cast<MethodCallExpr *>(e)->args) if (listT(a->sty) ? !listPlace(a, p) : !pureExpr(a, p)) return false;
+		return true;
 	case ExprType::CALL: {
 		auto *c = static_cast<CallExpr *>(e);
 		if (p.helper && !builtinFn(e) && (*p.helper)(c)) {
 			for (Expr *a : c->args) if (listT(a->sty) ? a->type == ExprType::INDEX || !listPlace(a, p) : !pureExpr(a, p)) return false;
+			return true;
+		}
+		if (p.quiet && !builtinFn(e) && (*p.quiet)(e)) {
+			for (Expr *a : c->args) if (listT(a->sty) ? !listPlace(a, p) : !pureExpr(a, p)) return false;
 			return true;
 		}
 		if (!builtinFn(e)) return false;
@@ -163,6 +172,7 @@ struct Planner {
 	Pure p;
 	std::function<bool(GetExpr *)> field;
 	std::function<bool(CallExpr *)> helper;
+	std::function<bool(Expr *)> quiet;
 	// the body of a helper, walked at each call with the caller's intervals (frame > 0): its names are its own, `bind`: its list parameters -> the caller's lists
 	int frame = 0, frames = 0;
 	std::map<std::string, Expr *> bind;
@@ -195,6 +205,24 @@ struct Planner {
 		p.field = &field;
 		helper = [this](CallExpr *c) { return isHelper(c); };
 		p.helper = &helper;
+		quiet = [this](Expr *x) { return isQuiet(x); };
+		p.quiet = &quiet;
+	}
+	bool isQuiet(Expr *x) {
+		if (!x->res || !x->res->decl || bigT(x->sty)) return false;
+		const FuncStmt *d = x->res->decl;
+		auto plain = [](const std::vector<Expr *> &args) {
+			for (Expr *a : args) if (!a->sty || a->type == ExprType::SPREAD || (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON)) return false;
+			return true;
+		};
+		if (x->type == ExprType::CALL) {
+			auto *c = static_cast<CallExpr *>(x);
+			for (CopyMode m : c->modes) if (m != CopyMode::SHALLOW) return false;
+			return !c->callee && c->res->kind == Resolved::UserFunction && plain(c->args) && e.fns.count(d) && e.writesNothing(d);
+		}
+		auto *m = static_cast<MethodCallExpr *>(x);
+		if (m->res->kind != Resolved::Method || !plain(m->args) || m->object->type != ExprType::VAR || !m->object->sty || m->object->sty->k != TK::Class) return false;
+		return (static_cast<VarExpr *>(m->object)->name == "self" ? e.cur && e.cur->cls : objVar(static_cast<VarExpr *>(m->object)->name)) && e.storesNothing(d);
 	}
 	bool isHelper(CallExpr *c) {
 		if (c->callee || !c->res || c->res->kind != Resolved::UserFunction || !c->res->decl || !c->typeArgs.empty() || !scalarT(c->sty) || c->sty->k == TK::Fixed || bigT(c->sty)) return false;
@@ -1065,7 +1093,11 @@ struct Planner {
 	bool run(Stmt *root) {
 		if (!pureStmt(root, p) || !p.hasLoop) return false;
 		Emitter::visitStmts({root}, [](Stmt *) {}, [&](Expr *x) { if (!intTy && intE(x) && x->sty->k == TK::Int) intTy = x->sty; });
-		if (const long long t = literalTurns(root)) if (t <= 40) return false;
+		if (const long long t = literalTurns(root)) { // few turns: only worth it when each of them reads several elements
+			long long reads = 0;
+			Emitter::visitStmts({root}, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::INDEX && !listT(x->sty)) reads++; });
+			if (t * std::max(1LL, reads) <= 40) return false;
+		}
 		Emitter::visitStmts({root}, [&](Stmt *s) {
 			if (s->type != StmtType::ASSIGN || static_cast<AssignStmt *>(s)->target->type != ExprType::INDEX) return;
 			Expr *t = static_cast<AssignStmt *>(s)->target;
@@ -1111,11 +1143,12 @@ struct Planner {
 } // namespace
 
 // pureIndex, and also the declared fields of an object variable or of self
-bool Emitter::quiet(Expr *e) { Planner pn(*this); pn.p.helper = nullptr; return pureExpr(e, pn.p); }
+bool Emitter::quiet(Expr *e) { Planner pn(*this); pn.p.helper = nullptr; pn.p.quiet = nullptr; return pureExpr(e, pn.p); }
 // the same for a list: `x`, `obj.f`, `x[i]`, `obj.f[i][j]` with quiet indexes
 bool Emitter::quietRow(Expr *e) {
 	Planner pn(*this);
 	pn.p.helper = nullptr;
+	pn.p.quiet = nullptr;
 	for (; e->type == ExprType::INDEX; e = static_cast<IndexExpr *>(e)->base) if (!pureExpr(static_cast<IndexExpr *>(e)->index, pn.p)) return false;
 	return e->type == ExprType::VAR || (e->type == ExprType::GET && pn.plainField(static_cast<GetExpr *>(e)));
 }

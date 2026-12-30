@@ -39,34 +39,49 @@ template <class V, class... A> struct CallMemo {
 	}
 	template <class X> void put(const std::tuple<A...> &k, X &&v) { m.insert_or_assign(k, V(std::forward<X>(v))); }
 };
-// The results of a `cached` function of ints and bools that gives an int, a float or a bool. The last ones are in a table where a hit is one index and one compare, so the
-// function that asks is small enough to be inlined; every result stays in the map. Constant-initialised: no guard at each call.
+// The results of a `cached` function of ints and bools that gives an int, a float or a bool: `return f_memo(f_new, x);`. With one int argument the results of 0 .. 4095 have a
+// place of their own. The last other ones are in a table where a hit is one index and one compare, so the function that asks is small enough to be inlined; every result that is
+// not in `few` stays in the map. Constant-initialised: no guard at each call.
 template <class V, class... A> struct FastMemo {
 	struct Slot { std::tuple<A...> k; V v; };
+	static constexpr bool one = std::is_same<std::tuple<A...>, std::tuple<i64>>::value;
+	static constexpr uint64_t mark = 0x5bd1e995; // added to what `few` holds: 0 is then "not known". (A result that would be stored as 0 goes to the map)
+	uint64_t few[one ? 4096 : 1] = {};
 	Slot slot[256] = {};
 	std::unordered_map<std::tuple<A...>, V, typename CallMemo<V, A...>::H> *all = nullptr;
 	static constexpr size_t at(A... a) { uint64_t h = 0; ((h = (h ^ (uint64_t)a) * 0x9e3779b97f4a7c15ull), ...); return h >> 56; }
 	template <size_t... I> static constexpr size_t firstOne(std::index_sequence<I...>) { return at(A(I == 0)...); }
-	constexpr FastMemo() { // an empty slot holds zeros, and zeros belong to slot 0: give that one a key of another slot
-		static_assert(firstOne(std::index_sequence_for<A...>{}) != 0, "this key must not belong to slot 0");
-		std::get<0>(slot[0].k) = 1;
+	constexpr FastMemo() { // an empty slot holds zeros, and zeros belong to slot 0: give that one a key of another slot (one int: zero is never looked for in a slot)
+		if constexpr (!one) {
+			static_assert(firstOne(std::index_sequence_for<A...>{}) != 0, "this key must not belong to slot 0");
+			std::get<0>(slot[0].k) = 1;
+		}
 	}
-	const V *find(A... a) {
-		Slot &s = slot[at(a...)];
-		return __builtin_expect(s.k == std::tuple<A...>(a...), 1) ? &s.v : look(s, a...);
+	template <class F> V operator()(F f, A... a) {
+		if (one && __builtin_expect(((uint64_t)a, ...) < 4096, 1)) {
+			const uint64_t e = few[((uint64_t)a, ...)];
+			if (__builtin_expect(e != 0, 1)) { V v; const uint64_t b = e - mark; memcpy(&v, &b, sizeof v); return v; }
+		} else {
+			const Slot &s = slot[at(a...)];
+			if (__builtin_expect(s.k == std::tuple<A...>(a...), 1)) return s.v;
+		}
+		return look(f, a...);
 	}
-	__attribute__((noinline)) const V *look(Slot &s, A... a) {
-		if (!all) return nullptr;
-		auto it = all->find(std::tuple<A...>(a...));
-		if (it == all->end()) return nullptr;
-		s = Slot{it->first, it->second};
-		return &s.v;
-	}
-	__attribute__((noinline)) V put(V v, A... a) {
-		if (!all) all = new std::decay_t<decltype(*all)>;
+	template <class F> __attribute__((noinline)) V look(F f, A... a) {
 		const std::tuple<A...> k(a...);
+		const bool small = one && ((uint64_t)a, ...) < 4096;
+		if (all) if (auto it = all->find(k); it != all->end()) {
+			if (!small) slot[at(a...)] = Slot{k, it->second};
+			return it->second;
+		}
+		const V v = f(a...);
+		if (small) {
+			uint64_t b = 0;
+			memcpy(&b, &v, sizeof v);
+			if ((few[((uint64_t)a, ...)] = b + mark) != 0) return v;
+		} else slot[at(a...)] = Slot{k, v};
+		if (!all) all = new std::decay_t<decltype(*all)>;
 		all->insert_or_assign(k, v);
-		slot[at(a...)] = Slot{k, v};
 		return v;
 	}
 };

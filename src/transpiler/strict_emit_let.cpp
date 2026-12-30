@@ -268,7 +268,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 				fsig.replace(fsig.find(" " + fi.cpp + "(") + 1, fi.cpp.size(), first);
 				protos += fsig + ";\n";
 				defs += "static ys::FastMemo<" + types + "> " + memo + ";\n" + fsig + " {\n" + inner + "}\n";
-				defs += sig + " {\n    if (const " + cppK(fi.ret, fi.retTy) + " *hit = " + memo + ".find(" + args + ")) return *hit;\n    return " + memo + ".put(" + first + "(" + args + "), " + args + ");\n}\n";
+				defs += sig + " {\n    return " + memo + "(" + first + ", " + args + ");\n}\n";
 			} else defs += sig + " {\n" + memoWrap(f->params, fi.ret, fi.retTy, inner, "    ", false) + "}\n";
 		}
 		else defs += sig + " {\n" + inner + "}\n";
@@ -1204,12 +1204,12 @@ void Emitter::elemERef(LetStmt *l, IndexExpr *ix, VarInfo *lv, std::string &out)
 		vi.eref = true;
 		vi.aliasOk = false;
 		if (isDict) {
-			out += ind(1) + "ys::DRef<std::decay_t<decltype(" + lv->cpp + ")>> " + vi.cpp + " = ys::dref_new(" + lv->gcnt + ", " + keyC + ", " + loc(ix) + ");\n";
+			out += ind(1) + "ys::DRef<std::decay_t<decltype(" + lv->cpp + ")>> " + vi.cpp + " = ys::dref_new(" + lv->gcnt + ", " + keyC + ", " + loc(l->value) + ");\n";
 			return;
 		}
 		std::string T = ek == K::B ? "ys::B8" : cppOf(ek);
 		(void)T;
-		out += ind(1) + "ys::ERef<std::decay_t<decltype(" + lv->cpp + ")>> " + vi.cpp + "{" + lv->gcnt + ", ys::at_idx(" + idx.c + ", " + lv->cpp + ".size(), " + loc(ix) + "), " + lv->gcnt + "->g};\n";
+		out += ind(1) + "ys::ERef<std::decay_t<decltype(" + lv->cpp + ")>> " + vi.cpp + "{" + lv->gcnt + ", ys::at_idx(" + idx.c + ", " + lv->cpp + ".size(), " + loc(l->value) + "), " + lv->gcnt + "->g};\n";
 	}
 
 	// S23: a body that cannot resize or reassign any list: no user call, no lambda, no in-place method (a row of a reference loop may be a cell that other lists share)
@@ -1398,7 +1398,7 @@ void Emitter::nestedAlias(LetStmt *l, OwnershipExpr *o, std::string &out) {
 		vi.viaRef = l->spec == nullptr;
 		vi.eref = true;
 		vi.aliasOk = false;
-		out += ind(1) + "auto " + vi.cpp + " = ys::nref_new(" + lv->cpp + ", " + i1.c + ", " + i2e.c + ", " + loc(ix1) + ", " + loc(ix2) + ");\n";
+		out += ind(1) + "auto " + vi.cpp + " = ys::nref_new(" + lv->cpp + ", " + i1.c + ", " + i2e.c + ", " + loc(ix1) + ", " + loc(o) + ");\n";
 	}
 
 void Emitter::elemAlias(LetStmt *l, OwnershipExpr *o, std::string &out) {
@@ -1436,7 +1436,7 @@ void Emitter::elemAlias(LetStmt *l, OwnershipExpr *o, std::string &out) {
 			Em idx = ex(ix->index);
 			if (idx.k != K::I || idx.big) unsup("reference index of this type", l->line, l->col);
 			redeclNames.insert(ln); redeclNames.insert(l->name);
-			finishLet(l->name, ek, l->spec == nullptr, "(" + cppK(ek, l->sty) + ")" + lv->cpp + "[ys::at_idx(" + idx.c + ", " + lv->cpp + ".size(), " + loc(ix) + ")]", l->line, l->col, out, false, false, l->sty);
+			finishLet(l->name, ek, l->spec == nullptr, "(" + cppK(ek, l->sty) + ")" + lv->cpp + "[ys::at_idx(" + idx.c + ", " + lv->cpp + ".size(), " + loc(o) + ")]", l->line, l->col, out, false, false, l->sty);
 			VarInfo *nv = find(l->name);
 			nv->constRef = true;
 			nv->aliasOk = false;
