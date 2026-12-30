@@ -2009,6 +2009,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			Em r;
 			if (builtinListFn(c, r)) return r;
 		}
+		if (n == "input" && c->args.size() <= 1 && (c->args.empty() || (c->args[0]->sty && c->args[0]->sty->k == TK::Str))) return Em{"ys::input_line(" + (c->args.empty() ? std::string("std::string()") : ex(c->args[0]).c) + ", " + where + ")", K::S}; // the prompt is evaluated once, as before
 		std::string list;
 		for (size_t i = 0; i < c->args.size(); i++) {
 			const bool sumComp = n == "sum" && c->args.size() == 1 && c->args[0]->type == ExprType::COMPREHENSION;

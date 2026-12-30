@@ -1207,6 +1207,15 @@ V call_func(const char *name, std::initializer_list<V> args, int line, int col) 
 	});
 	return V();
 }
+std::string input_line(const std::string &prompt, int line, int col) {
+	if (g_concActive || bridge::g_on) return as_s(call_func("input", {V::of(prompt)}, line, col)); // tasks wait for the line without blocking the others
+	std::cout << prompt;
+	std::cout.flush();
+	if (std::cin.fail()) std::cin.clear();
+	std::string l;
+	if (!std::getline(std::cin, l)) raise("EOFError", "input ended: no more lines to read", line, col);
+	return l;
+}
 // a new namespace of the built-in module `top` (its functions are made here: a few microseconds)
 static Value bind_builtin(const std::string &top) {
 	auto scratch = std::make_shared<Env>();
