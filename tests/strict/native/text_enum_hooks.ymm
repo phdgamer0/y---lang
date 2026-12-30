@@ -1,0 +1,60 @@
+#mode=strict
+~ a loop over a list of objects names the slot of the list while no round can change it: an operator hook (===, !==, bool, length, println) that stores into the list is a change too
+define class Thing: {
+   #public:
+      define function __construct__(n: str, k: int) -> object: { let self.name : str = n let self.k : int = k }
+      define function churn() -> None: { for q in 0..80 do: { G.append(Thing("h", q)) } G.pop(0) }
+      define function __identical__(const o: Thing) -> bool: { self.churn() return self.k === o.k }
+      define function __distinct__(const o: Thing) -> bool: { self.churn() return self.k !== o.k }
+      define function __to_bool__() -> bool: { self.churn() return self.k > 0 }
+      define function __count__() -> int: { self.churn() return self.k }
+      define function __display__() -> str: { self.churn() return "T(" + self.name + ")" }
+   #protected:
+   #private:
+}
+let G: list[Thing] = []
+define function refill() -> None: {
+   G = []
+   for n in ["a", "b", "c"] do: { G.append(Thing(n, length(G))) }
+}
+define function ident() -> int: {
+   let const other: Thing = Thing("o", 1)
+   for const i, t in enumerate(G) do: { if t === other: { println(t.name, t.k) return i } }
+   return -1
+}
+define function ident_plain() -> int: {
+   let const other: Thing = Thing("o", 1)
+   for const t in G do: { if t === other: { println(t.name, t.k) return 7 } }
+   return -1
+}
+define function distinct() -> int: {
+   let const other: Thing = Thing("o", 2)
+   for const i, t in enumerate(G) do: { if t !== other: { println(t.name, t.k) return i } }
+   return -1
+}
+define function truthy() -> int: {
+   for const i, t in enumerate(G) do: { if t: { println(t.name, t.k) return i } }
+   return -1
+}
+define function counted() -> int: {
+   for const i, t in enumerate(G) do: { if length(t) === 1: { println(t.name, t.k) return i } }
+   return -1
+}
+define function shown() -> int: {
+   for const i, t in enumerate(G) do: { if t.k === 1: { println(t) println(t.name, t.k) return i } }
+   return -1
+}
+define function main() -> None: {
+   refill()
+   println(ident(), length(G))
+   refill()
+   println(ident_plain(), length(G))
+   refill()
+   println(distinct(), length(G))
+   refill()
+   println(truthy(), length(G))
+   refill()
+   println(counted(), length(G))
+   refill()
+   println(shown(), length(G))
+}

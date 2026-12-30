@@ -100,6 +100,7 @@ bool Emitter::loopElemStable(ForEachStmt *f, Expr *col) {
 	bool bad = false;
 	auto look = [&](Expr *x) {
 		if (x->type == ExprType::LAMBDA || x->type == ExprType::OWNERSHIP || x->type == ExprType::INC_DEC) bad = true;
+		else if (x->sty && hookWrites(x->sty)) bad = true; // a hook runs where the text shows no call (`t === u`, `println(t)`) and may store into the list
 		else if (x->type == ExprType::METHOD_CALL && x->res && x->res->kind == Resolved::BuiltinMethod && !readOnly.count(static_cast<MethodCallExpr *>(x)->method) && mentions(static_cast<MethodCallExpr *>(x)->object->sty)) bad = true;
 	};
 	auto part = compParts.find(f);
