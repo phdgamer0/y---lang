@@ -455,7 +455,7 @@ template <class T> inline T *nn_get(const held<T> &p, const char *name, int line
 template <class T> inline T *nn_call(const held<T> &p, const char *name, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_call(name, line, col); return p.operator->(); }
 template <class T> inline std::string typeof_o(const held<T> &p) { return p ? "instance" : "None"; }
 template <class T, class U> inline bool obj_is(const held<U> &p) { return (bool)p; } // (its class has no subclass)
-template <class T, class U> inline bool is_a(const held<U> &p) { return (bool)p; }
+template <class T, class U> inline bool is_a(const held<U> &p) { return (bool)p && std::is_base_of_v<T, U>; } // (its class has no subclass: only itself and its bases)
 template <class T, class U> inline held<U> downcast(const held<U> &p) { return p; }
 template <class T> inline held<T> ctag(const held<T> &p) { return p; }
 template <class T> inline held<T> ctag_if(bool, const held<T> &p) { return p; }
