@@ -483,20 +483,29 @@ inline i64 wmod(i64 a, i64 b, int l, int c) {
 	i64 r = a % b;
 	return (r != 0 && ((r ^ b) < 0)) ? r + b : r;
 }
+// std::vector::reserve of the library is never inlined: an empty list gets its first block here (the same allocation, the same capacity)
+#if defined(__GLIBCXX__) && !defined(_GLIBCXX_DEBUG)
+template <class S> struct VecParts : std::vector<S> {
+	static void set(std::vector<S> &v, S *b, S *p, S *e) { auto &i = v.*(&VecParts::_M_impl); i._M_start = b; i._M_finish = p; i._M_end_of_storage = e; }
+};
+template <class V> inline void vroom(V &v, size_t n) {
+	if (v.capacity() == 0 && n) { using S = typename V::value_type; S *b = std::allocator<S>().allocate(n); VecParts<S>::set(v, b, b, b + n); }
+	else v.reserve(n);
+}
+#else
+template <class V> inline void vroom(V &v, size_t n) { v.reserve(n); }
+#endif
 // B7: room for the `append`s of a counted loop (capped: a huge bound must not turn into an early MemoryError)
 // room for the n elements a counted loop appends to v (at most 128 MiB ahead). A list that needs more again and again still doubles: the loop may stand inside another one
 template <class V> inline void reserve_for(V &v, int64_t n) {
 	const int64_t most = (int64_t)((1u << 27) / sizeof(typename V::value_type));
 	const size_t want = v.size() + (size_t)(n < 0 ? 0 : n < most ? n : most);
-	if (want > v.capacity()) v.reserve(want > v.size() * 2 ? want : v.size() * 2);
+	if (want > v.capacity()) vroom(v, want > v.size() * 2 ? want : v.size() * 2);
 }
 // the same for a loop that may append n elements, or fewer: a short one gets the room at once
 template <class V> inline void reserve_few(V &v, int64_t n) { if (n > 1 && n <= 32) reserve_for(v, n); }
 // fills a new list, about n elements: the end of the list is a local variable here (push_back loads and stores it in the list for every element)
 #if defined(__GLIBCXX__) && !defined(_GLIBCXX_DEBUG)
-template <class S> struct VecParts : std::vector<S> {
-	static void set(std::vector<S> &v, S *b, S *p, S *e) { auto &i = v.*(&VecParts::_M_impl); i._M_start = b; i._M_finish = p; i._M_end_of_storage = e; }
-};
 template <class L> class Filler {
 	using S = typename L::value_type;
 	struct Parts { S *b, *p, *e; };
@@ -1344,7 +1353,7 @@ template <class T> inline ys::Cp<T> deep(const ys::Cp<T> &p, DMemo &m) {
 	return np;
 	}
 }
-template <class S> inline std::vector<S> deep(const std::vector<S> &v, DMemo &m) { std::vector<S> r; r.reserve(v.size()); for (const S &e : v) r.push_back(deep(e, m)); return r; }
+template <class S> inline std::vector<S> deep(const std::vector<S> &v, DMemo &m) { if constexpr (std::is_arithmetic_v<S>) return v; std::vector<S> r; vroom(r, v.size()); for (const S &e : v) r.push_back(deep(e, m)); return r; }
 template <class... T> inline std::variant<T...> deep(const std::variant<T...> &u, DMemo &m) { return std::visit([&](const auto &x) { return std::variant<T...>(std::in_place_type<std::decay_t<decltype(x)>>, deep(x, m)); }, u); } // a union with a list member: the list is copied (LT8B)
 template <class T> inline T deep(const T &x) { DMemo m; return deep(x, m); }
 // the parameter of a constructor that only does `let self.x = $p`: a list nobody needs after the call (a temporary, a local that dies) becomes the field when none of its rows has another owner

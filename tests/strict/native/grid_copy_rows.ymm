@@ -1,0 +1,36 @@
+#mode=strict
+~ copies of lists of rows: rows stay apart from the original, shared rows stay shared inside the copy, empty and grown lists, float and bool rows
+define function fill(@xs: list[int], const n: int) -> None: { for const i in 0..n do: { xs.append(i * i) } }
+
+define function main() -> None: {
+   let g: list[list[int]] = [[1, 2, 3], [4, 5, 6], []]
+   let c: list[list[int]] = $g
+   c[0][0] = 99
+   c[2].append(7)
+   g[1].append(8)
+   println(g, c)
+   let row: list[int] = [1, 2]
+   let const s: list[list[int]] = [row, row]
+   let t: list[list[int]] = $s
+   t[0].append(3)
+   println(s, t)
+   let const f: list[list[float]] = [[0.5, 1.5], [2.5]]
+   let h: list[list[float]] = $f
+   h[1].append(3.5)
+   println(f, h)
+   let const b: list[list[bool]] = [[true], [false, true]]
+   let d: list[list[bool]] = $b
+   d[0][0] = false
+   println(b, d)
+   let const e: list[list[int]] = []
+   let e2: list[list[int]] = $e
+   e2.append([1])
+   println(e, e2)
+   let xs: list[int] = []
+   fill(@xs, 5)
+   fill(@xs, 40)
+   println(length(xs), xs[44], xs[5])
+   let ys: list[int] = [1]
+   fill(@ys, 3)
+   println(ys)
+}
