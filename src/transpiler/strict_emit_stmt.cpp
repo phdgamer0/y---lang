@@ -588,7 +588,7 @@ void Emitter::throwStmt(ThrowStmt *t, std::string &out, int d) {
 			}
 			if (t->message && t->message->sty && classOfType(t->message->sty) && isErrC(&classes[classOfType(t->message->sty)->name])) {
 				Em o = ex(t->message);
-				out += I + (softWarn ? "ys::warn_obj(" : "ys::throw_obj(") + o.c + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
+				out += I + (softWarn ? "ys::warn_obj(" : "ys::throw_obj_inl(") + o.c + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
 				return;
 			}
 			if (t->message && t->message->sty && t->message->sty->k == TK::Class && kindOf(t->message->sty) == K::ER && (t->message->type == ExprType::VAR || t->message->type == ExprType::GET || (t->message->type == ExprType::CALL && static_cast<CallExpr *>(t->message)->res && static_cast<CallExpr *>(t->message)->res->kind == Resolved::Constructor))) {
@@ -605,7 +605,7 @@ void Emitter::throwStmt(ThrowStmt *t, std::string &out, int d) {
 			std::vector<Expr *> args;
 			if (t->message) args.push_back(t->message);
 			Em o = newObject(ci, cts.empty() ? nullptr : cts[0], args, t->line, t->col);
-			out += I + "ys::throw_obj(" + o.c + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
+			out += I + "ys::throw_obj_inl(" + o.c + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
 			return;
 		}
 		if (!isBuiltinErr(t->errorType)) unsup("throw of " + t->errorType, t->line, t->col);

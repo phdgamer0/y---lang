@@ -1,0 +1,17 @@
+caught bad 0 17 22
+caught bad 3 17 22
+caught bad 6 17 22
+t 12
+again kept 28 14
+again kept 28 14
+last
+guard 1 gone
+error[Bad]: uncaught
+  --> text_throw_site.Y:32:4  in main()
+   |
+32 |    throw Bad("uncaught")
+   |    ^^^^^
+   = note: Bad (code -1000000) inherits Error
+
+Program crashed: error code -1000000, process exit status 1
+rc=1

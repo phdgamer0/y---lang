@@ -113,10 +113,13 @@ static Error obj_error(const op<ErrObj> &o, int line, int col) {
 	r.obj = o;
 	return r;
 }
-[[noreturn]] void throw_obj(const op<ErrObj> &o, int line, int col) {
+Error obj_to_throw(const op<ErrObj> &o, int line, int col) {
 	if (!o) raise("TypeError", "only errors can be thrown, got None", line, col);
-	ythrow(obj_error(o, line, col));
+	Error r = obj_error(o, line, col);
+	sweep_if_uncaught(r);
+	return r;
 }
+[[noreturn]] void throw_obj(const op<ErrObj> &o, int line, int col) { throw obj_to_throw(o, line, col); }
 void warn_obj(const op<ErrObj> &o, int line, int col) {
 	if (!o) raise("TypeError", "only errors can be thrown, got None", line, col);
 	Error r = obj_error(o, line, col);
