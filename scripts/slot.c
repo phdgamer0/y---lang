@@ -2,6 +2,7 @@
 // same folder, so the load stays at or below the number of cores however many of them run side by side.
 //   YMM_SLOTS=N     this job may only take the first N places (background checks leave the rest to builds)
 //   YMM_IN_SLOT=1   set for CMD: what it starts runs in its place
+// CMD runs at idle priority (processor and disk).
 // Under the name of a compiler (a link called c++, g++, ... in front of PATH) it runs that compiler of /usr/bin in a place.
 // Build: cc -O1 -o slot scripts/slot.c        The Python scripts take the same places (Slots in scripts/transpile_check.py).
 #define _GNU_SOURCE
@@ -14,6 +15,7 @@
 #include <sys/file.h>
 #include <sys/prctl.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -48,6 +50,10 @@ int main(int argc, char **argv) {
 		if (fd < 0) usleep(20000 + rand() % 20000);
 	}
 	setenv("YMM_IN_SLOT", "1", 1);
+	// the person at the machine goes first: CMD gets the processor and the disk only when nothing else wants them
+	struct sched_param none = {0};
+	sched_setscheduler(0, SCHED_IDLE, &none);
+	syscall(SYS_ioprio_set, 1, 0, 3 << 13);
 	int lto = 0;
 	for (char **a = argv; *a; a++) lto = !strcmp(*a, "-c") ? -1 : lto == 0 && !strncmp(*a, "-flto", 5) ? 1 : lto;
 	if (lto > 0) { // a link that optimizes starts one thread per CPU it may use
