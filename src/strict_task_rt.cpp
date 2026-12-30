@@ -741,7 +741,6 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 		std::string tok;
 		int workers = -1; // -1: hardware threads
 		bool mt_ok = true, ffi = false, threads = false, usesBridge = false;
-		if (const char *e = std::getenv("YMM_WORKERS")) workers = std::atoi(e);
 		while (in >> tok) {
 			size_t eq = tok.find('=');
 			std::string k = tok.substr(0, eq), v = eq == std::string::npos ? "" : tok.substr(eq + 1);
@@ -756,6 +755,7 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 			else if (k == "threads") threads = true;  // it has Thread.start
 			else if (k == "deterministic") { g_det = true; uint64_t sd = (uint64_t)std::atoll(v.c_str()); ys::set_deterministic(sd); g_rng = (sd + 1) * 0x9E3779B97F4A7C15ull; }
 		}
+		if (const char *e = std::getenv("YMM_WORKERS"); e && !g_det) workers = std::atoi(e); // over the number built in with --workers=N
 		g_default_soft = ys::soft_depth;
 		if (usesBridge) ys::bridge::gc_off(); // D210: a Value held in native code (a library object, a Server) is not a root of the VM's collector, which would run its destructor while it is in use
 		if (ffi && mt_ok && workers != 1) { if (workers > 1 && std::getenv("YS_WORKERS_NOTE")) fprintf(stderr, "ys: this program calls C libraries: its tasks run on one worker (its Thread.start threads are OS threads)\n"); workers = 1; }

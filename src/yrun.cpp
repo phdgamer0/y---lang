@@ -236,7 +236,7 @@ static void printUsage(std::ostream &out) {
 		 << "                                    \"max_call_depth\" next to the program, or the environment variable YMM_MAX_DEPTH)\n"
 		 << "       ymm -D NAME[=value] file.ymm define NAME for <<ifdef>> / <<if>> (also ymm.json \"defines\": {\"NAME\": value})\n"
 		 << "       ymm --deterministic=SEED file.ymm   run tasks with seeded scheduling and a virtual clock (SEED..SEED2: one run per seed, report the first failure)\n"
-		 << "       ymm --workers=N file.ymm -t   worker threads of a native program that uses tasks (default: hardware threads; the VM and --deterministic use one; YMM_WORKERS overrides at run time)\n"
+		 << "       ymm --workers=N -t file.ymm   worker threads of a native program that uses tasks (default: hardware threads; the VM and --deterministic use one; YMM_WORKERS overrides at run time)\n"
 		 << "       ymm --task-stack=BYTES --task-budget=N --cleanup-grace=SECONDS file.ymm   task value stack (65536), loop turns before another task runs (10000), cleanup limit (5)\n"
 		 << "       ymm -h, --help               show this help\n"
 		 << "       ymm --version                show the version\n";

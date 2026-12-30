@@ -939,7 +939,7 @@ struct __YLoop {
             if (d.first) {
                 ValueType rt = d.second.type; // OP_TO_STREAM's check
                 if (rt != ValueType::LIST && rt != ValueType::SET && rt != ValueType::TUPLE && rt != ValueType::STRING && rt != ValueType::VECTOR && rt != ValueType::RANGE && rt != ValueType::INSTANCE)
-                    throw TypeError("__traverse__ must return a list, tuple, string or an iterator object", 0, 0);
+                    throw TypeError("__traverse__ must return a list, tuple, set, string, vector, range or an iterator object", 0, 0);
                 return d.second;
             }
         }

@@ -423,6 +423,18 @@ std::pair<bool, Value> traverseToList(Value obj, std::shared_ptr<Env> g, std::fu
 	} else if (it.type == ValueType::STRING) {
 		for (char ch : it.asString())
 			out.push_back(Value::String(string(1, ch)));
+	} else if (it.type == ValueType::VECTOR)
+		out = static_cast<VectorObject *>(it.ref.get())->elements;
+	else if (it.type == ValueType::RANGE) { // the same values as a `for` loop
+		auto *r = static_cast<RangeObject *>(it.ref.get());
+		if (r->step == 0 || std::abs(r->end - r->start) / std::abs(r->step) > 1000000)
+			throw MemoryError("MemoryError: Range too large to convert to list", l, c);
+		for (long long k = 0;; k++) {
+			const double v = rangeNth(r, k);
+			if (r->step > 0 ? (r->endInclusive ? v > r->end : v >= r->end) : (r->endInclusive ? v < r->end : v <= r->end))
+				break;
+			out.push_back(r->isFloat ? Value::Float(v) : Value::Int((long long)v));
+		}
 	} else if (it.type == ValueType::INSTANCE) {
 		ClassObject *owner = nullptr;
 		for (auto *a : static_cast<InstanceObject *>(it.ref.get())->klass->mro)
@@ -442,7 +454,7 @@ std::pair<bool, Value> traverseToList(Value obj, std::shared_ptr<Env> g, std::fu
 			}
 		}
 	} else
-		throw TypeError("__traverse__ must return a list, tuple, string or an iterator object", l, c);
+		throw TypeError("__traverse__ must return a list, tuple, set, string, vector, range or an iterator object", l, c);
 	return {true, Value::List(out)};
 }
 
@@ -4331,7 +4343,7 @@ void VM::run(Chunk &chunk) {
 							if (dunder.first) {
 								ValueType rt = dunder.second.type;
 								if (rt != ValueType::LIST && rt != ValueType::SET && rt != ValueType::TUPLE && rt != ValueType::STRING && rt != ValueType::VECTOR && rt != ValueType::RANGE && rt != ValueType::INSTANCE)
-									throw TypeError("__traverse__ must return a list, tuple, string or an iterator object", line, col);
+									throw TypeError("__traverse__ must return a list, tuple, set, string, vector, range or an iterator object", line, col);
 								stack.push_back(dunder.second);
 							} else {
 								stack.push_back(prepareIterable(v, line, col));

@@ -1190,7 +1190,7 @@ vector[int].cross(other: vector[int]) -> float | vector[int]
 @Os.Make(path: str, name: str) -> None
 @Os.Remove(path: str, missing_ok: bool? = false) -> None
 @Os.MkDir(path: str) -> None
-@Os.RmDir(path: str, missing_ok: bool? = false) -> None
+@Os.RmDir(path: str, recursive: bool? = false) -> None
 @Os.Cd(path: str) -> None
 @Os.Rename(src: str, dst: str) -> None
 @Os.Env(name: str) -> str | None
@@ -1286,7 +1286,7 @@ vector[int].cross(other: vector[int]) -> float | vector[int]
 ### @Time
 
 ```
-@Time.Sleep(seconds: num) -> None
+@Time.Sleep(ms: num) -> None
 @Time.Now() -> float
 @Time.Clock() -> float
 @Time.Format(time: num, pattern: str) -> str

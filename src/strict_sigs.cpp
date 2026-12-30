@@ -1292,7 +1292,7 @@ range.reverse(mutate: bool = true) -> range
 @Random.Sample(items: cont[T], k: int) -> list[T]
 @Random.Sample(items: str, k: int) -> str
 # ---- module Time
-@Time.Sleep(seconds: num) -> None
+@Time.Sleep(ms: num) -> None
 @Time.Now() -> float
 @Time.Clock() -> float
 # ---- module Os
@@ -1349,7 +1349,7 @@ vector[T].map(fn: function[(T) -> U]) -> list[U]
 @Os.Make(path: str, name: str) -> None
 @Os.Remove(path: str, missing_ok: bool? = false) -> None
 @Os.MkDir(path: str) -> None
-@Os.RmDir(path: str, missing_ok: bool? = false) -> None
+@Os.RmDir(path: str, recursive: bool? = false) -> None
 @Os.Cd(path: str) -> None
 @Os.Rename(src: str, dst: str) -> None
 @Os.Env(name: str) -> str | None

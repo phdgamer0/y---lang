@@ -1,0 +1,29 @@
+import Os
+~ list(), set(), tuple() and `is in` walk what __traverse__ returns the way a `for` loop does: also a range and a vector.
+define class W: {
+   #public:
+      define function __construct__(const what) -> object: { let self.what = what }
+      define function __traverse__(): { return self.what }
+   #protected:
+   #private:
+}
+define function show(const w): {
+   let seen = [x for x in w]
+   println(list(w), tuple(w), length(set(w)), 2 is in w, seen === list(w))
+}
+define function main(): {
+   show(W(0..4))
+   show(W(0...4))
+   show(W(range(4, 0, -1)))
+   show(W(range(0, 5, 2)))
+   show(W(3..3))
+   show(W(<1, 2, 3>))
+   show(W([1, 2]))
+   try: { println(list(W(5))) } catch TypeError as e do: { println(e.message) }
+   ~ the second parameter of Os.RmDir is `recursive`
+   let const dir = "/tmp/ymm_rmdir_named"
+   Os.MkDir(dir + "/a/b")
+   try: { Os.RmDir(dir) println("removed") } catch Error as _e do: { println("not empty, still there:", Os.Exists(dir)) }
+   Os.RmDir(dir, %recursive = true)
+   println(Os.Exists(dir))
+}
