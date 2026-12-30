@@ -1,0 +1,18 @@
+#mode=strict
+let g: int = 5
+define function f(const n: int) -> int: { return (n * n) % 1000 }
+define class C: { #public: let self.n: int = 0 #protected: #private: }
+define function main() -> None: {
+   let const big := 5000000000
+   try: { let x: int = (big * big) % 1000 println("local", x, x is bigint) } catch Error as e do: { println("local", e.message) }
+   try: { let y := 1 y = (big * big) % 1000 println("inferred", y) } catch Error as e do: { println("inferred", e.message) }
+   try: { g = (big * big) % 1000 println("global", g) } catch Error as e do: { println("global", e.message) }
+   try: { println("return", f(big)) } catch Error as e do: { println("return", e.message) }
+   try: { let c := C() c.n = (big * big) % 1000 println("field", c.n) } catch Error as e do: { println("field", e.message) }
+   try: { let v: list[int] = [1] v[0] = (big * big) % 1000 println("element", v) } catch Error as e do: { println("element", e.message) }
+   try: { let v: list[int] = [(big * big) % 1000] println("literal", v) } catch Error as e do: { println("literal", e.message) }
+   try: { let v: list[int] = [1] v.append((big * big) % 1000) println("append", v) } catch Error as e do: { println("append", e.message) }
+   try: { let d: dict[str, int] = {} d["k"] = (big * big) % 1000 println("dict", d) } catch Error as e do: { println("dict", e.message) }
+   try: { println("range", [i for i in 0..(big * big) % 4]) } catch Error as e do: { println("range", e.message) }
+   try: { println("index", [7, 8][(big * big) % 2]) } catch Error as e do: { println("index", e.message) }
+}

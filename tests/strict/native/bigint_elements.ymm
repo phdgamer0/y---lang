@@ -1,0 +1,13 @@
+#mode=strict
+define function next(xs: @list[bigint]) -> bigint: { xs.append(bigint(1)) return xs[0] }
+define function main() -> None: {
+   let xs: list[bigint] = [bigint(5), bigint(3), bigint("99999999999999999999999")]
+   xs[1] += xs[2]
+   xs[0] += 7
+   xs[0] *= xs[1]
+   xs[2] -= xs[2]
+   let k := 1
+   xs[k] //= xs[0] - xs[2] + 2
+   xs[k] += next(@xs)
+   println(xs)
+}

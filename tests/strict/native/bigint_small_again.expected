@@ -1,0 +1,32 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> bigint_small_again.Y:7:15
+  |
+7 |    try: { let x: int = (big * big) % 1000 println("local", x, x is bigint) } catch Error as e do: { println("local", e.m...
+  |               ^ only read
+  = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const x`
+7 ~    try: { let const x: int = (big * big) % 1000 println("local", x, x is bigint) } catch Error as e do: { println("local...
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> bigint_small_again.Y:13:15
+   |
+13 |    try: { let v: list[int] = [(big * big) % 1000] println("literal", v) } catch Error as e do: { println("literal", e.me...
+   |               ^ only read
+   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v`
+13 ~    try: { let const v: list[int] = [(big * big) % 1000] println("literal", v) } catch Error as e do: { println("literal"...
+
+warning: bigint_small_again.Y (2 warnings)
+local 0 false
+inferred 0
+global 0
+return 0
+field 0
+element [0]
+literal [0]
+append [1, 0]
+dict {"k" : 0}
+range []
+index 7
+Program finished successfully in X seconds with code 0
+rc=0

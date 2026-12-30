@@ -1,0 +1,56 @@
+#mode=strict
+~ big integers around 64 and 128 bits: every operator, the sign cases, kinds and texts
+let EDGES: const list[str] = [
+   "0", "1", "-1", "2", "-7", "9223372036854775807", "-9223372036854775808", "9223372036854775808", "18446744073709551615", "18446744073709551616", "-18446744073709551617",
+   "10000000000000000000", "99999999999999999999999999999999999999", "170141183460469231731687303715884105727", "-170141183460469231731687303715884105727",
+   "170141183460469231731687303715884105728", "-170141183460469231731687303715884105728", "-170141183460469231731687303715884105729", "340282366920938463463374607431768211456",
+   "123456789012345678901234567890123456789012345678901234567890", "-123456789012345678901234567890"
+]
+define function pairs(const show: bool) -> bigint: {
+   let mix: bigint = bigint(7)
+   for const s in EDGES do: {
+      let const a: bigint = bigint(s)
+      for const t in EDGES do: {
+         let const b: bigint = bigint(t)
+         let line := f"{a + b} {a - b} {a * b}"
+         if b !== 0: { line += f" {a // b} {a % b}" }
+         line += f" {a && b} {a || b} {a ^^ b} {a < b} {a <= b} {a > b} {a >= b} {a === b} {a !== b}"
+         if show: { println(line) }
+         mix = (mix * 1000003 + length(line) + (a + b) * 3 - (a ^^ b)) % 1000000000000000000000000000057
+      }
+      let const one := f"{-a} {abs(a)} {a + 1} {1 - a} {a * -3} {a // 7} {a % 7} {a // -7} {a % -7} {a >> 1} {a >> 64} {a >> 200} {a << 1} {a << 63} {a << 70} {a ** 2} {a ** 3} {a ** 0} {float(a)} {typeof(a)} {typeof(a - a)}"
+      println(one)
+   }
+   return mix
+}
+define function grow() -> None: {
+   let f: bigint = 1
+   for const i in 1...40 do: { f *= i }
+   println(f, f // 1000000007, f % 1000000007, -f)
+   let p := 3 ** 81
+   println(p, p - 3 ** 80, 2 ** 126, 2 ** 127, -(2 ** 127), (-2) ** 127, 2 ** 128, 7 ** 0)
+   let a: bigint = 1
+   let b: bigint = 1
+   for const _i in 0..200 do: { let const c := a + b a = b b = c }
+   println(b, b // a, b - a)
+   let n := 9223372036854775807
+   println(n + 1, n * n, n * n * n, n * n - n * n, 0 - n - 2, n << 1, 1 << 63, -1 << 63, 1 << 126, 1 << 127, -1 << 127, 0 << 200)
+   println((n + 1) - 1 === n, (n + 1) // 2, (n + 1) % 10, n + 1 > n, float(n * n), (n * n) / n)
+}
+define function main() -> None: {
+   println(pairs(false))
+   grow()
+   let const big: bigint = bigint("170141183460469231731687303715884105727")
+   println(int(big - big + 5), big - big === 0, big + 1, big + 1 - 1 === big, f"{big:,}", f"{big:>45}|")
+   try: { println(int(big)) } catch Error as e do: { println(e.message, e.line) }
+   try: { println(big // 0) } catch Error as e do: { println(e.message, e.line) }
+   try: { println(big % (big - big)) } catch Error as e do: { println(e.message, e.line) }
+   try: { println(big << -1) } catch Error as e do: { println(e.message, e.line) }
+   let xs: list[bigint] = [big, bigint(3), big * big]
+   xs.append(xs[0] - xs[1])
+   xs[1] += xs[2]
+   println(xs, xs[0] is bigint)
+   let total: bigint = bigint(0)
+   for const x in xs do: { total += x }
+   println(total)
+}

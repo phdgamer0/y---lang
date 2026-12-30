@@ -1233,10 +1233,11 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				} else {
 					std::string cv = tmp();
 					out += I + "    " + cppT(et) + " " + cv + " = ys::dr(ys::at(" + base.c + ", " + iv + ", " + where + "));\n";
-					Em cur2{cv, kindOf(et), false, et};
+					const bool big = bigT(et); // a bigint element
+					Em cur2{big ? "ys::num_I(" + cv + ")" : cv, kindOf(et), big, et};
 					Em res = compound(a, cur2);
 					if (res.k != cur2.k) unsup("compound assignment result", a->line, a->col);
-					out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + where + ") = ys::mkc<" + cppT(et) + ">(" + res.c + ");\n";
+					out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + where + ") = ys::mkc<" + cppT(et) + ">(" + (big ? "ys::Num(" + res.c + ")" : res.c) + ");\n";
 				}
 				out += I + "}\n";
 				return;

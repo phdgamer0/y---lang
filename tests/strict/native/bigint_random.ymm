@@ -1,0 +1,22 @@
+#mode=strict
+~ random big integers of 1 to 160 bits: each operator, native against the VM
+let state: int = 88172645463325252
+define function next() -> int: {
+   state = (state * 1103515245 + 12345) % 2305843009213693951
+   return state
+}
+define function pick() -> bigint: {
+   let v: bigint = bigint(next()) * next() * next()
+   v = v >> (next() % 183)
+   return -v if next() % 2 === 0 else v
+}
+define function main() -> None: {
+   for const _i in 0..60 do: {
+      let const a: bigint = pick()
+      let const b: bigint = pick()
+      let const n := next() % 90
+      println(a + b, a - b, a * b, a && b, a || b, a ^^ b, a >> n, a << n, -a, abs(b), a < b, a >= b, a === b)
+      if b !== 0: { println(a // b, a % b, float(a), (a // b) * b + a % b === a) }
+      println(a * 3 - n, n - a, a // (n + 1), a % (n + 1), n // (abs(b) + 1), n % (abs(b) + 1), a ** 3, f"{a}|{b:>50}")
+   }
+}

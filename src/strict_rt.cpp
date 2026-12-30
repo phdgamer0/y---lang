@@ -276,12 +276,119 @@ void unlock_slow() { if (--g_depth == 0) g_mu.unlock(); }
 int Release::unlock_all() { int d = g_depth; if (d) { g_depth = 0; g_mu.unlock(); } return d; }
 void Release::relock(int d) { g_mu.lock(); g_depth = d; }
 } // namespace bridge
-struct Box { Value v; };
+// A big integer of a native program: the number itself while it fits 128 bits (one block, no VM object), beyond that the VM's value. The rest of the runtime only knows ys::Big.
+#ifdef __SIZEOF_INT128__
+typedef __int128 Wide;
+typedef unsigned __int128 UWide;
+#define YS_WIDE 1
+#endif
+struct Box {
+	bool vm;
+	union {
+		uint64_t part[2]; // low, high
+		Value v;
+	};
+	explicit Box(const Value &x) : vm(true), v(x) {}
+	~Box() { if (vm) v.~Value(); }
+	Box(const Box &) = delete;
+	Box &operator=(const Box &) = delete;
+#ifdef YS_WIDE
+	explicit Box(Wide n) : vm(false) { set(n); }
+	void set(Wide n) { part[0] = (uint64_t)n; part[1] = (uint64_t)((UWide)n >> 64); }
+	Wide num() const { return (Wide)(((UWide)part[1] << 64) | part[0]); }
+#endif
+};
 // the VM's arithmetic behind the slow path (a BigInt appears only when an int expression overflows). A bigint is a private value (the collector list and the guards are per thread, EvaluateConstBinary on integers reads no shared state), so it takes no lock
-Big *mkbig(const Value &v) { return reinterpret_cast<Big *>(new Box{v}); }
-static Value &bigv(Big *b) { return reinterpret_cast<Box *>(b)->v; }
+static Box &box(Big *b) { return *reinterpret_cast<Box *>(b); }
 void big_free(Big *b) { delete reinterpret_cast<Box *>(b); }
-static Value toValue(I x) { return x.b ? bigv(x.b) : Value::Int(x.v); }
+#ifdef YS_WIDE
+static inline Big *mkwide(Wide n) { return reinterpret_cast<Big *>(new Box(n)); }
+Big *mkbig(const Value &v) {
+	const auto &o = *static_cast<BigIntObject *>(v.ref.get());
+	UWide m = 0;
+	for (size_t i = o.chunks.size(); i-- > 0 && o.chunks.size() <= 4;) m = (m << 32) | o.chunks[i];
+	if (o.chunks.size() > 4 || m >> 127) return reinterpret_cast<Big *>(new Box(v));
+	return mkwide(o.isNegative ? -(Wide)m : (Wide)m);
+}
+static Value toValue(I x) {
+	if (!x.b) return Value::Int(x.v);
+	const Box &b = box(x.b);
+	if (b.vm) return b.v;
+	const Wide n = b.num();
+	UWide m = n < 0 ? 0 - (UWide)n : (UWide)n;
+	std::vector<uint32_t> c;
+	do c.push_back((uint32_t)m); while (m >>= 32);
+	return Value::BigInt(std::make_shared<BigIntObject>(std::move(c), n < 0));
+}
+static inline bool wide(I x, Wide &n) { // x as a 128-bit number
+	if (!x.b) { n = x.v; return true; }
+	if (box(x.b).vm) return false;
+	n = box(x.b).num();
+	return true;
+}
+// a result: a plain int when it fits 64 bits (as Value::BigInt of a result does), else a bigint in the block of an operand or a new one; the operands (128-bit ones) are used up
+static inline bool fits64(Wide n) { return n == (Wide)(i64)n; }
+static inline I put(Wide n, I a, I b = I{0, nullptr}) {
+	if (!a.b) std::swap(a, b);
+	if (b.b) big_free(b.b);
+	if (fits64(n)) {
+		if (a.b) big_free(a.b);
+		return I{(i64)n, nullptr};
+	}
+	if (!a.b) return I{0, mkwide(n)};
+	box(a.b).set(n);
+	return I{0, a.b};
+}
+// a op b in 128 bits; false: the VM's arithmetic has to do it (an error too)
+static bool wide_bin(int op, I a, I b, I &out) {
+	Wide x, y, r;
+	if (!wide(a, x) || !wide(b, y)) return false;
+	switch (op) {
+	case ADD: if (__builtin_add_overflow(x, y, &r)) return false; break;
+	case SUB: if (__builtin_sub_overflow(x, y, &r)) return false; break;
+	case MUL: if (__builtin_mul_overflow(x, y, &r)) return false; break;
+	case FDIV: case MOD: {
+		if (y == 0 || y == -1) return false;
+		const Wide q = x / y, m = x - q * y;
+		const bool down = m != 0 && (m < 0) != (y < 0); // both round down
+		r = op == FDIV ? q - down : down ? m + y : m;
+		break;
+	}
+	case BAND: r = x & y; break;
+	case BOR: r = x | y; break;
+	case BXOR: r = x ^ y; break;
+	case SHR:
+		if (b.b || y < 0) return false;
+		r = x >> (y > 127 ? 127 : (int)y);
+		break;
+	case SHL:
+		if (b.b || y < 0 || y > 126) return false;
+		r = (Wide)((UWide)x << (int)y);
+		if ((r >> (int)y) != x) return false;
+		break;
+	default: return false;
+	}
+	out = put(r, a, b);
+	return true;
+}
+static std::string wide_str(Wide n) {
+	UWide m = n < 0 ? 0 - (UWide)n : (UWide)n;
+	char buf[48], *const end = buf + sizeof buf, *p = end;
+	const uint64_t chunk = 10000000000000000000ull; // 10^19
+	while (m >= chunk) {
+		uint64_t low = (uint64_t)(m % chunk);
+		m /= chunk;
+		for (int i = 0; i < 19; i++, low /= 10) *--p = (char)('0' + low % 10);
+	}
+	uint64_t top = (uint64_t)m;
+	do *--p = (char)('0' + top % 10); while (top /= 10);
+	if (n < 0) *--p = '-';
+	return std::string(p, end);
+}
+#else
+Big *mkbig(const Value &v) { return reinterpret_cast<Big *>(new Box(v)); }
+static Value toValue(I x) { return x.b ? box(x.b).v : Value::Int(x.v); }
+#endif
 static I fromValue(const Value &v0) {
 	Value v = v0;
 	if (v.type == ValueType::REFERENCE && v.get_ptr_safe()) v = *v.get_ptr_safe();
@@ -316,28 +423,54 @@ static Value valBin(TokenType t, const Value &a, const Value &b, int line, int c
 	return Value::None();
 }
 I slow_bin(int op, I a, I b, int line, int col) {
+#ifdef YS_WIDE
+	if (I r; wide_bin(op, a, b, r)) return r;
+#endif
 	Value x = toValue(a), y = toValue(b);
 	if (a.b) big_free(a.b);
 	if (b.b) big_free(b.b);
 	return fromValue(valBin(opToken(op), x, y, line, col));
 }
 I slow_neg(I a) {
+#ifdef YS_WIDE
+	if (I r; wide_bin(SUB, I{0, nullptr}, a, r)) return r;
+#endif
 	Value x = toValue(a);
 	if (a.b) big_free(a.b);
 	return fromValue(valBin(TokenType::MINUS, Value::Int(0), x, 0, 0));
 }
 I slow_abs(I a) {
+#ifdef YS_WIDE
+	if (Wide n; a.b && wide(a, n)) return n < 0 ? slow_neg(a) : a;
+#endif
 	Value x = toValue(a);
 	if (a.b) big_free(a.b);
 	bool neg = valBin(TokenType::LT, x, Value::Int(0), 0, 0).isTruthy();
 	return neg ? fromValue(valBin(TokenType::MINUS, Value::Int(0), x, 0, 0)) : fromValue(x);
 }
 I slow_bnot(I a) {
+#ifdef YS_WIDE
+	if (Wide n; a.b && wide(a, n)) return put(-1 - n, a);
+#endif
 	Value x = toValue(a);
 	if (a.b) big_free(a.b);
 	return fromValue(valBin(TokenType::MINUS, valBin(TokenType::MINUS, Value::Int(0), x, 0, 0), Value::Int(1), 0, 0)); // ~x == -x - 1
 }
 bool slow_cmp(int op, I a, I b) {
+#ifdef YS_WIDE
+	if (Wide m, n; wide(a, m) && wide(b, n)) {
+		if (a.b) big_free(a.b);
+		if (b.b) big_free(b.b);
+		switch (op) {
+		case 0: return m < n;
+		case 1: return m <= n;
+		case 2: return m > n;
+		case 3: return m >= n;
+		case 4: return m == n;
+		default: return m != n;
+		}
+	}
+#endif
 	Value x = toValue(a), y = toValue(b);
 	if (a.b) big_free(a.b);
 	if (b.b) big_free(b.b);
@@ -345,25 +478,39 @@ bool slow_cmp(int op, I a, I b) {
 	return valBin(t[op], x, y, 0, 0).isTruthy();
 }
 double slow_tof(I a) {
+#ifdef YS_WIDE
+	if (Wide n; a.b && wide(a, n)) { big_free(a.b); return (double)n; }
+#endif
 	Value x = toValue(a);
 	if (a.b) big_free(a.b);
 	return x.asFloat();
 }
 std::string slow_str(I a) {
+#ifdef YS_WIDE
+	if (Wide n; a.b && wide(a, n)) { big_free(a.b); return wide_str(n); }
+#endif
 	std::string s = valueToString(toValue(a));
 	if (a.b) big_free(a.b);
 	return s;
 }
 I big_lit(const char *dec) { return fromValue(Value::BigInt(std::string(dec))); }
 bool big_small(I x, i64 &out) {
+#ifdef YS_WIDE
+	if (Wide n; wide(x, n)) { out = (i64)n; big_free(x.b); return fits64(n); }
+#endif
 	long long o = 0; // the VM's int64 is `long long`: the border
-	bool fits = static_cast<BigIntObject *>(bigv(x.b).ref.get())->fitsInt64(o);
+	bool fits = static_cast<BigIntObject *>(toValue(x).ref.get())->fitsInt64(o);
 	out = o;
 	big_free(x.b);
 	return fits;
 }
+#ifdef YS_WIDE
+I to_bg(I x) { return x.b ? x : I{0, mkwide(x.v)}; }
+I slow_clone(I a) { return I{a.v, box(a.b).vm ? mkbig(box(a.b).v) : mkwide(box(a.b).num())}; }
+#else
 I to_bg(I x) { return x.b ? x : I{0, mkbig(Value::BigInt((int64_t)x.v))}; }
-I slow_clone(I a) { return I{a.v, mkbig(bigv(a.b))}; }
+I slow_clone(I a) { return I{a.v, mkbig(box(a.b).v)}; }
+#endif
 bool slow_truthy(I a) {
 	bool t = toValue(a).isTruthy();
 	if (a.b) big_free(a.b);
@@ -382,6 +529,18 @@ I ipow(I a, i64 e, int line, int col) {
 		}
 		if (!ovf) return I{r, nullptr};
 	}
+#ifdef YS_WIDE
+	if (Wide base; e >= 0 && wide(a, base)) {
+		Wide r = 1;
+		bool ovf = false;
+		for (i64 n = e; n > 0 && !ovf;) {
+			if (n & 1) ovf |= __builtin_mul_overflow(r, base, &r);
+			n >>= 1;
+			if (n > 0) ovf |= __builtin_mul_overflow(base, base, &base);
+		}
+		if (!ovf) return put(r, a);
+	}
+#endif
 	return slow_bin(POW, a, I{e, nullptr}, line, col);
 }
 bool cmp_if_slow(int op, I a, double b) {
@@ -413,6 +572,9 @@ I from_double(double d, int line, int col) {
 }
 I int_of(I x, int line, int col) { // int(x) of a bigint: the VM's own int(): an int when it fits 64 bits, else OverflowError
 	if (!x.b) return x;
+#ifdef YS_WIDE
+	if (Wide n; wide(x, n) && fits64(n)) { big_free(x.b); return I{(i64)n, nullptr}; }
+#endif
 	Value v = toValue(x);
 	big_free(x.b);
 	GUARD(line, col, {
