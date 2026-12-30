@@ -1,0 +1,72 @@
+warning[W0044 never-changed]: 'v' is never changed
+  --> depth_operators.Y:37:5
+   |
+37 | let v: V = V(3)
+   |     ^ only read
+   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v`
+37 ~ let const v: V = V(3)
+
+warning[W0044 never-changed]: 'h' is never changed
+  --> depth_operators.Y:39:5
+   |
+39 | let h: H = H(w)
+   |     ^ only read
+   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const h`
+39 ~ let const h: H = H(w)
+
+warning[W0044 never-changed]: 'ws' is never changed
+  --> depth_operators.Y:41:5
+   |
+41 | let ws: list[W] = [w]
+   |     ^^ only read
+   = help: a variable that is only read can be `let const ws = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const ws`
+41 ~ let const ws: list[W] = [w]
+
+warning[W0001 unused-variable]: 'x' is never read
+  --> depth_operators.Y:53:18
+   |
+53 |       try: { let x: int = rec(mid, f) lo = mid } catch RecursionError as e do: { hi = mid msg = e.message }
+   |                  ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_x`
+53 ~       try: { let _x: int = rec(mid, f) lo = mid } catch RecursionError as e do: { hi = mid msg = e.message }
+
+warning[W0005 self-comparison]: 'v' is compared with itself
+  --> depth_operators.Y:63:39
+   |
+63 | define function k_eq() -> int: { if v == v: { return 1 } return 0 }
+   |                                       ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'v' is compared with itself
+  --> depth_operators.Y:64:39
+   |
+64 | define function k_ne() -> int: { if v != v: { return 1 } return 0 }
+   |                                       ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'v' is compared with itself
+  --> depth_operators.Y:65:39
+   |
+65 | define function k_gt() -> int: { if v > v: { return 1 } return 0 }
+   |                                       ^
+   = help: the result never depends on the value; compare it with something else
+
+warning: depth_operators.Y (7 warnings)
+plain        19995 101
+liststr      19995 101
+holdstr      19995 101
+concat       19995 101
+sum          19994 101
+eq           19994 101
+ne           19994 101
+gt           19994 101
+has          19995 101
+put          19995 101
+contains     19995 101
+sort         19995 101
+Program finished successfully in X seconds with code 0
+rc=0

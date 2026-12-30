@@ -784,6 +784,10 @@ public:
 	std::set<std::string> borrowNames(FuncStmt *f, FnInfo &fi);
 	bool needsKeep(FuncStmt *f);
 	bool hasCalls(FuncStmt *f);
+	std::set<std::string> hookHold[2];
+	bool hookHoldDone[2] = {false, false};
+	const std::set<std::string> &hookHolders(bool copies);
+	bool holdsAny(TypeP t, const std::set<std::string> &cls) { std::set<std::string> s; typeClasses(t, s); for (auto &n : s) if (cls.count(n)) return true; return false; }
 	void renameModuleVar(ModInfo &m, const std::string n, const std::vector<Stmt *> &fileProg, bool allowImport = false);
 
 	std::set<AssignStmt *> topRebind; // LT3: assignments that stand for a top-level `let` of a name the file already declared
@@ -821,8 +825,8 @@ public:
 		for (TypeP a : t->args) typeClasses(a, out, depth + 1);
 	}
 	std::set<const Expr *> dtorWrap; // calls and field reads with a temporary operand that holds an object with a destructor: the temporary dies when the call is over, not at the end of the statement
-	bool dtorHolds(TypeP t) { std::set<std::string> s; typeClasses(t, s); for (auto &n : s) if (holderClasses.count(n)) return true; return false; }
-	bool dtorDirect(TypeP t) { std::set<std::string> s; typeClasses(t, s); for (auto &n : s) if (dtorClasses.count(n)) return true; return false; }
+	bool dtorHolds(TypeP t) { return holdsAny(t, holderClasses); }
+	bool dtorDirect(TypeP t) { return holdsAny(t, dtorClasses); }
 	void checkDestructors(const std::vector<Stmt *> &program, const std::vector<FuncStmt *> &funcs);
 	// D208: weak fields. weakAnchors: the topmost class of a hierarchy that a weak field can point at (it carries the ys::WeakAnchor); weakFamily: those and their descendants (their ys_predtor clears the control block first)
 	std::set<std::string> weakAnchors, weakFamily;

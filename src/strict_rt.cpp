@@ -35,7 +35,9 @@
 extern "C" const int YS_RC_MARKER = 0;
 
 namespace ys {
-long max_depth = [] { const char *e = std::getenv("YMM_MAX_DEPTH"); long n = e ? std::atol(e) : 0; return n >= 100 && n <= 5000000 ? n : 20000L; }(); // the VM accepts 100 .. 5,000,000 and keeps 20,000 for anything else
+long max_depth = [] {
+	if (const char *e = std::getenv("YMM_TEST_DEPTH")) return std::max(2L, std::atol(e)); // see yrun.cpp
+	const char *e = std::getenv("YMM_MAX_DEPTH"); long n = e ? std::atol(e) : 0; return n >= 100 && n <= 5000000 ? n : 20000L; }(); // the VM accepts 100 .. 5,000,000 and keeps 20,000 for anything else
 long default_soft_depth() { return max_depth < 20000 ? max_depth : 20000L; }
 static std::string gScript = "program.ymm";
 

@@ -1,6 +1,7 @@
 // `operator new` / `operator delete` of a native program: small blocks come from ys::slab (slab.hpp). Included once, by the program's own C++ file.
 // Linux only: there every shared library of the process calls the program's operators; elsewhere a block could be made by one pair and freed by another.
 #pragma once
+#include "msvc_compat.hpp" // the GCC builtins used below
 #include "ylang/slab.hpp"
 #if defined(__linux__) && YS_SLAB && !defined(YS_SYSTEM_NEW)
 #include <cstdlib>

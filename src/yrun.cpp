@@ -795,6 +795,8 @@ int main(int argc, char *argv[]) {
 			depth = std::atol(std::getenv("YMM_MAX_DEPTH"));
 		if (depth >= 100 && depth <= 5000000)
 			g_maxCallDepth = depth;
+		if (const char *e = std::getenv("YMM_TEST_DEPTH")) // tests (YMM_TEST_DEPTH=5 scripts/transpile_check.py --strict ...): a limit of a few calls, to compare what VM and native programs count as one
+			g_maxCallDepth = std::max(2L, std::atol(e));
 	}
 	{ // ymm.json "defines": {"NAME": value, ...} (shortcut: scanned, not parsed; values are strings, numbers, true or false); -D flags win
 		std::ifstream mf((p.has_parent_path() ? p.parent_path() : std::filesystem::path(".")) / "ymm.json");

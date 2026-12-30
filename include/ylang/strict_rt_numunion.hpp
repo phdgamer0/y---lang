@@ -1,4 +1,5 @@
 #pragma once
+#include "msvc_compat.hpp" // the GCC builtins used below
 #include "ylang/strict_rt_vmvals.hpp"
 #include <optional>
 #include <tuple>

@@ -1,0 +1,83 @@
+#mode=strict
+~ the call depth at which RecursionError comes, for functions whose last level calls something without a call in its text (C4: native counts as the VM does)
+define class V: {
+   #public:
+      define function __construct__(const x: int) -> object: { let self.x: int = x }
+      define function __plus__(const o: V) -> V: { return o }
+      define function __less__(const o: V) -> bool: { return self.x < o.x }
+      define function __equals__(const o: V) -> bool: { return self.x === o.x }
+      define function __differs__(const o: V) -> bool: { return self.x !== o.x }
+      define function __greater__(const o: V) -> bool: { return self.x > o.x }
+   #protected:
+   #private:
+}
+define class W: {
+   #public:
+      define function __construct__(const x: int) -> object: { let self.x: int = x }
+      define function __display__() -> str: { return "W" }
+   #protected:
+   #private:
+}
+define class H: {
+   #public:
+      define function __construct__(const ww: W) -> object: { let self.w: W = ww }
+   #protected:
+   #private:
+}
+define class P: {
+   #public:
+      define function __construct__(const x: int) -> object: { let self.x: int = x }
+      define function __plus_eq__(const o: P) -> P: { self.x += o.x return self }
+      define function __has__(const i: int) -> bool: { return i === self.x }
+      define function __at__(const i: int) -> int: { return self.x + i }
+      define function __put__(const i: int, const vv: int) -> None: { self.x = vv }
+   #protected:
+   #private:
+}
+let v: V = V(3)
+let w: W = W(3)
+let h: H = H(w)
+let p: P = P(3)
+let ws: list[W] = [w]
+let vs: list[V] = [V(2), V(1)]
+define function rec(const n: int, const f: function[() -> int]) -> int: {
+   if n === 0: { return f() }
+   return rec(n - 1, f) + 1
+}
+define function deepest(const name: str, const f: function[() -> int]) -> None: {
+   let lo := 19000
+   let hi := 20010
+   let msg := ""
+   while lo + 1 < hi do: {
+      let mid := (lo + hi) // 2
+      try: { let x: int = rec(mid, f) lo = mid } catch RecursionError as e do: { hi = mid msg = e.message }
+   }
+   println(f"{name:<12} {lo} {length(msg)}")
+}
+define function k_plain() -> int: { return 7 }
+define function k_liststr() -> int: { return length(string(ws)) }
+define function k_holdstr() -> int: { return length(string(h)) }
+define function k_concat() -> int: { return length("a" + string(w)) }
+define function k_sort() -> int: { return vs.sorted()[0].x }
+define function k_sum() -> int: { return (vs[0] + vs[1]).x }
+define function k_eq() -> int: { if v == v: { return 1 } return 0 }
+define function k_ne() -> int: { if v != v: { return 1 } return 0 }
+define function k_gt() -> int: { if v > v: { return 1 } return 0 }
+define function k_has() -> int: { if 3 is in p: { return 1 } return 0 }
+define function k_put() -> int: { p[1] = 2 return 1 }
+define function k_contains() -> int: { if vs.contains(v): { return 1 } return 0 }
+define function twice(const q: int) -> int: { return q * 2 }
+define function main() -> None: {
+   deepest("plain", k_plain)
+   deepest("liststr", k_liststr)
+   deepest("holdstr", k_holdstr)
+   deepest("concat", k_concat)
+   deepest("sum", k_sum)
+   deepest("eq", k_eq)
+   deepest("ne", k_ne)
+   deepest("gt", k_gt)
+   deepest("has", k_has)
+   deepest("put", k_put)
+   deepest("contains", k_contains)
+   deepest("sort", k_sort)
+}

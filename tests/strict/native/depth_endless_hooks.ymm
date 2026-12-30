@@ -1,0 +1,42 @@
+#mode=strict
+~ hooks and callbacks that call themselves without end: always a RecursionError, never a crash
+define class B: {
+   #public:
+      define function __construct__(const x: int) -> object: { let self.x: int = x }
+      define function __to_bool__() -> bool: { if self: { return true } return false }
+      define function __identical__(const o: B) -> bool: { return [o].contains(self) }
+      define function __less__(const o: B) -> bool: { return o < self }
+      define function __negative__() -> B: { return -self }
+      define function __at__(const i: int) -> int: { return self[i + 1] }
+      define function __plus_eq__(const o: B) -> B: { self += o return self }
+   #protected:
+   #private:
+}
+define function viamap(const n: int) -> int: { return [n].map(define lambda function(const p: int) -> int: { return viamap(p + 1) })[0] }
+define function viasort(const n: int) -> int: { return [n, 1].sorted_by(define lambda function(const p: int) -> int: { return viasort(p + 1) })[0] }
+define function viafilter(const n: int) -> int: { return length([n].filter(define lambda function(const p: int) -> bool: { return viafilter(p + 1) > 0 })) }
+define function viafn(const n: int, const f: function[(int) -> int]) -> int: { return f(n) }
+define function viafn2(const n: int) -> int: { return viafn(n, viafn2) }
+define class V: {
+   #public:
+      define function __construct__(const x: int) -> object: { let self.x: int = x }
+      define function __plus__(const o: V) -> V: { return o + self }
+      define function __to_string__() -> str: { return f"{self}" }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   try: { let v: V = V(1) + V(2) println(v.x) } catch RecursionError as e do: { println("plus: ", e.message) }
+   try: { println(V(3)) } catch RecursionError as e do: { println("str: ", e.message) }
+   let b: B = B(1)
+   try: { if b: { println("true") } } catch RecursionError as e do: { println("bool: recursion error") }
+   try: { if b === B(2): { println("true") } } catch RecursionError as e do: { println("ident: ", e.message) }
+   try: { if b < B(2): { println("true") } } catch RecursionError as e do: { println("less: ", e.message) }
+   try: { let c: B = -b println("no") } catch RecursionError as e do: { println("neg: ", e.message) }
+   try: { println(b[1]) } catch RecursionError as e do: { println("at: ", e.message) }
+   try: { b += B(2) println("no") } catch RecursionError as e do: { println("pluseq: recursion error") }
+   try: { println(viamap(1)) } catch RecursionError as e do: { println("map: recursion error") }
+   try: { println(viasort(1)) } catch RecursionError as e do: { println("sort: recursion error") }
+   try: { println(viafilter(1)) } catch RecursionError as e do: { println("filter: recursion error") }
+   try: { println(viafn2(1)) } catch RecursionError as e do: { println("fn: ", e.message) }
+}

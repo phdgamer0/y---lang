@@ -1,4 +1,5 @@
 #pragma once
+#include "msvc_compat.hpp" // the GCC builtins used below
 #include <atomic>
 #include <optional>
 #include <string>

@@ -1,0 +1,93 @@
+warning[W0044 never-changed]: 'n' is never changed
+  --> depth_constructors.Y:52:5
+   |
+52 | let n: N = N()
+   |     ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+52 ~ let const n: N = N()
+
+warning[W0001 unused-variable]: 'x' is never read
+  --> depth_constructors.Y:64:18
+   |
+64 |       try: { let x: int = rec(mid, f) lo = mid } catch RecursionError as err do: { hi = mid msg = err.message }
+   |                  ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_x`
+64 ~       try: { let _x: int = rec(mid, f) lo = mid } catch RecursionError as err do: { hi = mid msg = err.message }
+
+warning[W0001 unused-variable]: 'q' is never read
+  --> depth_constructors.Y:74:41
+   |
+74 | define function k_empty() -> int: { let q: E = E() return 1 }
+   |                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_q`
+74 ~ define function k_empty() -> int: { let _q: E = E() return 1 }
+
+warning[W0044 never-changed]: 'q' is never changed
+  --> depth_constructors.Y:78:39
+   |
+78 | define function k_err() -> int: { let q: MyErr = MyErr("a") return length(q.message) }
+   |                                       ^ only read
+   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const q`
+78 ~ define function k_err() -> int: { let const q: MyErr = MyErr("a") return length(q.message) }
+
+warning[W0044 never-changed]: 'q' is never changed
+  --> depth_constructors.Y:79:40
+   |
+79 | define function k_err2() -> int: { let q: MyErr2 = MyErr2("a") return length(q.message) }
+   |                                        ^ only read
+   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const q`
+79 ~ define function k_err2() -> int: { let const q: MyErr2 = MyErr2("a") return length(q.message) }
+
+warning[W0044 never-changed]: 'q' is never changed
+  --> depth_constructors.Y:80:40
+   |
+80 | define function k_err3() -> int: { let q: ValueError = ValueError("a") return length(q.message) }
+   |                                        ^ only read
+   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const q`
+80 ~ define function k_err3() -> int: { let const q: ValueError = ValueError("a") return length(q.message) }
+
+warning[W0001 unused-variable]: 'q' is never read
+  --> depth_constructors.Y:81:78
+   |
+81 | define function k_throw() -> int: { try: { throw MyErr("a") } catch MyErr as q do: { return 1 } }
+   |                                                                              ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_q`
+81 ~ define function k_throw() -> int: { try: { throw MyErr("a") } catch MyErr as _q do: { return 1 } }
+
+warning[W0001 unused-variable]: 'q' is never read
+  --> depth_constructors.Y:82:89
+   |
+82 | define function k_throw2() -> int: { try: { throw ValueError, "a" } catch ValueError as q do: { return 1 } }
+   |                                                                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_q`
+82 ~ define function k_throw2() -> int: { try: { throw ValueError, "a" } catch ValueError as _q do: { return 1 } }
+
+warning: depth_constructors.Y (8 warnings)
+plain        19995 101
+str          19995 101
+empty        19995 101
+new          19995 101
+der          19994 101
+der2         19993 101
+err          19994 101
+err2         19995 101
+err3         19995 101
+throw        19994 101
+throw2       19995 101
+dflt         19994 101
+gen          19994 101
+cached       19994 101
+nested       19994 101
+comp         19994 101
+comp0        19995 101
+iife         19994 101
+Program finished successfully in X seconds with code 0
+rc=0

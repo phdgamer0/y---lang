@@ -1,0 +1,77 @@
+warning[W0044 never-changed]: 'v' is never changed
+  --> depth_endless_hooks.Y:29:15
+   |
+29 |    try: { let v: V = V(1) + V(2) println(v.x) } catch RecursionError as e do: { println("plus: ", e.message) }
+   |               ^ only read
+   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v`
+29 ~    try: { let const v: V = V(1) + V(2) println(v.x) } catch RecursionError as e do: { println("plus: ", e.message) }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> depth_endless_hooks.Y:32:63
+   |
+32 |    try: { if b: { println("true") } } catch RecursionError as e do: { println("bool: recursion error") }
+   |                                                               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+32 ~    try: { if b: { println("true") } } catch RecursionError as _e do: { println("bool: recursion error") }
+
+warning[W0001 unused-variable]: 'c' is never read
+  --> depth_endless_hooks.Y:35:15
+   |
+35 |    try: { let c: B = -b println("no") } catch RecursionError as e do: { println("neg: ", e.message) }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_c`
+35 ~    try: { let _c: B = -b println("no") } catch RecursionError as e do: { println("neg: ", e.message) }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> depth_endless_hooks.Y:37:61
+   |
+37 |    try: { b += B(2) println("no") } catch RecursionError as e do: { println("pluseq: recursion error") }
+   |                                                             ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+37 ~    try: { b += B(2) println("no") } catch RecursionError as _e do: { println("pluseq: recursion error") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> depth_endless_hooks.Y:38:56
+   |
+38 |    try: { println(viamap(1)) } catch RecursionError as e do: { println("map: recursion error") }
+   |                                                        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+38 ~    try: { println(viamap(1)) } catch RecursionError as _e do: { println("map: recursion error") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> depth_endless_hooks.Y:39:57
+   |
+39 |    try: { println(viasort(1)) } catch RecursionError as e do: { println("sort: recursion error") }
+   |                                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+39 ~    try: { println(viasort(1)) } catch RecursionError as _e do: { println("sort: recursion error") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> depth_endless_hooks.Y:40:59
+   |
+40 |    try: { println(viafilter(1)) } catch RecursionError as e do: { println("filter: recursion error") }
+   |                                                           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+40 ~    try: { println(viafilter(1)) } catch RecursionError as _e do: { println("filter: recursion error") }
+
+warning: depth_endless_hooks.Y (7 warnings)
+plus:  Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+str:  __display__ calls itself without end (the object is converted to text inside its own __display__)
+bool: recursion error
+less:  Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+neg:  Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+at:  Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+pluseq: recursion error
+map: recursion error
+sort: recursion error
+filter: recursion error
+fn:  Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+Program finished successfully in X seconds with code 0
+rc=0

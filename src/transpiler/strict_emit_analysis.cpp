@@ -3537,12 +3537,57 @@ bool Emitter::needsKeep(FuncStmt *f) {
 		return r;
 	}
 
+// the classes whose objects have a hook (`copies`: only `__copy__`), or hold an object that has one
+const std::set<std::string> &Emitter::hookHolders(bool copies) {
+		std::set<std::string> &r = hookHold[copies];
+		if (hookHoldDone[copies]) return r;
+		hookHoldDone[copies] = true;
+		for (bool more = true; more;) {
+			more = false;
+			for (CInfo *ci : classOrder) {
+				if (r.count(ci->name)) continue;
+				bool in = false;
+				for (FuncStmt *m : ci->methods) in = in || (copies ? m->name == "__copy__" : isHookName(m->name));
+				for (CInfo *o : classOrder) in = in || (r.count(o->name) && (isAncestor(o, ci) || isAncestor(ci, o)));
+				for (LetStmt *l : allFields(*ci)) in = in || holdsAny(l->sty, r);
+				if (in) { r.insert(ci->name); more = true; }
+			}
+		}
+		return r;
+	}
+
+// Can the body run a function of the program at the VM's next call level (or itself again)? Then it counts a level (ys::Frame); any other function only checks that one is free. The VM runs some
+// code in a run of its own, where levels are counted from 0: truth tests, text conversion, `+=` with `__plus_eq__`, `is in`, `$x`, destructors, functions given to a built-in. The levels of
+// a function that does nothing else are not counted, except where it could reach itself that way (a hook, a function that is itself given to a built-in): that must end in a RecursionError.
 bool Emitter::hasCalls(FuncStmt *f) {
 		bool calls = false;
-		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
-			if ((x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && (!x->res || x->res->kind != Resolved::Builtin)) {
-				if (!x->res || (x->res->kind != Resolved::BuiltinMethod && x->res->kind != Resolved::ModuleFunction)) calls = true;
+		const bool hook = isHookName(f->name);
+		const std::set<std::string> &held = hookHolders(!hook);
+		const std::set<std::string> &anyHook = hookHolders(false);
+		std::set<const Expr *> member; // `x` of `x.f` and `x.m()`: the object itself is not used as a value
+		auto isObj = [](Expr *e) { return e && e->sty && kindOf(e->sty) == K::O; };
+		auto holdsObj = [&](Expr *e) { return isObj(e) && holdsAny(e->sty, anyHook); };
+		auto givesFn = [&](const std::vector<Expr *> &as) { // a function by name or in a variable; a lambda written here is judged by its own body
+			for (Expr *a : as) if (a->sty && kindOf(a->sty) == K::FN && a->type != ExprType::LAMBDA) calls = true;
+		};
+		visitStmts(f->body, [&](Stmt *s) {
+			if (s->type == StmtType::ASSIGN) {
+				auto *a = static_cast<AssignStmt *>(s);
+				if (a->op == TokenType::ASSIGN) { if (a->target->type == ExprType::INDEX) member.insert(a->target); } // (`obj[i] = v` runs `__put__` in a run of its own)
+				else if (isObj(a->target)) calls = true;
 			}
+			if (s->type == StmtType::FOR_EACH) for (Expr *c : static_cast<ForEachStmt *>(s)->collections) if (isObj(c)) calls = true; // `__traverse__`, `__advance__`
+		}, [&](Expr *x) {
+			const auto kind = x->res ? x->res->kind : Resolved::UserFunction;
+			const bool builtin = x->res && (kind == Resolved::Builtin || kind == Resolved::BuiltinMethod || kind == Resolved::ModuleFunction);
+			if (x->type == ExprType::CALL) { if (builtin) givesFn(static_cast<CallExpr *>(x)->args); else calls = true; }
+			else if (x->type == ExprType::METHOD_CALL) { if (builtin) givesFn(static_cast<MethodCallExpr *>(x)->args); else calls = true; }
+			else if (x->type == ExprType::GET) member.insert(static_cast<GetExpr *>(x)->object);
+			else if (x->type == ExprType::BINARY) { // `===` and `==` name no hook in the tree
+				auto *b = static_cast<BinExpr *>(x);
+				if (b->op != TokenType::IS_IN && b->op != TokenType::IS_NOT_IN && b->op != TokenType::IS && b->op != TokenType::IS_NOT && (x->res || (!anyHook.empty() && (holdsObj(b->left) || holdsObj(b->right))))) calls = true;
+			} else if (x->res && (kind == Resolved::Magic || kind == Resolved::MagicReverse) && !member.count(x)) calls = true;
+			if (!held.empty() && !member.count(x) && holdsAny(x->sty, held)) calls = true;
 		});
 		return calls;
 	}

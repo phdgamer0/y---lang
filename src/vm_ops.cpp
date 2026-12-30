@@ -669,7 +669,7 @@ static int fitDistance(const ParamSpec &p, const Value &v) {
 	}
 }
 void VM::callValue(Value callee, int argCount, int line, int col) {
-	if ((long)frames.size() >= g_maxCallDepth) // same limit as OP_CALL: methods and constructors go through here too
+	if ((long)frames.size() >= g_maxCallDepth && takesFrame(callee)) // same limit as OP_CALL: methods and constructors go through here too
 		throw RecursionError(recursionText(), line, col);
 	FunctionObject *function = nullptr;
 	NativeFunctionObject *nativeObj = nullptr;

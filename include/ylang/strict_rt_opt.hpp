@@ -1,4 +1,5 @@
 #pragma once
+#include "msvc_compat.hpp" // the GCC builtins used below
 #include "ylang/strict_rt_func.hpp"
 namespace ys {
 // ---------------------------------------------------------------------------------------------------- enum helpers (docs/strict-mode-log-s6.md)

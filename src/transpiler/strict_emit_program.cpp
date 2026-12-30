@@ -338,7 +338,6 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 				mainF = f;
 				hasMain = true;
 			}
-			fi.leaf = !hasCalls(f);
 			if (fi.ret == K::X || (fi.ret == K::TO && f->isCached) || objKeyed(f->retSty)) unsup("function result type " + (f->retSty ? f->retSty->str() : std::string("?")) + " of " + f->name, f->line, f->col);
 			prepFn(fi);
 			fns[f] = fi;
@@ -368,7 +367,6 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 					for (auto &prev : bySig[k]) if (prev.first == ci && prev.second->name == f->name) unsup("two methods named " + f->name + " with the same signature in one class (the VM keeps the last)", f->line, f->col);
 					bySig[k].push_back({ci, f});
 				}
-				fi.leaf = !hasCalls(f);
 				prepFn(fi);
 				fns[f] = fi;
 			}
@@ -457,6 +455,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 			if (cts.empty()) ci->factories[nullptr] = factoryName(ci->name, 0, 1);
 			for (size_t i = 0; i < cts.size(); i++) ci->factories[cts[i]] = factoryName(ci->name, i, cts.size());
 		}
+		for (auto &kv : fns) kv.second.leaf = !hasCalls(kv.second.f);
 		std::string fwd, structs, classDefs;
 		for (auto &m : mods) { // each module's top level becomes a function that runs once, when first imported
 			std::string saved = top;
@@ -1502,6 +1501,7 @@ void Emitter::checkNoCalls(Expr *e, Stmt *at) {
 				visitStmts(fl.first->body, [](Stmt *) {}, [&](Expr *y) {
 					if (y->type == ExprType::VAR) {
 						auto &n = static_cast<VarExpr *>(y)->name;
+						if (std::any_of(fl.first->params.begin(), fl.first->params.end(), [&](const ParamSpec &p) { return p.name == n; })) return; // its own parameter, not the global of that name
 						if (declAt.count(n) && declAt[n] >= at->line) unsup("call in a top-level initialiser that reads a global declared later", x->line, x->col);
 						if (defAt.count(n) && defAt[n] >= at->line) unsup("call in a top-level initialiser of a function defined later (the VM raises NameError)", x->line, x->col);
 					} else if (y->type == ExprType::CALL) addName(static_cast<CallExpr *>(y)->name);

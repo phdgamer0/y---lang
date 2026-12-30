@@ -11,6 +11,13 @@ struct VM;
 inline long g_maxCallDepth = 20000;
 inline std::string recursionText() { return "Maximum recursion depth exceeded (" + std::to_string(g_maxCallDepth) + " nested calls). Check the base case of the recursive function."; }
 
+// does calling `c` take a call level? A built-in function does not, nor a class without a constructor written in y-- (native programs count the same way)
+inline bool takesFrame(const Value &c) {
+	if (c.type != ValueType::CLASS) return c.type != ValueType::NATIVE_FUNCTION;
+	const auto *ctor = static_cast<ClassObject *>(c.ref.get())->findCtor();
+	return ctor && ctor->func.type != ValueType::NATIVE_FUNCTION;
+}
+
 // a string literal stored in a container or bound as a default must not stay the shared constant: in-place string methods would work on a throw-away copy
 inline Value ownString(Value v) {
 	if (v.type == ValueType::STRING && v.ref && static_cast<StringObject *>(v.ref.get())->literal) {

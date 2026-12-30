@@ -1,0 +1,107 @@
+#mode=strict
+~ the call depth at which RecursionError comes, for functions whose last level calls something without a call in its text (C4: native counts as the VM does)
+define class V: {
+   #public:
+      define function __construct__(const x: int) -> object: { let self.x: int = x }
+      define function __minus__(const o: V) -> int: { return self.x - o.x }
+      define function __plus__(const o: V) -> V: { return V(self.x + o.x) }
+      define function __less__(const o: V) -> bool: { return self.x < o.x }
+      define function __identical__(const o: V) -> bool: { return self.x === o.x }
+      define function __negative__() -> int: { return -self.x }
+      define function __at__(const i: int) -> int: { return self.x + i }
+      define function get() -> int: { return self.x }
+   #protected:
+   #private:
+}
+define class D: {
+   #public:
+      define function __construct__(const x: int) -> object: { let self.x: int = x }
+      define function __to_string__() -> str: { return "D" }
+   #protected:
+   #private:
+}
+define class W: {
+   #public:
+      define function __construct__(const x: int) -> object: { let self.x: int = x }
+      define function __display__() -> str: { return "W" }
+   #protected:
+   #private:
+}
+define class N: {
+   #public:
+      let self.x: int = 5
+   #protected:
+   #private:
+}
+define function one() -> int: { return 1 }
+define class M: {
+   #public:
+      let self.x: int = one()
+   #protected:
+   #private:
+}
+define class B: {
+   #public:
+      define function __construct__(const x: int) -> object: { let self.x: int = x }
+      define function __to_bool__() -> bool: { return self.x > 0 }
+   #protected:
+   #private:
+}
+let v: V = V(3)
+let d: D = D(3)
+let w: W = W(3)
+let b: B = B(3)
+define function rec(const n: int, const f: function[() -> int]) -> int: {
+   if n === 0: { return f() }
+   return rec(n - 1, f) + 1
+}
+define function deepest(const name: str, const f: function[() -> int]) -> None: {
+   let lo := 19000
+   let hi := 20010
+   let msg := ""
+   while lo + 1 < hi do: {
+      let mid := (lo + hi) // 2
+      try: { let x: int = rec(mid, f) lo = mid } catch RecursionError as e do: { hi = mid msg = e.message }
+   }
+   println(f"{name:<12} {lo} {length(msg)}")
+}
+define function k_plain() -> int: { return 7 }
+define function k_minus() -> int: { return v - v }
+define function k_plus() -> int: { return (v + v).x }
+define function k_less() -> int: { if v < v: { return 1 } return 0 }
+define function k_ident() -> int: { if v === v: { return 1 } return 0 }
+define function k_neg() -> int: { return -v }
+define function k_at() -> int: { return v[2] }
+define function k_get() -> int: { return v.get() }
+define function k_tostr() -> int: { return length(string(d)) }
+define function k_fstr() -> int: { return length(f"{d}") }
+define function k_disp() -> int: { return length(string(w)) }
+define function k_fdisp() -> int: { return length(f"{w}") }
+define function k_new() -> int: { let n: N = N() return n.x }
+define function k_newcons() -> int: { let n: V = V(4) return n.x }
+define function k_bool() -> int: { if b: { return 1 } return 0 }
+define function k_map() -> int: { return [1, 2].map(define lambda function(const p: int) -> int: { return p + 1 })[0] }
+define function k_lam() -> int: { let g: function[(int) -> int] = define lambda function(const p: int) -> int: { return p + 1 } return g(1) }
+define function k_sort() -> int: { let xs: list[int] = [2, 1] return xs.sorted_by(define lambda function(const p: int) -> int: { return p })[0] }
+define function k_isin() -> int: { if v is in [V(1), V(3)]: { return 1 } return 0 }
+define function main() -> None: {
+   deepest("plain", k_plain)
+   deepest("minus", k_minus)
+   deepest("plus", k_plus)
+   deepest("less", k_less)
+   deepest("ident", k_ident)
+   deepest("neg", k_neg)
+   deepest("at", k_at)
+   deepest("get", k_get)
+   deepest("tostr", k_tostr)
+   deepest("fstr", k_fstr)
+   deepest("disp", k_disp)
+   deepest("fdisp", k_fdisp)
+   deepest("new", k_new)
+   deepest("newcons", k_newcons)
+   deepest("bool", k_bool)
+   deepest("map", k_map)
+   deepest("lam", k_lam)
+   deepest("sort", k_sort)
+   deepest("isin", k_isin)
+}

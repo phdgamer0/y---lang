@@ -1,0 +1,109 @@
+#mode=strict
+~ the call depth at which RecursionError comes, for functions whose last level calls something without a call in its text (C4: native counts as the VM does)
+define class E: {
+   #public:
+      define function get() -> int: { return 1 }
+   #protected:
+   #private:
+}
+define class N: {
+   #public:
+      let self.x: int = 5
+   #protected:
+   #private:
+}
+define class Base: {
+   #public:
+      define function __construct__(const x: int) -> object: { let self.x: int = x }
+   #protected:
+   #private:
+}
+define class Der: inherits Base: {
+   #public:
+      let self.y: int = 2
+   #protected:
+   #private:
+}
+define class Der2: inherits Base: {
+   #public:
+      define function __construct__(const x: int) -> object: { super().__construct__(x) let self.y: int = 2 }
+   #protected:
+   #private:
+}
+define class S: {
+   #public:
+      let count: int = 3
+      define function make() -> int: { return 1 }
+   #protected:
+   #private:
+}
+define class MyErr: inherits Error: {
+   #public:
+      define function __construct__(const m: str) -> object: { super().__construct__(m) }
+   #protected:
+   #private:
+}
+define class MyErr2: inherits Error: {
+   #public:
+      let self.y: int = 2
+   #protected:
+   #private:
+}
+let n: N = N()
+let e: E = E()
+define function rec(const n: int, const f: function[() -> int]) -> int: {
+   if n === 0: { return f() }
+   return rec(n - 1, f) + 1
+}
+define function deepest(const name: str, const f: function[() -> int]) -> None: {
+   let lo := 19000
+   let hi := 20010
+   let msg := ""
+   while lo + 1 < hi do: {
+      let mid := (lo + hi) // 2
+      try: { let x: int = rec(mid, f) lo = mid } catch RecursionError as err do: { hi = mid msg = err.message }
+   }
+   println(f"{name:<12} {lo} {length(msg)}")
+}
+define function dflt(const a: int, const b: int = 3) -> int: { return a + b }
+define function gen[T](const x: T) -> T: { return x }
+define cached function ca(const a: int) -> int: { return a + 1 }
+let zero: int = 0
+define function k_plain() -> int: { return 7 }
+define function k_str() -> int: { return length(string(n)) }
+define function k_empty() -> int: { let q: E = E() return 1 }
+define function k_new() -> int: { let q: N = N() return q.x }
+define function k_der() -> int: { let q: Der = Der(1) return q.x }
+define function k_der2() -> int: { let q: Der2 = Der2(1) return q.x }
+define function k_err() -> int: { let q: MyErr = MyErr("a") return length(q.message) }
+define function k_err2() -> int: { let q: MyErr2 = MyErr2("a") return length(q.message) }
+define function k_err3() -> int: { let q: ValueError = ValueError("a") return length(q.message) }
+define function k_throw() -> int: { try: { throw MyErr("a") } catch MyErr as q do: { return 1 } }
+define function k_throw2() -> int: { try: { throw ValueError, "a" } catch ValueError as q do: { return 1 } }
+define function k_dflt() -> int: { return dflt(zero) }
+define function k_gen() -> int: { return gen[int](zero) }
+define function k_cached() -> int: { return ca(zero) }
+define function k_nested() -> int: { define function inner<<*>>(const p: int) -> int: { return p } return inner(zero) }
+define function k_comp() -> int: { return length([dflt(i) for i in [1, 2]]) }
+define function k_comp0() -> int: { return length([i + 1 for i in [1, 2]]) }
+define function k_iife() -> int: { return (define lambda function(const p: int) -> int: { return p })(zero) }
+define function main() -> None: {
+   deepest("plain", k_plain)
+   deepest("str", k_str)
+   deepest("empty", k_empty)
+   deepest("new", k_new)
+   deepest("der", k_der)
+   deepest("der2", k_der2)
+   deepest("err", k_err)
+   deepest("err2", k_err2)
+   deepest("err3", k_err3)
+   deepest("throw", k_throw)
+   deepest("throw2", k_throw2)
+   deepest("dflt", k_dflt)
+   deepest("gen", k_gen)
+   deepest("cached", k_cached)
+   deepest("nested", k_nested)
+   deepest("comp", k_comp)
+   deepest("comp0", k_comp0)
+   deepest("iife", k_iife)
+}

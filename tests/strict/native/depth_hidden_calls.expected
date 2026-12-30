@@ -1,0 +1,81 @@
+warning[W0044 never-changed]: 'd' is never changed
+  --> depth_hidden_calls.Y:51:5
+   |
+51 | let d: D = D(3)
+   |     ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+51 ~ let const d: D = D(3)
+
+warning[W0044 never-changed]: 'w' is never changed
+  --> depth_hidden_calls.Y:52:5
+   |
+52 | let w: W = W(3)
+   |     ^ only read
+   = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const w`
+52 ~ let const w: W = W(3)
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> depth_hidden_calls.Y:53:5
+   |
+53 | let b: B = B(3)
+   |     ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+53 ~ let const b: B = B(3)
+
+warning[W0001 unused-variable]: 'x' is never read
+  --> depth_hidden_calls.Y:64:18
+   |
+64 |       try: { let x: int = rec(mid, f) lo = mid } catch RecursionError as e do: { hi = mid msg = e.message }
+   |                  ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_x`
+64 ~       try: { let _x: int = rec(mid, f) lo = mid } catch RecursionError as e do: { hi = mid msg = e.message }
+
+warning[W0005 self-comparison]: 'v' is compared with itself
+  --> depth_hidden_calls.Y:71:41
+   |
+71 | define function k_less() -> int: { if v < v: { return 1 } return 0 }
+   |                                         ^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'v' is compared with itself
+  --> depth_hidden_calls.Y:72:42
+   |
+72 | define function k_ident() -> int: { if v === v: { return 1 } return 0 }
+   |                                          ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> depth_hidden_calls.Y:84:39
+   |
+84 | define function k_lam() -> int: { let g: function[(int) -> int] = define lambda function(const p: int) -> int: { return ...
+   |                                       ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+84 ~ define function k_lam() -> int: { let const g: function[(int) -> int] = define lambda function(const p: int) -> int: { r...
+
+warning: depth_hidden_calls.Y (7 warnings)
+plain        19995 101
+minus        19994 101
+plus         19993 101
+less         19994 101
+ident        19994 101
+neg          19994 101
+at           19994 101
+get          19994 101
+tostr        19995 101
+fstr         19995 101
+disp         19995 101
+fdisp        19995 101
+new          19995 101
+newcons      19994 101
+bool         19995 101
+map          19995 101
+lam          19994 101
+sort         19995 101
+isin         19994 101
+Program finished successfully in X seconds with code 0
+rc=0

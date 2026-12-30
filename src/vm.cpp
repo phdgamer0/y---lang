@@ -2071,7 +2071,7 @@ void VM::run(Chunk &chunk) {
 						gc_collect();
 					}
 					{
-						if ((long)frames.size() >= g_maxCallDepth) // call depth, not slot count; the check below only guards the fixed value stack
+						if ((long)frames.size() >= g_maxCallDepth && takesFrame(stack.back())) // call depth, not slot count; the check below only guards the fixed value stack
 							throw RecursionError(recursionText(), line, col);
 						if (stack.size() > stackLimit)
 							throw RecursionError(
