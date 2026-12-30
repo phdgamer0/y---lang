@@ -34,6 +34,10 @@ int main(int argc, char **argv) {
 	if (strcmp(me, "slot")) snprintf(real, sizeof real, "/usr/bin/%s", me), argv[0] = real;
 	else if (argc < 2) return fprintf(stderr, "usage: slot command...\n"), 2;
 	else argv++;
+	// the person at the machine goes first: CMD gets the processor and the disk only when nothing else wants them
+	struct sched_param none = {0};
+	sched_setscheduler(0, SCHED_IDLE, &none);
+	syscall(SYS_ioprio_set, 1, 0, 3 << 13);
 	if (getenv("YMM_IN_SLOT")) return execvp(argv[0], argv), perror(argv[0]), 127;
 	const char *dir = "/tmp/ymm-slots", *lim = getenv("YMM_SLOTS");
 	const long cores = sysconf(_SC_NPROCESSORS_ONLN);
@@ -50,10 +54,6 @@ int main(int argc, char **argv) {
 		if (fd < 0) usleep(20000 + rand() % 20000);
 	}
 	setenv("YMM_IN_SLOT", "1", 1);
-	// the person at the machine goes first: CMD gets the processor and the disk only when nothing else wants them
-	struct sched_param none = {0};
-	sched_setscheduler(0, SCHED_IDLE, &none);
-	syscall(SYS_ioprio_set, 1, 0, 3 << 13);
 	int lto = 0;
 	for (char **a = argv; *a; a++) lto = !strcmp(*a, "-c") ? -1 : lto == 0 && !strncmp(*a, "-flto", 5) ? 1 : lto;
 	if (lto > 0) { // a link that optimizes starts one thread per CPU it may use
