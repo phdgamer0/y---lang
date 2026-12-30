@@ -593,6 +593,11 @@ public:
 	bool holdsPart(ForEachStmt *f, const std::string &var);
 	std::map<const FuncStmt *, int> deoptMemo; // 0 in progress (taken as pure), 1 pure, 2 not
 	bool deoptMode = false, deoptHit = false;
+	// the copy of a function that runs after a test at its entry (parameters inside a range, a list field of `self` long enough): checks the test makes useless are left out
+	bool guardMode = false;
+	std::string guardInner;
+	rng::Facts gf; // the facts that hold after the test, for the copy being emitted
+	std::string entryGuard(FuncStmt *f, FnInfo &fi, rng::Facts &got);
 	int coldMsg = 0;
 	std::string deoptInner;
 	void checkCached(const std::vector<ParamSpec> &ps, TypeP ret, bool method, int line, int col);
@@ -985,15 +990,15 @@ public:
 	std::map<const FuncStmt *, std::pair<int, long long>> recInfo; // B4: functions whose depth is bounded by a decreasing int parameter: (parameter, lowest value at a self call)
 	std::map<std::string, std::set<size_t>> refPosMap;
 	bool refPosBuilt = false;
-	void computeFacts(FuncStmt *f, const std::set<const void *> *assume = nullptr, rng::Facts *only = nullptr);
+	void computeFacts(FuncStmt *f, const std::set<const void *> *assume = nullptr, rng::Facts *only = nullptr, const rng::Entry *entry = nullptr);
 	rng::Facts rfv; // D226: the facts of the versioned copies whose element values were checked at run time
 	bool verVal = false; // the copy being emitted is one of them
 	const std::string &tableOf(const Em &e, Expr *x) { static const std::string none; if (!x || x->type != ExprType::VAR) return none; VarInfo *v = find(static_cast<VarExpr *>(x)->name); return v && v->global && e.c == v->cpp ? v->table : none; }
 	std::map<const FuncStmt *, rng::Table> resultR; // resultRange
 	const std::set<const void *> noNodes;
 	const rng::Table *resultRange(const Resolved *r);
-	bool factSafe(const void *k) const { return rf.safe.count(k) || verSafe.count(k) || verCalc.count(k) || (verVal && rfv.safe.count(k)); }
-	bool factNonneg(const void *k) const { return rf.nonneg.count(k) || verCalc.count(k) || (verVal && rfv.nonneg.count(k)); }
+	bool factSafe(const void *k) const { return rf.safe.count(k) || verSafe.count(k) || verCalc.count(k) || (verVal && rfv.safe.count(k)) || (guardMode && gf.safe.count(k)); }
+	bool factNonneg(const void *k) const { return rf.nonneg.count(k) || verCalc.count(k) || (verVal && rfv.nonneg.count(k)) || (guardMode && gf.nonneg.count(k)); }
 	std::string atR(const std::string &base, const std::string &iv, const std::string &where, const void *ix, bool bigIdx);
 	std::string atW(const std::string &base, const std::string &iv, const std::string &where, const void *ix);
 	// --int-overflow=raise|wrap: both operands are plain native ints (a `bigint` or an operand that can already be a BigInt keeps the generic path)

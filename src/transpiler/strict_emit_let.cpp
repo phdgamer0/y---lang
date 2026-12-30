@@ -230,6 +230,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 			defs += usig + " {\n" + ub + tail + "}\n";
 			inner = "    if (ys::rec_ok(" + VN(f->params[rit->second.first].name) + ", " + std::to_string(rit->second.second) + "LL)) return " + un + "(" + args + ");\n" + inner;
 		}
+		if (guardMode) { guardInner = inner; cur = nullptr; fnConsts = nullptr; capBox.clear(); return; } // the copy that runs after the entry test: its text goes to the caller
 		if (deoptMode) { deoptInner = inner; cur = nullptr; fnConsts = nullptr; capBox.clear(); return; } // sp13: the fast copy of the function being emitted: its text goes to the caller, nothing is defined
 		if (proofsOn && !f->isCached && prologue.empty() && !slotMode && !cellMode && !refMode && !pendOn && !fi.isCtor && !fi.wide && !fi.retFld && !fi.retRef && fi.retElem < 0 && rit == recInfo.end() && !getenv("YS_NO_DEOPT") &&
 			(fi.ret == K::I || fi.ret == K::F || fi.ret == K::B || fi.ret == K::N) && !bigT(f->retSty) && deoptPure(f)) {
@@ -249,6 +250,26 @@ void Emitter::emitFunc0(FnInfo &fi) {
 				inner = "    static std::atomic<int> ys_deopts{0};\n    if (__builtin_expect(ys_deopts.load(std::memory_order_relaxed) < 4, 1)) {\n        try {\n            return [&]() -> " + R + " {\n" + deoptInner + "            }();\n        } catch (const ys::Deopt &) { ys_deopts.fetch_add(1, std::memory_order_relaxed); }\n    }\n" + inner; // (an exception costs about a microsecond, and a recursive function would run twice at every level: a function that needs BigInts stops trying)
 			}
 			deoptInner.clear();
+		}
+		if (proofsOn && !deoptMode && !f->isCached && prologue.empty() && !slotMode && !cellMode && !refMode && !pendOn && !fi.isCtor && !fi.wide && !fi.retFld && !fi.retRef && fi.retElem < 0 && rit == recInfo.end() && !getenv("YS_NO_DEOPT") &&
+			(fi.ret == K::I || fi.ret == K::F || fi.ret == K::B || fi.ret == K::N) && !bigT(f->retSty)) {
+			rng::Facts g;
+			const std::string cond = entryGuard(f, fi, g);
+			if (!cond.empty()) {
+				const size_t nProtos = protos.size(), nDefs = defs.size(), nScopes = scopes.size(), nLoops = loops.size(), nBlk = blkPos.size(), nSm = smStack.size();
+				FnInfo *keep = cur;
+				guardMode = true;
+				gf = std::move(g);
+				guardInner.clear();
+				bool built = true;
+				try { emitFunc0(fi); } catch (const Unsup &) { built = false; scopes.resize(nScopes); loops.resize(nLoops); blkPos.resize(nBlk); smStack.resize(nSm); }
+				guardMode = false;
+				protos.resize(nProtos);
+				defs.resize(nDefs);
+				cur = keep;
+				if (built) inner = "    if (" + cond + ") {\n        return [&]() -> " + (fi.ret == K::N ? std::string("void") : cppK(fi.ret, fi.retTy)) + " {\n" + guardInner + "        }();\n    }\n" + inner;
+				guardInner.clear();
+			}
 		}
 		if (fi.cls && !fi.isCtor && gValCls.count(fi.cls->name)) { // an object held in place: code this method runs can give its place another object or move it (a list that grows), so the body works on a copy
 			const Writes &w = writesOf(f, true);

@@ -646,6 +646,7 @@ AssignStmt *Emitter::incToAssign(IncDecExpr *inc) {
 		a->line = inc->line;
 		a->col = inc->col;
 		if (rf.safe.count(inc)) rf.safe.insert(a);
+		if (guardMode && gf.safe.count(inc)) gf.safe.insert(a);
 		if (verSafe.count(inc)) verSafe.insert(a);
 		if (verCalc.count(inc)) verCalc.insert(a);
 		return a;

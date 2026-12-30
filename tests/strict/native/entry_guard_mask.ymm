@@ -1,0 +1,62 @@
+#mode=strict
+~ A test at the entry (parameter in 0..127, list field of 128) lets `(s && 136) === 0` stand for "s is on the board"; what the test does not hold, the checked copy runs.
+let const STEPS: list[int] = [1, -1, 16, -16, 15, 17, -15, -17]
+define class Board: {
+   #public:
+      define function __construct__(const n: int) -> object: {
+         let self.cells: list[int] = [0] * n
+         let self.hits: int = 0
+      }
+      define function put(const at: int, const v: int) -> None: { self.cells[at] = v }
+      define function probe(const sq: int) -> int: {
+         let n := 0
+         for const d in STEPS do: {
+            let s := sq + d
+            if (s && 136) === 0 and self.cells[s] !== 0: { n += 1 }
+            while (s && 136) === 0 do: {
+               if self.cells[s] !== 0: { break }
+               s += d
+            }
+            n += s
+         }
+         return n
+      }
+      define function grow(const sq: int) -> int: {
+         let const s := sq + 1
+         if (s && 136) === 0 and self.cells[s] === 0: { self.cells.append(7) return 1 }
+         return 0
+      }
+      define function moved(const sq: int) -> int: {
+         let at := sq
+         at += 300
+         if (at && 136) === 0: { return self.cells[at] }
+         return -1
+      }
+   #protected:
+   #private:
+}
+define function pick(const x: int) -> int: {
+   if (x && 8) === 0: { return STEPS[x] }
+   return 0
+}
+define function main() -> None: {
+   let b := Board(128)
+   b.put(5, 1)
+   b.put(33, 2)
+   b.put(70, 3)
+   println(b.probe(0), b.probe(34), b.probe(119), b.probe(127))
+   for const sq in [200, 255, 256, -1, -17, -137, 9223372036854775807, -9223372036854775807] do: {
+      try: { println(sq, b.probe(sq)) } catch Error as e do: { println(sq, e.message) }
+   }
+   let small := Board(100)
+   small.put(99, 4)
+   println(small.probe(3), small.probe(60))
+   try: { println(small.probe(87)) } catch Error as e do: { println(e.message) }
+   try: { println(small.probe(110)) } catch Error as e do: { println(e.message) }
+   println(b.grow(20), b.grow(21), length(b.cells))
+   println(b.moved(1), b.moved(-290), b.moved(-299))
+   println(pick(0), pick(7), pick(8), pick(9))
+   try: { println(pick(-16)) } catch Error as e do: { println(e.message) }
+   println(pick(-8))
+   println(pick(16))
+}

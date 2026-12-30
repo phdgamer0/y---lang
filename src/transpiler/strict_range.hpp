@@ -98,6 +98,40 @@ inline bool fits(const Iv &a) { return a.lo >= MINI && a.hi <= MAXI; }
 inline W isqrt(W v) { if (v < 0) return -1; W r = 0; for (W b = (W)1 << 31; b; b >>= 1) if ((r + b) * (r + b) <= v) r += b; return r; }
 inline W fdivW(W a, W b) { W q = a / b; if ((a % b != 0) && ((a < 0) != (b < 0))) q--; return q; }
 
+// what a run-time test at the entry of a function lets the analysis assume (the emitter makes the test and a copy of the function that uses the facts)
+struct Entry {
+	std::map<std::string, Iv> params;    // int parameters and the interval they lie in
+	std::map<std::string, W> fields;     // fields of `self` that hold a list: at least this many elements (nothing in the function can resize them)
+	bool empty() const { return params.empty() && fields.empty(); }
+};
+
+inline bool intLit(Expr *x, W &v) {
+	if (!x || x->type != ExprType::NUMBER || !x->sty || x->sty->k != TK::Int) return false;
+	auto *n = static_cast<NumberExpr *>(x);
+	if (n->isFloat || n->fw || n->raw.empty()) return false;
+	errno = 0;
+	char *end = nullptr;
+	long long t = strtoll(n->raw.c_str(), &end, 0);
+	if (errno || (end && *end)) return false;
+	v = t;
+	return true;
+}
+// `(x && M) === 0` with H the highest bit of M: a number from -H to 2H - 1 has the bit H set unless it is 0..H-1
+inline bool maskTest(Expr *m, Expr *zero, std::string *var, W *high) {
+	W z, mask = 0;
+	if (!intLit(zero, z) || z != 0 || !m || m->type != ExprType::BINARY) return false;
+	auto *a = static_cast<BinExpr *>(m);
+	if (!a->left || a->unary || a->op != TokenType::BITWISE_AND) return false;
+	Expr *x = a->left;
+	if (!intLit(a->right, mask)) { x = a->right; if (!intLit(a->left, mask)) return false; }
+	if (mask <= 0 || mask >= ((W)1 << 61)) return false;
+	W h = 1;
+	while (h * 2 <= mask) h *= 2;
+	if (high) *high = h;
+	if (var) { if (!x || x->type != ExprType::VAR || !(x->sty && x->sty->k == TK::Int)) return false; *var = static_cast<VarExpr *>(x)->name; }
+	return true;
+}
+
 struct Env {
 	std::map<std::string, Iv> v, len;
 	std::map<std::string, std::string> below; // loop variable -> list: 0 <= v < length(list)
@@ -110,6 +144,7 @@ public:
 	std::string selfName;
 	const std::set<const void *> *assume = nullptr; // D226: IndexExpr nodes whose value the emitter checks at run time to lie in [0, 2**31 - 1] (a versioned copy of a loop)
 	const FuncStmt *selfDecl = nullptr;
+	const Entry *entry = nullptr;
 	void run(const std::vector<ParamSpec> &params, const std::vector<Stmt *> &body, bool hasUserCall) {
 		userCalls = hasUserCall;
 		scan(body, params);
@@ -120,6 +155,7 @@ public:
 			if (p.sty->k == TK::Int && !bad.count(p.name)) e.v[p.name] = Iv();
 			if (p.sty->k == TK::List && trusted(p.name)) e.len[p.name] = mk(0, MAXLEN);
 		}
+		if (entry) for (auto &kv : entry->params) { auto it = e.v.find(kv.first); if (it != e.v.end()) it->second = kv.second; }
 		record = true;
 		block(body, e);
 		if (recParam >= 0 && !recBad && recSeen) { F.recOk = true; F.recParam = recParam; F.recLo = (long long)recLo; }
@@ -647,6 +683,11 @@ private:
 				return t->ints ? mk(t->lo, t->hi) : Iv();
 			}
 			if (ix->base->type != ExprType::VAR) ev(ix->base, e);
+			if (entry && record && ix->base->type == ExprType::GET && isIntT(ix->index->sty) && ix->index->type != ExprType::SLICE && ix->index->type != ExprType::RANGE) { // `self.cells[i]` with the length tested at the entry
+				auto *g = static_cast<GetExpr *>(ix->base);
+				auto fl = entry->fields.find(g->name);
+				if (fl != entry->fields.end() && g->object->type == ExprType::VAR && static_cast<VarExpr *>(g->object)->name == "self" && i.lo >= 0 && i.hi < fl->second) F.inb.insert(ix);
+			}
 			if (ix->base->type == ExprType::VAR && ix->index->type != ExprType::SLICE && ix->index->type != ExprType::RANGE && ix->base->sty && ix->base->sty->k == TK::List && isIntT(ix->index->sty)) {
 				const std::string &ln = static_cast<VarExpr *>(ix->base)->name;
 				bool ok = false;
@@ -699,12 +740,20 @@ private:
 	static bool negate(TokenType op, TokenType &out) {
 		switch (op) { case TokenType::LT: out = TokenType::GTE; return true; case TokenType::LTE: out = TokenType::GT; return true; case TokenType::GT: out = TokenType::LTE; return true; case TokenType::GTE: out = TokenType::LT; return true; default: return false; }
 	}
+	void maskedZero(Env &e, Expr *m, Expr *zero) {
+		std::string n;
+		W h = 0;
+		if (!maskTest(m, zero, &n, &h) || bad.count(n)) return;
+		Iv r = varIv(e, n);
+		if (r.lo >= -h && r.hi <= 2 * h - 1) { r = meet(r, mk(0, h - 1)); e.v[n] = r; }
+	}
 	void refine(Env &e, Expr *c, bool pos) {
 		if (!c || e.dead || c->type != ExprType::BINARY) return;
 		auto *b = static_cast<BinExpr *>(c);
 		if (!b->left) { if (b->op == TokenType::NOT) refine(e, b->right, !pos); return; }
 		if (b->op == TokenType::AND && pos) { refine(e, b->left, true); refine(e, b->right, true); return; }
 		if (b->op == TokenType::OR && !pos) { refine(e, b->left, false); refine(e, b->right, false); return; }
+		if ((b->op == TokenType::STRICT_EQ && pos) || (b->op == TokenType::STRICT_NEQ && !pos)) { maskedZero(e, b->left, b->right); maskedZero(e, b->right, b->left); return; }
 		TokenType op = b->op;
 		if (op != TokenType::LT && op != TokenType::LTE && op != TokenType::GT && op != TokenType::GTE) return;
 		if (!pos && !negate(op, op)) return;
@@ -1151,10 +1200,22 @@ private:
 	}
 };
 
-inline Facts analyze(const FuncStmt *self, const std::vector<ParamSpec> &params, const std::vector<Stmt *> &body, const Hooks &h, bool hasUserCall, const std::set<const void *> *assume = nullptr) {
+// the highest bit of every mask M in a test `(x && M) === 0` / `!== 0` of the function
+inline void maskHighs(const std::vector<Stmt *> &body, std::set<long long> &out) {
+	sw::visitStmts(body, [](Stmt *) {}, [&](Expr *x) {
+		if (x->type != ExprType::BINARY) return;
+		auto *b = static_cast<BinExpr *>(x);
+		if (!b->left || b->unary || (b->op != TokenType::STRICT_EQ && b->op != TokenType::STRICT_NEQ)) return;
+		W h;
+		if (maskTest(b->left, b->right, nullptr, &h) || maskTest(b->right, b->left, nullptr, &h)) out.insert((long long)h);
+	});
+}
+
+inline Facts analyze(const FuncStmt *self, const std::vector<ParamSpec> &params, const std::vector<Stmt *> &body, const Hooks &h, bool hasUserCall, const std::set<const void *> *assume = nullptr, const Entry *entry = nullptr) {
 	Facts f;
 	Analysis a(f, h);
 	a.assume = assume;
+	a.entry = entry;
 	if (self) { a.selfName = self->name; a.selfDecl = self; }
 	a.run(params, body, hasUserCall);
 	return f;

@@ -1,0 +1,28 @@
+235 377 714 896
+200 1600
+255 List index out of range
+256 List index out of range
+-1 14
+-17 0
+-137 List index out of range
+9223372036854775807 List index out of range
+-9223372036854775807 List index out of range
+218 480
+List index out of range
+880
+1 1 130
+-1 -1 0
+1 -17 0 0
+List index out of range
+0
+error[E0031 IndexError]: List index out of range
+  --> entry_guard_mask.Y:39:37  in pick()
+   |
+39 |    if (x && 8) === 0: { return STEPS[x] }
+   |                                     ^
+   = note: IndexError (code -3080000): an index is out of range
+   = called from:
+       main() at entry_guard_mask.Y:61:12
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

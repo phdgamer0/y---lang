@@ -1861,7 +1861,7 @@ const rng::Table *Emitter::resultRange(const Resolved *r) {
 	return known->second.n ? &known->second : nullptr;
 }
 
-void Emitter::computeFacts(FuncStmt *f, const std::set<const void *> *assume, rng::Facts *only) {
+void Emitter::computeFacts(FuncStmt *f, const std::set<const void *> *assume, rng::Facts *only, const rng::Entry *entry) {
 		if (!proofsOn) return;
 		if (!refPosBuilt) {
 			refPosBuilt = true;
@@ -1891,8 +1891,8 @@ void Emitter::computeFacts(FuncStmt *f, const std::set<const void *> *assume, rn
 		});
 		bool nested = false;
 		visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::FUNC || st->type == StmtType::CLASS || st->type == StmtType::TRY) nested = true; }, [](Expr *) {});
-		rng::Facts nf = rng::analyze(f, f->params, f->body, h, userCode, assume);
-		if (assume) { if (only) *only = std::move(nf); return; } // D226: the facts under an assumption belong to one versioned copy: not merged
+		rng::Facts nf = rng::analyze(f, f->params, f->body, h, userCode, assume, entry);
+		if (assume || entry) { if (only) *only = std::move(nf); return; } // D226: the facts under an assumption belong to one versioned copy: not merged
 		if (std::getenv("YS_DEBUG_PROOFS")) fprintf(stderr, "proofs %s: rec=%d user=%d other=%d nested=%d\n", f->name.c_str(), (int)nf.recOk, (int)userCode, (int)otherCalls, (int)nested);
 		if (nf.recOk && !userNoSelf && !otherCalls && !nested) recInfo[f] = {nf.recParam, nf.recLo};
 		for (auto *p : nf.safe) rf.safe.insert(p);
@@ -1900,6 +1900,57 @@ void Emitter::computeFacts(FuncStmt *f, const std::set<const void *> *assume, rn
 		for (auto *p : nf.inb) rf.inb.insert(p);
 		for (auto *p : nf.halve) rf.halve.insert(p);
 		for (auto &kv : nf.cand) rf.cand[kv.first] = kv.second;
+	}
+
+// The test at the entry of f that lets the range analysis drop more checks: its int parameters lie in [0, H - 1] and the list fields of `self` that the function indexes hold at least H
+// elements, H the highest bit of a mask in a test `(x && M) === 0` (there x is inside 0..H-1 when it was inside -H..2H-1). Returns the C++ condition and the facts that hold after it
+// ("" when nothing is gained). A list field only counts when f and what it calls cannot resize it or give it another list.
+std::string Emitter::entryGuard(FuncStmt *f, FnInfo &fi, rng::Facts &got) {
+		std::set<long long> highs;
+		rng::maskHighs(f->body, highs);
+		if (highs.empty()) return "";
+		std::vector<std::string> params, fields;
+		std::map<std::string, std::string> fieldC;
+		for (auto &p : f->params) if (p.sty && p.sty->k == TK::Int && !bigT(p.sty) && p.mode != CopyMode::REF && !p.isVariadic && !p.isKwargs) params.push_back(p.name);
+		if (fi.cls) {
+			const Writes &w = writesOf(f, true);
+			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+				if (x->type != ExprType::INDEX) return;
+				Expr *b = static_cast<IndexExpr *>(x)->base;
+				if (b->type != ExprType::GET || !b->sty || b->sty->k != TK::List || static_cast<GetExpr *>(b)->object->type != ExprType::VAR || static_cast<VarExpr *>(static_cast<GetExpr *>(b)->object)->name != "self") return;
+				const std::string &n = static_cast<GetExpr *>(b)->name;
+				std::string ct;
+				try { ct = cppT(b->sty); } catch (...) { return; }
+				if (w.all || w.obj || w.fields.count(n) || w.ip.count(ct) || w.refT.count(ct) || !fsfx(n, b->sty).empty() || fieldC.count(n)) return;
+				fieldC[n] = TF(n);
+				fields.push_back(n);
+			});
+		}
+		if (params.empty() && fields.empty()) return "";
+		auto gain = [&](const rng::Facts &g) { size_t n = 0; for (auto *k : g.inb) n += !rf.inb.count(k); for (auto *k : g.safe) n += !rf.safe.count(k); for (auto *k : g.nonneg) n += !rf.nonneg.count(k); return n; };
+		auto run = [&](long long h, const std::vector<std::string> &ps, const std::vector<std::string> &fs, rng::Facts &out) {
+			rng::Entry en;
+			for (auto &n : ps) en.params[n] = rng::mk(0, h - 1);
+			for (auto &n : fs) en.fields[n] = h;
+			computeFacts(f, nullptr, &out, &en);
+			return gain(out);
+		};
+		long long bestH = 0;
+		size_t best = 0;
+		for (long long h : highs) { rng::Facts g; size_t n = run(h, params, fields, g); if (n > best) { best = n; bestH = h; got = std::move(g); } }
+		if (!best) return "";
+		for (auto *list : {&params, &fields})  // drop what the proofs do not need
+			for (size_t i = 0; i < list->size();) {
+				std::vector<std::string> ps = params, fs = fields;
+				auto &sub = list == &params ? ps : fs;
+				sub.erase(sub.begin() + i);
+				rng::Facts g;
+				if (run(bestH, ps, fs, g) >= best) { list->erase(list->begin() + i); got = std::move(g); } else i++;
+			}
+		std::string cond;
+		for (auto &n : params) cond += (cond.empty() ? "" : " && ") + std::string("(uint64_t)") + VN(n) + " < " + std::to_string(bestH) + "ULL";
+		for (auto &n : fields) cond += (cond.empty() ? "" : " && ") + fieldC[n] + ".size() >= " + std::to_string(bestH) + "ULL";
+		return cond;
 	}
 
 // sp8: the text `std::vector<T>{a, b, c}` of a list literal of scalars as `std::array<T, 3>{a, b, c}` (the literal lives on the stack); anything else comes back unchanged
@@ -1918,14 +1969,14 @@ std::string litArray(const std::string &base) {
 	// a list access the range analysis proved inside the list: no bounds check (ys::atu), else the checked one
 std::string Emitter::atR(const std::string &base0, const std::string &iv, const std::string &where, const void *ix, bool bigIdx) {
 		std::string base = iv.rfind("ys::later", 0) == 0 ? base0 : litArray(base0);
-		if (proofsOn && !bigIdx && (rf.inb.count(ix) || verFast.count(ix))) return "ys::atu(" + base + ", " + iv + ")";
+		if (proofsOn && !bigIdx && (rf.inb.count(ix) || verFast.count(ix) || (guardMode && gf.inb.count(ix)))) return "ys::atu(" + base + ", " + iv + ")";
 		auto vf = verFlags.find(ix);
 		if (proofsOn && !bigIdx && vf != verFlags.end()) return "(" + vf->second + " ? ys::atu(" + base + ", " + iv + ") : ys::at(" + base + ", " + iv + ", " + where + "))";
 		return "ys::at(" + base + ", " + iv + ", " + where + ")";
 	}
 
 std::string Emitter::atW(const std::string &base, const std::string &iv, const std::string &where, const void *ix) {
-		if (proofsOn && (rf.inb.count(ix) || verFast.count(ix))) return "ys::atu(" + base + ", " + iv + ")";
+		if (proofsOn && (rf.inb.count(ix) || verFast.count(ix) || (guardMode && gf.inb.count(ix)))) return "ys::atu(" + base + ", " + iv + ")";
 		auto vf = verFlags.find(ix);
 		if (proofsOn && vf != verFlags.end()) return "(" + vf->second + " ? ys::atu(" + base + ", " + iv + ") : ys::at_w(" + base + ", " + iv + ", " + where + "))";
 		return "ys::at_w(" + base + ", " + iv + ", " + where + ")";
