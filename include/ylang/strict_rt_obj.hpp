@@ -296,7 +296,7 @@ template <class... T> inline OT<T...> deep(const OT<T...> &t, DMemo &m) { OT<T..
 struct FWalk { std::unordered_set<const void *> seen; };
 template <class T> inline const char *xbadof(const T &, FWalk &) { return nullptr; }
 template <class T> inline const char *xbadof(const op<T> &p, FWalk &w) { return p && w.seen.insert(static_cast<const void *>(p.get())).second ? p->ys_xbadw(w) : nullptr; }
-template <class T> inline const char *xbadof(const Cp<T> &p, FWalk &w) { return p && w.seen.insert(p.raw()).second ? xbadof(*p, w) : nullptr; }
+template <class T> inline const char *xbadof(const Cp<T> &p, FWalk &w) { return !InPlace<T>::value && p && w.seen.insert(p.id()).second ? xbadof(*p, w) : nullptr; }
 template <class S> inline const char *xbadof(const std::vector<S> &v, FWalk &w) { for (auto &e : v) if (const char *b = xbadof(e, w)) return b; return nullptr; }
 template <class S> inline const char *xbadof(const Lst<S> &v, FWalk &w) { for (auto &e : v) if (const char *b = xbadof(e, w)) return b; return nullptr; }
 template <class... S> inline const char *xbadof(const std::variant<S...> &u, FWalk &w) { return std::visit([&](const auto &x) { return xbadof(x, w); }, u); }
@@ -309,7 +309,7 @@ template <class T> inline void fwalk(const op<T> &p, FWalk &w) {
 	if (const char *why = p->ys_xfz()) raise("TransferError", std::string("a frozen graph shared between tasks cannot hold an object of class '") + p->ys_cname() + "': it has " + why + " (hooked objects are copied, never shared)", 0, 0);
 	p->ys_xkids(w);
 }
-template <class T> inline void fwalk(const Cp<T> &p, FWalk &w) { if (p && w.seen.insert(p.raw()).second) fwalk(*p, w); }
+template <class T> inline void fwalk(const Cp<T> &p, FWalk &w) { if (!InPlace<T>::value && p && w.seen.insert(p.id()).second) fwalk(*p, w); }
 template <class S> inline void fwalk(const std::vector<S> &v, FWalk &w) { for (auto &e : v) fwalk(e, w); }
 template <class S> inline void fwalk(const Lst<S> &v, FWalk &w) { for (auto &e : v) fwalk(e, w); }
 template <class... S> inline void fwalk(const std::variant<S...> &u, FWalk &w) { std::visit([&](const auto &x) { fwalk(x, w); }, u); }

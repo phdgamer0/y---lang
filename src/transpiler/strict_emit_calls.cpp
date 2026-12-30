@@ -61,6 +61,8 @@ Em Emitter::compExpr(CompExpr *c) {
 	const bool jn = jn0 && rk == K::G && !c->valueExpr && c->typeToken == TokenType::LBRACKET && c->sty->args.size() == 1 && c->sty->args[0]->k == TK::Str && !bigT(c->sty->args[0]);
 	std::string out = jn ? "\001 std::string " + r + "; bool " + r + "_f = true;\n" : vmList ? "\001 ys::V " + r + " = ys::V::newlist();\n" : "\001 " + (rk == K::LX ? cppT(c->sty) : cppK(rk, c->sty)) + " " + r + ";\n";
 	bool ovf = false;
+	std::string fill = tmp("fill");
+	auto filled = [&](const std::string &list, const std::string &loops) { const std::string n = compSize(c); return "    {\n        ys::Filler " + fill + "(" + list + ", " + (n.empty() ? "0" : n) + ");\n" + loops + "    }\n"; };
 	Sink dsk{"ys::S_TYPED", "", c->line, c->col};
 	// the loops, from the outside in; the innermost body pushes the element
 	std::function<void(size_t, size_t, std::string &, int)> gen = [&](size_t i, size_t vi, std::string &o, int d) {
@@ -81,16 +83,16 @@ Em Emitter::compExpr(CompExpr *c) {
 				o += ind(d) + "ys::V::push(" + r + ", " + vOf(v, c->line, c->col) + ");\n";
 			} else if (rk == K::LO) {
 				Sink sk{"ys::S_ELEM", "", c->line, c->col};
-				o += ind(d) + r + ".push_back(" + convO(c->expression, sk) + ");\n"; // D190: with its const mark
+				o += ind(d) + fill + ".put(" + convO(c->expression, sk) + ");\n"; // D190: with its const mark
 			} else if (jn) {
 				Sink sk{"ys::S_ELEM", "", c->line, c->col};
 				std::string v = convE(c->expression, K::S, sk);
 				o += ind(d) + "{ if (!" + r + "_f) " + strAppend(r, "std::string(" + jsep + ")") + "; " + r + "_f = false; " + strAppend(r, v, true) + "; }\n"; // (v runs after the separator is added: only an error can tell, and then the string is dropped)
 			} else if (rk == K::G) {
-				o += ind(d) + r + ".push_back(" + handle(c->expression, c->sty->args[0]) + ");\n";
+				o += ind(d) + fill + ".put(" + handle(c->expression, c->sty->args[0]) + ");\n";
 			} else if (rk == K::LX) {
 				Sink sk{"ys::S_ELEM", "", c->line, c->col};
-				o += ind(d) + r + ".push_back(" + convE(c->expression, K::FX, sk, c->sty->args[0]) + ");\n";
+				o += ind(d) + fill + ".put(" + convE(c->expression, K::FX, sk, c->sty->args[0]) + ");\n";
 			} else {
 				K ek = elemOf(rk);
 				Sink sk{"ys::S_ELEM", "", c->line, c->col};
@@ -99,7 +101,7 @@ Em Emitter::compExpr(CompExpr *c) {
 					if (ee.big && !safeInt(c->expression)) {
 						if (compFast) { // typed fast pass: an overflow throws ys::CompOvf and the whole comprehension is redone with BigInts
 							Sink fsk{"ys::S_COMP", "", c->line, c->col};
-							o += ind(d) + r + ".push_back(" + convE(c->expression, K::I, fsk) + ");\n";
+							o += ind(d) + fill + ".put(" + convE(c->expression, K::I, fsk) + ");\n";
 							return;
 						}
 						if (c != compSinkExpr) unsup("comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list)", c->expression->line, c->expression->col);
@@ -109,7 +111,7 @@ Em Emitter::compExpr(CompExpr *c) {
 					}
 				}
 				std::string v = convE(c->expression, ek, sk);
-				o += ind(d) + r + ".push_back(" + (ek == K::B ? "(ys::B8)(" + v + ")" : v) + ");\n";
+				o += ind(d) + fill + ".put(" + (ek == K::B ? "(ys::B8)(" + v + ")" : v) + ");\n";
 			}
 			return;
 		}
@@ -146,7 +148,7 @@ Em Emitter::compExpr(CompExpr *c) {
 		compFast = true;
 		gen(0, 0, fo, 2);
 		compFast = false;
-		return Em{"\001 std::vector<long long> " + fv + ";\n" + reserveHint(c, fv) + "    try {\n" + fo + "    } catch (const ys::CompOvf &) {\n        std::vector<ys::I> " + slowVar + ";\n" + slowBody + "        return ys::comp_li(std::move(" + slowVar + "), " + quote(compSinkPre) + ", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) + ");\n    }\n    " + fv + "; })", rk, false, c->sty};
+		return Em{"\001 std::vector<long long> " + fv + ";\n    try {\n" + filled(fv, fo) + "    } catch (const ys::CompOvf &) {\n        std::vector<ys::I> " + slowVar + ";\n" + slowBody + "        return ys::comp_li(std::move(" + slowVar + "), " + quote(compSinkPre) + ", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) + ");\n    }\n    " + fv + "; })", rk, false, c->sty};
 	}
 	if (ovf) {
 		std::string decl = "\001 " + cppK(rk, c->sty) + " " + r + ";\n";
@@ -156,17 +158,14 @@ Em Emitter::compExpr(CompExpr *c) {
 		return Em{out + "ys::comp_li(std::move(" + r + "), " + quote(compSinkPre) + ", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) + "); })", rk, false, c->sty};
 	}
 	if (jn) {
-		if (std::string h = reserveHint(c, r); !h.empty()) { // (every element adds the separator and, mostly, a character or more)
-			h.insert(h.size() - 3, " * " + std::to_string(std::stoul(jsep.substr(jsep.rfind(' ') + 1)) + 1));
-			out.insert(out.find('\n') + 1, h);
-		}
+		if (const std::string n = compSize(c); !n.empty()) out.insert(out.find('\n') + 1, "    " + r + ".reserve(" + n + " * " + std::to_string(std::stoul(jsep.substr(jsep.rfind(' ') + 1)) + 1) + ");\n"); // (every element adds the separator and, mostly, a character or more)
 		out += r + "; })";
 		joinUsed = true;
 		return Em{out, K::S, false, nullptr};
 	}
-	if ((isList(rk) || rk == K::G || rk == K::LO || rk == K::LX) && !c->valueExpr) { // Perf 1: reserve the result when the size is known (no filter, one loop)
-		std::string decl = "\001 " + (rk == K::LX ? cppT(c->sty) : cppK(rk, c->sty)) + " " + r + ";\n";
-		out.insert(decl.size(), reserveHint(c, r));
+	if ((isList(rk) || rk == K::G || rk == K::LO || rk == K::LX) && !c->valueExpr) {
+		const size_t decl = out.find('\n') + 1;
+		out = out.substr(0, decl) + filled(r, out.substr(decl));
 	}
 	out += r + "; })";
 	return Em{out, rk, false, c->sty};

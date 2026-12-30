@@ -1180,7 +1180,7 @@ public:
 	// names the element types, `println` shows the BigInt. Only those three places are matched (compSinkExpr); anywhere else the comprehension stays refused.
 	bool compFast = false; // Perf 1: compExpr is writing the typed pass of an int comprehension that can overflow
 	bool compPure(CompExpr *c); // no call, lambda, increment or comprehension anywhere in it: evaluating it twice cannot be seen
-	std::string reserveHint(CompExpr *c, const std::string &r);
+	std::string compSize(CompExpr *c);
 	const Expr *compSinkExpr = nullptr;
 	std::string compSinkPre;
 	int compSinkLine = 0, compSinkCol = 0;

@@ -138,7 +138,7 @@ std::string polishCpp(const std::string &s, const std::set<std::string> &callees
 				if (open != (size_t)-1 && is(open, "(") && open >= 1 && isId(open - 1) && !kw.count(txt(open - 1))) { // a call argument
 					// only callees whose parameter is a plain int64 (a user function or method, `ys::mk`, `V::of`, `push_back`): a template that deduces its type from the argument would see `int`
 					std::string cn = txt(open - 1);
-					if (callees.count(cn) || cn.compare(0, 4, "new_") == 0 || cn == "mk" || cn == "of" || cn == "push_back") drop = true;
+					if (callees.count(cn) || cn.compare(0, 4, "new_") == 0 || cn == "mk" || cn == "of" || cn == "push_back" || cn == "put") drop = true;
 				} else if (open != (size_t)-1 && is(open, "{") && open >= 1 && is(open - 1, ">")) { // an element of `std::vector<int64_t>{...}`
 					int d = 0;
 					size_t j = open - 1;

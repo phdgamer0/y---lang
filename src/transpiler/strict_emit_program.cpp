@@ -2042,7 +2042,8 @@ Emitter::Room Emitter::roomFor(ForEachStmt *f, const std::string &turns, double 
 			r.front.push_back("const size_t " + had + " = " + l.list + ".size();\n");
 			r.turn.push_back("ys::room_ahead(" + l.list + ", " + had + ", " + span + ");\n");
 			continue; // (the inner loops still make room for a turn of theirs)
-		} else continue;
+		} else if (l.most < 1e3) r.front.push_back("ys::reserve_few(" + l.list + ", " + (l.most == 1 ? turns : turns + " * " + std::to_string((long long)l.most)) + ");\n");
+		else continue;
 		r.made.push_back(l.list);
 	}
 	return r;

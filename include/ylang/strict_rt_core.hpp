@@ -476,6 +476,43 @@ template <class V> inline void reserve_for(V &v, int64_t n) {
 	const size_t want = v.size() + (size_t)(n < 0 ? 0 : n < most ? n : most);
 	if (want > v.capacity()) v.reserve(want > v.size() * 2 ? want : v.size() * 2);
 }
+// the same for a loop that may append n elements, or fewer: a short one gets the room at once
+template <class V> inline void reserve_few(V &v, int64_t n) { if (n > 1 && n <= 32) reserve_for(v, n); }
+// fills a new list, about n elements: the end of the list is a local variable here (push_back loads and stores it in the list for every element)
+#if defined(__GLIBCXX__) && !defined(_GLIBCXX_DEBUG)
+template <class S> struct VecParts : std::vector<S> {
+	static void set(std::vector<S> &v, S *b, S *p, S *e) { auto &i = v.*(&VecParts::_M_impl); i._M_start = b; i._M_finish = p; i._M_end_of_storage = e; }
+};
+template <class L> class Filler {
+	using S = typename L::value_type;
+	struct Parts { S *b, *p, *e; };
+	L &l_;
+	Parts a_;
+	static __attribute__((noinline)) Parts grown(Parts o) {
+		const size_t n = (size_t)(o.p - o.b), room = n ? n * 2 : 4;
+		S *b = std::allocator<S>().allocate(room);
+		for (size_t i = 0; i < n; i++) { ::new ((void *)(b + i)) S(std::move(o.b[i])); o.b[i].~S(); }
+		if (o.b) std::allocator<S>().deallocate(o.b, n);
+		return {b, b + n, b + room};
+	}
+public:
+	Filler(L &l, size_t n) : l_(l), a_{nullptr, nullptr, nullptr} { if (n) { a_.b = a_.p = std::allocator<S>().allocate(n); a_.e = a_.b + n; } }
+	Filler(const Filler &) = delete;
+	template <class X> __attribute__((always_inline)) void put(X &&x) {
+		if (__builtin_expect(a_.p == a_.e, 0)) a_ = grown(a_);
+		::new ((void *)a_.p) S(std::forward<X>(x));
+		++a_.p;
+	}
+	~Filler() { VecParts<S>::set(l_, a_.b, a_.p, a_.e); }
+};
+#else
+template <class L> class Filler {
+	L &l_;
+public:
+	Filler(L &l, size_t n) : l_(l) { l.reserve(n); }
+	template <class X> void put(X &&x) { l_.push_back(std::forward<X>(x)); }
+};
+#endif
 // a loop (at `pos` of start .. stop) whose inner loops append to v, which had `before` elements in front of it: once the next turn may not fit, room for the turns left at the rate so far (at most 64 MiB ahead)
 size_t room_wanted(size_t size, double more, size_t bytes); // (numbers only: v stays in registers)
 template <class V> inline void room_ahead(V &v, size_t before, int64_t start, int64_t pos, int64_t stop) {
@@ -954,9 +991,12 @@ template <class T> struct CellBox {
 	static void operator delete(void *p, size_t n) { slab::release(p, n); }
 #endif
 };
-template <class T> class Cp {
+// A tuple of ints and bools needs no cell, it lives in the list itself: it never changes, and nothing tells two equal ones apart (a float could: two lists that share a NaN are equal)
+template <class T> struct InPlace : std::false_type {};
+template <class... S> struct InPlace<std::tuple<S...>> : std::bool_constant<(sizeof...(S) > 0 && sizeof...(S) <= 4 && ((std::is_same_v<S, i64> || std::is_same_v<S, bool>) && ...))> {};
+template <class T, class = void> class Cp {
 	CellBox<T> *b_ = nullptr; // the low bit marks a const view (D190), see op
-	template <class U> friend class Cp;
+	template <class U, class> friend class Cp;
 	template <class U, class... A> friend Cp<U> mkcell(A &&...);
 	static CellBox<T> *un(CellBox<T> *p) { return reinterpret_cast<CellBox<T> *>(reinterpret_cast<uintptr_t>(p) & ~uintptr_t(1)); }
 	explicit Cp(CellBox<T> *b) : b_(b) { ++b_->rc; }
@@ -981,6 +1021,21 @@ public:
 	bool cv() const { return (reinterpret_cast<uintptr_t>(b_) & 1) != 0; }
 	Cp cview() const { Cp r(*this); if (r.b_) r.b_ = reinterpret_cast<CellBox<T> *>(reinterpret_cast<uintptr_t>(r.b_) | 1); return r; }
 };
+template <class T> class Cp<T, std::enable_if_t<InPlace<T>::value>> { // the interface of a cell
+	mutable T v_{};
+public:
+	typedef T element_type;
+	Cp() = default;
+	template <class... A> explicit Cp(std::in_place_t, A &&...a) : v_(std::forward<A>(a)...) {}
+	T *get() const { return &v_; }
+	T *operator->() const { return &v_; }
+	T &operator*() const { return v_; }
+	explicit operator bool() const { return true; }
+	unsigned long use_count() const { return 1; }
+	const void *id() const { return &v_; }
+	bool cv() const { return false; }
+	const Cp &cview() const { return *this; }
+};
 template <class T> inline T &cell_ref(Cp<T> &x) { return *x; }
 // 8F: `let r = @l[i][j]` of a local list of lists: r names element j of the row that l[i] held. The row is a shared cell (Cp) that r keeps; r is dead when the slot
 // l[i] holds another cell (`l[i] = [..]`; the emitter allows no other change of l or its rows)
@@ -1001,9 +1056,12 @@ template <class O> inline auto nref_new(O &o, i64 i, i64 j, int l1, int c1, int 
 	size_t b = at_idx(j, cell->size(), l2, c2);
 	return NRef<R>{&o, a, cell, b};
 }
-template <class T, class U> inline bool operator==(const Cp<T> &a, const Cp<U> &b) { return a.id() == b.id(); }
-template <class T, class U> inline bool operator!=(const Cp<T> &a, const Cp<U> &b) { return a.id() != b.id(); }
-template <class T, class... A> inline Cp<T> mkcell(A &&...a) { return Cp<T>(new CellBox<T>(std::forward<A>(a)...)); }
+template <class T, class U> inline bool operator==(const Cp<T> &a, const Cp<U> &b) { if constexpr (InPlace<T>::value) return *a == *b; else return a.id() == b.id(); }
+template <class T, class U> inline bool operator!=(const Cp<T> &a, const Cp<U> &b) { return !(a == b); }
+template <class T, class... A> inline Cp<T> mkcell(A &&...a) {
+	if constexpr (InPlace<T>::value) return Cp<T>(std::in_place, std::forward<A>(a)...);
+	else return Cp<T>(new CellBox<T>(std::forward<A>(a)...));
+}
 inline std::vector<Cp<Error>> err_kids(const Error &e) { std::vector<Cp<Error>> r; if (e.kids) for (auto &k : *e.kids) r.push_back(mkcell<Error>(k)); return r; } // `e.errors` of an AggregateError
 // N1 (D196): a list / dict field that a method hands out as a shared cell (`return self.items` put in a list element, a dict value, `?:`, `and`/`or`):
 // the field owns a cell. `r()` is the value (every ordinary access), `cell()` the cell the VM would share. The copy of an object (omk, `$x`) makes a new
@@ -1058,7 +1116,7 @@ template <class T, class U> inline void rebind(T &x, U &&v) {
 // (an in-place method through one name shows through the other); `let b := a`, a parameter and a loop variable copy the container (shallow).
 template <class T> inline ys::Cp<T> mkc(const T &v) { return ys::mkcell<T>(v); }
 template <class T> inline ys::Cp<T> mkc(T &&v) { return ys::mkcell<T>(std::move(v)); }
-template <class T, class F> inline ys::Cp<T> mkf(F f) { return ys::mkcell<T>(typename CellBox<T>::call{}, f); } // a cell for what f() returns
+template <class T, class F> inline ys::Cp<T> mkf(F f) { if constexpr (InPlace<T>::value) return ys::mkcell<T>(f()); else return ys::mkcell<T>(typename CellBox<T>::call{}, f); } // a cell for what f() returns
 template <class T> inline Cp<T> ctag(const Cp<T> &p) { return p.cview(); }
 // D217: the copy of a const container (returned, given to a non-const parameter, bound by `let`) holds const views of its elements, like the VM's copy of a const value
 template <class T> struct is_handle : std::false_type {};
@@ -1119,7 +1177,7 @@ template <std::size_t I, class... T> struct tuple_element<I, ys::OT<T...>> : std
 }
 namespace ys {
 template <class T> inline T &dr(const ys::Cp<T> &p) { return *p; }
-template <class T> inline T dr(ys::Cp<T> &&p) { if (p.raw()->rc == 1) return std::move(*p); return *p; } // a pointer that is a temporary: take the value now
+template <class T> inline T dr(ys::Cp<T> &&p) { if (p.use_count() == 1) return std::move(*p); return *p; } // a pointer that is a temporary: take the value now
 template <class T> inline T cp(const ys::Cp<T> &p) { return *p; } // an immutable element, by value
 // Nest versioning (docs/native-optimisation-hunt.md B8, report D226): before a loop nest the emitter asks once whether every index the nest uses is inside its list; if so the
 // innermost loops run with `atu`, else they run as written. These only answer yes or no: they never raise, and they read nothing a loop could have changed.
@@ -1261,6 +1319,7 @@ struct DMemo {
 template <class T> inline T deep(const T &x, DMemo &) { return x; }
 template <class S> inline std::vector<S> deep(const std::vector<S> &v, DMemo &m);
 template <class T> inline ys::Cp<T> deep(const ys::Cp<T> &p, DMemo &m) {
+	if constexpr (InPlace<T>::value) return p; else {
 	if (p.raw()->rc == 1) return ys::mkcell<T>(deep(*p, m)); // one owner, the one this copy came through: it cannot be met again, no need to remember it
 	auto it = m.m.find(p.raw());
 	if (it != m.m.end()) return ys::Cp<T>::from_raw(static_cast<CellBox<T> *>(it->second.np));
@@ -1269,6 +1328,7 @@ template <class T> inline ys::Cp<T> deep(const ys::Cp<T> &p, DMemo &m) {
 	++np.raw()->rc;
 	*np = deep(*p, m);
 	return np;
+	}
 }
 template <class S> inline std::vector<S> deep(const std::vector<S> &v, DMemo &m) { std::vector<S> r; r.reserve(v.size()); for (const S &e : v) r.push_back(deep(e, m)); return r; }
 template <class... T> inline std::variant<T...> deep(const std::variant<T...> &u, DMemo &m) { return std::visit([&](const auto &x) { return std::variant<T...>(std::in_place_type<std::decay_t<decltype(x)>>, deep(x, m)); }, u); } // a union with a list member: the list is copied (LT8B)

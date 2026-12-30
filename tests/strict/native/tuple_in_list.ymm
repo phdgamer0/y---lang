@@ -1,0 +1,60 @@
+#mode=strict
+~ a tuple of ints and bools lives in the list itself (no cell): growing lists, elements of the list put into the list, lists that change while a loop walks them, copies, transfers
+define function grow(ps: @list[tuple[int, int]]) -> None: {
+   for const _i in 0..40 do: { ps.append(ps[0]) ps.append(ps[length(ps) - 1]) }
+   ps[1] = ps[2]
+   ps.insert(0, ps[length(ps) - 1])
+}
+define function first_of(const p: tuple[int, int], ps: @list[tuple[int, int]]) -> int: {
+   ps[0] = (100, 200)
+   for const _i in 0..20 do: { ps.append((7, 8)) }
+   return p[0] * 1000 + ps[0][0]
+}
+define function take(ps: @list[tuple[int, int]]) -> tuple[int, int]: {
+   ps.append((5, 5))
+   return ps.pop(0)
+}
+define function area(const p: tuple[int, int, bool]) -> int: { return p[0] * p[1] if p[2] else 0 }
+define function main() -> None: {
+   let ps: list[tuple[int, int]] = [(1, 2)]
+   grow(@ps)
+   println(length(ps), ps[0], ps[1], ps[80])
+   println(first_of(ps[0], @ps), length(ps), ps[0])
+   println(ps[0], take(@ps), ps[0], length(ps))
+   let qs: list[tuple[int, int]] = [(3, 1), (1, 9), (2, 5), (1, 4)]
+   for const q in qs do: {
+      if length(qs) < 12: { qs.append((q[0] + 10, q[1])) }
+      println(q, length(qs))
+   }
+   for const a, b in qs do: {
+      if length(qs) > 4: { let const _p := qs.pop() }
+      print(a, b, "")
+   }
+   println()
+   for const i, q in enumerate(qs) do: { println(i, q) }
+   qs.sort()
+   println(qs)
+   let rs: list[tuple[int, int]] = qs
+   rs[0] = (0, 0)
+   let ss: list[tuple[int, int]] = $qs
+   ss.append((42, 42))
+   println(qs, rs, ss, qs === rs, qs === $qs)
+   println(qs.contains((2, 5)), qs.index((2, 5)), qs.count((9, 9)), (1, 9) is in qs)
+   let nest: list[list[tuple[int, int]]] = [qs, qs]
+   nest[0].append((8, 8))
+   println(nest, $nest === nest)
+   let t: list[tuple[int, int, bool]] = [(i, i + 1, i % 2 === 0) for i in 0..5]
+   println(t, [area(x) for x in t], sum([area(x) for x in t]))
+   let last := t.pop()
+   t.append(last)
+   t.append(last)
+   println(last, t[-1] === t[-2], t.sorted_by(lambda_desc()))
+   println(qs[1:3], qs.reversed(), (qs + [(6, 6)])[-1])
+   let grid: list[tuple[int, int]] = [(0, 0)] * 3
+   grid[1] = (1, 1)
+   println(grid, length(grid))
+   try: { println(grid[7]) } catch Error as e do: { println(e.message) }
+   let empty: list[tuple[int, int]] = []
+   try: { println(empty.pop()) } catch Error as e do: { println(e.message) }
+}
+define function lambda_desc() -> function[(tuple[int, int, bool]) -> int]: { return define lambda function(p: tuple[int, int, bool]) -> int: { return -p[0] } }

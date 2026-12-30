@@ -88,8 +88,8 @@ bool Emitter::compPure(CompExpr *c) { // no call, lambda, increment or comprehen
 		return ok;
 	}
 
-	// `r.reserve(n);` for a comprehension without filter over one list variable or a plain int range; "" when the size is not known
-std::string Emitter::reserveHint(CompExpr *c, const std::string &r) {
+	// the number of elements of a comprehension without filter over one list variable or a plain int range; "" when it is not known
+std::string Emitter::compSize(CompExpr *c) {
 		if (c->filter || !c->rest.empty() || !c->iterable) return "";
 		Expr *it = c->iterable;
 		std::string n;
@@ -107,7 +107,7 @@ std::string Emitter::reserveHint(CompExpr *c, const std::string &r) {
 			std::string a, b;
 			if (!rg->step && rg->startInclusive && !rg->endInclusive && simple(rg->start, a) && simple(rg->end, b)) n = "ys::range_len(" + a + ", " + b + ")";
 		}
-		return n.empty() ? "" : "    " + r + ".reserve(" + n + ");\n";
+		return n;
 	}
 
 std::string Emitter::vmTypeWord(TypeP t) {
