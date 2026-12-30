@@ -1,6 +1,7 @@
 // Emitter driver: `run`, hook / destructor checks, class emission, top-level statements, captures, parameters, `emitFunc`; the public entry points.
 // Part of the native backend emitter for `#mode=strict` files (see strict_emit_internal.hpp for the split).
 #include "strict_emit_internal.hpp"
+#include "../strict_walk.hpp"
 #include <regex>
 
 int gIntOverflow = 0;
@@ -16,6 +17,43 @@ static std::string factoryName(const std::string &cls, size_t i, size_t n) {
 	bool numbered = e != std::string::npos && e + 1 < cls.size() && cls[e] == '_';
 	return "new_" + cls + (n > 1 || numbered ? "_" + std::to_string(i) : "");
 }
+
+// adds `add` to every line number of a statement, after taking out what an earlier call added
+static void moveLines(const std::vector<Stmt *> &ss, int add) {
+	auto at = [&](int &line) { line %= 1000000; if (line > 0) line += add; };
+	std::function<void(Expr *)> ex;
+	std::function<void(const std::vector<Stmt *> &)> body;
+	auto params = [&](std::vector<ParamSpec> &ps) { for (auto &p : ps) { at(p.line); if (p.defaultValue) sw::visit(p.defaultValue, ex); } };
+	ex = [&](Expr *x) {
+		at(x->line);
+		if (x->type == ExprType::LAMBDA) { auto *l = static_cast<LambdaExpr *>(x); params(l->params); body(l->body); }
+	};
+	body = [&](const std::vector<Stmt *> &b) {
+		sw::visitStmts(b, [&](Stmt *s) {
+			at(s->line);
+			if (s->type == StmtType::FUNC) { auto *f = static_cast<FuncStmt *>(s); at(f->nameLine); params(f->params); body(f->body); }
+			else if (s->type == StmtType::CLASS) for (auto *b2 : {&static_cast<ClassStmt *>(s)->publicBody, &static_cast<ClassStmt *>(s)->privateBody, &static_cast<ClassStmt *>(s)->protectedBody}) body(*b2);
+			else if (s->type == StmtType::LET) at(static_cast<LetStmt *>(s)->eqLine);
+			else if (s->type == StmtType::MULTI_LET) at(static_cast<MultiLetStmt *>(s)->eqLine);
+			else if (s->type == StmtType::TRY) for (auto &c : static_cast<TryStmt *>(s)->catches) at(c.line);
+		}, ex);
+	};
+	body(ss);
+}
+// `path`: the import that brought the statement ("": the program itself); an instance of an imported generic belongs to the file of the generic
+void Emitter::stampFile(Stmt *st, const std::string &path) {
+		std::string from = path;
+		if (st->type == StmtType::CLASS && !static_cast<ClassStmt *>(st)->genericFile.empty()) from = static_cast<ClassStmt *>(st)->genericFile;
+		if (st->type == StmtType::FUNC && !static_cast<FuncStmt *>(st)->genericFile.empty()) from = static_cast<FuncStmt *>(st)->genericFile;
+		if (from.empty()) return;
+		const std::string name = std::filesystem::path(from).filename().string();
+		size_t n = std::find(fileNames.begin(), fileNames.end(), name) - fileNames.begin();
+		if (n == fileNames.size()) fileNames.push_back(name);
+		if (n > 2000) unsup("more than 2000 imported files", st->line, st->col);
+		moveLines({st}, (int)n * 1000000);
+		stamped.push_back(st);
+	}
+Emitter::~Emitter() { moveLines(stamped, 0); } // the tree goes on to the other backend when this one refuses the program
 
 bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script, std::string &cpp) {
 		{ static Emitter *self; self = this; gXferOk = [](TypeP t) { return self->xferTypeOk(t); }; }
@@ -179,15 +217,10 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 					else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) note(n, st);
 					else if (st->type == StmtType::FUNC && static_cast<FuncStmt *>(st)->name == "main") unsup("module with a main function", st->line, st->col);
 					program.push_back(st);
-					std::string base = std::filesystem::path(m.path).filename().string();
-					if (st->type == StmtType::FUNC) funcFile[static_cast<FuncStmt *>(st)] = base;
-					else if (st->type == StmtType::CLASS) {
-						auto *c = static_cast<ClassStmt *>(st);
-						for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
-							for (Stmt *ms : *body) if (ms->type == StmtType::FUNC) funcFile[static_cast<FuncStmt *>(ms)] = base;
-					}
+					stampFile(st, m.path);
 				}
 			}
+			for (Stmt *st : program0) stampFile(st, "");
 			if (!kept.empty()) { // every call goes to the copy that is kept
 				auto point = [&](Expr *x) {
 					if (!x->res || !x->res->decl) return;
@@ -510,8 +543,15 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		o << top;
 		if (hasMain) o << mainCall(mainF, script + ".ymm");
 		gOneWorkerWhy = gUsesConc ? sharedStateOf(program0) : "";
-		if (gUsesConc) o << "}\n\003int main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::tk::run_main(" << quote(script + ".ymm") << ", prog::y_top, " << quote(gTaskFlags + (mtUnsafeCode(o.str()) || gXferVm || !gOneWorkerWhy.empty() ? " mt-unsafe" : "") + (mtBridgeCode(o.str()) ? " mt-bridge" : "") + (usesFfi(o.str()) ? " ffi" : "") + (dtorClasses.empty() ? "" : " dtors") + (gUsesThreads ? " threads" : "")) << "); }\n";
-		else o << "}\n\003int main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; return ys::run_main(" << quote(script + ".ymm") << ", prog::y_top); }\n";
+		std::string files; // see fileNames
+		if (fileNames.size() > 1) {
+			files = "// a line number over 1,000,000 is a line of an imported file: 1,000,000 * its place in this list + the line\nstatic const char *const file_names[] = {";
+			for (size_t i = 0; i < fileNames.size(); i++) files += (i ? ", " : "") + quote(fileNames[i]);
+			files += "};\n";
+		}
+		const std::string start = "}\n\003" + files + "int main(int argc, char* argv[]) { ys::g_argc = argc; ys::g_argv = argv; " + (files.empty() ? "" : "ys::set_files(file_names); ");
+		if (gUsesConc) o << start << "return ys::tk::run_main(" << quote(script + ".ymm") << ", prog::y_top, " << quote(gTaskFlags + (mtUnsafeCode(o.str()) || gXferVm || !gOneWorkerWhy.empty() ? " mt-unsafe" : "") + (mtBridgeCode(o.str()) ? " mt-bridge" : "") + (usesFfi(o.str()) ? " ffi" : "") + (dtorClasses.empty() ? "" : " dtors") + (gUsesThreads ? " threads" : "")) << "); }\n";
+		else o << start << "return ys::run_main(" << quote(script + ".ymm") << ", prog::y_top); }\n";
 		cpp = o.str();
 		return true;
 	}
@@ -1749,7 +1789,6 @@ FnInfo *Emitter::refVariant(FnInfo &base, unsigned mask, int line, int col) {
 		fi.cref.clear();
 		fi.bref.clear();
 		prepFn(fi);
-		if (funcFile.count(base.f)) funcFile[nf] = funcFile[base.f];
 		fns[nf] = fi;
 		variantF[key] = nf;
 		pendingVariants.push_back(nf);
@@ -1783,7 +1822,6 @@ FnInfo *Emitter::constVariant(FnInfo &base, unsigned mask, int line, int col) {
 		fi.cref.clear();
 		fi.bref.clear();
 		prepFn(fi);
-		if (funcFile.count(base.f)) funcFile[nf] = funcFile[base.f];
 		fns[nf] = fi;
 		variantF[key] = nf;
 		pendingVariants.push_back(nf);
@@ -1987,8 +2025,9 @@ bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &script
 		cpp = ysemit::pickRtHeaders(formatCpp(cpp));
 		return true;
 	} catch (const Unsup &u) {
-		why = u.what + " at " + std::to_string(u.line) + ":" + std::to_string(u.col);
-		{ // the position is in the file or in an imported module: name the files that have a node there
+		why = u.what + " at " + std::to_string(u.line % 1000000) + ":" + std::to_string(u.col);
+		if (u.line >= 1000000) why += " (file " + em.fileNames[u.line / 1000000] + ")";
+		else { // (refused before the lines carry their file: name the files that have a node there)
 			std::string files;
 			auto look = [&](const std::vector<Stmt *> &prog, const std::string &name) {
 				bool hit = false;

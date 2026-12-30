@@ -45,10 +45,25 @@ static std::string gScript = "program.ymm";
 struct Err {
 	LangError e;
 };
-static Error wrap(const LangError &e) {
+static const char *const *gFiles = nullptr; // the names of the program and the files it imports, by number
+void set_files(const char *const *names) { gFiles = names; }
+int shown_line(int line) { return gFiles ? line % 1000000 : line; }
+// the code of an imported file has that file in its line numbers: 1,000,000 * its number + the line
+static LangError &place(LangError &e) {
+	if (gFiles && e.line >= 1000000) {
+		if (e.file.empty()) e.file = gFiles[e.line / 1000000];
+		e.line %= 1000000;
+	}
+	return e;
+}
+static Error wrap(LangError e) {
 	Error r;
-	r.p = mksp<LangError>(e);
+	r.p = mksp<LangError>(std::move(place(e)));
 	return r;
+}
+static void show_warning(const LangError &e) {
+	std::cout.flush();
+	renderDiagnostic(std::cerr, toDiagnostic(e, true), "", e.file.empty() ? gScript : e.file);
 }
 // a copy that shares no count with `e` (a failed task's error is delivered to every joiner on its own worker: the payload count is not atomic); an error that carries an object is shared as it is
 Error clone_error(const Error &e) {
@@ -85,40 +100,34 @@ int64_t err_code(const char *type) {
 static void sweep_if_uncaught(const Error &e);
 [[noreturn]] static void ythrow(const Error &e) { sweep_if_uncaught(e); throw e; }
 // the VM's throwErrorValue for an instance: a position already stored in the object (line, col > 0) is kept (a rethrow)
+static Error obj_error(const op<ErrObj> &o, int line, int col) {
+	std::vector<std::string> lin = o->ys_lineage();
+	LangError e(lin.empty() ? "Error" : lin[0], o->message, o->code, line, col);
+	e.lineage = std::move(lin);
+	place(e);
+	if (o->line <= 0) o->line = e.line;
+	if (o->col <= 0) o->col = e.col;
+	e.line = (int)o->line;
+	e.col = (int)o->col;
+	Error r;
+	r.p = mksp<LangError>(std::move(e));
+	r.obj = o;
+	return r;
+}
 [[noreturn]] void throw_obj(const op<ErrObj> &o, int line, int col) {
 	if (!o) raise("TypeError", "only errors can be thrown, got None", line, col);
-	if (o->line <= 0) o->line = line;
-	if (o->col <= 0) o->col = col;
-	std::vector<std::string> lin = o->ys_lineage();
-	LangError e(lin.empty() ? "Error" : lin[0], o->message, o->code, (int)o->line, (int)o->col);
-	e.lineage = std::move(lin);
-	if (gCurFile) e.file = gCurFile;
-	Error r;
-	r.p = mksp<LangError>(e);
-	r.obj = o;
-	ythrow(r);
+	ythrow(obj_error(o, line, col));
 }
 void warn_obj(const op<ErrObj> &o, int line, int col) {
 	if (!o) raise("TypeError", "only errors can be thrown, got None", line, col);
-	if (o->line <= 0) o->line = line;
-	if (o->col <= 0) o->col = col;
-	std::vector<std::string> lin = o->ys_lineage();
-	LangError e(lin.empty() ? "Error" : lin[0], o->message, o->code, (int)o->line, (int)o->col);
-	e.lineage = lin;
-	if (gCurFile) e.file = gCurFile;
-	Error r;
-	r.p = mksp<LangError>(e);
-	r.obj = o;
+	Error r = obj_error(o, line, col);
 	for (auto *regs : try_regs)
 		for (const char *n : *regs)
 			if (r.is(n)) throw r;
-	std::cout.flush();
-	renderDiagnostic(std::cerr, toDiagnostic(e, true), "", gCurFile ? gCurFile : "program.ymm");
+	show_warning(le(r));
 }
 [[noreturn]] void raise(const char *type, const std::string &msg, int line, int col) {
-	LangError e = makeError(type, msg, line, col);
-	if (gCurFile) e.file = gCurFile;
-	ythrow(wrap(e));
+	ythrow(wrap(makeError(type, msg, line, col)));
 }
 [[noreturn]] void rethrow(const Error &e) { ythrow(e); }
 [[noreturn]] void raise_aggregate(const std::vector<Error> &errs) {
@@ -136,32 +145,26 @@ void warn_obj(const op<ErrObj> &o, int line, int col) {
 }
 [[noreturn]] void throw_val(const Error &e, int line, int col) {
 	LangError &m = const_cast<LangError &>(le(e));
-	if (m.line == 0) { m.line = line; m.col = col; }
+	if (m.line == 0) { m.line = line; m.col = col; place(m); }
 	ythrow(e);
 }
 Error make_error(const char *type, const std::string &msg, bool has_code, int64_t code, int line, int col) {
 	LangError e = makeError(type, msg, line, col);
 	if (has_code) e.code = code;
-	if (gCurFile) e.file = gCurFile;
 	return wrap(e);
 }
 thread_local std::vector<const std::vector<const char *> *> try_regs;
 void warn_or_raise(const char *type, const std::string &msg, int line, int col) {
-	LangError le = makeError(type, msg, line, col);
-	if (gCurFile) le.file = gCurFile;
-	Error w = wrap(le);
+	Error w = wrap(makeError(type, msg, line, col));
 	for (auto *regs : try_regs)
 		for (const char *n : *regs)
 			if (w.is(n)) throw w;
-	std::cout.flush();
-	renderDiagnostic(std::cerr, toDiagnostic(le, true), "", gCurFile ? gCurFile : "program.ymm");
+	show_warning(le(w));
 }
 void warn_plain(const char *type, const std::string &msg, int line, int col) {
 	// ruling 13: the diagnostic renderer, like every other run-time warning
-	LangError le = makeError(type, msg, line, col);
-	if (gCurFile) le.file = gCurFile;
-	std::cout.flush();
-	renderDiagnostic(std::cerr, toDiagnostic(le, true), "", gCurFile ? gCurFile : "program.ymm");
+	LangError e = makeError(type, msg, line, col);
+	show_warning(place(e));
 }
 [[noreturn]] void raise_none_get(const char *name, int line, int col) { raise("AttributeError", std::string("Cannot read property '") + name + "' of None", line, col); }
 [[noreturn]] void raise_none_call(const char *name, int line, int col) { raise("AttributeError", std::string("None() has no method '") + name + "'", line, col); }
@@ -170,10 +173,10 @@ void warn_plain(const char *type, const std::string &msg, int line, int col) {
 	std::string d = fwOverflowDetail("int", 64, true, op, std::to_string(a), std::to_string(b));
 	raise("OverflowError", "Integer overflow: " + d + " (--int-overflow=raise)", line, col);
 }
-[[noreturn]] void raise_recursion() {
-	raise("RecursionError", "Maximum recursion depth exceeded (" + std::to_string(max_depth) + " nested calls). Check the base case of the recursive function.");
+[[noreturn]] void raise_recursion(int file) {
+	raise("RecursionError", "Maximum recursion depth exceeded (" + std::to_string(max_depth) + " nested calls). Check the base case of the recursive function.", file);
 }
-void frame_slow() { if (depth >= max_depth || (char *)__builtin_frame_address(0) < stack_floor) raise_recursion(); }
+void frame_slow(int file) { if (depth >= max_depth || (char *)__builtin_frame_address(0) < stack_floor) raise_recursion(file); }
 [[noreturn]] void raise_key(const std::string &key, bool del, int line, int col) {
 	raise("KeyError", del ? "Cannot delete key " + key + ": it is not in the dictionary" : "Key not found: " + key, line, col);
 }
@@ -192,7 +195,7 @@ void frame_slow() { if (depth >= max_depth || (char *)__builtin_frame_address(0)
 [[noreturn]] void raise_zero_mod(int line, int col) { raise("DivisionByZeroError", "Modulo by zero", line, col); }
 [[noreturn]] void raise_str_index(const char *msg, int line, int col) { raise("IndexError", msg, line, col); }
 [[noreturn]] void raise_assert(const std::string &msg, bool hasMsg, int line, int col) {
-	raise("AssertionError", hasMsg ? msg : "Assertion failed on line " + std::to_string(line), line, col);
+	raise("AssertionError", hasMsg ? msg : "Assertion failed on line " + std::to_string(shown_line(line)), line, col);
 }
 [[noreturn]] void raise_big(Big *box, int sink, const char *name, int line, int col) {
 	if (box) big_free(box);

@@ -405,6 +405,7 @@ struct FuncStmt : Stmt {
 	vector<std::shared_ptr<TypeSpec>> typeDefaults; // per type parameter: its default type argument (`[K, V = int]`) or null
 	std::shared_ptr<GenericSrc> gsrc;
 	string genericOrigin; // an instance made from a generic: the name the program wrote
+	string genericFile;	 // and the import that brought the generic (empty: a generic of the same file)
 	vector<CaptureSpec> captures;
 	bool hasCaptures = false;
 	string name;
@@ -533,6 +534,7 @@ struct ClassStmt : Stmt {
 	vector<std::shared_ptr<TypeSpec>> typeDefaults; // `class Map[K, V = int]`
 	std::shared_ptr<GenericSrc> gsrc;
 	string genericOrigin;
+	string genericFile;
 	vector<std::pair<string, int>> erasedMethods; // generics 4: the generic methods an emitted instance does not carry (name, access 0 public / 1 private / 2 protected): reflection lists them like the VM
 	vector<string> parents;
 	vector<vector<std::shared_ptr<TypeSpec>>> parentArgs; // per parent: `inherits Base[int]` (empty when none)

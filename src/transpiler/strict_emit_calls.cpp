@@ -1253,7 +1253,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	std::string R = fi.ret == K::N ? "void" : cppK(fi.ret, fi.retTy);
 	std::string code = (lamRef ? "ys::FnRefMaker<" + cppT(ft).substr(7, cppT(ft).size() - 8) + ">::make([" : cppT(ft) + "{[") + introducer + "](" + ps + ") -> " + R + " {\n";
 	std::string inner;
-	inner += fi.leaf ? "        ys::leaf_check();\n" : "        ys::Frame _frame;\n";
+	inner += countCall(fi.leaf, l->line, "        ");
 	inner += prologue + body;
 	if (fi.ret == K::P) inner += "        return std::nullopt;\n";
 	else if (fi.ret != K::N) inner += "        ys::raise(\"TypeError\", \"Return type mismatch in 'lambda': expected " + typeWord(fi.ret) + ", got None()\", 0, 0);\n";

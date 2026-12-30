@@ -34,7 +34,8 @@ int Error::line() const { return 0; }
 int Error::col() const { return 0; }
 Error clone_error(const Error &e) { Error r; r.p = mksp<std::string>(*static_cast<std::string *>(e.p.get())); return r; }
 int run_main(const char *, void (*body)()) { body(); return 0; }
-void frame_slow() {}
+void frame_slow(int) {}
+int shown_line(int line) { return line; }
 void sweep_ended_workers() {}
 namespace bridge { bool g_on = false; void enable() {} void gc_off() {} bool lock_slow() { return false; } void unlock_slow() {} int Release::unlock_all() { return 0; } void Release::relock(int) {} } // (the VM bridge lock, src/strict_rt.cpp)
 } // namespace ys

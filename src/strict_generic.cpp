@@ -326,6 +326,7 @@ bool materialize() {
 		for (TypeP a : p.args) gi.hasVar = gi.hasVar || hasVar(a);
 		try {
 			gi.decl = Parser::instantiate(*src, bound, p.name);
+			if (g.imported && gi.decl) (g.isClass ? static_cast<ClassStmt *>(gi.decl)->genericFile : static_cast<FuncStmt *>(gi.decl)->genericFile) = g.importPath;
 		} catch (...) {
 			gi.decl = nullptr;
 		}

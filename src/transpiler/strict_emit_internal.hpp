@@ -282,7 +282,15 @@ public:
 	std::vector<ModInfo> mods; // strict modules the file imports (docs/strict-mode-log-s9.md), each emitted once as `ymod_<id>()` that runs its top level when first imported
 	std::map<std::string, int> modId;
 	std::map<std::string, std::string> modFile; // the file -> the name it was first imported by: "m.ymm" and "sub/../m.ymm" are one module
-	std::map<const FuncStmt *, std::string> funcFile; // the functions and methods of imported modules -> the file name an error there shows
+	// The code of an imported file carries that file in its line numbers: 1,000,000 * its number + the line (src/strict_rt.cpp takes them apart when an error needs its place)
+	std::vector<std::string> fileNames{""}; // number -> the file name an error shows; 0 is the program itself
+	std::vector<Stmt *> stamped;
+	void stampFile(Stmt *st, const std::string &path);
+	~Emitter();
+	static std::string countCall(bool leaf, int line, const std::string &ind) { // the first line of a function: its RecursionError knows only the file
+		const std::string at = line < 1000000 ? "" : std::to_string(line / 1000000 * 1000000);
+		return ind + (leaf ? "ys::leaf_check(" + at + ");\n" : "ys::Frame _frame" + (at.empty() ? at : "(" + at + ")") + ";\n");
+	}
 	// finds the strict modules imported anywhere in `prog` (top level, function and method bodies), nested ones first
 	// the first top-level import of a module that is still being loaded: the VM raises CircularImportError there, while the program starts
 	const StrictBadModule *badHit = nullptr; // the first top-level import of a file that does not parse: the VM raises its SyntaxError there

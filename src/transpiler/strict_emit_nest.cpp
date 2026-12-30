@@ -1125,7 +1125,7 @@ bool Emitter::helperFn(FnInfo &fi) {
 	auto it = helperFns.find(fi.f);
 	if (it != helperFns.end()) return it->second;
 	FuncStmt *f = fi.f;
-	bool ok = fi.leaf && !f->isCached && f->ffiKey.empty() && !funcFile.count(f) && !fi.wide && !fi.retRef && fi.retElem < 0 && !fi.cellTwin && !fi.refTwin && !fi.retGlob && (fi.ret == K::I || fi.ret == K::F || fi.ret == K::B) && !bigT(fi.retTy) && Planner::size(f->body) <= 200;
+	bool ok = fi.leaf && !f->isCached && f->ffiKey.empty() && !fi.wide && !fi.retRef && fi.retElem < 0 && !fi.cellTwin && !fi.refTwin && !fi.retGlob && (fi.ret == K::I || fi.ret == K::F || fi.ret == K::B) && !bigT(fi.retTy) && Planner::size(f->body) <= 200;
 	std::set<std::string> names;
 	for (const ParamSpec &p : f->params) {
 		if (p.mode != CopyMode::SHALLOW || p.isVariadic || p.isKwargs || !p.sty || bigT(p.sty) || !(scalarT(p.sty) || listT(p.sty)) || isStackArray(p.sty)) ok = false;

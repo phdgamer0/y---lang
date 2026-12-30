@@ -168,7 +168,7 @@ std::string blocked_list() {
 		if (i->blocked) v.push_back(i);
 	std::sort(v.begin(), v.end(), [](Info *a, Info *b) { return a->id < b->id; });
 	std::string r;
-	for (Info *i : v) r += (r.empty() ? "" : "; ") + i->name + " (line " + std::to_string(i->line.load()) + ") in " + i->what.load();
+	for (Info *i : v) r += (r.empty() ? "" : "; ") + i->name + " (line " + std::to_string(ys::shown_line(i->line.load())) + ") in " + i->what.load();
 	return r;
 }
 bool on_quiesce() {
@@ -332,8 +332,8 @@ std::string cycle_message(const std::vector<Info *> &first, bool is_lock, int li
 	for (Info *t : first) if (dfs(t)) { found = true; break; }
 	if (!found) return "";
 	Info *target = path[0];
-	std::string msg = "task '" + m.name + "' (line " + std::to_string(line) + ") " + (is_lock ? "waits for a lock held by task '" : "waits to join task '") + target->name + "'";
-	if (target->blocked) msg += " (line " + std::to_string(target->line.load()) + ")";
+	std::string msg = "task '" + m.name + "' (line " + std::to_string(ys::shown_line(line)) + ") " + (is_lock ? "waits for a lock held by task '" : "waits to join task '") + target->name + "'";
+	if (target->blocked) msg += " (line " + std::to_string(ys::shown_line(target->line.load())) + ")";
 	for (size_t i = 1; i < path.size(); i++)
 		msg += std::string(", which ") + (path[i - 1]->wait_is_lock ? "waits for a lock held by task '" : "waits to join task '") + path[i]->name + "'";
 	return msg;
@@ -343,7 +343,7 @@ void TaskBase::settle(int line, int col) {
 	if (joined) return;
 	if (cur_only) { // the task is not ours to join: wait until its Info goes away, with the same deadlock search
 		Info &m = me();
-		if (m.id == id) ys::raise("DeadlockError", "task '" + m.name + "' (line " + std::to_string(line) + ") waits to join itself", line, col);
+		if (m.id == id) ys::raise("DeadlockError", "task '" + m.name + "' (line " + std::to_string(ys::shown_line(line)) + ") waits to join itself", line, col);
 		Info *t = find_info(id);
 		if (!t) return;
 		std::string cyc = cycle_message({t}, false, line);
@@ -358,7 +358,7 @@ void TaskBase::settle(int line, int col) {
 	}
 	if (!h.done()) {
 		Info &m = me();
-		if (m.id == id) ys::raise("DeadlockError", "task '" + m.name + "' (line " + std::to_string(line) + ") waits to join itself", line, col);
+		if (m.id == id) ys::raise("DeadlockError", "task '" + m.name + "' (line " + std::to_string(ys::shown_line(line)) + ") waits to join itself", line, col);
 		Info *t = find_info(id);
 		if (t) {
 			std::string cyc = cycle_message({t}, false, line);
@@ -591,7 +591,7 @@ void MutexBase::lock_slow(int line, int col) {
 		if (spins < 4) { spins++; ys::spin_wait(300, [this] { return !locked.load(std::memory_order_relaxed); }); continue; } // held for a few instructions: wait here instead of parking (the lock was dropped meanwhile: look again)
 		Info *h = static_cast<Info *>(owner.load(std::memory_order_relaxed));
 		if (!h) { ys::cpu_relax(); continue; } // a holder that has locked but not yet written its name
-		if (h == &i) ys::raise("DeadlockError", "task '" + i.name + "' (line " + std::to_string(line) + ") locks a Mutex it already holds", line, col);
+		if (h == &i) ys::raise("DeadlockError", "task '" + i.name + "' (line " + std::to_string(ys::shown_line(line)) + ") locks a Mutex it already holds", line, col);
 		std::string cyc = cycle_message({h}, true, line);
 		if (!cyc.empty()) ys::raise("DeadlockError", cyc, line, col);
 		i.wait_on = h;
@@ -668,9 +668,9 @@ void RwBase::acquire(bool write, int line, int col) {
 	Info &i = me();
 	const bool holds_read = std::find(readers.begin(), readers.end(), (void *)&i) != readers.end();
 	if (writer == &i)
-		ys::raise("DeadlockError", "task '" + i.name + "' (line " + std::to_string(line) + ") " + (write ? "writes" : "reads") + " a RwLock it already holds for writing", line, col);
+		ys::raise("DeadlockError", "task '" + i.name + "' (line " + std::to_string(ys::shown_line(line)) + ") " + (write ? "writes" : "reads") + " a RwLock it already holds for writing", line, col);
 	if (write && holds_read)
-		ys::raise("DeadlockError", "task '" + i.name + "' (line " + std::to_string(line) + ") asks for write() of a RwLock it holds a read guard of: there is no upgrade (use write() from the start)", line, col);
+		ys::raise("DeadlockError", "task '" + i.name + "' (line " + std::to_string(ys::shown_line(line)) + ") asks for write() of a RwLock it holds a read guard of: there is no upgrade (use write() from the start)", line, col);
 	const bool free = write ? (!writer && readers.empty() && waitq.empty()) : (!writer && waitq.empty());
 	if (free) {
 		if (write) writer = &i; else readers.push_back(&i);

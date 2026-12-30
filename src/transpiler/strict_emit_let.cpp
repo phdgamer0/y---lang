@@ -202,17 +202,16 @@ void Emitter::emitFunc0(FnInfo &fi) {
 		else block(f->body, body, 1);
 		pop();
 		std::string inner;
-		inner += std::string(pendOn ? "    ys::PendGuard _pg;\n" : "") + (exactMode ? std::string() : fi.leaf ? "    ys::leaf_check();\n" : "    ys::Frame _frame;\n" + std::string());
+		inner += std::string(pendOn ? "    ys::PendGuard _pg;\n" : "") + (exactMode ? std::string() : countCall(fi.leaf, f->line, "    "));
 		if (fi.isCtor) inner += "    ys_init_" + fi.cls->name + "();\n";
 		else if (fi.cls && !gValCls.count(fi.cls->name) && needsKeep(f)) inner += "    ys::op<ys::Obj> _keep(this);\n";
-		if (funcFile.count(f)) inner += "    ys::FileScope _fsc(" + quote(funcFile[f]) + ");\n";
 		inner += prologue + body;
 		if (fi.ret == K::P) inner += "    return std::nullopt;\n";
 		else if (fi.ret != K::N) inner += fallOff(f, fi, "    ");
 		auto rit = recInfo.find(f);
 		bool plainParams = true;
 		for (auto &p : f->params) { K pk = kindOf(p.sty); if (!((pk == K::I && !bigT(p.sty)) || pk == K::F || pk == K::B) || p.mode == CopyMode::REF || p.isVariadic || p.isKwargs) plainParams = false; }
-		if (proofsOn && rit != recInfo.end() && plainParams && !f->isCached && !fi.cls && !fi.leaf && !pendOn && prologue.empty() && !slotMode && !cellMode && !funcFile.count(f) && !fi.retRef && fi.retElem < 0 && fi.ret != K::P) {
+		if (proofsOn && rit != recInfo.end() && plainParams && !f->isCached && !fi.cls && !fi.leaf && !pendOn && prologue.empty() && !slotMode && !cellMode && !fi.retRef && fi.retElem < 0 && fi.ret != K::P) {
 			// B4 (docs/longtail.md "Native speed 3b proofs"): the depth below this call is at most p0 - lo + 1 frames, so one test at the entry decides:
 			// room enough: the clone without a frame runs the whole recursion, else the checked version raises at the VM's depth
 			std::string un = fi.cpp + "_u", ub = body;

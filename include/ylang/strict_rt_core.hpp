@@ -235,7 +235,7 @@ struct PendGuard { // declared first in a function: it dies after the locals, so
 	~PendGuard() noexcept(false) { if (__builtin_expect(g_pend, 0) && std::uncaught_exceptions() == u) pend_raise(); }
 };
 int64_t err_code(const char *type); // the default code of a built-in error type
-[[noreturn]] __attribute__((cold)) void raise_recursion();
+[[noreturn]] __attribute__((cold)) void raise_recursion(int file = 0); // file: 1,000,000 * the number of the file of the code, see set_files
 [[noreturn]] __attribute__((cold)) void raise_index(int line, int col);			// "List index out of range"
 [[noreturn]] __attribute__((cold)) void raise_zero_div(int line, int col);			// "Division by zero"
 [[noreturn]] __attribute__((cold)) void raise_zero_mod(int line, int col);			// "Modulo by zero"
@@ -244,6 +244,8 @@ int64_t err_code(const char *type); // the default code of a built-in error type
 int run_main(const char *script, void (*body)());
 // S23: the words of the command line. The VM runs `ymm script words...`: `main(*args)` gets the script name and the words, `main(args)` one list of the words
 inline int g_argc = 1;
+void set_files(const char *const *names); // the program and the files it imports: a line number over 1,000,000 is 1,000,000 * the place in this list + the line in that file
+int shown_line(int line); // the line without its file, for a text
 inline char **g_argv = nullptr;
 inline std::vector<std::string> main_words(size_t from = 1) {
 	std::vector<std::string> r;
@@ -267,26 +269,19 @@ inline YS_TLS long depth = 1; // starts at 1: the VM counts the frame of the scr
 inline YS_TLS char *stack_floor = nullptr; // the lowest address the program may use (set when the body starts)
 inline YS_TLS long soft_depth = 20000; // min(max_depth, 20000): the one compare of every call; past it the real limit and the stack address are checked
 // a limit above the default (`--max-depth`, YMM_MAX_DEPTH) can need more stack than the program has: past 20,000 nested calls the address of the frame is checked too
-__attribute__((noinline, cold)) void frame_slow(); // past soft_depth: the real limit and the stack address (its own frame is a little below the caller's: the test fires at most one frame early) (A7)
+__attribute__((noinline, cold)) void frame_slow(int file); // past soft_depth: the real limit and the stack address (its own frame is a little below the caller's: the test fires at most one frame early) (A7)
 struct Frame {
-	__attribute__((always_inline)) Frame() { // inline in every function: the compare is two instructions, a call to it cost 4% of a call-heavy program
+	__attribute__((always_inline)) explicit Frame(int file = 0) { // inline in every function: the compare is two instructions, a call to it cost 4% of a call-heavy program
 		if (__builtin_expect(depth >= soft_depth, 0)) { // a task checks the stack address on every call (soft_depth 0): the compare is inline, only the raise is out of line
 #ifdef __MINGW32__ // out of line as before: since the inline compare, errors raised in native tasks were lost on Windows (suspected: the frame address in every function upsets the unwinder)
-			frame_slow();
+			frame_slow(file);
 #else
-			if (depth >= max_depth || (char *)__builtin_frame_address(0) < stack_floor) raise_recursion();
+			if (depth >= max_depth || (char *)__builtin_frame_address(0) < stack_floor) raise_recursion(file);
 #endif
 		}
 		++depth;
 	}
 	~Frame() { --depth; }
-};
-// the file whose code is running when it is not the main program (an imported strict module): errors raised there name it, as the VM does
-inline YS_TLS const char *gCurFile = nullptr;
-struct FileScope {
-	const char *saved;
-	explicit FileScope(const char *f) : saved(gCurFile) { gCurFile = f; }
-	~FileScope() { gCurFile = saved; }
 };
 // B4: a recursion that passes `p - k` (k >= 1) and calls only while p >= lo has at most p0 - lo + 1 frames below an entry with p = p0: true when they all fit under the
 // limit the checked frames use (with spare), so the frame-free clone can run it
@@ -297,7 +292,7 @@ inline bool rec_ok(int64_t p0, int64_t lo) {
 	return d < room - 4;
 }
 inline bool leaf_ok() { return depth < max_depth; }
-inline void leaf_check() { if (__builtin_expect(depth >= max_depth, 0)) raise_recursion(); }
+inline void leaf_check(int file = 0) { if (__builtin_expect(depth >= max_depth, 0)) raise_recursion(file); }
 
 // ---------------------------------------------------------------------------------------------------- ints with growth
 // Every int expression that can leave 64 bits is evaluated as an I: v is the value, b (non-null) a boxed BigInt that
