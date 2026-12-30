@@ -1,13 +1,30 @@
 #include "ylang/objects.hpp"
 #include "ylang/fixed.hpp"
+#include <exception>
+#include <iostream>
+#include <new>
 #include <set>
 #ifdef __GLIBC__
 #include <malloc.h>
 #endif
-// glibc gives the top of the heap back to the system after every big free and gets it again page by page: freeing and making a
-// big structure in a loop spent half its time there (D213). Up to 256 MB stay with the process instead.
+// Out of memory where nothing can catch it (a destructor, the last handler of a task, a native program) ends in a message, not in an abort.
+static std::terminate_handler gOldTerminate;
+static void noMemory() {
+	try {
+		if (std::exception_ptr e = std::current_exception()) std::rethrow_exception(e);
+	} catch (const std::bad_alloc &) {
+		std::cout.flush();
+		fflush(stdout);
+		fputs("error[MemoryError]: out of memory\n\nProgram crashed: error code -3600000, process exit status 1\n", stderr);
+		std::_Exit(1);
+	} catch (...) {}
+	gOldTerminate();
+}
 void tuneAllocator() {
+	gOldTerminate = std::set_terminate(noMemory);
 #ifdef __GLIBC__
+	// glibc gives the top of the heap back to the system after every big free and gets it again page by page: freeing and making a
+	// big structure in a loop spent half its time there (D213). Up to 256 MB stay with the process instead.
 	mallopt(M_TRIM_THRESHOLD, 256 << 20);
 	mallopt(M_TOP_PAD, 1 << 20);
 	mallopt(M_MMAP_THRESHOLD, 32 << 20);

@@ -304,7 +304,7 @@ static void runProgram(Chunk &chunk, VM &vm, const std::vector<std::string> &scr
 	struct CrashGuard {
 		~CrashGuard() {
 			if (std::uncaught_exceptions())
-				runExitDestructors();
+				try { runExitDestructors(); } catch (...) {} // no memory for them either: the first error is the one to report
 		}
 	} crashGuard;
 	vm.run(chunk);
@@ -1428,6 +1428,8 @@ int main(int argc, char *argv[]) {
 		renderDiagnostic(std::cerr, toDiagnostic(e, true), code, n);
 		std::cerr << "Program crashed: error code " << e.code << ", process exit status 1\n";
 		return 1; // e.code doesn't fit an 8-bit process exit status
+	} catch (const std::bad_alloc &) {
+		std::terminate(); // its handler prints the MemoryError (tuneAllocator)
 	} catch (const std::exception &e) {
 		std::cerr << "Internal C++ Error: " << e.what() << "\n";
 		return 1;

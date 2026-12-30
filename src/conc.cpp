@@ -1143,7 +1143,8 @@ void taskBody(TaskRec *t) {
 		}
 	} catch (std::exception &e) {
 		t->failed = true;
-		t->err.reset(new LangError(makeError("InternalError", e.what(), t->line, 0)));
+		bool memory = dynamic_cast<std::bad_alloc *>(&e) != nullptr;
+		t->err.reset(new LangError(makeError(memory ? "MemoryError" : "InternalError", memory ? "out of memory" : e.what(), t->line, 0)));
 	}
 }
 

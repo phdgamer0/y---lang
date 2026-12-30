@@ -268,6 +268,11 @@ if [ $update = 0 ]; then
 	printf 'define function main(): { let x = 2\n println(x is in [1, 2, 3]) }\n' > isin.ymm
 	"$ymm" -c -h isin.ymm >/dev/null 2>&1; sed 's/IS_IN_CONST 0 1 0/IS_IN_CONST 0 0 0/' isin.yb > isin2.yb
 	{ "$ymm" isin.yb 2>/dev/null | grep -q true && ! cmp -s isin.yb isin2.yb && "$ymm" isin2.yb 2>&1 | grep -q "IS_IN_CONST has the wrong type"; } || chk "IS_IN_CONST on a constant that is not a collection"
+	if [ "$(uname)" = Linux ] && ! grep -qa __asan_init "$ymm"; then # out of memory: a message and status 1, no abort
+		printf 'define function main(): { let xs = [] for i in 0..1000000000 do: { xs.append(f"item number {i} with a longer text") } }\n' > oom.ymm
+		out="$(ulimit -v 600000; $to "$ymm" oom.ymm 2>&1 </dev/null)"; rc=$?
+		{ [ $rc = 1 ] && echo "$out" | grep -q 'error\[MemoryError\]: out of memory'; } || chk "out of memory rc=$rc: $out"
+	fi
 	# a corrupt or hand-edited compiled file is refused before it runs; it never crashes the VM (fixed seed, so it is repeatable).
 	# the long version of this is scripts/fuzz_compiled.py
 	crashes=0 runs=0
