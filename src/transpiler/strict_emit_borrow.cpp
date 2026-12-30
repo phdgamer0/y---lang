@@ -121,4 +121,79 @@ bool Emitter::loopElemStable(ForEachStmt *f, Expr *col) {
 	return !rebinds(e, col, false);
 }
 
+// speed/text 3: `for i, t in enumerate(xs)` over objects walks a copy of xs (the VM's list of pairs). When every statement of the body that can change xs or an element
+// (loopElemStable, looked at one statement at a time) is followed on every path by a return or a throw, the loop never turns to the list again after the change: xs
+// itself can be walked and the copy is not made. `refOk`: the loop variable is also not read in or after such a statement, so it can name the slot (a const reference).
+// Both need that no object of the element type, or of a class derived from it, owns an object with a destructor: that object would die at the change, not at the end of the round.
+bool Emitter::loopLeaves(ForEachStmt *f, Expr *col, bool &refOk) {
+	refOk = false;
+	if (gSpawnTicks || usesLibs || compBodies.count(f) || compParts.count(f) || f->varStys.empty() || !f->varStys.back() || f->varStys.size() != f->loopVars.size()) return false;
+	const std::string &var = f->loopVars.back();
+	if (handleRebound(f->body, var)) return false;
+	const SType *ec = classOfType(f->varStys.back());
+	if (!ec || !classes.count(ec->name)) return false;
+	if (!holderClasses.empty()) {
+		if (holderClasses.count(ec->name)) return false;
+		for (CInfo *c : classOrder) if (isAncestor(&classes[ec->name], c) && holderClasses.count(c->name)) return false;
+	}
+	bool plain = true; // no closure, nested function or try: nothing that can run later than its place in the text says, no jump to the next round
+	visitStmts(f->body, [&](Stmt *st) {
+		switch (st->type) {
+		case StmtType::FUNC: case StmtType::CLASS: case StmtType::IMPORT: case StmtType::TRY: case StmtType::BREAK: case StmtType::CONTINUE: case StmtType::SKIP: plain = false; break;
+		default: break;
+		}
+	}, [&](Expr *x) { if (x->type == ExprType::LAMBDA) plain = false; });
+	if (!plain) return false;
+	auto uses = [&](const std::vector<Stmt *> &ss) {
+		bool u = false;
+		visitStmts(ss, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == var) u = true; });
+		return u;
+	};
+	auto quiet = [&](const std::vector<Stmt *> &ss) {
+		std::vector<Stmt *> own(ss);
+		own.swap(f->body);
+		const bool ok = loopElemStable(f, col);
+		own.swap(f->body);
+		return ok;
+	};
+	auto quietExpr = [&](Expr *x) {
+		ExprStmt es(x);
+		return quiet({&es});
+	};
+	// every path of ss ends in a return or a throw (a jump to the next round was excluded above)
+	std::function<bool(const std::vector<Stmt *> &)> ends = [&](const std::vector<Stmt *> &ss) {
+		for (Stmt *st : ss) {
+			if (st->type == StmtType::RETURN || st->type == StmtType::THROW) return true;
+			if (st->type != StmtType::IF) continue;
+			auto *i = static_cast<IfStmt *>(st);
+			if (i->elseBody.empty() || !ends(i->body) || !ends(i->elseBody)) continue;
+			bool all = true;
+			for (auto &e : i->elifs) if (!ends(e.second)) all = false;
+			if (all) return true;
+		}
+		return false;
+	};
+	bool ref = true;
+	std::function<bool(const std::vector<Stmt *> &)> walk = [&](const std::vector<Stmt *> &ss) {
+		for (size_t k = 0; k < ss.size(); k++) {
+			Stmt *st = ss[k];
+			if (st->type == StmtType::RETURN || st->type == StmtType::THROW) { if (!quiet({st}) && uses({st})) ref = false; return true; }
+			if (quiet({st})) continue;
+			if (st->type == StmtType::IF) {
+				auto *i = static_cast<IfStmt *>(st);
+				if (!quietExpr(i->condition) || !walk(i->body) || !walk(i->elseBody)) return false;
+				for (auto &e : i->elifs) if (!quietExpr(e.first) || !walk(e.second)) return false;
+				continue;
+			}
+			const std::vector<Stmt *> rest(ss.begin() + k, ss.end());
+			if (uses(rest)) ref = false;
+			return ends(std::vector<Stmt *>(ss.begin() + k + 1, ss.end()));
+		}
+		return true;
+	};
+	if (!walk(f->body)) return false;
+	refOk = ref;
+	return true;
+}
+
 } // namespace ysemit

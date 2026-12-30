@@ -2027,8 +2027,10 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			std::string cc = tmp();
 			const std::string ii = tmp("pos");
 			out += I + "{\n";
+			bool leaveRef = false;
 			const bool still = sk == K::LO ? loopElemStable(f, src) : sk != K::S && proofsOn && partsStay(f, et, src->sty); // nothing the rounds run can change the list or an element
-			if (still && (src->type == ExprType::VAR || loopList(f, src, I + "    ", out, c))) cc = c.c;
+			const bool leaves = sk == K::LO && !still && loopLeaves(f, src, leaveRef); // the loop is left at once after any change
+			if ((still || leaves) && (src->type == ExprType::VAR || loopList(f, src, I + "    ", out, c))) cc = c.c;
 			else out += I + "    " + (sk == K::S ? "const std::string" : cppK(c.k, c.ty)) + " " + cc + " = " + c.c + ";\n";
 			out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + cc + ".size(); ++" + ii + ") {\n";
 			push();
@@ -2037,7 +2039,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			out += I + "        long long " + vi.cpp + " = (long long)" + ii + (from != 0 ? " + " + std::to_string((long long)from) : "") + ";\n";
 			VarInfo &vx = declare(f->loopVars[1], kindOf(et), false, f->line, f->col, nums || sk == K::S ? nullptr : et);
 			const std::string at = cc + "[" + ii + "]";
-			if (sk == K::LO) out += I + "        " + (still && !loopMarks(f, et) ? "const " + cppT(et) + " &" : cppT(et) + " ") + vx.cpp + " = " + (loopMarks(f, et) ? markElem(src, at) : at) + ";\n";
+			if (sk == K::LO) out += I + "        " + ((still || leaveRef) && !loopMarks(f, et) ? "const " + cppT(et) + " &" : cppT(et) + " ") + vx.cpp + " = " + (loopMarks(f, et) ? markElem(src, at) : at) + ";\n";
 			else if (nums || sk == K::S) {
 				if (vx.boxed) unsup("loop variable that is put in a list", f->line, f->col);
 				out += I + "        " + (sk == K::S ? "std::string " + vx.cpp + "(1, " + at + ")" : cppT(et) + " " + vx.cpp + " = " + (sk == K::LB ? "(bool)" : "") + at) + ";\n";

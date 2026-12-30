@@ -1,0 +1,23 @@
+b
+["a", "c", "d"]
+true
+c
+2
+["a", "b", "d"]
+b
+1
+["a", "b", "c", "d", "x1", "x2", "x3", "x4"]
+took d
+3 ["d"]
+["a", "b", "c"]
+2
+["a", "b", "c", "d", "a", "n0", "n1"]
+1
+["a", "b", "c", "d", "t", "t"]
+gone c
+["a", "b", "d"]
+b
+1
+[]
+Program finished successfully in X seconds with code 0
+rc=0

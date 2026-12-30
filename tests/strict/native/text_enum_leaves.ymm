@@ -1,0 +1,86 @@
+#mode=strict
+~ for i, t in enumerate(list of objects): the list is not copied when the loop is left after every change; a change that is followed by another round keeps the copy
+define class Thing: {
+   #public:
+      define function __construct__(n: str) -> object: { let self.name : str = n }
+   #protected:
+   #private:
+}
+define class Bag: {
+   #public:
+      define function __construct__() -> object: { let self.items : list[Thing] = [] let self.log : list[Thing] = [] }
+      define function touch() -> bool: { self.items.append(Thing("t")) return false }
+      define function drop(const name: str) -> Thing | None: {
+         for const i, t in enumerate(self.items) do: { if t.name === name: { return self.items.pop(i) } }
+         return None
+      }
+      define function drop_use(const name: str) -> int: {
+         for const i, t in enumerate(self.items) do: { if t.name === name: { self.items.pop(i) println(t.name) return i } }
+         return -1
+      }
+      define function drop_grow(const name: str) -> int: {
+         for const i, t in enumerate(self.items) do: {
+            if t.name === name: { self.items.append(Thing("x1")) self.items.append(Thing("x2")) self.items.append(Thing("x3")) self.items.append(Thing("x4")) println(t.name) return i }
+         }
+         return -1
+      }
+      define function take_to(const name: str) -> int: {
+         for const i, t in enumerate(self.items) do: {
+            if t.name === name: { self.log.append(t) self.items.pop(i) println("took", t.name) return i }
+         }
+         return -1
+      }
+      define function drop_all(const name: str) -> int: {
+         let n: int = 0
+         for const i, t in enumerate(self.items) do: { if t.name === name: { self.items.append(Thing("n" + string(n))) n += 1 } }
+         return n
+      }
+      define function guard_calls(const name: str) -> int: {
+         for const i, t in enumerate(self.items) do: { if self.touch() or t.name === name: { return i } }
+         return -1
+      }
+      define function fail_after(const name: str) -> None: {
+         for const i, t in enumerate(self.items) do: { if t.name === name: { self.items.pop(i) throw ValueError("gone " + t.name) } }
+      }
+      define function swap_list(const name: str) -> int: {
+         for const i, t in enumerate(self.items) do: { if t.name === name: { self.items = [] println(t.name) return i } }
+         return -1
+      }
+      define function show() -> None: { println([t.name for t in self.items]) }
+   #protected:
+   #private:
+}
+define function fill(b: Bag) -> None: {
+   b.items = []
+   for n in ["a", "b", "c", "d"] do: { b.items.append(Thing(n)) }
+}
+define function main() -> None: {
+   let b: Bag = Bag()
+   fill(b)
+   let const got: Thing | None = b.drop("b")
+   if got is not None: { println(got.name) }
+   b.show()
+   println(b.drop("zz") === None)
+   fill(b)
+   println(b.drop_use("c"))
+   b.show()
+   fill(b)
+   println(b.drop_grow("b"))
+   b.show()
+   fill(b)
+   println(b.take_to("d"), [t.name for t in b.log])
+   b.show()
+   fill(b)
+   b.items.append(Thing("a"))
+   println(b.drop_all("a"))
+   b.show()
+   fill(b)
+   println(b.guard_calls("b"))
+   b.show()
+   fill(b)
+   try: { b.fail_after("c") } catch ValueError as e do: { println(e.message) }
+   b.show()
+   fill(b)
+   println(b.swap_list("b"))
+   b.show()
+}

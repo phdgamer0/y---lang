@@ -925,6 +925,7 @@ public:
 	bool objParamOwn(const FuncStmt *f, size_t i);
 	bool objParamBorrowed(const FuncStmt *f, const FnInfo &fi, size_t i);
 	bool loopElemStable(ForEachStmt *f, Expr *col);
+	bool loopLeaves(ForEachStmt *f, Expr *col, bool &refOk); // the loop leaves the function after any change of the list: it walks the list itself
 	std::set<const Expr *> divSafe; // the divisors `x / w` that markGuardedDivs proved not zero
 	void markGuardedDivs(FuncStmt *f);
 	std::map<std::string, std::string> lookupViews; // C++ text of a set place -> the look-up view of it that the loops being emitted hold (setViews)
