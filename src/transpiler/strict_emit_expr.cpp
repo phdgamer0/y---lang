@@ -2783,6 +2783,8 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 				const Em &v = L.k == K::RG ? L : R;
 				return Em{"\001 ys::V t_ = " + v.c + "; " + dropOf(L.k == K::RG ? R : L) + "; " + (neq ? "(!" : "(") + "ys::V::is_none(t_)); })", K::B};
 			}
+			if ((L.k == K::N || L.k == K::NL) && (R.k == K::N || R.k == K::NL)) // a call that returns None against None (`f.close() === None`)
+				return Em{"\001 " + dropOf(L) + "; " + dropOf(R) + "; " + (neq ? "false" : "true") + "; })", K::B};
 			if (L.k != R.k) // different static types are never identical (`5 === 5.0` is false)
 			return Em{"\001 " + dropOf(L) + "; " + dropOf(R) + "; " + (neq ? "true" : "false") + "; })", K::B};
 		if (L.k == K::S && R.k == K::S) { // `s[i] === "a"`: a bounds check and a byte compare (A13)
