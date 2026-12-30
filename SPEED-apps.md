@@ -2,7 +2,7 @@
 
 The goal is 1.2x of handwritten C++ for every app in `apps/`. Each app has a hand version (`apps/<name>/hand/`) that prints the same output.
 
-Cycles of the heavy case, native / hand, best of three runs on a quiet machine. "Same flags": both sides built with the flags of `ymm -t`. "Plain -O3": the hand version built with `-O3` only. That column is from the first run of the day, tarn excepted. The hand version of cavern varies by 10 % from run to run.
+Cycles of the heavy case, native / hand, best of three runs on a quiet machine. "Same flags": both sides built with the flags of `ymm -t`. "Plain -O3": the hand version built with `-O3` only. That column is from the first run of the day, tarn excepted. The instructions of chess, twenty48 and logmill were counted again in the afternoon (e711f2ee, after the range analysis); the other counts moved by 0.07 or less, and the wall times (load about 5) gave the same order: twenty48 4.6x, snake 3.8x, glimmer 1.9x, logmill 1.9x. The hand version of cavern varies by 10 % from run to run.
 
 | app | instructions, 29 Dec | instructions, 30 Dec | cycles, 30 Dec | cycles against plain `-O3` | what is left |
 |---|---|---|---|---|---|
@@ -11,16 +11,16 @@ Cycles of the heavy case, native / hand, best of three runs on a quiet machine. 
 | calc | 0.83x | 0.80x | 1.03x | 1.03x | nothing |
 | cavern | 1.89x | 1.55x | 1.25x | 1.42x | the text of the screen |
 | topview | not measured | 1.07x | 1.41x | 1.46x | 15 % is opening, reading and closing 15,000 files through the VM library; the rest is flat |
-| chess | 2.35x | 1.63x | 1.51x | 1.44x | `attacked` (30 %): the squares are not known to be inside the board |
+| chess | 2.35x | 1.55x | 1.51x | 1.44x | `attacked` (30 %): the squares are not known to be inside the board |
 | wordle | 3.66x | 1.63x | 1.51x | 1.48x | bounds checks on strings in counted loops |
 | sweeper | 3.20x | 1.43x | 1.63x | 1.87x | the text of the board (40 %) |
 | ydb | 2.87x | 1.59x | 1.60x | 1.30x | `round`, `typeof` and file writes through the VM |
 | ledger | 4.70x | 1.82x | 1.66x | 1.63x | flat profile, no single cause |
 | glimmer | 3.18x | 1.59x | 1.77x | 1.73x | `Tree::hit` (47 %): reference counts of the nodes on the way down |
-| logmill | 4.95x | 2.43x | 1.92x | 1.79x | PCRE2 itself, and the pieces of a line that are copied |
+| logmill | 4.95x | 2.16x | 1.92x | 1.79x | PCRE2 itself, and the pieces of a line that are copied |
 | tarn | 3.78x | 1.61x | 1.43x | 1.13x | every value on the stack has a counted cell of its own |
 | snake | 5.42x | 2.49x | 4.04x | 3.59x | searching a set of points (the hand version keeps a byte per square) |
-| twenty48 | 8.44x | 4.52x | 5.20x | 5.26x | five blocks of memory per 4 x 4 board (the hand version keeps the board in one) |
+| twenty48 | 8.44x | 3.72x | 5.20x | 5.26x | five blocks of memory per 4 x 4 board (the hand version keeps the board in one) |
 
 ## What moved the numbers on 30 December
 
