@@ -27,7 +27,9 @@ template <class T> struct DH<std::vector<T>> {
 	std::size_t operator()(const std::vector<T> &v) const { std::size_t h = v.size() + 0x9e3779b9; for (auto &e : v) h = h * 1000003u ^ dh_elem(e); return h; }
 };
 template <class... T> struct DH<std::tuple<T...>> { // a tuple of ints / strings as a key
-	std::size_t operator()(const std::tuple<T...> &t) const { std::size_t h = sizeof...(T) + 0x9e3779b9; std::apply([&](const T &...e) { ((h = h * 1000003u ^ DH<T>{}(e)), ...); }, t); return h; }
+	std::size_t operator()(const std::tuple<T...> &t) const {
+		if constexpr ((std::is_same_v<T, i64> && ...)) { std::size_t h = 0; std::apply([&](const T &...e) { ((h = h * 0x9E3779B97F4A7C15ull + (std::size_t)e), ...); }, t); return h; } // ints only: one multiply and one add per element (the table mixes the result again)
+		std::size_t h = sizeof...(T) + 0x9e3779b9; std::apply([&](const T &...e) { ((h = h * 1000003u ^ DH<T>{}(e)), ...); }, t); return h; }
 };
 template <> struct DH<bool> { std::size_t operator()(const bool &k) const { return k ? 0x9e3779b9u + 1 : 0x9e3779b9u; } };
 template <> struct DH<double> { std::size_t operator()(const double &k) const { return std::hash<double>{}(k) + 0x9e3779b9; } };
