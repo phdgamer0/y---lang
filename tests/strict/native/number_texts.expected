@@ -1,0 +1,74 @@
+"0" 0
+"7" 7
+"-7" -7
+"+7" 7
+"0012" 12
+"-0" 0
+" 12 " 12
+"\t12\n" 12
+"999999999999999999" 999999999999999999
+"-999999999999999999" -999999999999999999
+"1234567890123456789" 1234567890123456789
+"9223372036854775807" 9223372036854775807
+"-9223372036854775808" -9223372036854775808
+"9223372036854775808" 9223372036854775808
+"123456789012345678901234567890" 123456789012345678901234567890
+"" Invalid literal for int(): ''
+"-" Invalid literal for int(): '-'
+"+" Invalid literal for int(): '+'
+" " Invalid literal for int(): ' '
+"1 2" Invalid literal for int(): '1 2'
+"1.5" Invalid literal for int(): '1.5'
+"--5" Invalid literal for int(): '--5'
+"+-5" Invalid literal for int(): '+-5'
+"12a" Invalid literal for int(): '12a'
+"a12" Invalid literal for int(): 'a12'
+"0x10" Invalid literal for int(): '0x10'
+"1_000" Invalid literal for int(): '1_000'
+"12-" Invalid literal for int(): '12-'
+"0" 0.0
+"1.5" 1.5
+"-1.5" -1.5
+"+1.5" 1.5
+".5" 0.5
+"-.5" -0.5
+"5." 5.0
+"1e5" 100000.0
+"1E5" 100000.0
+"1e-5" 0.00001
+"1e+5" 100000.0
+"1e" Could not convert string to float: '1e'
+"1e+" Could not convert string to float: '1e+'
+"e5" Could not convert string to float: 'e5'
+"." Could not convert string to float: '.'
+"-" Could not convert string to float: '-'
+"" Could not convert string to float: ''
+" " Could not convert string to float: ' '
+" 1.5 " 1.5
+"1.5 2" Could not convert string to float: '1.5 2'
+"1.5x" Could not convert string to float: '1.5x'
+"0x10" Could not convert string to float: '0x10'
+"0x1p3" Could not convert string to float: '0x1p3'
+"inf" inf
+"-inf" -inf
+"nan" nan
+"1e400" inf
+"-1e400" -inf
+"1e-400" 0.0
+"4.9e-324" 5e-324
+"2.2250738585072011e-308" 2.225073858507201e-308
+"0.1" 0.1
+"123456789012345678901234567890" 1.2345678901234568e+29
+"3.141592653589793238462643" 3.141592653589793
+"9007199254740993" 9007199254740992.0
+"--1.5" Could not convert string to float: '--1.5'
+"1,5" Could not convert string to float: '1,5'
+true false true true
+false true false false
+true false true
+-
+[-37028] [   -37028] [-37028   ] [ -37028  ] [-00037028] [***-37028] [-37028]
+integer
+[000000000012000000000000000000] [          12000000000000000000] [12000000000000000000          ] [     12000000000000000000     ] [12000000000000000000] [..........12000000000000000000] [12000000000000000000] [3000000000] [-00000000012000000000000000000] [         -12000000000000000000] [-12000000000000000000         ] [    -12000000000000000000     ] [-12000000000000000000] [.........-12000000000000000000] [-12000000000000000000] [-3000000000] [-00000000000000000000000000012] [                           -12] [-12                           ] [             -12              ] [-12] [...........................-12] [-12] [-0003]
+Program finished successfully in X seconds with code 0
+rc=0

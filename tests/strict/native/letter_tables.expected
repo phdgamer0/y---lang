@@ -1,0 +1,10 @@
+[1, 1, 1, 2, 1, 1, 1, 2, 1, 3, 1, -2, -2, 0, -3, -1, -2, -2, -4, -2, -6, -2, -7]
+-259
+13.0
+4
+4165833
+{"b" : 7, "a" : 8, "" : 9}
+Cannot put bigint() into dict()[int(), int()] as a value
+{9 : 9223372036854775807, 0 : 3, 1 : 3, 2 : 2, 3 : 2, 4 : 2, 7 : 1, 8 : 1}
+Program finished successfully in X seconds with code 0
+rc=0

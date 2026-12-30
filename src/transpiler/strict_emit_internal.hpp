@@ -605,7 +605,8 @@ public:
 	// hold one string cell cannot be told apart from two lists that hold equal strings, so the sharing of the cells need not be reproduced
 	bool strFrozen = false;
 	bool frozenStrs(TypeP t) { return strFrozen && t && t->k == TK::List && t->args.size() == 1 && t->args[0]->k == TK::Str && kindOf(t) == K::G; } // `$x` of such a list can hold the same cells
-	const Expr *slotGet = nullptr; // the `d.get(k, c)` of `d[k] = d.get(k, c) + 1`: the slot is looked up once, slotName points to it
+	const Expr *slotGet = nullptr; // the `d.get(k, c)` of `d[k] = d.get(k, c) + 1`: the slot is looked up once, slotName points to it (slotMade: it is the slot, made when the key is new)
+	bool slotMade = false;
 	std::string slotName;
 	static bool sameRead(Expr *a, Expr *b); // the same variable, field, element or literal
 	bool strCallMut = false; // some in-place string method is called on the result of a call (`f(x).upper()`): a function that returns a shared string is then observable

@@ -1,0 +1,49 @@
+#mode=strict
+~ int(text) and float(text): the usual text is read without a copy, everything else the long way; both give what the VM gives
+define function ints(const xs: list[str]) -> None: {
+    for const x in xs do: {
+        try: {
+            println(repr(x), int(x))
+        } catch Error as e do: {
+            println(repr(x), e.message)
+        }
+    }
+}
+define function floats(const xs: list[str]) -> None: {
+    for const x in xs do: {
+        try: {
+            println(repr(x), float(x))
+        } catch Error as e do: {
+            println(repr(x), e.message)
+        }
+    }
+}
+define class Bag: {
+   #public:
+      define function __construct__() -> object: { let self.a: list[int] = [] let self.b: list[float] = [1.5] let self.c: list[bool] = [] let self.d: list[str] = [] }
+      define function show() -> str: { return f"{self.a.is_empty()} {self.b.is_empty()} {self.c.is_empty()} {self.d.is_empty()}" }
+   #protected:
+   #private:
+}
+define function specs(const n: int) -> None: { ~ an int that may have grown takes the same format specs
+    let const big: int | bigint = bigint(2) ** n
+    let const small: int = n * 86400 // 7
+    println(f"[{small:02}] [{small:>9}] [{small:<9}] [{small:^9}] [{small:09}] [{small:*>9}] [{small:d}] [{small:=+9}]" if n > 1000 else "-")
+    println(f"[{-small:02}] [{-small:>9}] [{-small:<9}] [{-small:^9}] [{-small:09}] [{-small:*>9}] [{-small:d}]")
+    println(typeof(big))
+}
+define function grown(const a: int, const b: int) -> str: { return f"[{a * b:030}] [{a * b:>30}] [{a * b:<30}] [{a * b:^30}] [{a * b:02}] [{a * b:.>30}] [{a * b:d}] [{a * b // b:05}]" }
+define function main() -> None: {
+    ints(["0", "7", "-7", "+7", "0012", "-0", " 12 ", "\t12\n", "999999999999999999", "-999999999999999999", "1234567890123456789", "9223372036854775807", "-9223372036854775808", "9223372036854775808",
+        "123456789012345678901234567890", "", "-", "+", " ", "1 2", "1.5", "--5", "+-5", "12a", "a12", "0x10", "1_000", "12-"])
+    floats(["0", "1.5", "-1.5", "+1.5", ".5", "-.5", "5.", "1e5", "1E5", "1e-5", "1e+5", "1e", "1e+", "e5", ".", "-", "", " ", " 1.5 ", "1.5 2", "1.5x", "0x10", "0x1p3", "inf", "-inf", "nan", "1e400", "-1e400", "1e-400",
+        "4.9e-324", "2.2250738585072011e-308", "0.1", "123456789012345678901234567890", "3.141592653589793238462643", "9007199254740993", "--1.5", "1,5"])
+    let b: Bag = Bag()
+    println(b.show())
+    b.a.append(1) b.c.append(false) b.d.append("") b.b.clear()
+    println(b.show())
+    let xs: list[int] = []
+    println(xs.is_empty(), [1, 2].is_empty(), xs.copy().is_empty())
+    specs(3)
+    println(grown(3000000000, 4000000000), grown(-3000000000, 4000000000), grown(-3, 4))
+}

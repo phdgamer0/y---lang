@@ -20,7 +20,9 @@ struct Code {
 	std::string pattern;
 	uint32_t groups = 0;
 	std::vector<std::pair<std::string, uint32_t>> names;
+	mutable pcre2_match_data *md = nullptr; // where a match is reported, kept for the next one (a Code belongs to one thread and no search runs inside another)
 	~Code() {
+		pcre2_match_data_free(md);
 		pcre2_code_free(search);
 		pcre2_code_free(full);
 	}
@@ -28,10 +30,7 @@ struct Code {
 using CodeP = std::shared_ptr<Code>;
 struct MatchData {
 	pcre2_match_data *md;
-	explicit MatchData(const pcre2_code *c) : md(pcre2_match_data_create_from_pattern(c, nullptr)) {}
-	~MatchData() { pcre2_match_data_free(md); }
-	MatchData(const MatchData &) = delete;
-	MatchData &operator=(const MatchData &) = delete;
+	explicit MatchData(const Code &cd) : md(cd.md ? cd.md : (cd.md = pcre2_match_data_create_from_pattern(cd.search, nullptr))) {}
 };
 [[noreturn]] void bad(const std::string &pattern, int code, PCRE2_SIZE off, int l, int c) {
 	if (code == 109) // "quantifier does not follow a repeatable item"
@@ -83,17 +82,17 @@ bool exec(const Code &cd, pcre2_code *code, MatchData &m, const std::string &s, 
 }
 void spansOf(const Code &cd, MatchData &m, std::vector<long long> &out) {
 	PCRE2_SIZE *ov = pcre2_get_ovector_pointer(m.md);
-	out.clear();
-	for (uint32_t g = 0; g <= cd.groups; g++) {
-		bool set = ov[2 * g] != PCRE2_UNSET;
-		out.push_back(set ? (long long)ov[2 * g] : -1);
-		out.push_back(set ? (long long)ov[2 * g + 1] : -1);
+	out.resize(2 * (size_t)cd.groups + 2);
+	for (size_t g = 0; g <= cd.groups; g++) {
+		const bool set = ov[2 * g] != PCRE2_UNSET;
+		out[2 * g] = set ? (long long)ov[2 * g] : -1;
+		out[2 * g + 1] = set ? (long long)ov[2 * g + 1] : -1;
 	}
 }
 // every match, in order (after an empty match the next search forbids an empty match at the same place)
 template <class F>
 void each(const Code &cd, const std::string &s, const size_t &limit, int l, int c, F &&f) {
-	MatchData m(cd.search);
+	MatchData m(cd);
 	std::vector<long long> sp;
 	size_t pos = 0, n = 0;
 	uint32_t opts = 0;
@@ -146,13 +145,14 @@ void expand(const Code &cd, const std::string &s, const std::vector<long long> &
 bool RegexMatch(const std::string &pattern, const std::string &subject, int l, int c) {
 	CodeP cd = compiled(pattern, l, c);
 	if (!cd->full) cd->full = compileRaw(pattern, PCRE2_ANCHORED | PCRE2_ENDANCHORED, l, c);
-	MatchData m(cd->full);
+	MatchData m(*cd);
 	return exec(*cd, cd->full, m, subject, 0, 0, l, c);
 }
 std::vector<std::string> RegexSearch(const std::string &pattern, const std::string &subject, int l, int c) {
 	CodeP cd = compiled(pattern, l, c);
 	std::vector<std::string> r;
 	each(*cd, subject, 1, l, c, [&](const std::vector<long long> &sp) {
+		r.reserve((size_t)cd->groups + 1);
 		for (size_t g = 0; g <= cd->groups; g++) r.push_back(grp(subject, sp, g));
 	});
 	return r;
@@ -167,7 +167,7 @@ std::vector<std::vector<std::string>> RegexFindIter(const std::string &pattern, 
 	CodeP cd = compiled(pattern, l, c);
 	std::vector<std::vector<std::string>> r;
 	each(*cd, subject, (size_t)-1, l, c, [&](const std::vector<long long> &sp) {
-		r.emplace_back();
+		r.emplace_back().reserve((size_t)cd->groups + 1);
 		for (size_t g = 0; g <= cd->groups; g++) r.back().push_back(grp(subject, sp, g));
 	});
 	return r;
@@ -177,7 +177,7 @@ std::vector<long long> RegexSpan(const std::string &pattern, const std::string &
 	std::vector<long long> sp;
 	if (from < 0) from += (long long)subject.size();
 	if (from < 0 || from > (long long)subject.size()) return sp;
-	MatchData m(cd->search);
+	MatchData m(*cd);
 	if (exec(*cd, cd->search, m, subject, (size_t)from, 0, l, c)) spansOf(*cd, m, sp);
 	return sp;
 }

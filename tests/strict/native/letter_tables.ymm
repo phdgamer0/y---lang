@@ -1,0 +1,66 @@
+#mode=strict
+~ a local dict from one-character texts to numbers is a table with a place for each byte; counters make their entry at once
+define function letters(const text: str) -> list[int]: {
+    let seen: dict[str, int] = {}
+    let out: list[int] = []
+    for const i in 0..length(text) do: {
+        seen[text[i]] = seen.get(text[i], 0) + 1
+        out.append(seen.get(text[i], -7))
+    }
+    for const i in 0..length(text) do: {
+        seen[text[i]] = seen.get(text[i], 100) - 3
+        out.append(seen.get(text[i], -7))
+    }
+    out.append(seen.get("~"[0], -7))
+    return out
+}
+define function halves(const text: str) -> float: {
+    let w: dict[str, float] = {}
+    let sum_: float = 0.0
+    for const i in 0..length(text) do: {
+        w[text[i]] = w.get(text[i], 0.5) * 2.0
+        sum_ += w.get(text[i], 0.0)
+    }
+    return sum_
+}
+define function pairs(const text: str) -> int: {
+    let open: dict[str, bool] = {}
+    let n: int = 0
+    for const i in 0..length(text) do: {
+        if open.get(text[i], false): { n += 1 open[text[i]] = false } else: { open[text[i]] = true }
+    }
+    return n
+}
+define function deep(const text: str, const n: int) -> int: { ~ the table lives in the frame of a function that calls itself
+    let c: dict[str, int] = {}
+    c[text[n % length(text)]] = n
+    if n === 0: { return c.get(text[0], -1) }
+    return deep(text, n - 1) + c.get(text[0], 0)
+}
+define function words(const xs: list[str]) -> dict[str, int]: {
+    let d: dict[str, int] = {}
+    for const x in xs do: { d[x] = d.get(x, 10) + 1 }
+    for const x in xs do: { d[x] = d.get(x, 0) - 2 }
+    return d
+}
+define function numbers() -> dict[int, int]: {
+    let d: dict[int, int] = {9: 9223372036854775807}
+    for const i in 0..12 do: { d[i % 5] = d.get(i % 5, 0) + 1 }
+    try: {
+        for const i in 7...9 do: { d[i] = d.get(i, 0) + 1 }
+    } catch Error as e do: {
+        println(e.message)
+    }
+    return d
+}
+define function main() -> None: {
+    let chars: str = ""
+    for const i in 1..256 do: { chars += chr(i % 128) }
+    println(letters("hello world"))
+    println(sum(letters(chars)))
+    println(halves("abcabca"))
+    println(pairs("aabbcdcdx"))
+    println(deep("abc", 5000))
+    println(words(["b", "a", "b", "", "a", "b"]))
+    println(numbers())
+}

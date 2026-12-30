@@ -2580,6 +2580,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 				if (kindOf(m->sty) != vk) unsup("dict get() with a default of another type", m->line, m->col);
 				Em dv = ex(m->args[1]);
 				if (dv.big && !safeInt(m->args[1])) unsup("dict get() with a default that can overflow", m->line, m->col);
+				if (m == slotGet && slotMade) return Em{slotName, vk, false, vt};
 				if (m == slotGet) return Em{"(" + slotName + " ? *" + slotName + " : " + cppT(vt) + "(" + conv(dv, vk, sk, m->line, m->col, vt) + "))", vk, false, vt};
 				std::string r = tmp(), tk = tmp(), td = tmp();
 				if (kk == K::S && cppT(kt) == "std::string" && vt->k != TK::Class && isOneStrAt(k.c)) // sp10: `d.get(s[i], dflt)`: the key is one byte, looked up without making a string
@@ -2811,6 +2812,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		return Em{"(ys::list_resize(" + recv.c + ", " + n.c + ", " + quote(spec) + ", " + std::to_string(m->line) + ", " + std::to_string(m->col) + "), 0)", K::N};
 	}
 	if (isList(recv.k) && lvalue && disc && m->method == "clear" && m->args.empty()) return Em{"(" + recv.c + ".clear(), 0)", K::N};
+	if (isList(recv.k) && m->method == "is_empty" && m->args.empty()) return Em{"(" + recv.c + ").empty()", K::B};
 	if (isList(recv.k) && lvalue && m->method == "pop" && m->args.empty() && kindOf(m->sty) == elemOf(recv.k)) {
 		K ek = elemOf(recv.k);
 		std::string c = "ys::list_pop(" + recv.c + ", " + where + ")";

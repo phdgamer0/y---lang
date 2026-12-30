@@ -279,7 +279,7 @@ std::string Emitter::strAppend(const std::string &place, const std::string &text
 
 // the format specs that are a width, a fill, an alignment or the decimals of a float: the rules of applyFormatSpec (stdlib/builtins.cpp), read here instead of at run time
 bool Emitter::formatted(CallExpr *c, const Em &v, Piece &p) {
-	if (c->args[1]->type != ExprType::STRING || v.big || !(v.k == K::I || v.k == K::F || v.k == K::S || v.k == K::B)) return false;
+	if (c->args[1]->type != ExprType::STRING || !(v.k == K::I || v.k == K::F || v.k == K::S || v.k == K::B)) return false;
 	const std::string &s = static_cast<StringExpr *>(c->args[1])->val;
 	const bool num = v.k == K::I || v.k == K::F;
 	auto isAlign = [](char ch) { return ch == '<' || ch == '>' || ch == '^' || ch == '='; };
@@ -299,8 +299,9 @@ bool Emitter::formatted(CallExpr *c, const Em &v, Piece &p) {
 	const char type = i < s.size() ? s[i++] : 0;
 	if (i < s.size() || (zero && !num)) return false;
 	std::string x = v.c;
+	if (v.big && (type == 'f' || v.k != K::I)) return false;
 	if (v.k == K::I && type == 'f') x = "ys::fmt_fix((double)(" + v.c + "), " + std::to_string(prec < 0 ? 6 : prec) + ")";
-	else if (v.k == K::I) { if (prec >= 0 || (type && type != 'd')) return false; }
+	else if (v.k == K::I) { if (prec >= 0 || (type && type != 'd')) return false; if (v.big) x = "ys::fmt_i(" + v.c + ")"; }
 	else if (v.k == K::F) {
 		if (type == 'f') x = "ys::fmt_fix(" + v.c + ", " + std::to_string(prec < 0 ? 6 : prec) + ")";
 		else if (!type && prec < 0) x = "ys::fmt_f(" + v.c + ")";

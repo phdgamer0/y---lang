@@ -1141,11 +1141,18 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 					});
 					const std::string put = oneCh ? "ys::dput_ch(" : "ys::dset(";
 					if (gets == 1) {
-						out += at + "auto *" + slot + " = ys::dfind(" + base.c + ", " + key + ");\n";
-						struct Reset { const Expr *&p; ~Reset() { p = nullptr; } } reset{slotGet};
+						struct Reset { const Expr *&p; bool &made; ~Reset() { p = nullptr; made = false; } } reset{slotGet, slotMade};
 						slotGet = get;
 						slotName = slot;
 						auto *sum = a->value->type == ExprType::BINARY ? static_cast<BinExpr *>(a->value) : nullptr;
+						auto small = [](Expr *x) { return x->type == ExprType::NUMBER && !static_cast<NumberExpr *>(x)->isFloat && std::fabs(static_cast<NumberExpr *>(x)->val) < 2147483648.0; };
+						if (vk == K::I && !oneCh == !chDictVar(ix->base) && sum && (sum->op == TokenType::PLUS || sum->op == TokenType::MINUS) && sum->left == get && small(sum->right) && small(get->args[1])) { // a counter: the sum of a new entry cannot overflow, so the entry can be made first
+							slotMade = true;
+							out += at + "auto &" + slot + " = ys::dmake(" + base.c + ", " + key + ", " + convE(get->args[1], vk, vsk, vt) + ");\n";
+							out += at + slot + " = " + convE(a->value, vk, vsk, vt) + ";\n" + I + "}\n";
+							return;
+						}
+						out += at + "auto *" + slot + " = ys::dfind(" + base.c + ", " + key + ");\n";
 						if (vk == K::S && sum && sum->op == TokenType::PLUS && sum->left == get) { // `d[k] = d.get(k, "") + x`: x goes behind the text that is there
 							out += at + "if (" + slot + ") " + strAppend("(*" + slot + ")", fmtAny(ex(sum->right), a->line, a->col)) + ";\n";
 							out += at + "else " + put + base.c + ", " + key + ", " + convE(a->value, vk, vsk, vt) + ");\n" + I + "}\n";
