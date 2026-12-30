@@ -26,7 +26,7 @@ define class Bag: {
    #private:
 }
 define function specs(const n: int) -> None: { ~ an int that may have grown takes the same format specs
-    let const big: int | bigint = bigint(2) ** n
+    let const big: int | bigint = bigint(2) << n
     let const small: int = n * 86400 // 7
     println(f"[{small:02}] [{small:>9}] [{small:<9}] [{small:^9}] [{small:09}] [{small:*>9}] [{small:d}] [{small:=+9}]" if n > 1000 else "-")
     println(f"[{-small:02}] [{-small:>9}] [{-small:<9}] [{-small:^9}] [{-small:09}] [{-small:*>9}] [{-small:d}]")
