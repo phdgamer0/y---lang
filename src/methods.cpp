@@ -96,6 +96,83 @@ bool isMethodName(const string &name) {
 	return name == "adress" || name == "base" || name == "__delete__";
 }
 
+// the gate of every file method: wait for another task's operation on the file, then a closed file or a missing direction is an error
+void fileGate(const Value &file, const string &method, int line, int col) {
+	auto *f = static_cast<FileObject *>(file.ref.get());
+	concFileWait(f, line, col);
+	if (!f->isOpen && method != "is_open" && method != "close") // closing twice is harmless
+		throw FileClosedError("Cannot perform operation on closed file", line, col);
+	// a handle opened with Direction.READ / WRITE only does what it was opened for
+	if (f->isOpen && ((!f->canRead && (method == "read" || method == "read_lines")) || (!f->canWrite && (method == "write" || method == "clear"))))
+		throw PermissionError(string("file was not opened for ") + (f->canRead ? "writing" : "reading") + ": " + f->path, line, col)
+			.help(f->canRead ? "open it with Direction.WRITE or Direction.READ_WRITE" : "open it with Direction.READ or Direction.READ_WRITE");
+}
+// read, write, close and is_open of a file, after fileGate, with the arguments already evaluated (write: n is 1 or 2, else args is not read); false for any other method.
+// The VM's method call and the native backend's ys::call_method both end here
+bool fileOp(const Value &file, const string &method, const Value *args, size_t n, int line, int col, Value &out) {
+	auto *f = static_cast<FileObject *>(file.ref.get());
+	if (method == "is_open") {
+		if (n)
+			throw ArgumentError("is_open() takes no arguments", line, col);
+		out = Value::Bool(f->isOpen);
+		return true;
+	}
+	if (method == "write") {
+		if (n == 0 || n > 2)
+			throw ArgumentError("write() expects message and optional replace bool", line, col);
+		string msg = valueToString(args[0]);
+		bool replace = false;
+		if (n == 2) {
+			if (args[1].type != ValueType::BOOL)
+				throw TypeError("write() replace flag must be a bool", line, col);
+			replace = args[1].asBool();
+		}
+		concFileOp(f, [&] {
+			if (replace)
+				f->Reset(); // replace means the old contents go, not just the first bytes
+			f->stream.clear();
+			if (f->append || replace) // APPEND handles always write at the end; replace starts from an empty file
+				f->stream.seekp(0, std::ios::end);
+			// otherwise at the current position: reads and writes share one file position
+			if (!(f->stream << msg))
+				throw PermissionError("Failed to write to file", line, col);
+			if (!f->buffered)
+				f->stream.flush();
+		}, line, col, replace || msg.size() >= 16384);
+		out = Value::None();
+		return true;
+	}
+	if (method == "read") {
+		if (n)
+			throw ArgumentError("read() takes no arguments", line, col);
+		string text;
+		concFileOp(f, [&] {
+			f->stream.clear();
+			size_t got_n = 0;
+			try {
+				for (size_t want = 8192;; want = got_n) { // the rest of the file, in steps that double
+					text.resize(got_n + want);
+					const size_t got = (size_t)f->stream.rdbuf()->sgetn(&text[got_n], (std::streamsize)want);
+					got_n += got;
+					if (got < want) break;
+				}
+			} catch (const std::ios_base::failure &) {} // a read error of the disk ends the text, as it did for `<< rdbuf()`
+			text.resize(got_n);
+		}, line, col, true);
+		out = Value::String(text);
+		return true;
+	}
+	if (method == "close") {
+		if (f->isOpen) {
+			concFileOp(f, [&] { f->stream.close(); }, line, col);
+			f->isOpen = false;
+		}
+		out = Value::None();
+		return true;
+	}
+	return false;
+}
+
 Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 	auto error = [&](const string &msg, const string &type = "RuntimeError") {
 		if (type == "TypeError")
@@ -1925,68 +2002,18 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 	// ------------------ FILE METHODS ------------------
 	if (target.type == ValueType::FILE) {
 		auto *f = static_cast<FileObject *>(target.ref.get());
-		concFileWait(f, m->line, m->col);
-		if (!f->isOpen && m->method != "is_open" && m->method != "close") // closing twice is harmless
-			throw FileClosedError("Cannot perform operation on closed file",
-				m->line, m->col);
-		// a handle opened with Direction.READ / WRITE only does what it was opened for
-		if (f->isOpen && ((!f->canRead && (m->method == "read" || m->method == "read_lines")) || (!f->canWrite && (m->method == "write" || m->method == "clear"))))
-			throw PermissionError(string("file was not opened for ") + (f->canRead ? "writing" : "reading") + ": " + f->path, m->line, m->col)
-				.help(f->canRead ? "open it with Direction.WRITE or Direction.READ_WRITE" : "open it with Direction.READ or Direction.READ_WRITE");
-		if (m->method == "is_open") {
-			if (!m->args.empty())
-				error("is_open() takes no arguments", "ArgumentError");
-			return Value::Bool(f->isOpen);
-		}
-		if (m->method == "write") {
-			if (m->args.empty() || m->args.size() > 2)
-				error("write() expects message and optional replace bool",
-					"ArgumentError");
-			string msg = valueToString(eval(m->args[0]));
-			bool replace = false;
-			if (m->args.size() == 2) {
-				Value r = eval(m->args[1]);
-				if (r.type != ValueType::BOOL)
-					throw TypeError("write() replace flag must be a bool", m->line, m->col);
-				replace = r.asBool();
-			}
-			concFileOp(f, [&] {
-				if (replace)
-					f->Reset(); // replace means the old contents go, not just the first bytes
-				f->stream.clear();
-				if (f->append || replace) // APPEND handles always write at the end; replace starts from an empty file
-					f->stream.seekp(0, std::ios::end);
-				// otherwise at the current position: reads and writes share one file position
-				if (!(f->stream << msg))
-					throw PermissionError("Failed to write to file", m->line, m->col);
-				if (!f->buffered)
-					f->stream.flush();
-			}, m->line, m->col, replace || msg.size() >= 16384);
-			return Value::None();
-		}
+		fileGate(target, m->method, m->line, m->col);
+		vector<Value> av;
+		if (m->method == "write" && m->args.size() >= 1 && m->args.size() <= 2)
+			for (Expr *a : m->args)
+				av.push_back(eval(a));
+		Value fileOut;
+		if (fileOp(target, m->method, av.data(), m->args.size(), m->line, m->col, fileOut))
+			return fileOut;
 		if (m->method == "clear") {
 			needArgs(0, 0);
 			concFileOp(f, [&] { f->Reset(); }, m->line, m->col);
 			return Value::None();
-		}
-		if (m->method == "read") {
-			if (!m->args.empty())
-				error("read() takes no arguments", "ArgumentError");
-			string text;
-			concFileOp(f, [&] {
-				f->stream.clear();
-				size_t n = 0;
-				try {
-					for (size_t want = 8192;; want = n) { // the rest of the file, in steps that double
-						text.resize(n + want);
-						const size_t got = (size_t)f->stream.rdbuf()->sgetn(&text[n], (std::streamsize)want);
-						n += got;
-						if (got < want) break;
-					}
-				} catch (const std::ios_base::failure &) {} // a read error of the disk ends the text, as it did for `<< rdbuf()`
-				text.resize(n);
-			}, m->line, m->col, true);
-			return Value::String(text);
 		}
 		if (m->method == "read_lines") {
 			bool includeN = false;
@@ -2015,13 +2042,6 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			for (auto &r : raw)
 				lines.push_back(Value::String(r));
 			return Value::List(lines);
-		}
-		if (m->method == "close") {
-			if (f->isOpen) {
-				concFileOp(f, [&] { f->stream.close(); }, m->line, m->col);
-				f->isOpen = false;
-			}
-			return Value::None();
 		}
 		if (!removedFileName(m->method).empty())
 			throw AttributeError("file() has no method '" + m->method + "'", m->line, m->col + 1).help("'" + m->method + "' was renamed '" + removedFileName(m->method) + "'");

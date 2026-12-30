@@ -1101,6 +1101,18 @@ V call_method(V &recv, const char *name, std::initializer_list<V> args, int line
 	YS_BRIDGE;
 	GUARD(line, col, {
 		if (vp(recv)->type == ValueType::INSTANCE) return mk(instance_call(*vp(recv), name, args, line, col));
+		const Value *t = vp(recv);
+		while (t->type == ValueType::REFERENCE && t->get_ptr_safe()) t = t->get_ptr_safe();
+		if (t->type == ValueType::FILE) { // the VM's own file methods, without the method-call node
+			fileGate(*t, name, line, col);
+			Value av[2], out;
+			size_t n = 0;
+			for (const V &x : args) {
+				if (n < 2) av[n] = *vp(x);
+				n++;
+			}
+			if (fileOp(*t, name, av, n, line, col, out)) return mk(out);
+		}
 		Boot &b = boot();
 		std::vector<ValueExpr> holders;
 		holders.reserve(args.size());
@@ -1267,16 +1279,24 @@ V call_mod(const char *mod, const char *fn, std::initializer_list<V> args, int l
 			unlist(r);
 			return mk(r);
 		});
+	// the function a call site resolved, found again by the addresses of its two literals (the same text at the same address is the same function; the module namespace keeps it alive)
+	struct Hit { const char *mod, *fn; NativeFunctionObject *f; };
+	static thread_local Hit hits[64];
+	Hit &hit = hits[((uintptr_t)fn >> 3 ^ (uintptr_t)mod >> 5) & 63];
 	YS_BRIDGE;
 	GUARD(line, col, {
-		Value m = module_path(mod);
 		std::vector<Value> a;
+		a.reserve(args.size() + 2);
 		for (const V &x : args) a.push_back(*vp(x));
+		if (hit.f && hit.mod == mod && hit.fn == fn) return mk(hit.f->func(a, line, col));
+		Value m = module_path(mod);
 		if (m.type == ValueType::CLASS) {
 			auto *cls = static_cast<ClassObject *>(m.ref.get());
 			auto it = cls->staticFields.find(fn);
-			if (it != cls->staticFields.end() && it->second.type == ValueType::NATIVE_FUNCTION)
-				return mk(static_cast<NativeFunctionObject *>(it->second.ref.get())->func(a, line, col));
+			if (it != cls->staticFields.end() && it->second.type == ValueType::NATIVE_FUNCTION) {
+				hit = {mod, fn, static_cast<NativeFunctionObject *>(it->second.ref.get())};
+				return mk(hit.f->func(a, line, col));
+			}
 			if (it != cls->staticFields.end() && it->second.type == ValueType::CLASS) return mk(construct_instance(it->second, a, line, col)); // a library class: its constructor
 			for (auto *k : cls->mro) { // `Shade.names()`: a native method of Enum, called on the class (the VM passes a placeholder, the class, the arguments)
 				auto mi = k->methods.find(fn);

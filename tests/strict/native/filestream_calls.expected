@@ -1,0 +1,24 @@
+true
+instance file was not opened for reading: filestream_calls.tmp
+false
+instance Cannot perform operation on closed file
+one
+two
+
+instance file was not opened for writing: filestream_calls.tmp
+8 0
+false
+instance Cannot perform operation on closed file
+four
+
+instance Cannot find or open file: no_such_file_calls.txt
+instance cannot open '.': it is a directory
+opened filestream_calls.tmp
+opened no_such_file_calls.txt
+0
+76890 line 0 of th
+76890
+tail
+
+Program finished successfully in X seconds with code 0
+rc=0

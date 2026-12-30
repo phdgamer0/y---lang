@@ -1,0 +1,65 @@
+#mode=strict
+import FileStream
+import Os
+
+define function slurp(const path: str) -> str: {
+   let const f := FileStream.open(path, FileStream.Direction.READ)
+   let const text := f.read()
+   f.close()
+   return text
+}
+
+define function try_open(const path: str, const d: int) -> None: {
+   try: {
+      let const f := FileStream.open(path, d)
+      println("opened", path)
+      f.close()
+   } catch Error as e do: { println(typeof(e), e.message) }
+}
+
+define function main() -> None: {
+   let const p := "filestream_calls.tmp"
+   let const w := FileStream.open(p, FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
+   w.write("one\n")
+   w.write("two\n")
+   println(w.is_open())
+   try: { println(w.read()) } catch Error as e do: { println(typeof(e), e.message) }
+   w.close()
+   w.close()
+   println(w.is_open())
+   try: { w.write("late") } catch Error as e do: { println(typeof(e), e.message) }
+   println(slurp(p))
+   let const r := FileStream.open(p, FileStream.Direction.READ)
+   try: { r.write("no") } catch Error as e do: { println(typeof(e), e.message) }
+   let const same := r
+   println(length(same.read()), length(r.read()))
+   same.close()
+   println(r.is_open())
+   try: { println(r.read()) } catch Error as e do: { println(typeof(e), e.message) }
+   let const a := FileStream.open(p, FileStream.Direction.READ_WRITE)
+   a.write("three\n", false)
+   a.write("four\n", true)
+   a.close()
+   println(slurp(p))
+   try_open("no_such_file_calls.txt", FileStream.Direction.READ)
+   try_open(".", FileStream.Direction.READ)
+   try_open(p, FileStream.Direction.READ)
+   try_open("no_such_file_calls.txt", FileStream.Direction.CREATE || FileStream.Direction.WRITE)
+   Os.Remove("no_such_file_calls.txt")
+   let const e := FileStream.open(p, FileStream.Direction.WRITE, FileStream.Direction.TRUNCATE)
+   e.close()
+   println(length(slurp(p)))
+   let const big := FileStream.open(p, FileStream.Direction.WRITE, FileStream.Direction.TRUNCATE)
+   for const i in 0..3000 do: { big.write(f"line {i} of the big file\n") }
+   big.close()
+   let const txt := slurp(p)
+   println(length(txt), txt[:12])
+   let const rd := FileStream.open(p, FileStream.Direction.READ)
+   let const wr := FileStream.open(p, FileStream.Direction.WRITE, FileStream.Direction.APPEND)
+   println(length(rd.read()))
+   wr.write("tail\n")
+   println(rd.read())
+   rd.close()
+   wr.close()
+   Os.Remove(p)
+}

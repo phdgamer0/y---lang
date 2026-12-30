@@ -271,12 +271,16 @@ std::shared_ptr<FileObject> openFile(const string &path, long long flags, const 
 	if ((flags & F_PARENTS) && !(flags & F_CREATE))
 		bad("PathOption.CREATE_PARENTS only means something together with Direction.CREATE", "add Direction.CREATE");
 	std::error_code ec;
-	fs::path p(path);
-	if ((flags & F_NOFOLLOW) && fs::is_symlink(p, ec))
+	if ((flags & F_NOFOLLOW) && fs::is_symlink(fs::path(path), ec))
 		throw IOError("cannot open '" + path + "': it is a symbolic link (PathOption.NO_FOLLOW)", l, c);
-	const fs::file_status st = fs::status(p, ec); // the disk is asked once
-	const bool exists = fs::exists(st);
-	if (exists && fs::is_directory(st))
+#ifdef _WIN32
+	const fs::file_status st = fs::status(fs::path(path), ec); // the disk is asked once
+	const bool exists = fs::exists(st), isDir = exists && fs::is_directory(st);
+#else
+	struct stat sb; // the same answer as fs::status (any failure is "not there"), without building a path
+	const bool exists = ::stat(path.c_str(), &sb) == 0, isDir = exists && S_ISDIR(sb.st_mode);
+#endif
+	if (isDir)
 		throw IOError("cannot open '" + path + "': it is a directory", l, c).help("list a directory with FileStream.Path(...).List()");
 	auto taken = [&] { throw IOError("cannot create '" + path + "': it already exists (Direction.EXCLUSIVE)", l, c); };
 	if (exists && (flags & F_EXCLUSIVE))
@@ -284,6 +288,7 @@ std::shared_ptr<FileObject> openFile(const string &path, long long flags, const 
 	if (!exists) {
 		if (!(flags & F_CREATE))
 			throw FileNotFoundError("Cannot find or open file: " + path, l, c);
+		const fs::path p(path);
 		if ((flags & F_PARENTS) && p.has_parent_path())
 			fs::create_directories(p.parent_path(), ec);
 		errno = 0;

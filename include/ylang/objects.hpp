@@ -523,6 +523,9 @@ struct FileObject : HeapObject {
 			stream.close();
 	}
 };
+// methods of a file object, shared by the VM and the native backend (src/methods.cpp)
+void fileGate(const Value &file, const string &method, int line, int col);
+bool fileOp(const Value &file, const string &method, const Value *args, size_t n, int line, int col, Value &out);
 struct SliceObject : HeapObject {
 	Value start;
 	Value end;
