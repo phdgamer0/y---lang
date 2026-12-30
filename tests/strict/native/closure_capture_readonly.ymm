@@ -1,0 +1,36 @@
+#mode=strict
+~ a captured text, tuple, optional or object that the body only reads is used in place; one the body changes is a copy per call
+define class Box: { #public: let self.n: int = 0 #protected: #private: }
+define function main() -> None: {
+   let s: str = "ab"
+   let const t: tuple[int, str] = (1, "x")
+   let const o: int | None = 5
+   let bx := Box()
+   bx.n = 3
+   let const readS: function[(str) -> str] = define lambda function<<s>>(x: str) -> str: { return s + x + s }
+   let const editS: function[(str) -> str] = define lambda function<<s>>(x: str) -> str: { s += x return s }
+   let const readT: function[() -> str] = define lambda function<<t>>() -> str: { return f"{t[0]}{t[1]}" }
+   let const readO: function[() -> int] = define lambda function<<o>>() -> int: { if o !== None: { return o + 1 } return 0 }
+   let const readB: function[() -> int] = define lambda function<<bx>>() -> int: { return bx.n }
+   let const editB: function[() -> int] = define lambda function<<bx>>() -> int: { bx.n += 1 return bx.n }
+   s = "changed"
+   bx.n = 10
+   println(readS("-"), readS("+"), editS("1"), editS("2"), readT(), readO(), readB(), editB(), editB(), bx.n)
+   let words: list[str] = ["a", "b"]
+   let const join: function[(str) -> str] = define lambda function<<$words, s>>(sep: str) -> str: {
+      let r := ""
+      for const w in words do: { r += w + sep }
+      return r + s
+   }
+   words.append("c")
+   println(join(","), join(";"))
+   let const fn: function[(int) -> int] = define lambda function<<>>(x: int) -> int: { return x * 2 }
+   let const twice: function[(int) -> int] = define lambda function<<fn>>(x: int) -> int: { return fn(fn(x)) }
+   println(twice(3))
+   let const make: function[(str) -> function[() -> str]] = define lambda function<<>>(p: str) -> function[() -> str]: {
+      return define lambda function<<p>>() -> str: { return p + p }
+   }
+   let const m1 := make("q")
+   let const m2 := make("z")
+   println(m1(), m2(), m1())
+}

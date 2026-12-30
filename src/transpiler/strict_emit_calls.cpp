@@ -1258,7 +1258,9 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 		} else {
 			v.cpp = VN(c.name);
 			if (v.boxed) prologue += "        auto " + v.cpp + " = ys::mkc<" + c.ctype + ">(" + c.cname + ");\n";
-			else prologue += c.persist ? "        " + c.ctype + " &" + v.cpp + " = *" + c.cname + ";\n" : "        " + c.ctype + " " + v.cpp + " = " + c.cname + ";\n";
+			else if (c.persist) prologue += "        " + c.ctype + " &" + v.cpp + " = *" + c.cname + ";\n";
+			else if (c.vi.k != K::I && c.vi.k != K::F && c.vi.k != K::B && !mut.count(c.name) && !refNames.count(c.name)) prologue += "        const " + c.ctype + " &" + v.cpp + " = " + c.cname + ";\n"; // the body never changes it, and the closure holds c_x for as long as it runs
+			else prologue += "        " + c.ctype + " " + v.cpp + " = " + c.cname + ";\n";
 		}
 		scopes.back()[c.name] = v;
 	}
