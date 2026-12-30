@@ -146,7 +146,7 @@ class Env:
 
     def pch(self, text):
         """folder of the precompiled header of the runtime a program includes; built when the first program needs it"""
-        lines = STRICT_PCH if STRICT_LINE in text else [INCLUDE_LINE]
+        lines = STRICT_PCH if is_strict(text) else [INCLUDE_LINE]
         d = os.path.join(self.scratch, "pch", sha1(self.base, *map(self.seen, lines))[:16])
         gch = os.path.join(d, "pch.hpp.gch")
         with self.lock:
@@ -443,8 +443,17 @@ def in_slot(**more):
 
 SLOTS = Slots(1 << 20)
 INCLUDE_LINE = '#include "ylang/transpiler_runtime.hpp"'
-STRICT_LINE = '#include "ylang/strict_rt.hpp"'  # the native backend for `#mode=strict` files includes only this
+STRICT_LINE = '#include "ylang/strict_rt.hpp"'  # the whole runtime: what the PCH holds. The native backend writes the parts a program uses (strict_rt_core.hpp first, see src/transpiler/strict_emit_headers.cpp)
+CORE_LINE = '#include "ylang/strict_rt_core.hpp"'
 STRICT_PCH = [STRICT_LINE, '#include "ylang/strict_rt_files.hpp"', '#include "ylang/strict_rt_methods.hpp"']
+def is_strict(text): return STRICT_LINE in text or CORE_LINE in text
+
+
+def strip_strict(text):
+    """the program without its runtime include lines (the batch includes the whole runtime once); the lines of the parts and of the standard headers stay: they are no-ops after it"""
+    return text.replace(STRICT_LINE, "").replace(CORE_LINE, "")
+
+
 MAIN_HEAD = "int main(int argc, char* argv[])"
 BACKEND = {}  # program path -> "new" / "old": which backend emitted its C++ (only `#mode=strict` programs are looked at)
 
@@ -461,10 +470,10 @@ class Batcher:
         self.uncached = {}  # key -> result of a compile that left nothing in the cache
 
     def compile(self, key, cpp_path, text):
-        if text.count(INCLUDE_LINE) + text.count(STRICT_LINE) != 1 or text.count(MAIN_HEAD) != 1 or len(text) > 400000:
+        if text.count(INCLUDE_LINE) + text.count(STRICT_LINE) + text.count(CORE_LINE) != 1 or text.count(MAIN_HEAD) != 1 or len(text) > 400000:
             return compile_single(self.env, cpp_path, text)
         req = (key, cpp_path, text, threading.Event())
-        kind, batch = (STRICT_LINE in text, tuple(self.env.objects(text))), None
+        kind, batch = (is_strict(text), tuple(self.env.objects(text))), None
         with self.lock:
             self.pending[kind].append(req)
             if len(self.pending[kind]) >= self.size:
@@ -491,11 +500,11 @@ class Batcher:
 
     def build_together(self, batch):
         env = self.env
-        parts = [STRICT_LINE if STRICT_LINE in batch[0][2] else INCLUDE_LINE, "#include <cstring>"]
+        parts = [STRICT_LINE if is_strict(batch[0][2]) else INCLUDE_LINE, "#include <cstring>"]
         pick = []
         for i, (key, _, text, _) in enumerate(batch):
-            if STRICT_LINE in text:  # it specialises templates of ::ys, so it cannot sit in a namespace: its own namespace `prog` gets a number (a macro leaves string literals alone)
-                parts.append("#define prog __prog%d\n%s\n#undef prog" % (i, text.replace(STRICT_LINE, "").replace(MAIN_HEAD, "int __main%d(int argc, char* argv[])" % i)))
+            if is_strict(text):  # it specialises templates of ::ys, so it cannot sit in a namespace: its own namespace `prog` gets a number (a macro leaves string literals alone)
+                parts.append("#define prog __prog%d\n%s\n#undef prog" % (i, strip_strict(text).replace(MAIN_HEAD, "int __main%d(int argc, char* argv[])" % i)))
                 pick.append('if (!strncmp(b, "%s", %d)) return ::__main%d(argc, argv);' % (key, len(key), i))
                 continue
             parts.append("namespace __p%d {\n%s\n}" % (i, text.replace(INCLUDE_LINE, "").replace(MAIN_HEAD, "int __main(int argc, char* argv[])")))
@@ -648,7 +657,7 @@ def build_native(env, path, name, sdir, cleanup):
     if erc != 0:
         return erc, eerr, None, ""
     text = open(cpp, encoding="utf-8", errors="replace").read()
-    BACKEND[os.path.abspath(path)] = "new" if STRICT_LINE in text else "old"
+    BACKEND[os.path.abspath(path)] = "new" if is_strict(text) else "old"
     bin_, cerr = compile_cpp(env, cpp, text)
     return 0, eerr, bin_, cerr
 

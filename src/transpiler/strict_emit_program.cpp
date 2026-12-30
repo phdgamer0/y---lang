@@ -1984,7 +1984,7 @@ bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &script
 		}
 		cpp = polishCpp(cpp, callees);
 		cpp = shapeCpp(cpp);
-		cpp = formatCpp(cpp);
+		cpp = ysemit::pickRtHeaders(formatCpp(cpp));
 		return true;
 	} catch (const Unsup &u) {
 		why = u.what + " at " + std::to_string(u.line) + ":" + std::to_string(u.col);

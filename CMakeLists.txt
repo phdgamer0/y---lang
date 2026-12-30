@@ -99,6 +99,30 @@ find_package(Threads REQUIRED)
 
 
 
+# ---- features a build can leave out (include/ylang/features.hpp, docs/build-flags.md). One option each, ON; -DYLANG_PRESET=mini switches off what a micro-controller cannot have.
+# The preset only sets the defaults: pass a fresh build folder when you change it, or name the options.
+set(YLANG_PRESET "full" CACHE STRING "full: everything; mini: without what a micro-controller cannot have (docs/build-flags.md)")
+set_property(CACHE YLANG_PRESET PROPERTY STRINGS full mini)
+set(YLANG_FEATURES EVENTS SERIAL REGEX JSON FILESTREAM PROCESS HASH FFI OLD_BACKEND NATIVE_TASKS)
+set(YLANG_MINI_OFF EVENTS SERIAL REGEX FILESTREAM PROCESS FFI OLD_BACKEND NATIVE_TASKS)
+set(YLANG_FEATURE_DEFS "")
+foreach(f ${YLANG_FEATURES})
+    set(def ON)
+    if(YLANG_PRESET STREQUAL "mini" AND f IN_LIST YLANG_MINI_OFF)
+        set(def OFF)
+    endif()
+    set(YLANG_WITH_${f} ${def} CACHE BOOL "Build the ${f} feature (include/ylang/features.hpp)")
+    if(YLANG_WITH_${f})
+        list(APPEND YLANG_FEATURE_DEFS YLANG_WITH_${f}=1)
+    else()
+        list(APPEND YLANG_FEATURE_DEFS YLANG_WITH_${f}=0)
+    endif()
+endforeach()
+if(NOT YLANG_WITH_NATIVE_TASKS)
+    list(APPEND YLANG_FEATURE_DEFS YLANG_NO_NATIVE_TASKS)
+endif()
+message(STATUS "ylang features (preset ${YLANG_PRESET}): ${YLANG_FEATURE_DEFS}")
+
 # Replxx
 find_library(REPLXX_LIBRARY NAMES replxx)
 if(REPLXX_LIBRARY)
@@ -119,6 +143,7 @@ endif()
 
 # PCRE2 (the Regex engine, with JIT): a system copy when there is one, else fetched and built static like replxx
 option(YLANG_STATIC_CORE "Build libylang_core as a static archive (ymm -t --static, cmake/static_app.cmake)" OFF)
+if(YLANG_WITH_REGEX)
 if(YLANG_STATIC_CORE)
     find_library(PCRE2_LIBRARY NAMES ${CMAKE_STATIC_LIBRARY_PREFIX}pcre2-8${CMAKE_STATIC_LIBRARY_SUFFIX}) # no static copy here: fetched below
 else()
@@ -146,8 +171,7 @@ else()
     set(PCRE2_INCLUDE_DIR ${pcre2_BINARY_DIR} ${pcre2_SOURCE_DIR}/src)
     set(PCRE2_STATIC_DEFINE PCRE2_STATIC)
 endif()
-
-
+endif()
 
 # y-- standard modules (src/stdymm/*.ymm) are embedded as C++ raw strings
 file(GLOB STD_YMM_FILES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/stdymm/*.ymm)
@@ -204,6 +228,7 @@ set(CORE_SOURCES
     src/transpiler/strict_emit_lex.cpp
     src/transpiler/strict_emit_shape.cpp
     src/transpiler/strict_emit_format.cpp
+    src/transpiler/strict_emit_headers.cpp
     src/transpiler/strict_share_scan.cpp
     src/explain.cpp
     src/explain_text.cpp
@@ -217,14 +242,6 @@ set(CORE_SOURCES
     src/compiler.cpp
     src/assembler.cpp
     src/serialization.cpp
-    src/transpiler/helpers.cpp
-    src/transpiler/analysis.cpp
-    src/transpiler/prepass.cpp
-    src/transpiler/expressions.cpp
-    src/transpiler/statements.cpp
-    src/transpiler/imports.cpp
-    src/transpiler/classes.cpp
-    src/transpiler/finalize.cpp
     src/interpreter.cpp
     src/methods.cpp
     src/methods_ext.cpp
@@ -237,22 +254,27 @@ set(CORE_SOURCES
     src/vm_ops.cpp
     src/stdlib/builtins.cpp
     src/conc.cpp
-    src/stdlib/events.cpp
-    src/stdlib/filestream.cpp
-    src/stdlib/ffi.cpp
-    src/ffi_call.cpp
+    src/features.cpp
     src/stdlib/io.cpp
     src/stdlib/math.cpp
-    src/stdlib/regex.cpp
-    src/stdlib/serial.cpp
     src/stdlib/time.cpp
     src/stdlib/lib_typed.cpp
-    src/stdlib/regex_pcre.cpp
     src/stdlib/stdlib2.cpp
-    src/stdlib/json.cpp
-    src/third_party/yyjson/yyjson.c
     src/std_ymm.cpp
 )
+# what a feature adds: whole source files, left out when it is off
+set(YLANG_FEATURE_SOURCES_EVENTS src/stdlib/events.cpp)
+set(YLANG_FEATURE_SOURCES_SERIAL src/stdlib/serial.cpp)
+set(YLANG_FEATURE_SOURCES_REGEX src/stdlib/regex.cpp src/stdlib/regex_pcre.cpp)
+set(YLANG_FEATURE_SOURCES_JSON src/stdlib/json.cpp src/third_party/yyjson/yyjson.c)
+set(YLANG_FEATURE_SOURCES_FILESTREAM src/stdlib/filestream.cpp)
+set(YLANG_FEATURE_SOURCES_FFI src/stdlib/ffi.cpp src/ffi_call.cpp)
+set(YLANG_FEATURE_SOURCES_OLD_BACKEND src/transpiler/helpers.cpp src/transpiler/analysis.cpp src/transpiler/prepass.cpp src/transpiler/expressions.cpp src/transpiler/statements.cpp src/transpiler/imports.cpp src/transpiler/classes.cpp src/transpiler/finalize.cpp)
+foreach(f ${YLANG_FEATURES})
+    if(YLANG_WITH_${f})
+        list(APPEND CORE_SOURCES ${YLANG_FEATURE_SOURCES_${f}})
+    endif()
+endforeach()
 
 # yyjson (MIT, the reader of the Json module) stays private to the core library
 set_source_files_properties(src/third_party/yyjson/yyjson.c PROPERTIES COMPILE_DEFINITIONS "yyjson_api=;YYJSON_DISABLE_WRITER=1;YYJSON_DISABLE_UTILS=1;YYJSON_DISABLE_INCR_READER=1;YYJSON_DISABLE_FILE=1")
@@ -262,7 +284,9 @@ endif()
 
 option(YLANG_WIN_FIBERS "Windows (MinGW): native tasks on Win32 fibers (experimental, untested until CI is green)" OFF)
 # Native tasks (Linux x86-64 and arm64, macOS; include/ylang/task_platform.hpp): the task runtime and its strict glue live in libylang_core, so every native program links them
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
+if(NOT YLANG_WITH_NATIVE_TASKS)
+    # left out: the VM runs concurrency (YLANG_NO_NATIVE_TASKS, include/ylang/task_platform.hpp)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
     enable_language(ASM)
     list(APPEND CORE_SOURCES src/task_rt.cpp src/ctx_switch_x86_64.S src/strict_task_rt.cpp)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64|ARM64")
@@ -282,6 +306,7 @@ else()
 endif()
 set_target_properties(ylang_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(ylang_core PUBLIC include/ylang include src)
+target_compile_definitions(ylang_core PUBLIC ${YLANG_FEATURE_DEFS}) # ymm and the programs it builds see the same features
 if(replxx_SOURCE_DIR)
     target_include_directories(ylang_core SYSTEM PUBLIC ${replxx_SOURCE_DIR}/include)
 endif()
@@ -338,11 +363,13 @@ else()
         target_link_libraries(ylang_core PUBLIC rt)
     endif()
     # X11/XTest only power the Events module; without them it builds as a no-op
-    find_package(X11)
-    if(X11_FOUND AND X11_XTest_FOUND AND NOT YLANG_NO_X11) # YLANG_NO_X11: a static program that does not import Events
+    if(YLANG_WITH_EVENTS)
+        find_package(X11)
+    endif()
+    if(YLANG_WITH_EVENTS AND X11_FOUND AND X11_XTest_FOUND AND NOT YLANG_NO_X11) # YLANG_NO_X11: a static program that does not import Events
         target_compile_definitions(ylang_core PRIVATE YLANG_HAS_XTEST)
         target_link_libraries(ylang_core PUBLIC X11::X11 X11::Xtst)
-    else()
+    elseif(YLANG_WITH_EVENTS)
         message(STATUS "X11/XTest not found: Events module will be a no-op")
     endif()
 endif()
@@ -350,7 +377,7 @@ endif()
 # FFI (`extern` blocks, docs/ffi.md): libffi is optional. YLANG_FFI=AUTO uses it when found, ON makes a missing libffi an error, OFF builds without.
 set(YLANG_FFI "AUTO" CACHE STRING "libffi for extern blocks: AUTO, ON or OFF")
 set(YLANG_HAVE_LIBFFI OFF)
-if(NOT YLANG_FFI STREQUAL "OFF")
+if(NOT YLANG_FFI STREQUAL "OFF" AND YLANG_WITH_FFI)
     find_package(PkgConfig QUIET)
     if(PkgConfig_FOUND)
         pkg_check_modules(YLANG_LIBFFI QUIET libffi)
@@ -380,7 +407,8 @@ else()
 endif()
 
 # Native task runtime (every other platform keeps VM tasks)
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
+if(NOT YLANG_WITH_NATIVE_TASKS)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
     add_library(ylang_task_rt STATIC src/task_rt.cpp src/ctx_switch_x86_64.S)
     target_include_directories(ylang_task_rt PUBLIC include/ylang)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64|ARM64")

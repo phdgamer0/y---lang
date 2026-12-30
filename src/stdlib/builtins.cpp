@@ -1,3 +1,4 @@
+#include "ylang/features.hpp"
 #include "ylang/conv_parse.hpp"
 #include "ylang/vm.hpp"
 #include "objects.hpp"
@@ -1331,15 +1332,25 @@ void registerFfiRuntime(Interpreter &in); // src/ffi_call.cpp
 void Interpreter::registerStdLib() {
 	registerIoModules();
 	registerTimeModule();
+#if YLANG_WITH_SERIAL
 	registerSerialModule();
+#endif
+#if YLANG_WITH_EVENTS
 	registerEventsModule();
+#endif
 	registerMathModules();
+#if YLANG_WITH_REGEX
 	registerRegexModule();
+#endif
 	registerStdlib2Modules();
+#if YLANG_WITH_JSON
 	registerJsonModule();
+#endif
 	registerBuiltins();
 	registerConcurrency(*env);
 	registerExtBuiltins(*this);
+#if YLANG_WITH_FFI
 	registerFfi();
 	registerFfiRuntime(*this);
+#endif
 }

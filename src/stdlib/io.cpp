@@ -1,3 +1,4 @@
+#include "ylang/features.hpp"
 #include "ylang/vm.hpp"
 #include "objects.hpp"
 #include "types.hpp"
@@ -44,7 +45,9 @@ long long exitStatus(int raw) {
 } // namespace
 
 void Interpreter::registerIoModules() {
+#if YLANG_WITH_FILESTREAM
 	registerFileStreamModule(); // src/stdlib/filestream.cpp
+#endif
 	modules["Os"] = [](std::shared_ptr<Env> env, const vector<string> &symbols) {
 		auto moduleNamespace = std::make_shared<ClassObject>("Os");
 		moduleNamespace->mro.push_back(moduleNamespace.get());
@@ -157,6 +160,10 @@ void Interpreter::registerIoModules() {
 			return Value::List(out);
 		}, "path:s");
 		define("Glob", [=](const vector<Value> &args, int l, int c) {
+#if !YLANG_WITH_REGEX
+			throw RuntimeError("Os.Glob matches with the Regex engine, which this build left out (cmake -DYLANG_WITH_REGEX=ON, docs/build-flags.md)", l, c);
+			return Value::None(); // for the type of the lambda
+#else
 			string pat = valueToString(args[0]), dot;
 			std::replace(pat.begin(), pat.end(), '\\', '/');
 			while (pat.compare(0, 2, "./") == 0) { // the names found carry the `./` of the pattern
@@ -190,6 +197,7 @@ void Interpreter::registerIoModules() {
 					out.push_back(Value::String(dot + prefix + rel));
 			}
 			return Value::List(out);
+#endif
 		}, "pattern:s");
 		define("MTime", [](const vector<Value> &args, int l, int c) {
 			std::error_code ec;

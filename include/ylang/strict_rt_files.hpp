@@ -1,6 +1,6 @@
 // N3: runtime helpers of the native backend for `Path` / `file` / `Permission` values (docs/native-gap.md). These values are the VM's own objects held as a ys::V.
 #pragma once
-#include "ylang/strict_rt.hpp"
+#include "ylang/strict_rt_bridge.hpp"
 
 namespace ys {
 // `for line in f`: what the VM's iteration of a file handle does is `read_lines()` (the rest of the file from the position; same errors)

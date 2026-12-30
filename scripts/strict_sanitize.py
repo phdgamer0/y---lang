@@ -4,7 +4,7 @@
 usage: strict_sanitize.py [--ymm build/release/ymm] [--jobs 3] [--scratch DIR] PATH...   (PATH: .ymm files or folders)
 Built like the programs of scripts/transpile_check.py: -O0, 16 programs per compiler process, binaries cached by content.
 Leak detection is off (a BigInt box that an overflowing `:=` variable holds at the end of its scope is not freed: see docs/strict-mode-log-s3.md).
-The VM library itself is not instrumented; the program, include/ylang/strict_rt.hpp and the generated code are."""
+The VM library itself is not instrumented; the program, include/ylang/strict_rt*.hpp and the generated code are."""
 import argparse, concurrent.futures as cf, glob, os, shutil, subprocess, sys, threading
 
 os.environ["YMM_CHECK_CXXFLAGS"] = "-g1 -fsanitize=address,undefined -fno-sanitize-recover=undefined"

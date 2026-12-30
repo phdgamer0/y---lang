@@ -1,3 +1,4 @@
+#include "ylang/features.hpp"
 #include "installed_ymm.hpp"
 #include "readonly_param.hpp"
 #include <cstdlib>
@@ -226,6 +227,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		break;
 	case StmtType::IMPORT: {
 		auto imp = static_cast<ImportStmt *>(s);
+		if (std::string out = ylang::leftOutModule(imp->libName); !out.empty()) throw ModuleNotFoundError(out, imp->line, imp->col);
 		emitConstant(Value::String(imp->libName), imp->line, 0);
 		for (const auto &sym : imp->symbols)
 			emitConstant(Value::String(sym), imp->line, 0);

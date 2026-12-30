@@ -30,7 +30,7 @@ FailHook fail_hook = nullptr;
 	if (fail_hook) fail_hook(type, msg, line, col);
 	throw makeError(type, msg, line, col);
 }
-std::mt19937 &rng() { return taskCtx().rng(); }
+std::mt19937 &rng() { return taskCtx().rng(); } // not in lib_typed.hpp: a native program that includes it would also parse <random>
 double RandFloat() {
 	std::uniform_real_distribution<> dis(0.0, 1.0);
 	return dis(rng());

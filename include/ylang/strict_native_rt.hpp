@@ -4,12 +4,14 @@
 #ifndef YLANG_STRICT_NATIVE_RT_HPP
 #define YLANG_STRICT_NATIVE_RT_HPP
 #include "msvc_compat.hpp" // the GCC builtins used below
+#include <algorithm>
 #include <array>
 #include <bitset>
 #include <map>
 #include <optional>
 #include <tuple>
 #include <vector>
+#include "ylang/strict_rt_dict.hpp" // dpush and the dict helpers the list helpers below call
 
 namespace ys {
 

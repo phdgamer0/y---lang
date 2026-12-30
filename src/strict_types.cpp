@@ -1,5 +1,6 @@
 // Stage S2 of `#mode=strict`: the static type checker. Declarations, types, scopes and statements live here;
 // expressions are in strict_expr.cpp and calls in strict_calls.cpp.
+#include "ylang/features.hpp"
 #include "installed_ymm.hpp"
 #include "strict_internal.hpp"
 #include "strict_generic.hpp"
@@ -1108,6 +1109,13 @@ void StrictTc::checkImport(ImportStmt *s) {
 			}
 			declare(n, vi);
 		}
+		return;
+	}
+	if (std::string out = ylang::leftOutModule(lib); !out.empty()) {
+		err("module-left-out", out, s->line, s->col, lib, "left out of this build");
+		for (auto &n : s->symbols)
+			if (n != "*") declare(n, VarInfo{VarInfo::Local, tInvalid()});
+		declare(lib, VarInfo{VarInfo::Local, tInvalid()});
 		return;
 	}
 	if (!strictKnownModule(lib)) {
