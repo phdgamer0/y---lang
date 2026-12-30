@@ -1,0 +1,51 @@
+#mode=strict
+~ A loop that halves a number and counts the steps has a closed form; the result, the number left and the cached form are the same.
+define cached function log2i(const v: int) -> int: {
+   let n := 0
+   let x := v
+   while x > 1 do: { x = x >> 1 n++ }
+   return n
+}
+define function bits(const v: int) -> tuple[int, int]: {
+   let n := 0
+   let x := v
+   while x > 0 do: { n += 1 x = x // 2 }
+   return (n, x)
+}
+define function from_five(const v: int) -> int: {
+   let n := 5
+   let x := v
+   while x > 1 do: { x >>= 1 n++ }
+   return n * 100 + x
+}
+define function near_top(const start: int, const v: int) -> int: {
+   let n: int = start
+   let x := v
+   while x > 1 do: { x = x >> 1 n++ }
+   return n
+}
+define function thirds(const v: int) -> int: {
+   let n := 0
+   let x := v
+   while x > 1 do: { x = x // 3 n++ }
+   return n
+}
+define function deep(const k: int) -> int: {
+   if k === 0: { return log2i(8) }
+   return deep(k - 1)
+}
+define function main() -> None: {
+   for const v in [-9, -1, 0, 1, 2, 3, 4, 5, 7, 8, 1023, 1024, 4611686018427387904, 9223372036854775807] do: {
+      println(v, log2i(v), bits(v), from_five(v), thirds(v), log2i(v) * 7)
+   }
+   println(near_top(9223372036854775800, 128))
+   println(log2i(8), deep(3))
+   try: { println(near_top(9223372036854775806, 8)) } catch Error as e do: { println(e.message) }
+   let lo: int = 3
+   let hi: int = 1000000
+   while hi - lo > 1 do: { ~ how deep a call may be whose kept result is known
+      let const mid := (lo + hi) // 2
+      try: { deep(mid) lo = mid } catch RecursionError as _e do: { hi = mid }
+   }
+   println(lo)
+}

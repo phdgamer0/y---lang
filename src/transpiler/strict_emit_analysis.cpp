@@ -1943,10 +1943,12 @@ bool Emitter::cachedIsPure(FuncStmt *f) {
 		for (auto &p : f->params) { names.insert(p.name); K k = kindOf(p.sty); if (k != K::I && k != K::B) ok = false; } // a float key: -0.0 and 0.0 are one entry, the result of the first call would be returned for both
 		visitStmts(f->body, [&](Stmt *s) {
 			if (s->type == StmtType::LET) names.insert(static_cast<LetStmt *>(s)->name);
-			else if (s->type != StmtType::RETURN && s->type != StmtType::IF) ok = false;
+			else if (s->type == StmtType::WHILE) { rng::Halving h; if (!rng::halving(static_cast<WhileStmt *>(s), h)) ok = false; } // at most 63 turns, mostly none (rng::Facts::halve)
+			else if (s->type == StmtType::ASSIGN) { if (static_cast<AssignStmt *>(s)->target->type != ExprType::VAR) ok = false; }
+			else if (s->type != StmtType::RETURN && s->type != StmtType::IF && s->type != StmtType::EXPR) ok = false;
 		}, [&](Expr *e) {
 			switch (e->type) {
-			case ExprType::NUMBER: case ExprType::BOOL: case ExprType::BINARY: case ExprType::TERNARY: break;
+			case ExprType::NUMBER: case ExprType::BOOL: case ExprType::BINARY: case ExprType::TERNARY: case ExprType::INC_DEC: break;
 			case ExprType::VAR: if (!names.count(static_cast<VarExpr *>(e)->name)) ok = false; break;
 			default: ok = false;
 			}
@@ -3703,7 +3705,11 @@ bool Emitter::needsKeep(FuncStmt *f) {
 			if (st->type == StmtType::ASSIGN && !plain(static_cast<AssignStmt *>(st)->target->sty)) r = true;
 			if (st->type == StmtType::MULTI_ASSIGN) for (auto *t : static_cast<MultiAssignStmt *>(st)->targets) if (!plain(t->sty)) r = true;
 			if (st->type == StmtType::DELETE) r = true;
-		}, [&](Expr *x) {
+		}, [](Expr *) {});
+		if (r) return true;
+		// nothing it runs, calls included, stores or removes a value that can hold an object: every handle to `this` that was there stays
+		if (const Writes &w = writesOf(f, true); !w.all && !w.obj && std::none_of(w.t.begin(), w.t.end(), [](const std::string &t) { return t.find("ys::Fn<") != std::string::npos; })) return false;
+		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
 			if (x->type == ExprType::FSTRING) { for (Expr *p : static_cast<FStringExpr *>(x)->parts) if (!plain(p->sty)) r = true; }
 			else if (x->type == ExprType::BINARY && x->res && (x->res->kind == Resolved::Magic || x->res->kind == Resolved::MagicReverse)) r = true;
 			else if (x->type == ExprType::CALL) {

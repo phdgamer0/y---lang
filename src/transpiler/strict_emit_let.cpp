@@ -268,8 +268,8 @@ void Emitter::emitFunc0(FnInfo &fi) {
 				fsig.replace(fsig.find(" " + fi.cpp + "(") + 1, fi.cpp.size(), first);
 				protos += fsig + ";\n";
 				defs += "static ys::FastMemo<" + types + "> " + memo + ";\n" + fsig + " {\n" + inner + "}\n";
-				defs += sig + " {\n    return " + memo + "(" + first + ", " + args + ");\n}\n";
-			} else defs += sig + " {\n" + memoWrap(f->params, fi.ret, fi.retTy, inner, "    ", false) + "}\n";
+				defs += sig + " {\n" + depthCheck(inner) + "    return " + memo + "(" + first + ", " + args + ");\n}\n";
+			} else defs += sig + " {\n" + depthCheck(inner) + memoWrap(f->params, fi.ret, fi.retTy, inner, "    ", false) + "}\n";
 		}
 		else defs += sig + " {\n" + inner + "}\n";
 		cur = nullptr;

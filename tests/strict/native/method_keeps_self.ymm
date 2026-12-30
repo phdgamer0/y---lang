@@ -1,0 +1,44 @@
+#mode=strict
+~ what a method calls can take away the last handle to the object the method runs on
+let holder: list[Node] = []
+let one: list[Node] = []
+define class Node: {
+   #public:
+      define function __construct__(const n: int) -> object: {
+         let self.n: int = n
+         let self.name: str = "node number " + string(n) + " with a long name"
+         let self.next: Node | None = None
+      }
+      define function link(const other: Node) -> None: { self.next = other }
+      define function cut_from(first: Node) -> str: { unlink(first) return self.name }
+      define function sum() -> int: { if self.next is Node as const m: { return plain(self.n) + m.sum() } return plain(self.n) }
+      define function twice() -> int: { return plain(self.n) * 2 }
+      define function gone() -> str: { drop() return self.name }
+      define function swapped() -> str: { put_other() return self.name }
+      define function cleared() -> str: { return describe(self.n) + self.name }
+   #protected:
+   #private:
+}
+define function unlink(n: Node) -> None: { n.next = None }
+define function plain(const n: int) -> int: { return n + 1 }
+define function drop() -> None: { holder.clear() }
+define function put_other() -> None: { one[0] = Node(9) }
+define function describe(const n: int) -> str: { if n > 2: { holder.pop() } return string(n) + ": " }
+define function first_next(h: Node) -> str: {
+   if h.next is Node as n: { return n.cut_from(h) }
+   return "none"
+}
+define function main() -> None: {
+   holder.append(Node(1))
+   println(holder[0].twice(), holder[0].gone(), length(holder))
+   one.append(Node(2))
+   println(one[0].swapped())
+   println(one[0].n)
+   holder.append(Node(3))
+   println(holder[0].cleared(), length(holder))
+   let head: Node = Node(4)
+   head.link(Node(5))
+   println(head.sum())
+   if head.next !== None: { println(first_next(head)) }
+   println(head.sum())
+}

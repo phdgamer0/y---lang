@@ -283,6 +283,14 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		}
 		case StmtType::WHILE: {
 			auto *w = static_cast<WhileStmt *>(s);
+			if (rng::Halving h; rf.halve.count(w) && rng::halving(w, h)) {
+				auto plain = [](VarInfo *v) { return v && v->k == K::I && !bigT(v->ty) && !v->boxed && !v->dyn && !v->global && !v->viaRef && !v->eref && !v->capBoxed; };
+				VarInfo *x = find(h.x), *n = find(h.n);
+				if (plain(x) && plain(n)) {
+					out += I + "if (" + x->cpp + " > " + std::to_string(h.stop) + ") { // one step per bit\n" + I + "    " + n->cpp + " += " + std::to_string(64 - h.stop) + " - __builtin_clzll((unsigned long long)" + x->cpp + ");\n" + I + "    " + x->cpp + " = " + std::to_string(h.stop) + ";\n" + I + "}\n";
+					return;
+				}
+			}
 			prepAs(w->body);
 			versioned(w, out, d, [&](std::string &o, int dd) {
 				o += ind(dd) + "while (" + condOf(w->condition) + ") {\n";

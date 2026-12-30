@@ -1275,7 +1275,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	inner += prologue + body;
 	if (fi.ret == K::P) inner += "        return std::nullopt;\n";
 	else if (fi.ret != K::N) inner += "        ys::raise(\"TypeError\", \"Return type mismatch in 'lambda': expected " + typeWord(fi.ret) + ", got None()\", 0, 0);\n";
-	code += l->isCached ? memoWrap(l->params, fi.ret, fi.retTy, inner, "        ", true) : inner;
+	code += l->isCached ? depthCheck(inner) + memoWrap(l->params, fi.ret, fi.retTy, inner, "        ", true) : inner;
 	code += lamRef ? "    }, \"\", std::make_shared<int>(0))" : "    }, \"\", std::make_shared<int>(0)}";
 	for (auto &c : caps) if (c.mode == CopyMode::REF && c.vi.k != K::HD && !taskBody) { code = "ys::fn_refcap(" + code + ", " + quote(c.name) + ")"; break; } // a task cannot be given this closure (fn_xfer)
 	cur = savedCur;

@@ -1893,6 +1893,7 @@ void Emitter::computeFacts(FuncStmt *f, const std::set<const void *> *assume, rn
 		for (auto *p : nf.safe) rf.safe.insert(p);
 		for (auto *p : nf.nonneg) rf.nonneg.insert(p);
 		for (auto *p : nf.inb) rf.inb.insert(p);
+		for (auto *p : nf.halve) rf.halve.insert(p);
 		for (auto &kv : nf.cand) rf.cand[kv.first] = kv.second;
 	}
 

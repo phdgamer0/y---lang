@@ -593,6 +593,12 @@ public:
 	int coldMsg = 0;
 	std::string deoptInner;
 	void checkCached(const std::vector<ParamSpec> &ps, TypeP ret, bool method, int line, int col);
+	static std::string depthCheck(const std::string &body) { // the VM raises RecursionError for a call too deep before it looks for a kept result
+		const size_t f = body.find("ys::Frame _frame"), l = body.find("ys::leaf_check(");
+		if (f == std::string::npos && l == std::string::npos) return "";
+		const size_t p = std::min(f, l), open = body.find_first_of("(;", p), end = body.find(';', p);
+		return "    ys::leaf_check" + (body[open] == '(' ? body.substr(open, end - open) : std::string("()")) + ";\n";
+	}
 	std::string memoWrap(const std::vector<ParamSpec> &ps, K ret, TypeP retTy, const std::string &inner, const std::string &I, bool lam);
 	static bool plainParamElem(const FuncStmt *f, Expr *v);
 	static bool returnsAtRef(const FuncStmt *f);

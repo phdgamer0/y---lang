@@ -29,6 +29,7 @@ struct Facts {
 	std::unordered_set<const void *> safe;   // BinExpr / AssignStmt / IncDecExpr whose `+ - *` result stays in int64
 	std::unordered_set<const void *> nonneg; // BinExpr / AssignStmt `%` `//` with a non-negative dividend and a positive divisor
 	std::unordered_set<const void *> inb;    // IndexExpr into a list with an index inside it
+	std::unordered_set<const void *> halve; // WhileStmt that is a `Halving` whose count stays in int64: written with a count of leading zeros
 	// B8: `xs[i]` (xs a local list or by-value parameter nothing can resize, i a plain int variable) not proven here: IndexExpr -> (list name, index variable);
 	// the emitter proves it once before a counted loop over i (0 <= start, end <= size) and runs the loop unchecked
 	std::unordered_map<const void *, std::pair<std::string, std::string>> cand;
@@ -49,6 +50,35 @@ struct Hooks {
 	std::function<bool(const std::string &name, size_t pos)> refParam; // a function / method of this name has a `@x` parameter at pos
 	std::function<bool(const std::string &name)> isGlobal; // the program has a global variable of this name
 };
+
+// `while x > 1 do: { x = x >> 1 n++ }` (or `x > 0`, `x // 2`, the two statements in any order): n grows by the number of bits
+struct Halving { std::string x, n; int stop = 0; };
+inline bool halving(const WhileStmt *w, Halving &h) {
+	auto lit = [](Expr *e, int v) { return e && e->type == ExprType::NUMBER && !static_cast<NumberExpr *>(e)->isFloat && !static_cast<NumberExpr *>(e)->fw && static_cast<NumberExpr *>(e)->val == v; };
+	auto var = [](Expr *e) { return e && e->type == ExprType::VAR && e->sty && e->sty->k == TK::Int ? static_cast<VarExpr *>(e)->name : std::string(); };
+	if (!w->condition || w->condition->type != ExprType::BINARY || w->body.size() != 2) return false;
+	auto *c = static_cast<BinExpr *>(w->condition);
+	if (c->op != TokenType::GT || !c->left || !(lit(c->right, 0) || lit(c->right, 1))) return false;
+	h.stop = lit(c->right, 1);
+	h.x = var(c->left);
+	bool half = false, step = false;
+	for (Stmt *s : w->body) {
+		if (s->type == StmtType::EXPR) {
+			Expr *x = static_cast<ExprStmt *>(s)->expr;
+			if (x && x->type == ExprType::INC_DEC && static_cast<IncDecExpr *>(x)->isIncrement) { h.n = var(static_cast<IncDecExpr *>(x)->expr); step = true; }
+		} else if (s->type == StmtType::ASSIGN) {
+			auto *a = static_cast<AssignStmt *>(s);
+			const std::string t = var(a->target);
+			if (a->lockType || t.empty()) return false;
+			if (t != h.x) { h.n = t; step = a->op == TokenType::PLUS_EQ && lit(a->value, 1); continue; }
+			if (a->op == TokenType::ASSIGN && a->value && a->value->type == ExprType::BINARY) {
+				auto *b = static_cast<BinExpr *>(a->value);
+				half = b->left && !b->unary && var(b->left) == h.x && ((b->op == TokenType::BITWISE_SHR && lit(b->right, 1)) || (b->op == TokenType::FLOOR_DIV && lit(b->right, 2)));
+			} else half = (a->op == TokenType::BITWISE_SHR_EQ && lit(a->value, 1)) || (a->op == TokenType::FLOOR_DIV_EQ && lit(a->value, 2));
+		}
+	}
+	return half && step && !h.x.empty() && !h.n.empty() && h.x != h.n;
+}
 
 typedef y_i128 W; // the intervals are exact 128-bit integers (cl.exe: the class in int128.hpp)
 static const W MINI = -((W)1 << 63), MAXI = ((W)1 << 63) - 1;
@@ -860,7 +890,19 @@ private:
 			e = joinE(out, rest);
 			break;
 		}
-		case StmtType::WHILE: { auto *w = static_cast<WhileStmt *>(s); loopGeneric(e, w->condition, w->body, nullptr, nullptr); break; }
+		case StmtType::WHILE: {
+			auto *w = static_cast<WhileStmt *>(s);
+			Halving h;
+			const bool halves = halving(w, h) && !bad.count(h.x) && !bad.count(h.n) && e.v.count(h.x) && e.v.count(h.n);
+			const Iv x0 = halves ? varIv(e, h.x) : Iv(), n0 = halves ? varIv(e, h.n) : Iv();
+			loopGeneric(e, w->condition, w->body, nullptr, nullptr);
+			if (halves && !e.dead && n0.hi + 63 <= MAXI) {
+				setVar(e, h.n, mk(n0.lo, n0.hi + 63 - h.stop));
+				setVar(e, h.x, x0.hi <= h.stop ? x0 : mk(x0.lo < h.stop ? x0.lo : (W)h.stop, h.stop));
+				if (record) F.halve.insert(w);
+			}
+			break;
+		}
 		case StmtType::FOR: {
 			auto *f = static_cast<ForStmt *>(s);
 			Env in = e;
