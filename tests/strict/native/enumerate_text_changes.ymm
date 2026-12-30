@@ -1,0 +1,17 @@
+#mode=strict
+~ `for i, x in enumerate(xs)` while the strings of xs change in place: the loop holds the strings themselves, as the VM does
+define class Book: {
+   #public:
+      let self.title: str = "abc"
+      define function grow() -> None: { self.title += "!" }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let s := "abc"
+   for i, ch in enumerate(s) do: { s += ch ch += "!" print(i, ch, "") }
+   println(s)
+   let b := Book()
+   for const i, ch in enumerate(b.title) do: { b.grow() print(i, ch, "") }
+   println(b.title)
+}

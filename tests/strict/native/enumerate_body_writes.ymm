@@ -1,0 +1,83 @@
+#mode=strict
+~ `for i, x in enumerate(xs)` whose body changes xs: the rounds are those of the list as it was when the loop began
+let board: list[int] = [1, 2, 3]
+let flags: list[bool] = [true, false]
+let table: list[float] = [0.5, 1.5]
+define class Bag: {
+   #public:
+      let self.v: list[int] = [4, 5, 6]
+      let self.t: list[tuple[int, int]] = [(1, 2), (3, 4)]
+      define function shrink() -> None: { self.v.pop() }
+      define function swap() -> None: { self.v = [0] self.t = [(9, 9)] }
+      define function walk() -> int: {
+         let n := 0
+         for const i, x in enumerate(self.v) do: { self.shrink() n += i * 10 + x }
+         return n
+      }
+      define function walk2() -> int: {
+         let n := 0
+         for const i, p in enumerate(self.t) do: { self.swap() n += i * 10 + p[0] * p[1] }
+         return n
+      }
+   #protected:
+   #private:
+}
+define function wipe(xs: @list[int]) -> None: { xs.clear() }
+define function touch() -> None: { board.append(length(board)) board[0] = 100 }
+define function flip() -> bool: { flags[1] = not flags[1] return flags[1] }
+define function main() -> None: {
+   let xs: list[int] = [7, 8, 9]
+   for const i, x in enumerate(xs) do: { xs = [0] print(i, x, "") }
+   println(xs)
+   xs = [7, 8, 9]
+   for const i, x in enumerate(xs) do: { wipe(@xs) print(i, x, "") }
+   println(xs)
+   xs = [7, 8, 9]
+   let r: list[int] = @xs
+   for const i, x in enumerate(xs) do: {
+      r[1] = i
+      r.pop(0)
+      print(i, x, "")
+      if i === 1: { break }
+   }
+   println(xs)
+   for const i, x in enumerate(board) do: { touch() print(i, x, "") }
+   println(board)
+   for const i, b in enumerate(flags) do: { print(i, b, flip(), "") }
+   println(flags)
+   for const i, t in enumerate(table) do: { table[1 - i] += t print(i, t, "") }
+   println(table)
+   let b := Bag()
+   println(b.walk(), b.v, b.walk2(), b.t)
+   let d: dict[str, list[int]] = {"a": [1, 2], "b": [3]}
+   for const i, x in enumerate(d["a"]) do: { d["a"].append(x * 10) d["b"] = [i] print(i, x, "") }
+   println(d)
+   for const i, x in enumerate(d["a"]) do: { d["a"] = [] print(i, x, "") }
+   println(d)
+   let grid: list[list[int]] = [[1, 2, 3], [4, 5, 6]]
+   for const i, x in enumerate(grid[0]) do: {
+      grid[0][2] = 50
+      grid[1][i] = x
+      if i === 0: { grid[0].append(7) }
+      print(i, x, "")
+   }
+   println(grid)
+   let ws: list[str] = ["a", "b"]
+   for const i, w in enumerate(ws) do: { ws[1] = "changed" ws = ["x", "y", "z"] print(i, w, "") }
+   println(ws)
+   let us: list[int | str] = [1, "b", 3]
+   for const i, u in enumerate(us) do: {
+      us[1] = "late"
+      us.pop(0)
+      if i === 1: { us = [5] }
+      print(i, u, "")
+      if i === 1: { break }
+   }
+   println(us)
+   let total := 0
+   for const i, a in enumerate(xs) do: { for const j, c in enumerate(xs) do: { total += i * a - j * c xs[j] = c + 1 } }
+   println(total, xs)
+   let k := 0
+   for const i, x in enumerate([length(xs), 5]) do: { k += x * i xs.append(k) }
+   println(k, xs)
+}

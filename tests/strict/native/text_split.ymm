@@ -1,0 +1,20 @@
+#mode=strict
+~ split() with one-letter, longer and empty separators and with blanks
+define function show(xs: const list[str]) -> None: { println(length(xs), xs) }
+define function main() -> None: {
+   for const s in ["a,b,,c", ",", "", ",a", "a,", ",,", "abc", "a b,c d"] do: {
+      show(s.split(","))
+      show(s.split(" "))
+      show(s.split(",,"))
+      show(s.split(""))
+      show(s.split())
+   }
+   for const s in ["  two  words ", "\t\n", "one\ttwo\nthree\r\nfour", "x", " x", "x ", "a\vb\fc", "é è"] do: { show(s.split()) }
+   let n := 0
+   for const w in "7 8 9 10".split() do: { n += int(w) }
+   for const w in "1;2;3".split(";") do: { n += int(w) }
+   println(n)
+   let parts := "k=v=w".split("=")
+   parts[0] += "!"
+   println(parts, length("k=v=w".split("=")))
+}

@@ -1,0 +1,24 @@
+warning[W0003 shadowed-builtin]: 'swap' hides the built-in of the same name
+  --> enumerate_body_writes.Y:11:23
+   |
+11 |       define function swap() -> None: { self.v = [0] self.t = [(9, 9)] }
+   |                       ^^^^
+   = help: rename it; while it exists, calls to the built-in 'swap' reach this variable instead
+
+warning: enumerate_body_writes.Y (1 warning)
+0 7 1 8 2 9 [0]
+0 7 1 8 2 9 []
+0 7 1 8 [1]
+0 1 1 2 2 3 [100, 2, 3, 3, 4, 5]
+0 true true 1 false false [true, false]
+0 0.5 1 1.5 [2.0, 2.0]
+45 [] 24 [(9, 9)]
+0 1 1 2 {"a" : [1, 2, 10, 20], "b" : [1]}
+0 1 1 2 2 10 3 20 {"a" : [], "b" : [1]}
+0 1 1 2 2 3 [[1, 2, 50, 7], [1, 2, 3]]
+0 a 1 b ["x", "y", "z"]
+0 1 1 b [5]
+0 [2]
+5 [2, 0, 5]
+Program finished successfully in X seconds with code 0
+rc=0

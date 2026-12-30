@@ -438,6 +438,7 @@
 "isF",
 "is_a",
 "is_big",
+"is_blank",
 "is_closed",
 "is_float",
 "is_none",

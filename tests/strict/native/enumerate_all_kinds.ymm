@@ -1,0 +1,114 @@
+#mode=strict
+~ `for i, x in enumerate(xs)` for every kind of xs: the loop walks the elements the list held when it began
+define class Cell: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(n: int) -> object: { self.n = n }
+      define function __to_string__() -> str: { return f"<{self.n}>" }
+   #protected:
+   #private:
+}
+let NAMES: const list[str] = ["ada", "bob", "cy"]
+let WORD: const str = "queen"
+define function texts() -> None: {
+   for const i, ch in enumerate("KQkq") do: { print(i, ch, "") }
+   println("")
+   for const i, ch in enumerate(WORD) do: { if i === 1: { skip } if i === 4: { break } print(f"{i}{ch} ") }
+   println("")
+   let s := "abc"
+   for i, ch in enumerate(s) do: { print(i, ch, "") s = "gone" ch = "z" print(ch, "") }
+   println(s)
+   for i, ch in enumerate("") do: { println("never", i, ch) }
+   let last := ""
+   for i, ch in enumerate(s[1:4]) do: { last = ch * (i + 1) }
+   println(last)
+}
+define function numbers() -> None: {
+   let xs: list[int] = [5, 6, 7]
+   for const i, x in enumerate(xs) do: {
+      if i === 0: { xs.append(99) }
+      xs[i] = x * 10
+      print(i, x, "")
+   }
+   println(xs)
+   for i, x in enumerate(xs, 10) do: { x += i i = 0 print(i, x, "") }
+   println("")
+   for const i, x in enumerate([1.5, -0.0, 2.25], -1) do: { print(i, x, "") }
+   println("")
+   let flags: list[bool] = [true, false, true]
+   for const i, b in enumerate(flags) do: { flags[2 - i] = not b print(i, b, "") }
+   println(flags)
+   let total := 0
+   for const i, x in enumerate(range(3, 30, 9)) do: { total += i * x }
+   println(total)
+   let bytes8: list[uint8] = [uint8(250), uint8(3)]
+   for const i, b in enumerate(bytes8) do: { println(i, b, typeof(b)) }
+   for const i, x in enumerate([9223372036854775807, 1]) do: { println(i, x) }
+}
+define function strings() -> None: {
+   let xs: list[str] = ["one", "two", "three"]
+   for const i, x in enumerate(xs) do: { xs[2 - i] = x + "?" print(i, x, "") }
+   println(xs)
+   for i, x in enumerate(xs) do: { x = "new" i += 100 print(i, x, "") }
+   println(xs)
+   for const i, x in enumerate(NAMES, 1) do: { print(f"{i}:{x} ") }
+   println("")
+   for const i, w in enumerate("the quick  brown fox".split()) do: { print(i, w, "") }
+   println("")
+   for const i, w in enumerate("a,b,,c".split(",")) do: { print(i, f"[{w}]", "") }
+   println("")
+}
+define function nested() -> None: {
+   let grid: list[list[int]] = [[1, 2], [3], []]
+   for const i, row in enumerate(grid) do: { grid.append([i]) for const j, v in enumerate(row) do: { print(i, j, v, "") } }
+   println(length(grid))
+   for i, row in enumerate(grid) do: { if i < 2: { row.append(i) } }
+   println(grid)
+   let pairs: list[tuple[str, int]] = [("a", 1), ("b", 2)]
+   for const i, p in enumerate(pairs) do: { pairs[1] = ("z", 26) print(i, p[0], p[1], "") }
+   println(pairs)
+   let mixed: list[int | str] = [1, "x", 3]
+   for const i, m in enumerate(mixed) do: {
+      if m is int: { print(i, "int", m, "") } else: { print(i, "str", m, "") }
+      mixed[2] = "changed"
+   }
+   println(mixed)
+   let maybe: list[int | None] = [None, 4]
+   for const i, m in enumerate(maybe) do: { print(i, m, "") }
+   println("")
+   let cells: list[Cell] = [Cell(1), Cell(2)]
+   for const i, c in enumerate(cells, 5) do: { cells[1] = Cell(9) print(i, c, "") }
+   println(cells[1])
+}
+define function comps() -> None: {
+   let xs: list[str] = ["x", "yy", "zzz"]
+   println([i * length(x) for i, x in enumerate(xs)])
+   println([f"{i}{x}" for i, x in enumerate(xs, 7) if i !== 8])
+   println([ch * (i + 1) for i, ch in enumerate("abc")])
+   println({ch: i for i, ch in enumerate("hello")})
+   println(sum([i * v for i, v in enumerate([3, 4, 5])]))
+   println([p[0] * i for i, p in enumerate([(2, 3), (4, 5)])])
+   println([length(row) + i for i, row in enumerate([[1], [2, 3]])])
+}
+define function kept() -> None: {
+   let out: list[tuple[int, str]] = []
+   for i, x in enumerate(["p", "q"]) do: { out.append((i, x)) x = "q" }
+   println(out)
+   let rows: list[list[int]] = []
+   for i, r in enumerate([[1], [2]]) do: { rows.append(r) r.append(i) }
+   println(rows)
+}
+define function late(xs: list[int]) -> int: {
+   for const i, x in enumerate(xs) do: { if 10 // x > 4: { return i } }
+   return -1
+}
+define function main() -> None: {
+   texts()
+   numbers()
+   strings()
+   nested()
+   comps()
+   kept()
+   println(late([9, 5, 2, 0]))
+   try: { println(late([9, 0])) } catch Error as e do: { println(e.message, e.line, e.col) }
+}

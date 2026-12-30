@@ -74,8 +74,35 @@ std::vector<std::string> s_split_ws_raw(const std::string &s); // split(): words
 std::vector<std::string> s_lines_raw(const std::string &s);
 std::vector<std::string> s_chars_raw(const std::string &s, int nargs, i64 b, i64 e);
 inline SL to_sl(std::vector<std::string> &&v) { SL r; r.reserve(v.size()); for (auto &x : v) r.push_back(ys::mkc<std::string>(std::move(x))); return r; }
-inline SL s_split(const std::string &s, const std::string &d) { return to_sl(s_split_raw(s, d)); }
-inline SL s_split_ws(const std::string &s) { return to_sl(s_split_ws_raw(s)); }
+inline SL s_split(const std::string &s, const std::string &d) {
+	if (d.size() != 1) return to_sl(s_split_raw(s, d));
+	const char *p = s.data(), *const end = p + s.size();
+	const char c = d[0];
+	size_t n = 1;
+	for (const char *q = p; q < end; q++) n += *q == c;
+	SL r;
+	r.reserve(n);
+	for (const char *q = p; q < end; q++)
+		if (*q == c) { r.push_back(ys::mkc<std::string>(std::string(p, q))); p = q + 1; }
+	r.push_back(ys::mkc<std::string>(std::string(p, end)));
+	return r;
+}
+inline bool is_blank(char c) { return c == ' ' || (c >= '\t' && c <= '\r'); } // std::isspace of the "C" locale
+inline SL s_split_ws(const std::string &s) { // runs of blanks separate the words
+	const char *p = s.data(), *const end = p + s.size();
+	size_t n = 0;
+	bool gap = true;
+	for (const char *q = p; q < end; q++) { const bool b = is_blank(*q); n += gap && !b; gap = b; }
+	SL r;
+	r.reserve(n);
+	while (n--) {
+		while (is_blank(*p)) p++;
+		const char *const w = p;
+		while (p < end && !is_blank(*p)) p++;
+		r.push_back(ys::mkc<std::string>(std::string(w, p)));
+	}
+	return r;
+}
 inline SL s_lines(const std::string &s) { return to_sl(s_lines_raw(s)); }
 inline SL s_chars(const std::string &s, int nargs, i64 b, i64 e) { return to_sl(s_chars_raw(s, nargs, b, e)); }
 std::tuple<std::string, std::string, std::string> s_partition(const std::string &s, const std::string &sep, bool last, int line, int col);

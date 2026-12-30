@@ -1949,6 +1949,44 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    }\n" + I + "}\n";
 		return;
 	}
+	if (f->loopVars.size() == 2 && f->collections.size() == 1 && f->varStys.size() == 2 && std::find(f->isRef.begin(), f->isRef.end(), true) == f->isRef.end() && f->collections[0]->type == ExprType::CALL) {
+		// `for i, x in enumerate(xs)`, also in a comprehension: the VM walks a list of pairs that hold the elements themselves; here a copy of xs (or xs itself while nothing can change it) is walked by index
+		auto *ce = static_cast<CallExpr *>(f->collections[0]);
+		double from = 0;
+		Expr *src = ce->name == "enumerate" && !ce->callee && ce->res && ce->res->kind == Resolved::Builtin && (ce->args.size() == 1 || (ce->args.size() == 2 && litNum(ce->args[1], from) && std::fabs(from) < 9007199254740992.0)) ? ce->args[0] : nullptr;
+		const K sk = src && src->sty ? kindOf(src->sty) : K::X;
+		const bool nums = isList(sk) || sk == K::LX, comp = compBodies.count(f) != 0;
+		TypeP et = sk == K::S ? f->varStys[1] : (sk == K::LO || sk == K::G || nums) && src->sty->args.size() == 1 ? src->sty->args[0] : nullptr;
+		if (et && !bigT(et) && kindOf(f->varStys[0]) == K::I && kindOf(f->varStys[1]) == kindOf(et) && cppT(f->varStys[1]) == cppT(et)) {
+			Em c = ex(src);
+			if (c.k != sk) unsup("enumerate over this value", f->line, f->col);
+			std::string cc = tmp();
+			const std::string ii = tmp("pos");
+			out += I + "{\n";
+			const bool still = sk == K::LO ? loopElemStable(f, src) : sk != K::S && proofsOn && partsStay(f, et, src->sty); // nothing the rounds run can change the list or an element
+			if (still && (src->type == ExprType::VAR || loopList(f, src, I + "    ", out, c))) cc = c.c;
+			else out += I + "    " + (sk == K::S ? "const std::string" : cppK(c.k, c.ty)) + " " + cc + " = " + c.c + ";\n";
+			out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + cc + ".size(); ++" + ii + ") {\n";
+			push();
+			VarInfo &vi = declare(f->loopVars[0], K::I, false, f->line, f->col, f->varStys[0]);
+			if (vi.boxed) unsup("loop variable that is put in a list", f->line, f->col);
+			out += I + "        long long " + vi.cpp + " = (long long)" + ii + (from != 0 ? " + " + std::to_string((long long)from) : "") + ";\n";
+			VarInfo &vx = declare(f->loopVars[1], kindOf(et), false, f->line, f->col, nums || sk == K::S ? nullptr : et);
+			const std::string at = cc + "[" + ii + "]";
+			if (sk == K::LO) out += I + "        " + (still && !loopMarks(f, et) ? "const " + cppT(et) + " &" : cppT(et) + " ") + vx.cpp + " = " + (loopMarks(f, et) ? markElem(src, at) : at) + ";\n";
+			else if (nums || sk == K::S) {
+				if (vx.boxed) unsup("loop variable that is put in a list", f->line, f->col);
+				out += I + "        " + (sk == K::S ? "std::string " + vx.cpp + "(1, " + at + ")" : cppT(et) + " " + vx.cpp + " = " + (sk == K::LB ? "(bool)" : "") + at) + ";\n";
+			} else if (vx.boxed) out += I + "        auto " + vx.cpp + " = ys::mkc<" + cppT(et) + ">(ys::dr(" + at + "));\n";
+			else out += I + "        " + cppT(et) + (comp ? still ? " &" : " " : !reassigns(f->body, f->loopVars[1]) && (readsOnly(f) || (proofsOn && cellsStay(f, f->loopVars[1], et, src->sty))) ? " &" : " ") + vx.cpp + " = ys::dr(" + at + ");\n";
+			loops.push_back({ii + " += "});
+			bodyOf(f, out, d + 2);
+			loops.pop_back();
+			pop();
+			out += I + "    }\n" + I + "}\n";
+			return;
+		}
+	}
 	if (f->collections.size() == 1 && f->loopVars.size() >= 2 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::G && (kindOf(f->collections[0]->sty->args[0]) == K::T || (kindOf(f->collections[0]->sty->args[0]) == K::TO && !(f->collections[0]->type == ExprType::CALL && static_cast<CallExpr *>(f->collections[0])->name == "enumerate")))) { // (enumerate over objects: the loop further down)
 		// `for a, b in list_of_tuples`: the variables are copies of the elements of the tuple
 		if (!f->isRef.empty() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
@@ -2151,39 +2189,6 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		pop();
 		out += I + "    }\n" + I + "}\n";
 		return;
-	}
-	if (f->loopVars.size() == 2 && f->collections.size() == 1 && f->varStys.size() == 2 && (!compBodies.count(f) || (f->collections[0]->type == ExprType::CALL && static_cast<CallExpr *>(f->collections[0])->args.size() == 1 && static_cast<CallExpr *>(f->collections[0])->args[0]->sty && kindOf(static_cast<CallExpr *>(f->collections[0])->args[0]->sty) == K::LO)) && std::find(f->isRef.begin(), f->isRef.end(), true) == f->isRef.end() && f->collections[0]->type == ExprType::CALL) { // (a comprehension over the objects of a list too: the element is the object itself)
-		// `for i, x in enumerate(list)` over a list of objects or of lists: the VM's list of pairs holds the elements themselves, so a copy of the outer list is walked by index
-		auto *ce = static_cast<CallExpr *>(f->collections[0]);
-		Expr *src = ce->name == "enumerate" && !ce->callee && ce->res && ce->res->kind == Resolved::Builtin && ce->args.size() == 1 ? ce->args[0] : nullptr;
-		const K sk = src && src->sty ? kindOf(src->sty) : K::X;
-		if ((sk == K::LO || (sk == K::G && !bigT(src->sty->args[0]))) && kindOf(f->varStys[0]) == K::I && cppT(f->varStys[1]) == cppT(src->sty->args[0])) {
-			Em c = ex(src);
-			if (c.k != sk) unsup("enumerate over this value", f->line, f->col);
-			std::string cc = tmp();
-			const std::string ii = tmp("pos");
-			TypeP et = src->sty->args[0];
-			out += I + "{\n";
-			const bool still = sk == K::LO ? loopElemStable(f, src) : proofsOn && partsStay(f, et, src->sty); // nothing the rounds run can change the list or an element
-			if (still && (src->type == ExprType::VAR || loopList(f, src, I + "    ", out, c))) cc = c.c;
-			else out += I + "    " + cppT(c.ty) + " " + cc + " = " + c.c + ";\n";
-			out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + cc + ".size(); ++" + ii + ") {\n";
-			push();
-			VarInfo &vi = declare(f->loopVars[0], K::I, false, f->line, f->col, f->varStys[0]);
-			if (vi.boxed) unsup("loop variable that is put in a list", f->line, f->col);
-			out += I + "        long long " + vi.cpp + " = (long long)" + ii + ";\n";
-			VarInfo &vx = declare(f->loopVars[1], kindOf(et), false, f->line, f->col, et);
-			const std::string at = cc + "[" + ii + "]";
-			if (sk == K::LO) out += I + "        " + (still && !loopMarks(f, et) ? "const " + cppT(et) + " &" : cppT(et) + " ") + vx.cpp + " = " + (loopMarks(f, et) ? markElem(src, at) : at) + ";\n";
-			else if (vx.boxed) out += I + "        auto " + vx.cpp + " = ys::mkc<" + cppT(et) + ">(ys::dr(" + at + "));\n";
-			else out += I + "        " + cppT(et) + (!reassigns(f->body, f->loopVars[1]) && (readsOnly(f) || (proofsOn && cellsStay(f, f->loopVars[1], et, src->sty))) ? " &" : " ") + vx.cpp + " = ys::dr(" + at + ");\n";
-			loops.push_back({ii + " += "});
-			bodyOf(f, out, d + 2);
-			loops.pop_back();
-			pop();
-			out += I + "    }\n" + I + "}\n";
-			return;
-		}
 	}
 	if (f->loopVars.size() != 1 || f->collections.size() != 1) unsup("for over several collections", f->line, f->col);
 	// (a reference loop that is not the list shape was refused at the top)
