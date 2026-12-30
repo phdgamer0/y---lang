@@ -508,7 +508,8 @@ if(YLANG_WARNINGS AND NOT MSVC)
 endif()
 
 # Use precompiled headers for massive speedup during repeated transpilation!
-target_precompile_headers(transpiled_bin PRIVATE include/ylang/objects.hpp include/ylang/vm.hpp)
+# <...>: found through the include folders. A plain name becomes an absolute path in the generated header, and cl cannot open one with letters such as ı or ü (C1083)
+target_precompile_headers(transpiled_bin PRIVATE <ylang/objects.hpp> <ylang/vm.hpp>)
 
 # `cmake --install`: ymm, the core library and the headers a transpiled program (ymm -t) is built against.
 # ymm -t looks for <exe dir>/../include/ylang and <exe dir>/../lib first, so an installed ymm works without the source tree.
