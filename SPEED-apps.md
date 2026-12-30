@@ -58,3 +58,12 @@ Native / hand for the heavy case, both sides built with the flags of `ymm -t`, b
 * `-fno-lto` next to `-flto=auto` breaks the link; GCC's parallel link writes a makefile and fails for a program name with a line break (`ymm -t` leaves it out then).
 * `std::string(1, c)` and `std::string("x", 1)` are calls into the library; building a one-letter text in place is several times faster.
 * Two different variables in the `return` statements of a function lose the return slot: the list is copied.
+
+## 31 December: numbers (ledger, tarn, wordle, glimmer)
+
+Instructions and cycles against the hand version, same machine, base dc3ad0d0 against this branch: ledger 1.79x/1.54x to 1.52x/1.35x (small bigint as a tagged `I`, captured values read in place),
+tarn 1.59x to 1.56x (`int_v`), wordle 1.46x to 1.26x (enum / global constant / short-loop ranges), glimmer 1.47x to 1.37x (`int_v`, `OptBox`). Not done: the pair guard for `ops[at * 2]` and
+`ops[at * 2 + 1]` (tarn), the inline `whole(a op b)` (tarn), the small-int dict (wordle).
+
+* **Did not pay:** skipping the variant destructor when a cell is freed (`cell_kill`): GCC already switches on the index there; instructions equal.
+* **Trap:** an inline tag test at every `big_free` site moved sudoku by 9 % in cycles with identical C++ (+0.4 % instructions). Only `IT`, `IOwn` and `drop` test inline now.
