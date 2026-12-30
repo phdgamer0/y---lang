@@ -1333,7 +1333,7 @@ int main(int argc, char *argv[]) {
 #if defined(__linux__)
 				for (const char *f : {"-no-pie", "-rdynamic"}) cmd.push_back(f);
 				int st = 0;
-				if (runArgvCapture({cmd[0], "--version"}, st).find("clang") == std::string::npos) cmd.push_back("-flto=auto"); // GCC compiles the parts of a big program side by side
+				if (outBinPath.string().find('\n') == std::string::npos && runArgvCapture({cmd[0], "--version"}, st).find("clang") == std::string::npos) cmd.push_back("-flto=auto"); // GCC compiles the parts of a big program side by side (through a makefile, which cannot name a file with a line break)
 #endif
 #if !defined(_WIN32)
 				cmd.push_back("-Wl,-rpath," + instLib.string());
