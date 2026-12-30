@@ -4,6 +4,9 @@
 // strict checker (YMM_LIB_DESCRIBE=<folder> writes <Module>.json when the library loads), and the binding.
 // A class can own a C resource: it is released by close(), by `delete`, or when the last reference dies.
 #pragma once
+#ifndef YLANG_LIBRARY
+#define YLANG_LIBRARY // before the headers of ymm: on Windows they then take ymm's functions and variables from its table
+#endif
 #include "ylang/vm.hpp"
 #include <cstdio>
 #include <cstdlib>
