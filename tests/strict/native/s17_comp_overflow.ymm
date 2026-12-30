@@ -1,0 +1,6 @@
+#mode=strict
+~ an int comprehension result that can leave 64 bits: the inferred list of ints refuses it like a declared one (30 Dec 2026)
+define function main() -> None: {
+   let xs := [x * x * x * x for x in [3037000500, 5]]
+   println(xs)
+}

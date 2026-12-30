@@ -1,0 +1,23 @@
+define function main(): {
+   let xs = ["a", "b"]
+   let a, b = xs
+   a.append("!")
+   println(a, xs)
+   let ys = [[1], [2], {"k": [1]}]
+   let c, d, e = ys
+   c.append(9)
+   e["k"].append(7)
+   println(c, ys, d, b, e)
+   let one = ys[0]
+   one.append(5)
+   println(one, ys)
+   let x, y = ys[0], ys[1]
+   x.append(6)
+   println(x, ys)
+   a, c = xs[0], ys[0]
+   a.append("?")
+   c.append(8)
+   println(a, c, xs, ys)
+   for i, r in enumerate(ys) do: { if i === 0: { r.append(77) } }
+   println(ys)
+}

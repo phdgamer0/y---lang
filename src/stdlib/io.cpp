@@ -488,8 +488,8 @@ void Interpreter::registerIoModules() {
 #endif
 			return Value::None();
 		}, "frequency:n, duration:n");
-		define("ReadKey", [](const vector<Value> &/*args*/, int /*l*/, int /*c*/) {
-			char ch = 0;
+		define("ReadKey", [](const vector<Value> &/*args*/, int l, int c) {
+			int ch = 0;
 #ifdef _WIN32
 			// Windows has native getch() in <conio.h>
 			ch = _getch();
@@ -499,10 +499,14 @@ void Interpreter::registerIoModules() {
          newt = oldt;
          newt.c_lflag &= ~(ICANON | ECHO);
          tcsetattr(STDIN_FILENO, TCSANOW, &newt);
-         ch = (char)getchar();
+         ch = getchar();
          tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
+         if (ch == EOF) {
+            clearerr(stdin); // a terminal can give more keys after Ctrl+D
+            throw EOFError("input ended: no more keys to read", l, c);
+         }
 #endif
-			return Value::String(string(1, ch));
+			return Value::String(string(1, (char)ch));
 		}, "");
 		// D172: System.stdin / stdout / stderr, objects like a FileStream handle: stdout and stderr write(text), write_line(text) and flush(); stdin has
 		// read_line() (EOFError at the end, like input()), read() and lines(). They go through the same std::cout / std::cin that print, println and input

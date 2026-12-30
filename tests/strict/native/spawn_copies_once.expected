@@ -1,0 +1,33 @@
+warning[W0044 never-changed]: 'k' is never changed
+  --> spawn_copies_once.Y:11:31
+   |
+11 | define function g(const c: C, k: int) -> int: { println("got", c.n, k) return c.n }
+   |                               ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+11 ~ define function g(const c: C, const k: int) -> int: { println("got", c.n, k) return c.n }
+
+warning: spawn_copies_once.Y (1 warning)
+copy
+got 2
+end 2
+2
+copy
+got 2 3
+end 2
+2
+end 5
+got 5
+end 5
+5
+copy
+got 2 2
+end 2
+2
+copy
+end 2
+in 2
+done
+end 1
+Program finished successfully in X seconds with code 0
+rc=0

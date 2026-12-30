@@ -1,0 +1,18 @@
+warning[W0001 unused-variable]: 'y' is never read
+  --> unpack_copies_elements.Y:14:11
+   |
+14 |    let x, y = ys[0], ys[1]
+   |           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_y`
+14 ~    let x, _y = ys[0], ys[1]
+
+warning: unpack_copies_elements.Y (1 warning)
+a! ["a", "b"]
+[1, 9] [[1], [2], {"k" : [1, 7]}] [2] b {"k" : [1, 7]}
+[1, 5] [[1], [2], {"k" : [1, 7]}]
+[1, 6] [[1], [2], {"k" : [1, 7]}]
+a? [1, 8] ["a", "b"] [[1], [2], {"k" : [1, 7]}]
+[[1], [2], {"k" : [1, 7]}]
+Program finished successfully in X seconds with code 0
+rc=0

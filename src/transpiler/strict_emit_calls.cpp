@@ -2428,9 +2428,9 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			Em f = ex(m->args[0]);
 			K rk = kindOf(m->sty);
 			if (f.k != K::FN || !f.ty || f.ty->args.size() != 1 || cppT(f.ty->args[0]) != cppT(et) || !(isList(rk) || rk == K::G) || cppT(m->sty->args[0]) != cppT(f.ty->ret)) unsup("map on a list of objects with this function", m->line, m->col);
-			if (rk == K::G && kindOf(m->sty->args[0]) == K::S && m->args[0]->type == ExprType::LAMBDA && (m == printArg || forColls.count(m) || strFrozen)) { gUsesMeth = true; return Em{"ys::sm::l_map<" + cppT(m->sty) + ">(" + recv.c + ", " + f.c + ")", rk, false, m->sty}; } // new cells: only a program that changes a string in place could tell them from the function's own
+			if (rk == K::G && kindOf(m->sty->args[0]) == K::S && m->args[0]->type == ExprType::LAMBDA && (m == printArg || forColls.count(m) || strFrozen)) { gUsesMeth = true; return Em{"ys::sm::l_map<" + cppT(m->sty) + ">(" + recv.c + ", " + markedCallback(m, m->args[0], f.c) + ")", rk, false, m->sty}; } // new cells: only a program that changes a string in place could tell them from the function's own
 			if (rk == K::G && (kindOf(m->sty->args[0]) != K::NM && kindOf(m->sty->args[0]) != K::T)) unsup("map on a list of objects returning cells", m->line, m->col);
-			return Em{"ys::list_map<" + cppT(m->sty) + ">(" + recv.c + ", " + f.c + ")", rk, false, m->sty};
+			return Em{"ys::list_map<" + cppT(m->sty) + ">(" + recv.c + ", " + markedCallback(m, m->args[0], f.c) + ")", rk, false, m->sty};
 		}
 		if ((lv && dc && mn == "sort" && m->args.empty()) || (mn == "sorted" && m->args.empty())) { // LT7: a stable sort by the class's own __less__ (a hook without calls: its order of evaluation cannot be seen)
 			FnInfo *lt = dunderOn(et, "__less__");
@@ -2460,7 +2460,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 				Em f = ex(m->args[0]);
 				if (f.k != K::FN || !(m->args[0]->type == ExprType::LAMBDA || m->args[0]->type == ExprType::VAR)) unsup("list method " + mn + " with this function", m->line, m->col);
 				gUsesMeth = true;
-				std::string call = sm + pick + "(" + recv.c + ", " + f.c + ")";
+				std::string call = sm + pick + "(" + recv.c + ", " + markedCallback(m, m->args[0], f.c) + ")";
 				return Em{rk == K::N ? "(" + call + ", 0)" : call, rk, false, rty};
 			}
 			if ((mn == "reduce" || mn == "fold") && n == 2 && m->sty && kindOf(m->sty) == K::O) { // `xs.reduce(f, init)` / `xs.fold(init, f)`: the objects are folded in order; the callback sees a snapshot
@@ -2471,6 +2471,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 				const std::string r0 = tmp(), a0 = tmp(), a1 = tmp();
 				Em e0 = ex(m->args[0]), e1 = ex(m->args[1]); // (the arguments run in the order written)
 				if (e0.k != (fi2 == 0 ? K::FN : K::O) || e1.k != (fi2 == 0 ? K::O : K::FN)) unsup("list method " + mn + " on a list of objects with these arguments", m->line, m->col);
+				(fi2 == 0 ? e0 : e1).c = markedCallback(m, m->args[fi2], (fi2 == 0 ? e0 : e1).c);
 				gUsesMeth = true;
 				return Em{"\001 auto " + r0 + " = " + recv.c + "; auto " + a0 + " = " + e0.c + "; auto " + a1 + " = " + e1.c + "; " + sm + "l_fold_o(std::move(" + r0 + "), " + (fi2 == 0 ? a1 + ", " + a0 : a0 + ", " + a1) + "); })", K::O, false, m->sty};
 			}

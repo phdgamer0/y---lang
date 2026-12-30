@@ -3208,16 +3208,17 @@ inline std::string __y_const_msg(const std::shared_ptr<Env> &env, const char *na
 inline std::vector<Value> __y_unpack(Value v, size_t n, int line, int col) {
     const bool wasConst = v.isConst || v.frozen;
     while (v.type == ValueType::REFERENCE && v.get_ptr_safe()) v = *v.get_ptr_safe();
-    const std::vector<Value> *elems = v.type == ValueType::LIST ? &static_cast<ListObject *>(v.ref.get())->elements
+    std::vector<Value> *elems = v.type == ValueType::LIST ? &static_cast<ListObject *>(v.ref.get())->elements
                                     : v.type == ValueType::TUPLE ? &static_cast<TupleObject *>(v.ref.get())->elements : nullptr;
     if (!elems) throw TypeError("Cannot unpack " + std::string(typeName(v.type)) + " into " + std::to_string(n) + " variables: expected a tuple or list", line, col);
     if (elems->size() != n) throw ValueError("Cannot unpack " + std::to_string(elems->size()) + " values into " + std::to_string(n) + " variables", line, col);
-    std::vector<Value> out = *elems;
+    std::vector<Value> out = v.ref.use_count() == 1 ? std::move(*elems) : *elems; // (nothing else holds `v`: its elements move out)
     const bool whole = (wasConst || v.isConst || v.frozen) && v.type != ValueType::TUPLE;
     for (auto &e : out) {
         const bool keep = e.type == ValueType::INSTANCE && (whole || e.frozen || (e.isConst && v.type != ValueType::TUPLE));
         e.isConst = false; // a tuple's elements are const; the new variables are not
         if (keep) e.frozen = true; // ... but an object that was const stays so (27 Dec 2026)
+        if (e.ref && e.ref.use_count() > 1 && e.type != ValueType::CLASS && e.type != ValueType::REFERENCE) e = __y_shallow_copy(e); // copies like `let a = xs[0]` (30 Dec 2026)
     }
     return out;
 }

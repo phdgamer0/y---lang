@@ -1,6 +1,4 @@
 #mode=strict
-~ an int comprehension result that can leave 64 bits: the VM keeps the BigInt in an untyped list; refused natively (the ruling list[bigint] is not implemented)
-define function main() -> None: {
-   let xs := [x * x * x * x for x in [3037000500, 5]]
-   println(xs)
-}
+~ an int comprehension result that can leave 64 bits, handed on without a name: the VM's list holds the BigInt until the call refuses it; refused natively
+define function show(const xs: list[int]) -> None: { println(xs) }
+define function main() -> None: { show([x * x * x * x for x in [3037000500, 5]]) }

@@ -14,6 +14,7 @@
 #include "ylang/fixed.hpp"
 #include "ylang/lexer.hpp"
 #include "ylang/strict_sigs.hpp"
+#include "ylang/strict_types.hpp"
 #include "ylang/parser.hpp"
 #include <filesystem>
 #include <fstream>
@@ -36,6 +37,19 @@ static bool constAfterCheck(const std::shared_ptr<TypeSpec> &s, Value &v) {
 	return s->base == v.type;
 }
 static std::shared_ptr<TypeSpec> paramSpec(const ParamSpec &p);
+
+// strict files: `let h := [1, 2]` holds ints only, as `let h: list[int]` does, so its elements must not grow into a bigint (ruling of 30 Dec 2026)
+static std::shared_ptr<TypeSpec> inferredIntSpec(const SType *t) {
+	bool ints = false;
+	std::function<bool(const SType *)> plain = [&](const SType *x) {
+		if (!x || x->k == TK::Int || x->k == TK::Float || x->k == TK::Str || x->k == TK::Bool) {
+			ints = ints || (x && x->k == TK::Int);
+			return x != nullptr;
+		}
+		return x->name.empty() && (x->k == TK::List || x->k == TK::Set || x->k == TK::Dict || (x->k == TK::Tuple && !x->flex)) && !x->args.empty() && std::all_of(x->args.begin(), x->args.end(), plain);
+	};
+	return t && (t->k == TK::List || t->k == TK::Set || t->k == TK::Dict) && plain(t) && ints ? parseTypeSpecText(t->str()) : nullptr;
+}
 
 void ByteCodeCompiler::compileStmt(Stmt *s) {
 	if (!s)
@@ -323,6 +337,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 	}
 	case StmtType::LET: {
 		auto let = static_cast<LetStmt *>(s);
+		const std::shared_ptr<TypeSpec> spec = let->spec ? let->spec : let->strict && let->value && let->value->type != ExprType::OWNERSHIP ? inferredIntSpec(let->sty) : nullptr;
 		bool isSelf = (let->name.rfind("self.", 0) == 0);
 		bool isObj = (let->name.rfind("obj.", 0) == 0);
 		if (let->name == "None")
@@ -341,14 +356,14 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				pushTemp(); // the object sits on the stack while the value is compiled
 				compile(let->value);
 				popTemps(1);
-				if (let->spec)
-					emitTypeCheck(let->spec, propName, let->line, let->col);
+				if (spec)
+					emitTypeCheck(spec, propName, let->line, let->col);
 			} else
 				emitByte(OpCode::OP_NOTYPE, let->line, let->col);
 			emitIdentifier(OpCode::OP_SET_PROPERTY, propName, let->line, let->col);
 			// access of the section the declaration sits in unless tagged; 4 const, 8 locked, 16 = declaration
 			AccessLevel declAccess = let->accessExplicit ? let->access : sectionAccess;
-			chunk->write((uint8_t)((uint8_t)declAccess | (let->isConst ? 4 : 0) | ((let->isLocked || (let->spec && let->spec->alts.empty() && !let->spec->strictTvar)) ? 8 : 0) | (let->isWeak ? 32 : 0) | 16), let->line, let->col);
+			chunk->write((uint8_t)((uint8_t)declAccess | (let->isConst ? 4 : 0) | ((let->isLocked || (spec && spec->alts.empty() && !spec->strictTvar)) ? 8 : 0) | (let->isWeak ? 32 : 0) | 16), let->line, let->col);
 			emitByte(OpCode::OP_POP, let->line, let->col);
 			break;
 		}
@@ -377,7 +392,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		bool hasDefault = false;
 		string refOwner;
 		std::shared_ptr<TypeSpec> refSpec; // `let r = @m`: r writes through to m, so it keeps m's declared type
-		if (!let->spec && let->value && let->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(let->value)->mode == CopyMode::REF)
+		if (!spec && let->value && let->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(let->value)->mode == CopyMode::REF)
 			if (auto rv = dynamic_cast<VarExpr *>(static_cast<OwnershipExpr *>(let->value)->expr))
 			{
 				refSpec = specOf(rv->name);
@@ -395,14 +410,14 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				 let->value->type != ExprType::NUMBER &&
 				 let->value->type != ExprType::BOOL) {
 				// `let v2 := v1`: a vector is shared like any other object (ruling 11, 2026-12-14); the other types copy as for `=`
-				emitByte(let->isLocked && !let->spec ? OpCode::OP_BIND_ALIAS : OpCode::OP_SHALLOW_COPY, let->line, let->col);
+				emitByte(let->isLocked && !spec ? OpCode::OP_BIND_ALIAS : OpCode::OP_SHALLOW_COPY, let->line, let->col);
 			}
-		} else if (let->spec && compileSpecDefault(let->spec.get(), let->line, let->col))
+		} else if (spec && compileSpecDefault(spec.get(), let->line, let->col))
 			hasDefault = true; // `let b: int(5)`: the declared default is the value
 		else
 			emitByte(OpCode::OP_NOTYPE, let->line, let->col);
-		if (let->spec && (let->value || hasDefault)) {
-			std::shared_ptr<TypeSpec> checkSpec = let->spec;
+		if (spec && (let->value || hasDefault)) {
+			std::shared_ptr<TypeSpec> checkSpec = spec;
 			// ruling 14: `let x: uint8 = n` with n a plain int variable warns at run time (strict mode refuses it)
 			bool fixedTarget = checkSpec->base == ValueType::FIXED;
 			for (auto &alt : checkSpec->alts)
@@ -411,14 +426,14 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				 !(let->value->type == ExprType::BINARY && static_cast<BinExpr *>(let->value)->unary && static_cast<BinExpr *>(let->value)->right->type == ExprType::NUMBER)) {
 				Value folded;
 				if (!tryExtractConstant(let->value, folded)) {
-					checkSpec = std::make_shared<TypeSpec>(*let->spec);
+					checkSpec = std::make_shared<TypeSpec>(*spec);
 					checkSpec->warnPlain = true;
 				}
 			}
 			emitTypeCheck(checkSpec, let->name, let->line, let->col);
 		}
 		// `let a: int()` without a value: the declared type is enforced on assignment, so the first assignment may set it
-		const bool lockNow = let->isLocked && (let->value || hasDefault || !let->spec);
+		const bool lockNow = let->isLocked && (let->value || hasDefault || !spec);
 		if (scopeDepth > 0) {
 			if (let->isConst || lockNow) {
 				emitByte(OpCode::OP_SET_FLAGS, let->line, let->col);
@@ -430,13 +445,13 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				chunk->write(flags, let->line, let->col);
 			}
 			addLocal(let->name);
-			locals.back().spec = let->spec ? let->spec : refSpec;
-			if (!let->spec && refSpec)
+			locals.back().spec = spec ? spec : refSpec;
+			if (!spec && refSpec)
 				locals.back().specOwner = refOwner;
-			if (let->spec && let->spec->isPlain() && let->isLocked && let->value &&
-				 (let->spec->base == ValueType::INT || let->spec->base == ValueType::FLOAT)) {
+			if (spec && spec->isPlain() && let->isLocked && let->value &&
+				 (spec->base == ValueType::INT || spec->base == ValueType::FLOAT)) {
 				locals.back().hasKnownType = true; // `let x: int() = ...`: checked, then locked
-				locals.back().knownType = let->spec->base;
+				locals.back().knownType = spec->base;
 			}
 			if (let->value) {
 				// We no longer set hasKnownValue for non-const locals here!
@@ -444,14 +459,14 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			}
 			if (let->isLocked && let->value) {
 				ValueType vt = tryExtractType(let->value);
-				if (vt != ValueType::NOTYPE && (!let->spec || (let->spec->isPlain() && let->spec->base == vt))) { // `let x: float := 3` holds a float
+				if (vt != ValueType::NOTYPE && (!spec || (spec->isPlain() && spec->base == vt))) { // `let x: float := 3` holds a float
 					locals.back().hasKnownType = true;
 					locals.back().knownType = vt;
 				}
 			}
 			if (let->isConst && let->value) {
 				Value constVal;
-				if (tryExtractConstant(let->value, constVal) && constAfterCheck(let->spec, constVal)) {
+				if (tryExtractConstant(let->value, constVal) && constAfterCheck(spec, constVal)) {
 					locals.back().isConst = true;
 					locals.back().hasKnownValue = true;
 					locals.back().knownValue = std::move(constVal);
@@ -471,8 +486,8 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			emitIdentifier(OpCode::OP_DEFINE_VAR, let->name, let->line,
 				let->col);
 			globalLets.insert(let->name);
-			if (let->spec)
-				globalSpecs[let->name] = let->spec;
+			if (spec)
+				globalSpecs[let->name] = spec;
 			else
 				globalSpecs.erase(let->name);
 			uint8_t flags = 0;
@@ -483,7 +498,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			chunk->write(flags, let->line, let->col);
 			if (let->isConst && let->value) {
 				Value constVal;
-				if (tryExtractConstant(let->value, constVal) && constAfterCheck(let->spec, constVal)) {
+				if (tryExtractConstant(let->value, constVal) && constAfterCheck(spec, constVal)) {
 					setKnownGlobal(let->name, constVal);
 				}
 			}
@@ -1016,7 +1031,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 	}
 	case StmtType::MULTI_LET: {
 		auto m = static_cast<MultiLetStmt *>(s);
-		auto specAt = [&](size_t i) { return i < m->specs.size() ? m->specs[i] : nullptr; };
+		auto specAt = [&](size_t i) { return i < m->specs.size() && m->specs[i] ? m->specs[i] : m->strict && i < m->stys.size() && (m->unpack || (m->values[i] && m->values[i]->type != ExprType::OWNERSHIP)) ? inferredIntSpec(m->stys[i]) : nullptr; };
 		vector<char> hasDef(m->values.size(), 0); // `let x: int(7), y: str("s")`: the declared default is the value
 		auto lockAt = [&](size_t i) { return m->isLocked && (m->values[i] || hasDef[i] || !specAt(i)); }; // a typed name without a value is not locked yet
 		if (m->unpack) { // one value, unpacked at run time into every name
@@ -1045,6 +1060,14 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			for (size_t i = 0; i < m->names.size(); i++) {
 				addLocal(m->names[i]);
 				locals.back().spec = specAt(i);
+			}
+			for (size_t i = 0; i < m->names.size() && m->unpack; i++) { // the names are copies of the elements, and a copy forgets its element type
+				if (!specAt(i) || specAt(i)->args.empty())
+					continue;
+				emitByte(OpCode::OP_GET_LOCAL, m->line, m->col);
+				chunk->write((uint8_t)resolveLocal(m->names[i]), m->line, m->col);
+				emitTypeCheck(specAt(i), m->names[i], m->line, m->col);
+				emitByte(OpCode::OP_POP, m->line, m->col);
 			}
 		} else {
 			for (size_t i = 0; i < m->names.size(); i++) {
@@ -1076,6 +1099,8 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 					else if (idx)
 						emitByte(OpCode::OP_REF_INDEX, m->line, m->col);
 				} else {
+					if (m->unpack && specAt(i) && !specAt(i)->args.empty())
+						emitTypeCheck(specAt(i), m->names[i], m->line, m->col);
 					emitIdentifier(OpCode::OP_DEFINE_VAR, m->names[i], m->line,
 						m->col);
 					uint8_t flags = 0;

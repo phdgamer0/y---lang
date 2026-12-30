@@ -1101,19 +1101,15 @@ void taskBody(TaskRec *t) {
 			ch.write(OpCode::OP_CONSTANT, t->line, 0);
 			ch.write((uint8_t)i, t->line, 0);
 		};
-		vm.stack.insert(vm.stack.end(), t->args.begin(), t->args.end()); // not as constants: loading a constant list copies what it holds (a channel in it would become an empty shell)
-		for (auto &a : t->args) {
-			if (ch.addConstant(a) >= 250) // only held
-				throw RangeError("a task takes at most 250 arguments", t->line, 0);
-			if (isKwPack(a)) // the task's record holds a named argument like a positional one: binding it to the parameter runs __copy__
-				for (auto &kv : static_cast<PairedObject *>(a.ref.get())->pairs)
-					if (kv.second.type == ValueType::INSTANCE) ch.addConstant(kv.second);
-		}
+		if (t->args.size() > 250)
+			throw RangeError("a task takes at most 250 arguments", t->line, 0);
+		const uint8_t argc = (uint8_t)t->args.size();
+		vm.stack.insert(vm.stack.end(), std::make_move_iterator(t->args.begin()), std::make_move_iterator(t->args.end())); // the task owns them alone, so binding them to the parameters runs no second __copy__
+		t->args.clear();
 		pushConst(t->fn);
 		ch.write(OpCode::OP_CALL, t->line, 0);
-		ch.write((uint8_t)t->args.size(), t->line, 0);
+		ch.write(argc, t->line, 0);
 		ch.write(OpCode::OP_RETURN, t->line, 0);
-		t->args.clear();
 		vm.run(ch);
 		Value r = vm.stack.empty() ? Value::None() : vm.stack.back();
 		vm.stack.clear();

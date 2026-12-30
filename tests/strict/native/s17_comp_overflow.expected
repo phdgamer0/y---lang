@@ -1,0 +1,19 @@
+warning[W0044 never-changed]: 'xs' is never changed
+ --> s17_comp_overflow.Y:4:8
+  |
+4 |    let xs := [x * x * x * x for x in [3037000500, 5]]
+  |        ^^ only read
+  = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const xs`
+4 ~    let const xs := [x * x * x * x for x in [3037000500, 5]]
+
+warning: s17_comp_overflow.Y (1 warning)
+error[E0017 TypeError]: Type mismatch for 'xs': expected list()[int()], got list()[bigint(), int()]
+ --> s17_comp_overflow.Y:4:4  in main()
+  |
+4 |    let xs := [x * x * x * x for x in [3037000500, 5]]
+  |    ^^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

@@ -1,0 +1,39 @@
+#mode=strict
+define class P: {
+   #public:
+      define function __construct__(const x: int) -> object: { let self.x: int = x }
+      define function bump() -> None: { self.x += 1 }
+      define function value() -> int: { return self.x }
+   #protected:
+   #private:
+}
+define class Box: {
+   #public:
+      define function __construct__() -> object: { let self.items: list[P] = [P(3), P(4)] }
+      define function shake() -> int: { let const r := self.items.map(define lambda function(p: P) -> int: { p.x = 50 return p.x }) return r[0] }
+      define function total() -> int: { let const r := self.items.map(define lambda function(p: P) -> int: { return p.value() }) return r[0] + r[1] }
+   #protected:
+   #private:
+}
+define function spoil(p: P) -> bool: { p.bump() return p.x > 0 }
+define function through(const xs: list[P]) -> None: { println(length(xs.filter(spoil))) }
+define function plain(xs: list[P]) -> None: { println(length(xs.filter(spoil))) }
+define function main() -> None: {
+   let const ps: list[P] = [P(1), P(2)]
+   let qs: list[P] = [P(1), P(2)]
+   try: { println(length(ps.filter(spoil))) } catch Error as e do: { println("filter", e.message) }
+   try: { println(length(ps.reject(spoil))) } catch Error as e do: { println("reject", e.message) }
+   try: { println(ps.any(spoil)) } catch Error as e do: { println("any", e.message) }
+   try: { println(ps.find_index(spoil)) } catch Error as e do: { println("find_index", e.message) }
+   try: { through(qs) } catch Error as e do: { println("through", e.message) }
+   try: { plain(qs) } catch Error as e do: { println("plain", e.message) }
+   let const b := Box()
+   try: { println(b.shake()) } catch Error as e do: { println("shake", e.message) }
+   println(b.total(), [p.x for p in ps], [q.x for q in qs])
+   let c := Box()
+   println(c.shake(), c.total())
+   let const names := ps.map(define lambda function(p: P) -> str: { return f"p{p.value()}" })
+   println(names, ps.map(define lambda function(const p: P) -> int: { return p.x * 2 }))
+   try: { let const s := ps.fold(P(0), define lambda function(a: P, p: P) -> P: { a.x += p.x return a }) println(s.x) } catch Error as e do: { println("fold", e.message) }
+   try: { let const s := ps.fold(P(0), define lambda function(a: P, p: P) -> P: { p.x += 1 return a }) println(s.x) } catch Error as e do: { println("fold", e.message) }
+}

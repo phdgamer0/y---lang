@@ -5627,20 +5627,27 @@ void VM::run(Chunk &chunk) {
 						while (v.type == ValueType::REFERENCE && v.get_ptr_safe())
 							v = *(v.get_ptr_safe());
 						whole = (whole || v.isConst || v.frozen) && v.type != ValueType::TUPLE; // a tuple is const as a rule: only an element that was const before counts
-						const std::vector<Value> *elems = v.type == ValueType::LIST	 ? &static_cast<ListObject *>(v.ref.get())->elements
+						std::vector<Value> *elems = v.type == ValueType::LIST	 ? &static_cast<ListObject *>(v.ref.get())->elements
 																: v.type == ValueType::TUPLE ? &static_cast<TupleObject *>(v.ref.get())->elements
 																									  : nullptr;
 						if (!elems)
 							throw TypeError("Cannot unpack " + std::string(typeName(v.type)) + " into " + std::to_string(n) + " variables: expected a tuple or list", line, col);
 						if (elems->size() != n)
 							throw ValueError("Cannot unpack " + std::to_string(elems->size()) + " values into " + std::to_string(n) + " variables", line, col);
-						std::vector<Value> copy = *elems; // the stack grows below: do not read from a container that may be freed
+						std::vector<Value> copy = v.ref.use_count() == 1 ? std::move(*elems) : *elems; // (nothing else holds `v`: its elements move out)
+						const bool tuple = v.type == ValueType::TUPLE;
+						v = Value();
 						for (auto &e : copy) {
-							const bool keepConst = constInstance(e, whole, v.type == ValueType::TUPLE);
+							const bool keepConst = constInstance(e, whole, tuple);
 							e.isConst = false; // a tuple's elements are const; the new variables are not
 							if (keepConst)
 								e.frozen = true; // ... but an object in them stays const
-							stack.push_back(e);
+							if (e.type == ValueType::INSTANCE)
+								bindCopyHook(e, line, col);
+							else if (e.ref && e.ref.use_count() > 1 && e.type != ValueType::CLASS && e.type != ValueType::REFERENCE) // `let a, b = xs` copies like `let a = xs[0]` (30 Dec 2026)
+								e = shallowCopy(e);
+							e.isConst = e.isLocked = false;
+							stack.push_back(std::move(e));
 						}
 					}
 					DISPATCH();

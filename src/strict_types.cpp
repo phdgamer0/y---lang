@@ -1501,6 +1501,7 @@ void StrictTc::checkLet(LetStmt *l) {
 		else if (!declared && fi && fi->type && vt && fi->type != vt)
 			checkAgainst(l->value, fi->type, "initialise field '" + fname + "'");
 		l->sty = t;
+		l->strict = !dynamicFile;
 		return;
 	}
 	if (declared) {
@@ -1542,6 +1543,7 @@ void StrictTc::checkLet(LetStmt *l) {
 	} else
 		t = tInvalid();
 	l->sty = t;
+	l->strict = !dynamicFile;
 	long long cv = 0;
 	const bool sizes = !field && l->isConst && l->value && foldInt(l->value, cv); // a local `let const N = 4` can size a stack_array too
 	if (!field) {
@@ -1581,6 +1583,7 @@ void StrictTc::checkLet(LetStmt *l) {
 }
 
 void StrictTc::checkMultiLet(MultiLetStmt *m) {
+	m->strict = !dynamicFile;
 	m->stys.assign(m->names.size(), tInvalid());
 	if (m->unpack && !m->values.empty() && m->values[0]) {
 		TypeP src = expr(m->values[0]);

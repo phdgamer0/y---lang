@@ -1,0 +1,2 @@
+import System
+define function main(): { try: { let k = System.ReadKey() println(length(k), k === "\xff") } catch Error as e do: { println(e) } }

@@ -955,7 +955,8 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 		Sink sk{"ys::S_TYPED", l->name, l->line, l->col};
 		if (locked) sk.kind = "ys::S_LOCKED";
 		if (locked && k == K::P) unsup("inferred optional variable (the VM locks it to the type of its first value)", l->line, l->col);
-		if (!locked && (l->value->type == ExprType::COMPREHENSION || l->value->type == ExprType::LIST)) { compSinkExpr = l->value; compSinkPre = "Type mismatch for '" + l->name + "': "; compSinkLine = l->line; compSinkCol = l->col; compSinkPrint = false; }
+		// (an inferred list of ints is checked like a declared one)
+		if (l->value->type == ExprType::COMPREHENSION || l->value->type == ExprType::LIST) { compSinkExpr = l->value; compSinkPre = "Type mismatch for '" + l->name + "': "; compSinkLine = l->line; compSinkCol = l->col; compSinkPrint = false; }
 		if (!locked && l->value->type == ExprType::TUPLE) { tupSinkExpr = l->value; tupSinkInto.clear(); tupSinkPre = "Type mismatch for '" + l->name + "': "; tupSinkLine = l->line; tupSinkCol = l->col; }
 		if (k == K::VC && l->spec) vecTarget = l->sty;
 		std::string v;
@@ -1741,29 +1742,11 @@ void Emitter::multiLet(MultiLetStmt *l, std::string &out, bool global) {
 		}
 		if (l->unpack) { // `let a, b = t`: one tuple value, one name per element
 			if (l->values.empty() || !l->values[0]) unsup("tuple unpacking shape", l->line, l->col);
-			if (!global && unpackCells(l->values[0]) && l->specs.size() <= l->names.size()) { // 8J: the elements are shared, not copied (probed: `let a, b = o; a.append(9)` changes o)
-				bool plain = !l->names.empty();
-				for (size_t i = 0; i < l->names.size(); i++) plain = plain && i < l->stys.size() && cppT(l->stys[i]) == cppT(l->values[0]->sty->args[0]) && !(l->specs.size() > i && l->specs[i]);
-				if (plain) {
-					Em t = ex(l->values[0]);
-					out += ind(1) + "ys::unpack_n(" + t.c + ".size(), " + std::to_string(l->names.size()) + ", " + std::to_string(l->line) + ", " + std::to_string(l->col) + ");\n";
-					std::vector<std::string> cells;
-					cells.reserve(l->names.size());
-					for (size_t i = 0; i < l->names.size(); i++) cells.push_back(t.c + "[" + std::to_string(i) + "]");
-					for (size_t i = 0; i < l->names.size(); i++) {
-						if (!boxedNames.count(l->names[i])) unsup("unpacked list elements that are not shared cells", l->line, l->col);
-						cellInit = true;
-						finishLet(l->names[i], kindOf(l->stys[i]), true, cells[i], l->line, l->col, out, false, false, l->stys[i]);
-						cellInit = false;
-					}
-					return;
-				}
-			}
 			if (TypeP lt = l->values[0]->sty; lt && lt->k == TK::List && lt->args.size() == 1 && l->stys.size() == l->names.size() && l->specs.size() <= l->names.size() && !bigT(lt->args[0])) {
-				// `let w, h = s.split("x")`, `let a, b, c = xs`: a list of numbers, bools or strings: the count is checked at run time (the VM's ValueError), each name takes a copy of its element
+				// `let w, h = s.split("x")`, `let a, b, c = xs`: a list of numbers, bools, strings or lists: the count is checked at run time (the VM's ValueError), each name takes a copy of its element
 				const K lk = kindOf(lt), ek = kindOf(lt->args[0]);
-				const bool strs = lk == K::G && lt->args[0]->k == TK::Str, nums = (lk == K::LI && ek == K::I) || (lk == K::LF && ek == K::F) || (lk == K::LB && ek == K::B);
-				bool same = strs || nums;
+				const bool cells = lk == K::G && (lt->args[0]->k == TK::Str || isList(ek) || ek == K::G), nums = (lk == K::LI && ek == K::I) || (lk == K::LF && ek == K::F) || (lk == K::LB && ek == K::B);
+				bool same = cells || nums;
 				for (size_t i = 0; i < l->names.size() && same; i++) same = i < l->stys.size() && kindOf(l->stys[i]) == ek && cppT(l->stys[i]) == cppT(lt->args[0]) && !(l->specs.size() > i && l->specs[i]);
 				if (same) {
 					Em t = ex(l->values[0]);
@@ -1772,7 +1755,7 @@ void Emitter::multiLet(MultiLetStmt *l, std::string &out, bool global) {
 					out += ind(1) + "ys::unpack_n(" + lv + ".size(), " + std::to_string(l->names.size()) + ", " + std::to_string(l->line) + ", " + std::to_string(l->col) + ");\n";
 					for (size_t i = 0; i < l->names.size(); i++) {
 						const std::string el = lv + "[" + std::to_string(i) + "]";
-						finishLet(l->names[i], ek, true, strs ? "std::string(ys::dr(" + el + "))" : el, l->line, l->col, out, global, false, l->stys[i]);
+						finishLet(l->names[i], ek, true, cells ? "ys::cp(" + el + ")" : el, l->line, l->col, out, global, false, l->stys[i]);
 					}
 					return;
 				}

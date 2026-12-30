@@ -1,0 +1,22 @@
+#mode=strict
+define function two() -> tuple[str, str]: { return ("p", "q") }
+define function main() -> None: {
+   let xs: list[str] = ["a", "b"]
+   let a, b = xs
+   a.append("!")
+   println(a, xs)
+   let ys: list[list[int]] = [[1], [2]]
+   let c, d = ys
+   c.append(9)
+   println(c, ys, d, b)
+   let t: tuple[str, str] = ("x", "y")
+   let e, f = t
+   e.append("!")
+   println(e, t, f)
+   let g, h = two()
+   g.append("!")
+   println(g, h)
+   let one := ys[0]
+   one.append(5)
+   println(one, ys)
+}

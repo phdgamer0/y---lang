@@ -1,0 +1,25 @@
+#mode=strict
+define class C: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+      define function __copy__() -> C: { println("copy") return C(self.n + 1) }
+      define function __destruct__() -> None: { println("end", self.n) }
+   #protected:
+   #private:
+}
+define function f(c: C) -> int: { println("got", c.n) return c.n }
+define function g(const c: C, k: int) -> int: { println("got", c.n, k) return c.n }
+define function main() -> None: {
+   let c: C = C(1)
+   let t := spawn f(c)
+   println(t.join())
+   let u := spawn g(c, 3)
+   println(u.join())
+   let v := spawn f(C(5))
+   println(v.join())
+   let w := spawn g(%c=c, %k=2)
+   println(w.join())
+   let x := spawn<<c>>: { println("in", c.n) }
+   x.join()
+   println("done")
+}

@@ -408,11 +408,6 @@ public:
 	void computeNarrowConst(const std::vector<Stmt *> &program);
 	std::map<std::string, bool> fieldRO;
 	bool fieldNeverMutated(const std::string &cls, const std::string &name); // no code of the program changes (index store, mutating method, `@` loop, argument of an unknown call) a collection read through a field of that name // `self.f = local`: a local `let` of the function's own top level that nothing mentions after this statement (nothing else holds the value: it is the field's alone)
-	static bool unpackCells(Expr *v) { // a variable that holds a list of flat lists
-		if (v->type != ExprType::VAR || !v->sty || kindOf(v->sty) != K::G) return false;
-		K ek = kindOf(v->sty->args[0]);
-		return ek == K::LI || ek == K::LF || ek == K::LB;
-	}
 	bool cellInit = false; // finishLet: the value is already the cell of a boxed variable
 	void computeBoxed(const std::vector<Stmt *> &program);
 	void checkConstFlows(const std::vector<Stmt *> &program); // 27 Dec 2026: an object taken out of a const container by a loop or an unpacking stays const in the VM: refused where the native variable cannot carry the mark
@@ -422,6 +417,8 @@ public:
 	bool constAnyCls = false;		  // a const value of an open type
 	bool mayBeConst(TypeP t);
 	bool loopCarries(const ForEachStmt *f);
+	Expr *writingCallback(MethodCallExpr *m); // `objs.map(f)`, `objs.each(f)`, ...: the function argument, when it may do more than read the object it is given
+	std::string markedCallback(MethodCallExpr *m, Expr *f, const std::string &c); // the function `c` with its object marked const when the list is
 	// 27 Dec 2026: the variable of a loop over objects keeps the const bit of its element (when the program can have a const object of that class, and the body does more than read)
 	bool loopMarks(const ForEachStmt *f, TypeP t) { return mayBeConst(t) && (compBodies.count(f) || !loopReads(f)); }
 	std::string markElem(Expr *col, const std::string &elem) { return gConstSrc.count(col) && !gConstMay.count(col) ? "ys::ctag(" + elem + ")" : ctagHeld(col, elem); }

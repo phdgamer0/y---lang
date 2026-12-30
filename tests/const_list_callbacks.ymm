@@ -1,0 +1,19 @@
+define class P: {
+   #public:
+      define function __construct__(const x: int) -> object: { let self.x = x }
+   #protected:
+   #private:
+}
+define function t(name, f): { try: { f() println(name, "ran") } catch Error as e do: { println(name, e.message) } }
+define function main(): {
+   let const ps = [P(1), P(2)]
+   t("comp", define lambda function<<@const ps>>(): { let r = [p for p in ps] r[0].x = 5 })
+   t("filter result", define lambda function<<@const ps>>(): { let r = ps.filter(define lambda function(p): { return true }) r[0].x = 5 })
+   t("slice", define lambda function<<@const ps>>(): { let r = ps[0:1] r[0].x = 5 })
+   t("copy", define lambda function<<@const ps>>(): { let r = ps.copy() r[0].x = 5 })
+   t("find", define lambda function<<@const ps>>(): { let r = ps.find(define lambda function(p): { return true }) r.x = 5 })
+   t("bind", define lambda function<<@const ps>>(): { let r = ps r[0].x = 5 })
+   t("sorted_by", define lambda function<<@const ps>>(): { let r = ps.sorted_by(define lambda function(p): { return p.x }) r[0].x = 5 })
+   t("map", define lambda function<<@const ps>>(): { ps.map(define lambda function(p): { p.x = 5 return 1 }) })
+   t("fold", define lambda function<<@const ps>>(): { ps.fold(0, define lambda function(a, p): { p.x = 5 return a }) })
+}

@@ -601,7 +601,10 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		vector<Value> resultsMap;
 		int matchCount = 0;
 		for (const auto &elem : elements) {
-			Value ret = callFunction(lambda, &elem, 1, m->line, m->col);
+			Value arg = elem;
+			if (arg.type == ValueType::INSTANCE && target.type != ValueType::TUPLE && (target.isConst || target.frozen || isConstView))
+				arg.frozen = true; // an object of a const collection stays const in the callback, as in a `for` loop (ruling of 30 Dec 2026)
+			Value ret = callFunction(lambda, &arg, 1, m->line, m->col);
 			bool matches = ret.isTruthy();
 			if (m->method == "All_Of") {
 				if (!matches)

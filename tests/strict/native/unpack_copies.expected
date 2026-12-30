@@ -1,0 +1,7 @@
+a! ["a", "b"]
+[1, 9] [[1], [2]] [2] b
+x! ("x", "y") y
+p! q
+[1, 5] [[1], [2]]
+Program finished successfully in X seconds with code 0
+rc=0

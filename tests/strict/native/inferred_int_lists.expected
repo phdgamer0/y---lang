@@ -1,0 +1,23 @@
+warning[W0044 never-changed]: 'm' is never changed
+  --> inferred_int_lists.Y:21:15
+   |
+21 |    try: { let m := [big() + 1] println("made", m) } catch Error as e do: { println(e.message) }
+   |               ^ only read
+   = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const m`
+21 ~    try: { let const m := [big() + 1] println("made", m) } catch Error as e do: { println(e.message) }
+
+warning: inferred_int_lists.Y (1 warning)
+Cannot put bigint() into dict()[string(), int()] as a value
+Cannot put bigint() into list()[int()]
+Cannot put bigint() into list()[int()]
+Cannot put bigint() into list()[int()]
+Type mismatch for 'm': expected list()[int()], got list()[bigint()]
+Cannot put bigint() into list()[int()]
+Cannot put bigint() into list()[int()]
+Cannot put bigint() into list()[int()]
+Cannot put bigint() into list()[int()]
+Cannot put bigint() into list()[int()]
+Cannot put bigint() into list()[int()]
+Program finished successfully in X seconds with code 0
+rc=0

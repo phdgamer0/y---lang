@@ -1,0 +1,13 @@
+Type mismatch for 'm': expected list()[int()], got list()[bigint(), int()]
+Type mismatch for 'n': expected list()[int()], got list()[bigint()]
+Type mismatch for 'm': expected list()[int()], got list()[int(), bigint()]
+Type mismatch for 'n': expected list()[int()], got list()[int(), bigint()]
+Cannot put bigint() into list()[int()]
+Cannot put bigint() into list()[int()]
+Cannot put bigint() into list()[int()]
+Cannot put bigint() into list()[int()]
+Cannot put bigint() into list()[int()]
+true [1, 2, 3] 3
+4
+Program finished successfully in X seconds with code 0
+rc=0

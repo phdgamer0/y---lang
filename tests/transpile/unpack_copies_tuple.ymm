@@ -1,0 +1,25 @@
+define function pair(): { return ("p", [1]) }
+define function main(): {
+   let t = ("x", [1])
+   let a = t[0]
+   a.append("!")
+   println(a, t)
+   let b = t[1]
+   b.append(2)
+   println(b, t)
+   let e, f = t
+   e.append("!")
+   f.append(3)
+   println(e, f, t)
+   let g, h = pair()
+   g.append("!")
+   h.append(3)
+   println(g, h)
+   let xs = [("x", [1])]
+   for s, l in xs do: { s.append("!") l.append(4) println(s, l) }
+   println(xs)
+   let i, j = 0, 0
+   i, j = t
+   i.append("?")
+   println(i, j, t)
+}

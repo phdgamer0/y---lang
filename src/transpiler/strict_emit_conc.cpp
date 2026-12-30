@@ -386,12 +386,11 @@ bool Emitter::spawnNamedEmit(CallExpr *in, TypeP styT, const std::string &R, int
 		ve->sty = srcs[i]->sty;
 		ve->line = srcs[i]->line;
 		ve->col = srcs[i]->col;
-		if (hookedT(ve->sty)) { // the argument is held by the task record: the parameter binds it with the hook, as the VM does for every binding of a held object
+		if (hookedT(ve->sty)) { // `__copy__` ran in the spawner; the task owns the copy alone, so the parameter takes it as it is
 			const FuncStmt *d = in->res ? in->res->decl : nullptr;
 			size_t pi = i;
 			if (names[i]) for (pi = 0; d && pi < d->params.size() && d->params[pi].name != static_cast<StringExpr *>(names[i]->left)->val;) pi++;
 			if (!d || pi >= d->params.size() || d->params[pi].mode != CopyMode::SHALLOW || d->params[pi].isVariadic || d->params[pi].isKwargs) unsup("spawn of an object with __copy__ to a parameter that is variadic, `@` or `$`", line, col);
-			hookAt[ve] = 1;
 		}
 		if (names[i]) {
 			auto *pair = new BinExpr(*names[i]);

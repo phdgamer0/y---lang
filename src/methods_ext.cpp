@@ -182,7 +182,18 @@ vector<Value> XCtx::iter(size_t i, const char *what) const {
 		fail<TypeError>(recv() + " needs an iterable (list, tuple, set, range, string) for '" + what + "', got " + tn(a[i]));
 	return out;
 }
-Value XCtx::call(const Value &fn, const vector<Value> &args) { return in.callFunction(fn, args.data(), args.size(), m->line, m->col); }
+Value XCtx::call(const Value &fn, const vector<Value> &args) {
+	if (args.size() == 1 && args[0].type == ValueType::INSTANCE)
+		if (Value e = elem(args[0]); e.frozen)
+			return in.callFunction(fn, &e, 1, m->line, m->col);
+	return in.callFunction(fn, args.data(), args.size(), m->line, m->col);
+}
+Value XCtx::elem(const Value &v) const {
+	Value e = v;
+	if (e.type == ValueType::INSTANCE && (constView || self.isConst || self.frozen) && self.type != ValueType::TUPLE)
+		e.frozen = true;
+	return e;
+}
 bool XCtx::less(const Value &x, const Value &y) const {
 	auto mRes = [this](MethodCallExpr *e) { return in.Resolve_methods(e); };
 	auto iRes = [this](std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> te) { in.resolveImport(lib, sym, te); };
@@ -309,7 +320,7 @@ static Value quantifier(XCtx &x, int kind) {
 static Value fold(XCtx &x, Value acc, const Value &f, size_t from, bool collect, vector<Value> *trail) {
 	auto v = x.seq();
 	for (size_t i = from; i < v.size(); i++) {
-		acc = x.call(f, {acc, v[i]});
+		acc = x.call(f, {acc, x.elem(v[i])});
 		if (collect)
 			trail->push_back(acc);
 	}

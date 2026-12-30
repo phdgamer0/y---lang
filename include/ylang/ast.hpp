@@ -368,6 +368,7 @@ struct LetStmt : Stmt {
 	int eqLine = 0, eqCol = 0; // position of the `=` of `let x = v` (0: none)
 	bool asNarrow = false; // `if v is int as n:`: n is bound by the test (value: v, @v or $v); first statement of the block
 	const SType *sty = nullptr; // strict files: the declared or inferred type of the variable
+	bool strict = false; // set by the checker of a strict file (the linter types plain files too)
 	LetStmt(const string &n, Expr *v, bool c, bool l, AccessLevel a)
 		 : Stmt(StmtType::LET), name(n), value(v), isConst(c), isLocked(l), access(a) {}
 };
@@ -511,6 +512,7 @@ struct MultiLetStmt : Stmt {
 	bool unpack = false; // `let a, b = f()`: one value unpacked at run time (values is padded with nullptr)
 	int eqLine = 0, eqCol = 0; // position of the `=` (0: none)
 	vector<const SType *> stys; // strict files: the type of each name
+	bool strict = false; // as LetStmt::strict
 	MultiLetStmt(const vector<string> &n, const vector<Expr *> &v,
 		const vector<bool> &c, bool l, vector<AccessLevel> a)
 		 : Stmt(StmtType::MULTI_LET),

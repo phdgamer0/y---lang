@@ -35,6 +35,7 @@ struct XCtx {
 	Value fnArg(size_t i) const;
 	vector<Value> iter(size_t i, const char *what) const; // list/tuple/set/range/string/vector as a vector
 	Value call(const Value &fn, const vector<Value> &args);
+	Value elem(const Value &v) const; // an element handed to a callback: an object of a const collection stays const in it, as in a `for` loop (ruling of 30 Dec 2026)
 	bool test(const Value &fn, const Value &v) { return call(fn, {v}).isTruthy(); }
 	bool less(const Value &x, const Value &y) const;
 	const std::vector<Value> &seq() const; // elements of the list or tuple receiver

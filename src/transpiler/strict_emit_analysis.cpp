@@ -814,7 +814,7 @@ void Emitter::computeConstLeaks() {
 				else if (e->type == ExprType::INDEX) used.insert(static_cast<IndexExpr *>(e)->base);
 				else if (e->type == ExprType::METHOD_CALL) {
 					auto *m = static_cast<MethodCallExpr *>(e);
-					used.insert(m->object);
+					if (!writingCallback(m)) used.insert(m->object);
 					if (rooted(m->object) || (m->object->type == ExprType::CALL && static_cast<CallExpr *>(m->object)->name == "super")) calls[f->name].insert(m->method);
 				}
 				if (!used.count(e) && rooted(e) && (isSelf(e) || (mayBeConst(e->sty) && !plainValue(e->sty)))) constLeak.insert(f->name);
@@ -826,6 +826,27 @@ void Emitter::computeConstLeaks() {
 		for (auto &kv : calls)
 			if (!constLeak.count(kv.first)) for (const std::string &m : kv.second) if (constLeak.count(m)) { constLeak.insert(kv.first); more = true; break; }
 	}
+}
+
+// ruling of 30 Dec 2026: an object of a const list is const in the function given to map, filter, each, sorted_by, ... as it is in a `for` loop
+Expr *Emitter::writingCallback(MethodCallExpr *m) {
+	static const std::set<std::string> names = {"map", "filter", "select", "reject", "any", "all", "none", "find", "find_index", "each", "sorted_by", "reduce", "fold"};
+	if (!m->object || !m->object->sty || kindOf(m->object->sty) != K::LO || !names.count(m->method)) return nullptr;
+	for (Expr *a : m->args) {
+		if (!a->sty || a->sty->k != TK::Func || a->sty->args.empty()) continue;
+		const std::vector<Stmt *> *body = nullptr;
+		const std::vector<ParamSpec> *ps = nullptr;
+		if (a->type == ExprType::LAMBDA) { body = &static_cast<LambdaExpr *>(a)->body; ps = &static_cast<LambdaExpr *>(a)->params; }
+		else if (a->res && a->res->decl) { body = &a->res->decl->body; ps = &a->res->decl->params; }
+		if (!body || ps->empty() || !tameBody(*body, ps->back().name)) return a;
+	}
+	return nullptr;
+}
+std::string Emitter::markedCallback(MethodCallExpr *m, Expr *f, const std::string &c) {
+	if (writingCallback(m) != f || !mayBeConst(m->object->sty->args[0])) return c;
+	const std::string x = gConstSrc.count(m->object) && !gConstMay.count(m->object) ? "ys::ctag(ys_x)" : ctagHeld(m->object, "ys_x");
+	if (x == "ys_x") return c; // the handles in the list carry their own marks
+	return f->sty->args.size() == 2 ? "[&, ys_f = " + c + "](const auto &ys_a, const auto &ys_x) { return ys_f(ys_a, " + x + "); }" : "[&, ys_f = " + c + "](const auto &ys_x) { return ys_f(" + x + "); }";
 }
 
 // `for x in xs` over a list of objects: the variable is the element's own handle, which has the const bit; a const list and a list in a const object give it one
@@ -884,7 +905,9 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 			auto *f = static_cast<ForEachStmt *>(st);
 			if (objList(f) && gConstSrc.count(f->collections[0]) && !loopReads(f)) constTags = true;
 		};
-		eachBody(program, look, [](Expr *) {});
+		eachBody(program, look, [&](Expr *e) {
+			if (e->type == ExprType::METHOD_CALL && gConstSrc.count(static_cast<MethodCallExpr *>(e)->object) && writingCallback(static_cast<MethodCallExpr *>(e))) constTags = true;
+		});
 	}
 	std::function<void(TypeP)> addType = [&](TypeP t) {
 		if (!t) return;
@@ -1015,8 +1038,6 @@ void Emitter::computeBoxed(const std::vector<Stmt *> &program) {
 			}
 		};
 		scanS = [&](Stmt *st) {
-			if (st->type == StmtType::MULTI_LET && static_cast<MultiLetStmt *>(st)->unpack && !static_cast<MultiLetStmt *>(st)->values.empty() && static_cast<MultiLetStmt *>(st)->values[0] && unpackCells(static_cast<MultiLetStmt *>(st)->values[0]))
-				for (auto &n : static_cast<MultiLetStmt *>(st)->names) { boxedNames.insert(n); if (boxTarget) boxTarget->insert(n); } // 8J: `let a, b = o` of a list of lists: the names are the elements' own cells
 			if (st->type == StmtType::ASSIGN) {
 				auto *a = static_cast<AssignStmt *>(st);
 				if (a->op == TokenType::ASSIGN && onG(a->target)) mark(a->value);

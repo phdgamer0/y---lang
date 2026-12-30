@@ -1,0 +1,22 @@
+#mode=strict
+define function big() -> int: { return 9223372036854775807 }
+define function main() -> None: {
+   let v := big()
+   try: { let m := [v * 2, 1] m.append(1) println("made", m) } catch Error as e do: { println(e.message) }
+   try: { let const n := [v + 1] println("made", n) } catch Error as e do: { println(e.message) }
+   try: { let m := [v + x for x in 0..3] m.append(1) println("made", m) } catch Error as e do: { println(e.message) }
+   try: { let const n := [x * v for x in 0..3] println("made", n) } catch Error as e do: { println(e.message) }
+   try: { let m := {"a": [v]} m["a"][0] += 1 println("made", m) } catch Error as e do: { println(e.message) }
+   let q := [x for x in 0..3]
+   q.append(v)
+   try: { q[3] *= 2 println("stored", q) } catch Error as e do: { println(e.message) }
+   let g := [[v], [1]]
+   try: { g[0][0] += 1 println("stored", g) } catch Error as e do: { println(e.message) }
+   try: { g[1].append(g[0][0] + 1) println("stored", g) } catch Error as e do: { println(e.message) }
+   let i, j := [v], [2]
+   try: { i[0] += 1 println("stored", i, j) } catch Error as e do: { println(e.message) }
+   let const c := [1, 2, 3]
+   println(2 is in c, c, length(c))
+   let s := {1, 2}
+   try: { s.add(v) s.add(3) println(length(s)) } catch Error as e do: { println(e.message) }
+}
