@@ -1912,10 +1912,13 @@ std::string Emitter::entryGuard(FuncStmt *f, FnInfo &fi, rng::Facts &got) {
 		const bool counts = highs.size() == 1;
 		if (counts) highs.insert(1LL << 40);
 		std::set<std::string> bounds;
+		std::set<const void *> heavy; // the `*`, `//`, `%` inside such loops: the second copy only pays when it frees one of them (a checked `+` is not worth a second copy of the function)
 		if (counts) visitStmts(f->body, [&](Stmt *st) {
 			if (st->type != StmtType::FOR_EACH) return;
+			bool bound = false;
 			for (Expr *c : static_cast<ForEachStmt *>(st)->collections)
-				if (c->type == ExprType::RANGE && static_cast<RangeExpr *>(c)->end && static_cast<RangeExpr *>(c)->end->type == ExprType::VAR) bounds.insert(static_cast<VarExpr *>(static_cast<RangeExpr *>(c)->end)->name);
+				if (c->type == ExprType::RANGE && static_cast<RangeExpr *>(c)->end && static_cast<RangeExpr *>(c)->end->type == ExprType::VAR) { bounds.insert(static_cast<VarExpr *>(static_cast<RangeExpr *>(c)->end)->name); bound = true; }
+			if (bound) visitStmt(st, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::STAR || static_cast<BinExpr *>(x)->op == TokenType::FLOOR_DIV || static_cast<BinExpr *>(x)->op == TokenType::MOD)) heavy.insert(x); });
 		}, [](Expr *) {});
 		std::vector<std::string> params, fields;
 		std::map<std::string, std::string> fieldC;
@@ -1939,7 +1942,7 @@ std::string Emitter::entryGuard(FuncStmt *f, FnInfo &fi, rng::Facts &got) {
 		visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::WHILE || st->type == StmtType::DO_WHILE || st->type == StmtType::FOR || st->type == StmtType::FOR_EACH) looped = true; },
 			[&](Expr *x) { if ((x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && x->res && x->res->decl == f) recursive = true; });
 		if (!looped || recursive) return "";
-		auto arith = [&](const rng::Facts &g) { size_t n = 0; for (auto *k : g.safe) n += !rf.safe.count(k); for (auto *k : g.nonneg) n += !rf.nonneg.count(k); return n; };
+		auto arith = [&](const rng::Facts &g) { size_t n = 0; for (auto *k : g.safe) n += !rf.safe.count(k) && (!counts || heavy.count(k)); for (auto *k : g.nonneg) n += !rf.nonneg.count(k) && (!counts || heavy.count(k)); return n; };
 		auto gain = [&](const rng::Facts &g) { size_t n = arith(g); for (auto *k : g.inb) n += !rf.inb.count(k); return n; };
 		std::map<std::string, long long> len; // the length each field is assumed to have
 		auto run = [&](long long h, const std::vector<std::string> &ps, const std::vector<std::string> &fs, rng::Facts &out) {
