@@ -48,6 +48,9 @@ jobs:
           # these need POSIX file permissions (chmod 640 reads back as 640), `ln -s` through the shell, or "/usr/lib" being an absolute path; std_streams runs `echo a; echo b 1>&2; exit 3` through the shell (cmd.exe on Windows)
           YMM_TEST_SKIP: filestream_flags filestream_handle ok_filestream_types ok_filestream_proto filestream_path std_streams process_pipes os_glob_run os_glob_exec filestream_open_file
         run: bash tests/run.sh build/release/ymm
+      - name: "C++ library through ymm's table (tests/strict/libs/run.sh, a DLL built by cl, VM and native)"
+        if: always()
+        run: bash tests/strict/libs/run.sh build/release/ymm.exe
 
   msvc-native:
     # The native backends compiled by cl.exe. The emitted C++ is standard C++17 now (no statement expressions or computed gotos;
@@ -113,3 +116,6 @@ jobs:
           done
           echo "ran $ok, failed $bad"
           cat *.log | grep -oE 'error C[0-9]+' | sort | uniq -c | sort -rn | head -20 || true  # no cl error at all is the goal, not a failure
+      - name: "C++ library through ymm's table (tests/strict/libs/run.sh, a DLL built by cl, VM and native)"
+        if: always()
+        run: bash tests/strict/libs/run.sh build/release/ymm.exe

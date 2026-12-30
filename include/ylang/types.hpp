@@ -3,6 +3,7 @@
 #define YLANG_TYPES_HPP
 #define _CRT_SECURE_NO_WARNINGS
 #ifdef _WIN32
+#ifndef YLANG_LIBRARY // a library gets no names of windows.h unless it includes it itself; the headers of ymm need none of them
 #define WIN32_LEAN_AND_MEAN
 #define TokenType Win_TokenType
 #define Rectangle Win_Rectangle
@@ -38,6 +39,7 @@
 #undef max
 #undef LoadImage
 #pragma comment(lib, "ws2_32.lib")
+#endif
 #else // Who decided that?
 #include <dlfcn.h>
 #include <termios.h>

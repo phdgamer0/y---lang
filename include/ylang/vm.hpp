@@ -8,7 +8,7 @@
 #include <optional>
 struct VM;
 // nested calls the program may make before RecursionError (`ymm --max-depth N`, ymm.json "max_call_depth", env YMM_MAX_DEPTH)
-inline long g_maxCallDepth = 20000;
+YLANG_SHARED(long, g_maxCallDepth, = 20000);
 inline std::string recursionText() { return "Maximum recursion depth exceeded (" + std::to_string(g_maxCallDepth) + " nested calls). Check the base case of the recursive function."; }
 
 // does calling `c` take a call level? A built-in function does not, nor a class without a constructor written in y-- (native programs count the same way)
@@ -221,4 +221,7 @@ bool isThrowableValue(const Value &v);
 [[noreturn]] void throwErrorValue(const Value &v, int line, int col, bool passThrough = false);
 // __function_names__, __variable_names__, __variable_pairs__, __parents__ of a class or instance (src/reflection.cpp)
 bool reflectProperty(const Value &obj, const string &name, Value &out);
+#ifdef YLANG_HOST_TABLE
+inline void VM::run(Chunk &c) { ylangHost().run(*this, c); }
+#endif
 #endif // YLANG_VM_HPP

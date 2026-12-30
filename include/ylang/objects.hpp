@@ -5,6 +5,7 @@
 #ifndef YLANG_OBJECTS_HPP
 #define YLANG_OBJECTS_HPP
 #include "ylang/abi.hpp"
+#include "ylang/library_host.hpp"
 #include "bytes_kit.hpp"
 #include "ordtable.hpp"
 #include "stable_sort.hpp"
@@ -208,7 +209,7 @@ struct TaskHot {
 #endif
 #define YLANG_BRIDGE_MT 1
 #endif
-inline YLANG_VM_TLS TaskHot g_hot;
+YLANG_SHARED_PER_THREAD(YLANG_VM_TLS TaskHot, g_hot, );
 
 struct TaskCtx {
 	TaskHot saved; // the hot state while this task is not running
@@ -244,7 +245,7 @@ private:
 };
 // the main task's context lives for the whole process (never destroyed: objects freed during static destruction still touch it)
 // made on first use, not by a static initialiser: another translation unit may allocate a HeapObject before this one's initialisers ran
-inline YLANG_VM_TLS TaskCtx *g_taskCtx = nullptr;
+YLANG_SHARED_PER_THREAD(YLANG_VM_TLS TaskCtx *, g_taskCtx, = nullptr);
 // concurrency (src/conc.cpp), all null until the first spawn: every live task's context (the cycle collector marks from all of them: one
 // heap and one collector list serve every task at one worker), a hook marking what tasks and sync objects hold, and the test "may a collection run now"
 inline std::vector<TaskCtx *> *g_allCtx = nullptr;
@@ -732,7 +733,7 @@ struct ErrorObject : HeapObject {
 };
 // bumped whenever any class changes shape (method/field declared or replaced, MRO recomputed, class freed):
 // per-site attribute caches remember the epoch they were filled in and are dead once it moves
-inline std::atomic<uint64_t> g_classEpoch{1}; // bumped when a class changes (rare); atomic because a native program's workers run VM code under the bridge lock but free VM values outside it
+YLANG_SHARED(std::atomic<uint64_t>, g_classEpoch, {1}); // bumped when a class changes (rare); atomic because a native program's workers run VM code under the bridge lock but free VM values outside it
 // a Value::ref that points at an object owned elsewhere (a class): no control block, no refcount
 inline std::shared_ptr<HeapObject> borrowRef(HeapObject *p) { return std::shared_ptr<HeapObject>(std::shared_ptr<void>(), p); }
 struct ClassObject : HeapObject {
@@ -814,6 +815,7 @@ struct ClassObject : HeapObject {
 	}
 };
 struct InstanceObject;
+void destroyInstance(InstanceObject *inst); // what ~InstanceObject does before the members go
 void registerDestructible(InstanceObject *inst); // src/vm_ops.cpp: instances of classes with __destruct__ are tracked for the exit pass
 struct InstanceObject : HeapObject, std::enable_shared_from_this<InstanceObject> {
 	ClassObject *klass;
@@ -1313,7 +1315,7 @@ struct Var {
 };
 // bumped whenever any Env gains, loses or clears names: a cached Var* stays valid while it is unchanged
 // the Env destructor bumps it too, and a native program frees a library value on any worker: a counter that is a relaxed atomic (a plain mov / add when only one thread runs: g_vmMt false)
-inline bool g_vmMt = false; // set by the native task runtime before it starts a second thread
+YLANG_SHARED(bool, g_vmMt, = false); // set by the native task runtime before it starts a second thread
 struct ShapeCtr {
 	std::atomic<uint64_t> v{1};
 	operator uint64_t() const { return v.load(std::memory_order_relaxed); }
@@ -1322,8 +1324,8 @@ struct ShapeCtr {
 		else v.store(v.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
 	}
 };
-inline ShapeCtr g_envShape;
-inline bool g_vmGcOff = false; // the VM's cycle collector marks from one thread's roots: off while a native program runs several threads
+YLANG_SHARED(ShapeCtr, g_envShape, );
+YLANG_SHARED(bool, g_vmGcOff, = false); // the VM's cycle collector marks from one thread's roots: off while a native program runs several threads
 struct VarMap : unordered_map<string, Var> {
 	using Base = unordered_map<string, Var>;
 	using Base::Base;
@@ -1620,10 +1622,10 @@ struct ModuleInfo {
 	Value exportVal; // the dict `import "f.ymm"` gives; built once so repeated imports share it
 	std::set<string> privateNames; // top-level names under `#private:` (a `#module` file): the export dict and `import *` leave them out
 };
-inline std::shared_ptr<Env> builtinEnv; // print, Error, ...: what every module's globals sit on top of
-inline std::shared_ptr<ModuleInfo> currentLoadingModule; // set while a module is being compiled
-inline std::vector<std::shared_ptr<ModuleInfo>> loadedModules;
-inline bool anyModuleLoaded = false; // false: no function can belong to a module, calls skip the globals switch
+YLANG_SHARED(std::shared_ptr<Env>, builtinEnv, ); // print, Error, ...: what every module's globals sit on top of
+YLANG_SHARED(std::shared_ptr<ModuleInfo>, currentLoadingModule, ); // set while a module is being compiled
+YLANG_SHARED(std::vector<std::shared_ptr<ModuleInfo>>, loadedModules, );
+YLANG_SHARED(bool, anyModuleLoaded, = false); // false: no function can belong to a module, calls skip the globals switch
 struct FunctionObject : HeapObject {
 	std::string name;
 	std::shared_ptr<ModuleInfo> module = currentLoadingModule; // null: part of the main program
@@ -2238,7 +2240,12 @@ struct Interpreter {
 	void bindLibrary(void (*load)(std::shared_ptr<Env>, const std::vector<std::string> &), const std::shared_ptr<Env> &target, const std::vector<std::string> &names);
 	// a library that is linked into the program (`ymm -t --static`): its entry point, found by the module's name in lower case before any file is searched
 	static bool addStaticModule(const std::string &lowerName, void (*load)(std::shared_ptr<Env>, const std::vector<std::string> &));
-	Interpreter();
+#ifdef YLANG_HOST_TABLE
+	Interpreter() { init(); }
+#else
+	Interpreter(); // out of line: libraries built before init() existed call it
+#endif
+	void init(); // the built-in functions, classes and modules
 	Value nativePrint(const vector<Value> &args, int l, int c, bool newline = true, bool toStderr = false); // toStderr: eprint / eprintln, the whole line goes out in one write
 	bool runInstanceMethod(const Value &v, const std::string &method, std::string &out, int l, int c);
 	void registerStdLib();
@@ -2269,6 +2276,32 @@ struct CTLEAbort : public std::exception {};
 extern "C" {
 YLANG_ABI_EXPORT inline const YlangAbiStamp ylang_abi_stamp = {YLANG_ABI_VERSION, (unsigned)sizeof(Value), (unsigned)sizeof(ClassObject),
 	(unsigned)sizeof(InstanceObject), (unsigned)sizeof(FunctionObject), (unsigned)sizeof(Interpreter)};
+#ifdef YLANG_LIBRARY
+YLANG_ABI_EXPORT void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std::string> &symbols); // the entry point that the library defines
+#ifdef _WIN32
+YLANG_ABI_EXPORT inline const YlangAbiStamp *ylang_abi_stamp_at() { return &ylang_abi_stamp; } // cl exports an inline variable only when an exported function uses it (g++ of MinGW: the same table, so the same)
+#endif
+#endif
 }
+
+#ifdef YLANG_HOST_TABLE // the functions above that a library calls: those of the program that loaded it
+inline Value *deadRefTarget() { return ylangHost().deadRefTarget(); }
+inline void throwDeadReference() { ylangHost().throwDeadReference(); std::abort(); } // it never comes back
+inline void registerDestructible(InstanceObject *o) { ylangHost().registerDestructible(o); }
+inline InstanceObject::~InstanceObject() { ylangHost().destroyInstance(this); }
+inline TaskCtx *taskCtxInit() { return ylangHost().taskCtxInit(); }
+inline void normalizeVectorElements(std::vector<Value> &v) { ylangHost().normalizeVectorElements(v); }
+inline std::string valueToString(const Value &v, int l, int c) { std::string s; ylangHost().valueToString(v, l, c, s); return s; }
+inline void DeclaredRefObject::checkStore(const Value &v, int l, int c) { ylangHost().checkStore(*this, v, l, c); }
+inline bool Value::isTruthy() const { return ylangHost().isTruthy(*this); }
+inline bool Value::strictEquals(const Value &o) const { return ylangHost().strictEquals(*this, o); }
+inline size_t ValueHash::operator()(const Value &v) const { return ylangHost().hash(v); }
+inline Value Value::BigInt(const std::string &digits) { Value v; ylangHost().bigInt(digits, v); return v; }
+inline void Env::set(const string &n, Value v, bool locked, bool isConstVar) { ylangHost().envSet(*this, n, v, locked, isConstVar); }
+inline Value Env::get(const string &n) { Value v; ylangHost().envGet(*this, n, v); return v; }
+inline void Interpreter::init() { ylangHost().initInterpreter(*this); }
+inline void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> to) { ylangHost().resolveImport(*this, lib, sym, to); }
+inline Value Interpreter::Resolve_methods(MethodCallExpr *m) { Value v; ylangHost().resolveMethods(*this, m, v); return v; }
+#endif
 
 #endif // YLANG_OBJECTS_HPP

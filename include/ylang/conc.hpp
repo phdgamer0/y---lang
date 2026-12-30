@@ -60,4 +60,12 @@ bool concStdinBuffered(); // stdin has bytes in the C buffer: a read will not bl
 // the `Thread.start` thread the running task belongs to (its own task or one it spawned): id 0 / name "main" when none. An FFI handle opened in a thread is pinned to it.
 int concThreadId();
 std::string concThreadName();
+#ifdef YLANG_HOST_TABLE
+inline int concWaitFdFor(int fd, bool forWrite, double timeout, int l, int c) { return ylangHost().concWaitFdFor(fd, forWrite, timeout, l, c); }
+inline bool concCanYield() { return ylangHost().concCanYield(); }
+inline void concOffload(const std::function<void()> &fn, int l, int c) { ylangHost().concOffload(fn, l, c); }
+inline void concSpawn(std::function<void()> body) { ylangHost().concSpawn(body); }
+inline void concBridgeLock() { ylangHost().concBridgeLock(); }
+inline void concBridgeUnlock() { ylangHost().concBridgeUnlock(); }
+#endif
 #endif
