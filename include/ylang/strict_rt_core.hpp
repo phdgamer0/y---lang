@@ -1361,6 +1361,35 @@ template <class T> struct Take {
 	operator T() const { if (mine && sole(*p)) return std::move(const_cast<T &>(*p)); return deep(*p); }
 };
 template <class T> inline T deep(const Take<T> &t) { return t; }
+// `d = deep(s)` for a field of a ys::Spare object, which held as much before: numbers and rows of numbers are written over the old ones
+template <class T> inline void refill(T &d, const T &s) { d = deep(s); }
+template <class A, std::enable_if_t<std::is_arithmetic_v<A> && !std::is_same_v<A, bool>, int> = 0> inline void refill(std::vector<A> &d, const std::vector<A> &s) {
+	const size_t n = s.size();
+	if (d.size() != n || n > 64) { d = s; return; }
+	const A *from = s.data();
+	A *to = d.data();
+	size_t i = 0;
+	for (; i + 4 <= n; i += 4) memcpy(to + i, from + i, 4 * sizeof(A)); // (a call of memcpy for a row of 4 costs more than the copy)
+	for (; i < n; i++) to[i] = from[i];
+}
+template <class A, std::enable_if_t<std::is_arithmetic_v<A>, int> = 0> inline void refill(std::vector<Cp<std::vector<A>>> &d, const std::vector<Cp<std::vector<A>>> &s) {
+	const size_t n = s.size();
+	bool fits = d.size() == n;
+	for (size_t i = 0; fits && i < n; i++) fits = s[i].raw()->rc == 1 && d[i] && d[i].raw()->rc == 1 && !d[i].cv(); // (a row that is in the list twice is one row in the copy too)
+	if (!fits) { d = deep(s); return; }
+	for (size_t i = 0; i < n; i++) refill(*d[i], *s[i]);
+}
+template <class T> inline void refill(T &d, const Take<T> &s) { if (s.mine) d = deep(s); else refill(d, *s.p); }
+// how much memory a value holds, in words
+template <class T> inline size_t bulk(const T &) { return 1; }
+inline size_t bulk(const std::string &s) { return s.capacity() / 8; }
+template <class S> inline size_t bulk(const std::vector<S> &v);
+template <class S> inline size_t bulk(const Cp<S> &c) { return c ? bulk(*c) + 4 : 0; }
+template <class S> inline size_t bulk(const std::vector<S> &v) {
+	size_t n = v.capacity();
+	if constexpr (!std::is_arithmetic_v<S>) { if (n > 64) return n * 100; for (const S &x : v) n += bulk(x); }
+	return n;
+}
 // the VM's `*` copies the elements; `extend`, `+` and slices share them
 template <class T> inline T cellcopy(const T &x) { return x; }
 template <class T> inline ys::Cp<T> cellcopy(const ys::Cp<T> &p) { DMemo m; m.objs = false; return ys::mkcell<T>(deep(*p, m)); }

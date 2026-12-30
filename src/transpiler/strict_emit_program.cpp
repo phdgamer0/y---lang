@@ -504,6 +504,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		mainTop = &program0;
 		for (Stmt *s : program0) topStmt(s);
 		mainTop = nullptr;
+		for (CInfo *ci : classOrder) if (refills(*ci)) refilled.insert(ci->name);
 		for (CInfo *ci : classOrder) emitClass(*ci, fwd, structs, classDefs); // after the globals are declared: a method reads them
 		for (FuncStmt *f : funcs) emitFunc(fns[f]);
 		for (size_t vi_ = 0; vi_ < pendingVariants.size(); vi_++) emitFunc(fns[pendingVariants[vi_]]);
@@ -1126,6 +1127,11 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 				if (dtorDirect(l->sty)) kidsRel += std::string(kidsRel.empty() ? "" : ", ") + "ys::kid_of(" + TF(l->name.substr(5)) + ")";
 				dk += "        if (" + TF(l->name.substr(5)) + ") o.push_back(" + TF(l->name.substr(5)) + ");\n";
 			}
+			if (refilled.count(ci.name)) {
+				std::string words;
+				for (LetStmt *l : allFields(ci)) if (isCellKind(kindOf(l->sty))) words += (words.empty() ? "" : " + ") + ("ys::bulk(" + FLD(l->name.substr(5)) + ")");
+				st += "    bool ys_predtor() override { return ys::Spare<" + C + ">::keep(this, " + words + "); }\n";
+			}
 			if (!hasDtor && weakAnchors.count(ci.name)) // the object is gone for its weak handles from the moment its last strong handle goes
 				st += "    bool ys_predtor() override { wk_kill(); return " + (ci.par ? CN(ci.par->name) : std::string("ys::Obj")) + "::ys_predtor(); }\n";
 			if (hasDtor) {
@@ -1332,7 +1338,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			for (size_t k = 0; k < fi.argNames.size(); k++) args += (k ? ", " : "") + fi.argNames[k];
 			std::string sig = "static " + H + " " + nm + "(" + fi.params + ")";
 			protos += sig + ";\n";
-			d += sig + " {\n" + "    auto ys_new = ys::" + (val ? "hmk<" : "omk<") + C + ">();\n" + "";
+			d += sig + " {\n" + "    auto ys_new = ys::" + (refilled.count(ci.name) ? "Spare<" + C + ">::get" : (val ? "hmk<" : "omk<") + C + ">") + "();\n" + "";
 			for (CInfo *sk : ci.mro) // a class whose constructor skips super().__construct__ (this one or an ancestor): the fields above it do not exist yet
 				if (sk->skipSuper)
 					for (size_t xi = 1; xi < sk->mro.size(); xi++)

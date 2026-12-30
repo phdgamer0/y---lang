@@ -423,4 +423,56 @@ void Emitter::computeMessageTuples(const std::vector<Stmt *> &program) {
 	gMsgTuples = std::move(cand);
 }
 
+// Does the body of a constructor give every field of `open` a value before it reads one, hands out `self` or returns?
+static bool fillsAll(const std::vector<Stmt *> &body, std::set<std::string> open) {
+	auto isSelf = [](const Expr *e) { return e && e->type == ExprType::VAR && static_cast<const VarExpr *>(e)->name == "self"; };
+	for (Stmt *s : body) {
+		if (open.empty()) return true;
+		std::string field;
+		const Expr *target = nullptr;
+		if (s->type == StmtType::LET && static_cast<LetStmt *>(s)->name.compare(0, 5, "self.") == 0) field = static_cast<LetStmt *>(s)->name.substr(5);
+		if (s->type == StmtType::ASSIGN) {
+			auto *a = static_cast<AssignStmt *>(s);
+			if (a->op == TokenType::ASSIGN && a->target->type == ExprType::GET && isSelf(static_cast<GetExpr *>(a->target)->object)) { target = a->target; field = static_cast<GetExpr *>(a->target)->name; }
+		}
+		bool ok = true;
+		std::set<const Expr *> member; // `self` of `self.x`
+		Emitter::visitStmt(s, [&](Stmt *x) { if (x->type == StmtType::RETURN) ok = false; }, [&](Expr *x) {
+			if (x->type == ExprType::GET && isSelf(static_cast<GetExpr *>(x)->object)) {
+				member.insert(static_cast<GetExpr *>(x)->object);
+				if (x != target && open.count(static_cast<GetExpr *>(x)->name)) ok = false;
+			} else if (x->type == ExprType::LAMBDA || (isSelf(x) && !member.count(x))) ok = false;
+		});
+		if (!ok) return false;
+		open.erase(field);
+	}
+	return open.empty();
+}
+
+// May the next object of the class be built in a dead one (ys::Spare)? Its fields hold plain values: nothing with a destructor or an identity, nobody has a weak handle to it, and each
+// constructor gives every field a value before anything can read one. Only a class with a list: the memory of its lists is what this saves.
+bool Emitter::refills(CInfo &ci) {
+	if (gValCls.count(ci.name) || ci.mro.size() != 1 || ci.skipSuper || !ci.errRoot.empty() || weakFamily.count(ci.name) || weakAnchors.count(ci.name) || trackedOwners.count(ci.name)) return false;
+	for (CInfo *o : classOrder) if (o != &ci && isAncestor(&ci, o)) return false;
+	for (FuncStmt *f : ci.methods) if (f->name == "__destruct__") return false;
+	std::set<std::string> open;
+	bool list = false;
+	for (LetStmt *l : allFields(ci)) {
+		const K k = kindOf(l->sty);
+		const bool isL = k == K::LI || k == K::LF || k == K::LB || (k == K::G && deepScalarList(l->sty));
+		if (l->isWeak || cellField(l->name.substr(5), l->sty) || !(isL || k == K::I || k == K::F || k == K::B || k == K::S)) return false;
+		list = list || isL;
+		open.insert(l->name.substr(5));
+	}
+	const std::vector<FuncStmt *> cts = effectiveCtors(&ci);
+	if (!list || cts.empty()) return false;
+	std::vector<Stmt *> first(ci.fields.begin(), ci.fields.end()); // the initialisers of the class run before the body
+	for (FuncStmt *f : cts) {
+		std::vector<Stmt *> body = first;
+		body.insert(body.end(), f->body.begin(), f->body.end());
+		if (!fillsAll(body, open)) return false;
+	}
+	return true;
+}
+
 } // namespace ysemit

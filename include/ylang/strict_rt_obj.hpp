@@ -117,6 +117,28 @@ inline void op_dec(Obj *o) {
 		delete o;
 	}
 }
+// A dead object whose fields hold plain values waits for the next object of its class, and the constructor fills it again: its lists keep their memory (a search that makes a board per move
+// allocated five blocks for each). One per class and thread. Emitter::refills makes sure that every constructor gives each field a value before anything reads one.
+void at_thread_end(void (*f)());
+template <class T> struct Spare {
+	static inline YS_TLS T *one = nullptr;
+	static inline YS_TLS bool known = false;
+	static void end() { T *o = one; one = nullptr; delete o; }
+	static bool keep(T *o, size_t words) { // ys_predtor of the class: the last handle is gone
+		if (one || words > 4096) return false;
+		if (!known) { known = true; at_thread_end(end); }
+		one = o;
+		o->rc = (1ull << 62) + 1; // for op_dec: someone holds it again
+		return true;
+	}
+	static op<T> get() {
+		T *o = one;
+		if (!o) return omk<T>();
+		one = nullptr;
+		o->rc = 0;
+		return op<T>(o);
+	}
+};
 template <class T> inline unsigned long op<T>::use_count() const { return p_ ? static_cast<const Obj *>(un(p_))->rc : 0; }
 // ruling 2 (2026-12-14): the objects of a class with __destruct__ are registered in creation order. At `exit` and at the end of the program the survivors are
 // destroyed newest first, an object held in a field of another survivor right after its holder (the VM's runExitDestructors); the C++ destructor runs the

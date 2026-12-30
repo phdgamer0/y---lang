@@ -570,6 +570,8 @@ public:
 		for (CInfo *x : ci->mro) if (!x->ctors.empty()) return x->ctors;
 		return {};
 	}
+	std::set<std::string> refilled; // the classes whose dead objects are filled again (ys::Spare)
+	bool refills(CInfo &ci);
 	bool cachedIsPure(FuncStmt *f);
 	// sp13: a function that only reads (no write outside its own locals, no output, no object made) gets a fast copy in which an inferred int variable is a plain int64: a BigInt at its
 	// `let` throws ys::Deopt and the call runs again from the start in the ordinary copy (nothing was changed, so the second run is the same call)

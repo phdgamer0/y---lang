@@ -1,0 +1,121 @@
+#mode=strict
+~ A dead object is filled again for the next one of its class (ys::Spare): nothing of the old one may show, and what others kept of it stays as it was.
+define class Board: {
+   #public:
+      define function __construct__(const cells: list[list[int]], const score: int) -> object: { let self.cells: list[list[int]] = $cells let self.score: int = score }
+      define function moved(const by: int) -> Board: {
+         let rows: list[list[int]] = []
+         for const row in self.cells do: {
+            let line: list[int] = []
+            for const v in row do: { line.append(v + by) }
+            rows.append(line)
+         }
+         return Board(rows, self.score + 1)
+      }
+      define function total_of() -> int: {
+         let n := 0
+         for const row in self.cells do: { for const v in row do: { n += v } }
+         return n
+      }
+   #protected:
+   #private:
+}
+define class Log: {
+   #public:
+      define function __construct__(const name: str, const n: int) -> object: {
+         let self.lines: list[str] = []
+         let self.seen: list[bool] = []
+         let self.marks: list[float] = []
+         let self.name: str = name
+         let self.n: int = n
+         for const i in 0..n do: { self.lines.append(f"{name} {i}") self.seen.append(i % 2 === 0) self.marks.append(i / 2) }
+      }
+      define function text() -> str: { return f"{self.name} {self.n} {self.lines} {self.seen} {self.marks}" }
+   #protected:
+   #private:
+}
+~ raises between its fields: the half filled object is the next spare one
+define class Picky: {
+   #public:
+      define function __construct__(const xs: list[int], const limit: int) -> object: {
+         let self.xs: list[int] = $xs
+         if length(xs) > limit: { throw ValueError(f"{length(xs)} numbers, {limit} allowed") }
+         let self.total: int = 0
+         for const x in xs do: { self.total += x }
+      }
+   #protected:
+   #private:
+}
+~ its rows are shared inside the list
+define class Twice: {
+   #public:
+      define function __construct__(const rows: list[list[int]]) -> object: { let self.rows: list[list[int]] = $rows let self.again: list[list[int]] = self.rows }
+   #protected:
+   #private:
+}
+define function keep_row(const by: int, const last: int) -> list[int]: {
+   let b := Board([[by, by], [by, last]], by)
+   return b.cells[1]
+}
+define function deep_down(const b: Board, const left: int) -> int: {
+   if left === 0: { return b.total_of() }
+   let best := 0
+   for const by in [1, 2] do: {
+      let const next := b.moved(by)
+      let const got := deep_down(next, left - 1)
+      if got > best: { best = got }
+   }
+   return best + b.total_of()
+}
+define function work(const id: int) -> int: {
+   let n := 0
+   for const i in 0..200 do: { let const b := Board([[i, id], [id, i]], i) n += b.moved(1).total_of() }
+   return n
+}
+define function main() -> None: {
+   ~ shapes that change from one object to the next
+   let const shapes: list[list[list[int]]] = [[[1, 2], [3, 4]], [[5, 6], [7, 8]], [[1, 2, 3]], [], [[], [9]], [[4], [5]], [[1, 2], [3, 4, 5]]]
+   for const shape in shapes do: {
+      let const b := Board(shape, length(shape))
+      println(b.cells, b.score, b.moved(10).cells, b.total_of())
+   }
+   println(deep_down(Board([[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16]], 0), 5))
+   ~ a row that someone else holds is not written again
+   let kept := keep_row(1, 2)
+   let const other := keep_row(50, 51)
+   for const i in 0..3 do: { let const b := Board([[i, i], [i, i]], 0) kept.append(b.total_of()) }
+   println(kept, other)
+   ~ the list handed over is copied, not shared
+   let source: list[list[int]] = [[1, 1], [2, 2]]
+   for const i in 0..3 do: {
+      let b := Board(source, i)
+      b.cells[0][0] = 100 + i
+      source[1][1] += 1
+      println(b.cells, source)
+   }
+   ~ one row that stands in the list twice stays one row in the copy
+   let const row: list[int] = [7, 7]
+   for const i in 0..3 do: {
+      let b := Board([row, row], i)
+      b.cells[0][1] = i
+      println(b.cells, row)
+   }
+   for const i in 0..3 do: {
+      let t := Twice([[i, i], [i, i]])
+      t.again[0][0] = 9
+      println(t.rows, t.again)
+   }
+   for const n in [3, 0, 2, 70, 1] do: {
+      let const l := Log("log" * (n % 3 + 1), n)
+      if n < 10: { println(l.text()) } else: { println(length(l.lines), l.lines[69], l.marks[69]) }
+   }
+   for const n in [2, 5, 1, 6, 3] do: {
+      try: { let const p := Picky([i * n for i in 0..n], 4) println(p.xs, p.total) } catch ValueError as e do: { println("refused:", e.message) }
+   }
+   ~ all kept: no object is used twice
+   let boards: list[Board] = []
+   for const i in 0..4 do: { boards.append(Board([[i]], i)) let const _gone := Board([[-1]], -1) }
+   println([b.cells[0][0] for b in boards], [b.score for b in boards])
+   let const jobs := [spawn work(id) for id in 0..4]
+   println([j.join() for j in jobs])
+}

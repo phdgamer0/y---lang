@@ -175,6 +175,14 @@ void warn_plain(const char *type, const std::string &msg, int line, int col) {
 [[noreturn]] void raise_recursion(int file) {
 	raise("RecursionError", "Maximum recursion depth exceeded (" + std::to_string(max_depth) + " nested calls). Check the base case of the recursive function.", file);
 }
+void at_thread_end(void (*f)()) {
+	struct Ends {
+		std::vector<void (*)()> fs;
+		~Ends() { for (auto g : fs) g(); }
+	};
+	static thread_local Ends ends;
+	ends.fs.push_back(f);
+}
 [[noreturn]] void frame_raise(int file) {
 	++frames_left; // a constructor that raises has no destructor
 	raise_recursion(file);

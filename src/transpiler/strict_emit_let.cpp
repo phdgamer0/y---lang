@@ -776,7 +776,13 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 			if (fk == K::O || fk == K::U) v = ctagIf(l->value, v); // an object out of a const source, a const parameter included, keeps its mark in the field
 			else if (ofConstParam) markDone.insert(l->value);
 			else v = ctagCont(l->value, v);
-			out += ind(1) + "this->" + FLD(l->name.substr(5)) + " = " + (bigT(l->sty) ? "ys::Num(" + v + ")" : v) + ";\n";
+			const std::string field = "this->" + FLD(l->name.substr(5));
+			if (refilled.count(cur->cls->name)) { // the field may hold the lists of a dead object
+				const bool list = fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G;
+				if (list && l->value->type == ExprType::LIST && static_cast<ListExpr *>(l->value)->elements.empty()) { out += ind(1) + field + ".clear();\n"; return; }
+				if (list && l->value->type == ExprType::OWNERSHIP && v.compare(0, 10, "(ys::deep(") == 0 && v.find('(', 10) == v.npos) { out += ind(1) + "ys::refill(" + field + ", " + v.substr(10, v.size() - 11) + ";\n"; return; } // `$xs`
+			}
+			out += ind(1) + field + " = " + (bigT(l->sty) ? "ys::Num(" + v + ")" : v) + ";\n";
 			return;
 		}
 		K k = kindOf(l->sty);
