@@ -1,0 +1,57 @@
+#mode=strict
+~ comprehensions whose expressions change the list, dict or set they walk
+define class P: { #public: let self.n: int = 0 define function __construct__(n: int) -> object: { self.n = n } #protected: #private: }
+let ts: list[tuple[int, str]] = [(1, "a"), (3, "b"), (5, "c")]
+let ns: list[int] = [1, 2, 3]
+let ws: list[str] = ["x", "y", "z"]
+let rows: list[list[int]] = [[1], [2], [3]]
+let ps: list[P] = [P(1), P(2), P(3)]
+define class Reg: {
+   #public:
+      let self.d: dict[str, int] = {"a": 1, "b": 2, "c": 3}
+      let self.t: list[tuple[int, str]] = [(1, "p"), (2, "q")]
+      define function cut(k: str) -> int: { self.d.pop(k) return 1 }
+      define function drop() -> int: { self.t.clear() return 1 }
+      define function all() -> list[int]: { return [n + self.drop() for n, _s in self.t] }
+   #protected:
+   #private:
+}
+let us: list[int | str] = [1, "two", 3]
+define function cut_ts() -> int: { ts.pop() return 1 }
+define function cut_ns() -> int: { ns.pop() return 1 }
+define function cut_ws() -> str: { ws.pop() return "!" }
+define function cut_rows() -> int: { rows.pop() return 1 }
+define function cut_ps() -> int: { ps.pop() return 1 }
+define function cut_us() -> int: { us.pop() return 1 }
+define function set_ts() -> int: { ts[0] = (9, "z") ts[1] = (9, "z") ts[2] = (9, "z") return 1 }
+define function fill() -> None: {
+   ts = [(1, "a"), (3, "b"), (5, "c")]
+   ns = [1, 2, 3]
+   ws = ["x", "y", "z"]
+   rows = [[1], [2], [3]]
+   ps = [P(1), P(2), P(3)]
+}
+define function main() -> None: {
+   println([a + cut_ts() for a, _b in ts], ts)
+   fill()
+   println([a + set_ts() for a, _b in ts], ts)
+   fill()
+   println([f"{b}{cut_ts()}{a}" for a, b in ts if a !== 3], ts)
+   fill()
+   println([t[0] + cut_ts() for t in ts], ts)
+   println([n + cut_ns() for n in ns], ns)
+   println([w + cut_ws() for w in ws], ws)
+   println([r[0] + cut_rows() for r in rows], rows)
+   println([p.n + cut_ps() for p in ps], length(ps))
+   let g := Reg()
+   println([v + g.cut(k) for k, v in g.d], g.d)
+   println(g.all(), g.t)
+   println([u is int for u in us if cut_us() === 1], us)
+   fill()
+   println([i + t[0] + cut_ts() for i, t in enumerate(ts)], ts)
+   println([i + n + cut_ns() for i, n in enumerate(ns)], ns)
+   println([f"{i}{w}{cut_ws()}" for i, w in enumerate(ws)], ws)
+   println([i + r[0] + cut_rows() for i, r in enumerate(rows)], rows)
+   println([i + p.n + cut_ps() for i, p in enumerate(ps)], length(ps))
+   fill()
+}

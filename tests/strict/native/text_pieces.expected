@@ -1,0 +1,34 @@
+warning[W0044 never-changed]: 'xs' is never changed
+  --> text_pieces.Y:27:8
+   |
+27 |    let xs: list[str] = ["one two", "three four"]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const xs`
+27 ~    let const xs: list[str] = ["one two", "three four"]
+
+warning: text_pieces.Y (1 warning)
+a   only c 
+List index out of range 13 66
+List index out of range 23 32
+value rest  rest key: value: rest key: value: rest
+7 name=ada id=7;name=ada;x
+four one! <two> 5
+one? ["one two", "three four"]
+t ["one two", "three four"]
+{"a" : 3, "b" : 2} true true
+["r", "q"]
+hello hello hello hello [1, 2, 3, 4, 5] [1, 2, 3, 4, 5] [1, 2, 3, 4, 5]
+el ello hel hello [2, 3] [2, 3, 4, 5] [1, 2, 3]
+lo lo hello hello [4, 5] [4, 5] [1, 2, 3, 4, 5]
+hell hello hell hello [1, 2, 3, 4] [1, 2, 3, 4, 5] [1, 2, 3, 4]
+ lo h hello [] [4, 5] [1]
+hello hello hello hello [1, 2, 3, 4, 5] [1, 2, 3, 4, 5] [1, 2, 3, 4, 5]
+  hello hello [] [] [1, 2, 3, 4, 5]
+ llo he hello [] [3, 4, 5] [1, 2]
+el llo [1, 2, 3, 4] [1, 3, 2, 4]
+ll [2, 3]  hello
+[[2, 9], [3]] [[1], [2, 9], [3]]
+["b", "", ""] c
+Program finished successfully in X seconds with code 0
+rc=0

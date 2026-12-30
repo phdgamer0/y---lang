@@ -1,0 +1,15 @@
+warning[W0044 never-changed]: 'p' is never changed
+ --> text_piece_upper.Y:8:8
+  |
+8 |    let p := s.split("-")[0].upper()
+  |        ^ only read
+  = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const p`
+8 ~    let const p := s.split("-")[0].upper()
+
+warning: text_piece_upper.Y (1 warning)
+TWO three ["one two", "three four"]
+Ca-b-c C
+A a-b-c
+Program finished successfully in X seconds with code 0
+rc=0

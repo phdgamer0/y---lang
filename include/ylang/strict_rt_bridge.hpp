@@ -115,6 +115,12 @@ inline std::vector<ys::Cp<std::string>> strvec(const std::vector<std::string> &v
 	for (const auto &s : v) r.push_back(ys::mkcell<std::string>(s));
 	return r;
 }
+inline std::vector<ys::Cp<std::string>> strvec(std::vector<std::string> &&v) {
+	std::vector<ys::Cp<std::string>> r;
+	r.reserve(v.size());
+	for (auto &s : v) r.push_back(ys::mkcell<std::string>(std::move(s)));
+	return r;
+}
 inline V tup_el(const ys::Cp<std::string> &x) { return V::s(*x); }
 template <class T> inline V tup_el(const T &x) { return V::of(x); }
 template <class T> inline V tup_from(const std::vector<T> &v) { std::vector<V> e; e.reserve(v.size()); for (const auto &x : v) e.push_back(tup_el(x)); return V::tup(e); } // a list as the VM's tuple

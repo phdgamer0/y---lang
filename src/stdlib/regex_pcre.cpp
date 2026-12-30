@@ -49,14 +49,12 @@ pcre2_code *compileRaw(const std::string &pattern, uint32_t extra, int l, int c)
 }
 CodeP compiled(const std::string &pattern, int l, int c) {
 	thread_local std::unordered_map<std::string, CodeP> cache;
-	thread_local CodeP lastP;
-	if (lastP && lastP->pattern == pattern) return lastP;
+	thread_local CodeP recent[4]; // the patterns used last: a loop goes round between a few
+	thread_local unsigned turn = 0;
+	for (const CodeP &p : recent) if (p && p->pattern == pattern) return p;
 	auto it = cache.find(pattern);
-	if (it != cache.end()) return lastP = it->second;
-	if (cache.size() >= 512) {
-		cache.clear();
-		lastP.reset();
-	}
+	if (it != cache.end()) return recent[turn++ % 4] = it->second;
+	if (cache.size() >= 512) cache.clear();
 	auto cd = std::make_shared<Code>();
 	cd->pattern = pattern;
 	cd->search = compileRaw(pattern, 0, l, c);
@@ -69,7 +67,7 @@ CodeP compiled(const std::string &pattern, int l, int c) {
 	for (uint32_t i = 0; i < n; i++, tab += sz) cd->names.push_back({std::string((const char *)tab + 2), (uint32_t)((tab[0] << 8) | tab[1])});
 	std::sort(cd->names.begin(), cd->names.end(), [](const auto &a, const auto &b) { return a.second < b.second; }); // the name table is alphabetical: want pattern order
 	cache[pattern] = cd;
-	return lastP = cd;
+	return recent[turn++ % 4] = cd;
 }
 bool exec(const Code &cd, pcre2_code *code, MatchData &m, const std::string &s, size_t from, uint32_t opts, int l, int c) {
 	int rc = pcre2_match(code, (PCRE2_SPTR)s.data(), s.size(), from, opts, m.md, nullptr);

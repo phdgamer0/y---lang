@@ -1536,7 +1536,24 @@ std::string Emitter::handleRaw(Expr *x, TypeP et) {
 	return "ys::mkc<" + T + ">(" + v.c + ")";
 }
 
+// `s.split(",")[2]`: that piece alone; the list is only built for the IndexError
+bool Emitter::splitPiece(Expr *x, double *at) {
+	auto *ix = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x) : nullptr;
+	auto *m = ix && ix->base->type == ExprType::METHOD_CALL ? static_cast<MethodCallExpr *>(ix->base) : nullptr;
+	double k = 0;
+	if (!m || m->method != "split" || m->args.size() != 1 || !m->res || m->res->kind != Resolved::BuiltinMethod || !m->object->sty || kindOf(m->object->sty) != K::S || !simpleObj(m->object)) return false;
+	if (m->args[0]->type != ExprType::STRING || static_cast<StringExpr *>(m->args[0])->val.empty() || !litNum(ix->index, k) || k != std::floor(k) || k < -1 || k > 1000 || getenv("YMM_NO_METHODS")) return false;
+	if (at) *at = k;
+	return true;
+}
+
 Em Emitter::indexExpr(IndexExpr *ix) {
+	if (double k = 0; splitPiece(ix, &k) && !rawEm.count(ix->base)) {
+		auto *m = static_cast<MethodCallExpr *>(ix->base);
+		gUsesMeth = true;
+		const std::string s = ex(m->object).c, sep = ex(m->args[0]).c;
+		return Em{"ys::sm::s_piece(" + s + ", " + sep + ", " + std::to_string((long long)k) + ", " + loc(ix) + ")", K::S};
+	}
 	if ((twinCallOf(ix->base, false) || cellShape(ix->base)) && ix->index->type != ExprType::RANGE && ix->index->type != ExprType::SLICE) return withTwinRecv(ix->base, [&] { return indexExpr(ix); });
 	{
 		Em held;
@@ -1585,16 +1602,26 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		auto *sl = static_cast<SliceExpr *>(ix->index);
 		Em base = ex(ix->base);
 		if (base.k != K::S && !isList(base.k) && base.k != K::G && base.k != K::LO && base.k != K::LX) unsup("slice of this type", ix->line, ix->col);
-		std::string pre, args;
+		std::string pre, args, plain; // plain: the bounds as native ints, while none of them can be a BigInt and there is no step
 		Expr *parts[3] = {sl->start, sl->end, sl->step};
+		bool ints = !sl->step;
 		for (int i = 0; i < 3; i++) {
 			std::string t = tmp();
-			if (!parts[i]) { pre += "ys::IT " + t + " = ys::mk(0); "; args += "false, " + t + ", "; continue; }
+			if (!parts[i]) {
+				pre += "ys::IT " + t + " = ys::mk(0); ";
+				args += "false, " + t + ", ";
+				if (i < 2) plain += ", false, 0";
+				continue;
+			}
 			Em v = ex(parts[i]);
 			if (v.k != K::I) unsup("slice bound of this type", ix->line, ix->col);
 			pre += "ys::IT " + t + " = " + asI(v) + "; ";
 			args += "true, " + t + ", ";
+			ints = ints && !v.big;
+			if (i < 2) plain += ", true, " + v.c;
 		}
+		if (ints && !(parts[0] && parts[1] && (effectful(parts[0]) || effectful(parts[1])))) pre.clear(); // (the order of two arguments of a call is open)
+		else ints = false;
 		std::string b = tmp();
 		std::string fn = base.k == K::S ? "ys::str_pslice" : "ys::list_pslice";
 		// a variable, or a field / element reached from one, outlives this expression: read in place. Anything else, and a base that a bound replaces, is held in a copy
@@ -1605,6 +1632,11 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		};
 		bool inPlace = stays(ix->base);
 		for (Expr *p : parts) if (p && laterWrites(ix->base, p) == 1) inPlace = false;
+		if (ints) {
+			const std::string cut = base.k == K::S ? "ys::str_cut(" : "ys::list_cut(";
+			if (inPlace && base.c[0] != '\001' && !(parts[0] && effectful(parts[0])) && !(parts[1] && effectful(parts[1]))) return Em{cut + base.c + plain + ")", base.k, false, base.ty};
+			return Em{"\001 " + std::string(inPlace ? "const auto &" : "auto ") + b + " = " + base.c + "; " + cut + b + plain + "); })", base.k, false, base.ty};
+		}
 		return Em{"\001 " + std::string(inPlace ? "const auto &" : "auto ") + b + " = " + base.c + "; " + pre + fn + "(" + b + ", " + args + where + "); })", base.k, false, base.ty};
 	}
 	if (ix->index->type == ExprType::RANGE) {

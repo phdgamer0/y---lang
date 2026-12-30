@@ -1679,9 +1679,12 @@ bool Emitter::deoptPure(const FuncStmt *f) {
 	}
 
 bool Emitter::readsOnly(ForEachStmt *f) {
-		if (!readOnlyBody(f->body)) return false;
-		bool ok = true;
-		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (ok && x->sty && hookWrites(x->sty)) ok = false; });
+		std::vector<Stmt *> own; // the body of a comprehension is its expressions
+		if (auto cp = compParts.find(f); cp != compParts.end()) for (Expr *x : cp->second) if (x) own.push_back(new ExprStmt(x));
+		const std::vector<Stmt *> &body = own.empty() ? f->body : own;
+		bool ok = readOnlyBody(body);
+		if (ok) visitStmts(body, [](Stmt *) {}, [&](Expr *x) { if (ok && x->sty && hookWrites(x->sty)) ok = false; });
+		for (Stmt *s : own) delete s;
 		return ok;
 	}
 
@@ -1758,6 +1761,49 @@ bool Emitter::cellsStay(ForEachStmt *f, const std::string &var, TypeP et, TypeP 
 		for (auto *set : {&e.t, &e.ip, &e.refT}) for (const std::string &x : *set) if (x.find(te) != std::string::npos || te.find(x) != std::string::npos) return false;
 		for (Expr *x : xs) if (x->sty && hookWrites(x->sty)) return false;
 		return true;
+	}
+
+// the body of a loop gives its variable no new value and does not change it in place
+bool Emitter::loopVarStays(ForEachStmt *f, const std::string &var) {
+		const std::vector<Stmt *> &body = f->body;
+		if (reassigns(body, var) || capWritten(body).count(var)) return false;
+		if (!mutatedNames(body).count(var)) return true;
+		bool ok = true;
+		auto no = [&](Expr *e) {
+			while (e && (e->type == ExprType::INDEX || e->type == ExprType::GET)) e = e->type == ExprType::INDEX ? static_cast<IndexExpr *>(e)->base : static_cast<GetExpr *>(e)->object;
+			if (e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == var) ok = false;
+		};
+		visitStmts(body, [&](Stmt *s) {
+			if (s->type == StmtType::ASSIGN) no(static_cast<AssignStmt *>(s)->target);
+			else if (s->type == StmtType::DELETE) no(static_cast<DeleteStmt *>(s)->target);
+			else if (s->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(s)->targets) no(t);
+			else if (s->type == StmtType::FOR_EACH) {
+				auto *g = static_cast<ForEachStmt *>(s);
+				if (std::find(g->isRef.begin(), g->isRef.end(), true) != g->isRef.end()) for (Expr *c : g->collections) no(c);
+			}
+		}, [&](Expr *x) {
+			if (x->type == ExprType::METHOD_CALL) { // (a string method that gives a new string only reads)
+				auto *m = static_cast<MethodCallExpr *>(x);
+				if (!(m->object->sty && m->object->sty->k == TK::Str && !strInPlaceMethod(m->method))) no(m->object);
+			} else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) no(static_cast<OwnershipExpr *>(x)->expr);
+			else if (x->type == ExprType::INC_DEC) no(static_cast<IncDecExpr *>(x)->expr);
+			else if (x->type == ExprType::CALL && x->res && x->res->decl) {
+				auto *c = static_cast<CallExpr *>(x);
+				for (size_t i = 0; i < c->args.size() && i < x->res->decl->params.size(); i++) if (x->res->decl->params[i].mode == CopyMode::REF) no(c->args[i]);
+			}
+		});
+		return ok;
+	}
+
+// A round may hold the cell of its element in place of a copy of the value: nothing changes what such a cell holds (a tuple never changes, a string does not while no string of
+// the program is changed in place; a store into the list puts another cell there). Not with tasks: the counts of the cells are plain numbers.
+bool Emitter::holdsCell(ForEachStmt *f, const std::string &var, TypeP et) {
+		return !gSpawnTicks && et && (kindOf(et) == K::T || (strFrozen && et->k == TK::Str && kindOf(et) == K::S)) && holdsPart(f, var);
+	}
+bool Emitter::holdsPart(ForEachStmt *f, const std::string &var) { // the variable can name a value that nothing else changes: the body only reads it, and no function that may outlive the round uses it
+		bool fn = false;
+		visitStmts(f->body, [&](Stmt *s) { if (s->type == StmtType::FUNC) fn = true; }, [&](Expr *x) { if (x->type == ExprType::LAMBDA) fn = true; });
+		return !fn && loopVarStays(f, var);
 	}
 
 // cellsStay for `for i, x in enumerate(xs)`, also as part of a comprehension
@@ -2820,9 +2866,10 @@ bool Emitter::objMoves(Expr *obj, const Eff &e, bool dry) {
 }
 
 Expr *Emitter::tempRoot(Expr *x) {
-	bool part = false;
-	for (; x;) {
+	bool part = false, top = true;
+	for (; x; top = false) {
 		if (dtorWrap.count(x)) return nullptr; // its value is taken and the object destroyed at once (ex)
+		if (splitPiece(x)) { if (top) return nullptr; part = true; break; } // a new string, not an element of a list
 		if (x->type == ExprType::GET) { x = static_cast<GetExpr *>(x)->object; part = true; }
 		else if (x->type == ExprType::INDEX) { x = static_cast<IndexExpr *>(x)->base; part = true; }
 		else if (x->type == ExprType::METHOD_CALL && (aliasMutKind(static_cast<MethodCallExpr *>(x)) & 1)) x = static_cast<MethodCallExpr *>(x)->object; // returns its receiver

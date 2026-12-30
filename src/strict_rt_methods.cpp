@@ -90,6 +90,22 @@ std::vector<std::string> s_split_raw(const std::string &s, const std::string &d)
 	r.push_back(s.substr(pos));
 	return r;
 }
+std::string s_piece(const std::string &s, const std::string &d, i64 k, int line, int col) {
+	if (k < 0) {
+		const size_t at = d.size() == 1 ? s.rfind(d[0]) : std::string::npos;
+		if (at != std::string::npos) return s.substr(at + 1);
+	} else {
+		size_t pos = 0;
+		for (i64 i = 0;; i++) {
+			const size_t found = d.size() == 1 ? s.find(d[0], pos) : s.find(d, pos);
+			if (i == k) return s.substr(pos, found == std::string::npos ? found : found - pos);
+			if (found == std::string::npos) break;
+			pos = found + d.size();
+		}
+	}
+	const std::vector<std::string> all = s_split_raw(s, d); // the last piece for a longer d, or the IndexError
+	return ys::at(all, k, line, col);
+}
 std::vector<std::string> s_split_ws_raw(const std::string &s) { // `in >> w` on an istringstream: runs of isspace characters separate the words
 	std::vector<std::string> r;
 	size_t i = 0, n = s.size();

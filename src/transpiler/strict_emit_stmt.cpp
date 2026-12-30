@@ -1978,7 +1978,12 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 				if (vx.boxed) unsup("loop variable that is put in a list", f->line, f->col);
 				out += I + "        " + (sk == K::S ? "std::string " + vx.cpp + "(1, " + at + ")" : cppT(et) + " " + vx.cpp + " = " + (sk == K::LB ? "(bool)" : "") + at) + ";\n";
 			} else if (vx.boxed) out += I + "        auto " + vx.cpp + " = ys::mkc<" + cppT(et) + ">(ys::dr(" + at + "));\n";
-			else out += I + "        " + cppT(et) + (comp ? still ? " &" : " " : !reassigns(f->body, f->loopVars[1]) && (readsOnly(f) || (proofsOn && cellsStay(f, f->loopVars[1], et, src->sty))) ? " &" : " ") + vx.cpp + " = ys::dr(" + at + ");\n";
+			else {
+				const bool same = comp ? still : !reassigns(f->body, f->loopVars[1]) && (readsOnly(f) || (proofsOn && cellsStay(f, f->loopVars[1], et, src->sty)));
+				const std::string held = same || comp || vx.capBoxed || !holdsCell(f, f->loopVars[1], et) ? std::string() : tmp("held");
+				if (!held.empty()) out += I + "        const auto " + held + " = " + at + ";\n";
+				out += I + "        " + cppT(et) + (same || !held.empty() ? " &" : " ") + vx.cpp + " = ys::dr(" + (held.empty() ? at : held) + ");\n";
+			}
 			loops.push_back({ii + " += "});
 			bodyOf(f, out, d + 2);
 			loops.pop_back();
@@ -2006,7 +2011,8 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		const bool once = !plainVar && kindOf(et) == K::T && !compBodies.count(f) && constCellList(col); // the variables are copies: nothing can change the list, so it is built once
 		if (!plainVar) out += I + "    " + (once ? "static const " : "") + cppK(c.k, c.ty) + " " + cc + " = " + c.c + ";\n";
 		out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + ref + ".size(); ++" + ii + ") {\n";
-		out += I + "        " + (once ? "const auto &" : cppT(et) + " ") + tt + " = ys::dr(" + ref + "[" + ii + "]);\n";
+		const bool hold = !once && kindOf(et) == K::T && !gSpawnTicks && !compBodies.count(f); // the list is a copy, or nothing changes it: its cells stay, and a tuple never changes
+		out += I + "        " + (once || hold ? "const auto &" : cppT(et) + " ") + tt + " = ys::dr(" + ref + "[" + ii + "]);\n";
 		push();
 		for (size_t i = 0; i < f->loopVars.size(); i++) {
 			TypeP want = et->args[i];
@@ -2014,7 +2020,10 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			VarInfo &vi = declare(f->loopVars[i], kindOf(want), false, f->line, f->col, want);
 			if (vi.boxed) unsup("loop variable that is put in a list", f->line, f->col);
 			if (kindOf(et) == K::TO) out += I + "        " + cppT(want) + " " + vi.cpp + " = " + (kindOf(want) == K::O && loopMarks(f, want) ? markElem(col, "ys::tget<" + std::to_string(i) + ">(" + tt + ")") : "ys::tget<" + std::to_string(i) + ">(" + tt + ")") + ";\n";
-			else out += I + "        " + cppT(want) + " " + vi.cpp + " = std::get<" + std::to_string(i) + ">(" + tt + ");\n";
+			else {
+				const bool part = (hold || once) && kindOf(want) == K::S && !vi.capBoxed && holdsPart(f, f->loopVars[i]);
+				out += I + "        " + (part ? "const " + cppT(want) + " &" : cppT(want) + " ") + vi.cpp + " = std::get<" + std::to_string(i) + ">(" + tt + ");\n";
+			}
 		}
 		loops.push_back({ii + " += "});
 		bodyOf(f, out, d + 2);
@@ -2526,7 +2535,10 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			}
 			else if (!vi.boxed && (once || (!reassigns(f->body, name) && (readsOnly(f) || (proofsOn && !refLoop && cellsStay(f, name, elTy, col->sty)))))) // nothing changes the list or the element while the body runs: the variable names the element
 				out += I + "        auto &" + vi.cpp + " = " + val + ";\n";
-			else
+			else if (!vi.boxed && !vi.capBoxed && holdsCell(f, name, elTy)) {
+				const std::string held = tmp("held");
+				out += I + "        const auto " + held + " = " + ref + "[" + ii + "];\n" + I + "        auto &" + vi.cpp + " = ys::dr(" + held + ");\n";
+			} else
 			out += I + "        " + (vi.boxed ? "auto " + vi.cpp + " = ys::mkc<" + T + ">(" + val + ")" : T + " " + vi.cpp + " = " + val) + ";\n";
 		} else if (ergLoop) {
 			vi.eref = true; vi.aliasOk = false; vi.refElem = false;

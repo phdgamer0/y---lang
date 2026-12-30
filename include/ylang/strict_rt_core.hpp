@@ -723,6 +723,23 @@ inline std::string str_pslice(const std::string &s, bool ha, I a, bool hb, I b, 
 	for (size_t k = 0; k < p.count; k++) r += s[(size_t)(p.at + (int64_t)k * p.step)];
 	return r;
 }
+// `x[a:b]` with plain ints: slice_idx for the step 1
+struct Cut { size_t at, n; };
+inline Cut cut_at(size_t size, bool ha, int64_t a, bool hb, int64_t b) {
+	const int64_t len = (int64_t)size;
+	if (!ha) a = 0;
+	else if (a < 0) a = a + len < 0 ? 0 : a + len;
+	else if (a > len) a = len;
+	if (!hb) b = len;
+	else if (b < 0) b = b + len < 0 ? 0 : b + len;
+	else if (b > len) b = len;
+	return {(size_t)a, b > a ? (size_t)(b - a) : 0};
+}
+inline std::string str_cut(const std::string &s, bool ha, int64_t a, bool hb, int64_t b) { const Cut c = cut_at(s.size(), ha, a, hb, b); return std::string(s.data() + c.at, c.n); }
+template <class T> inline std::vector<T> list_cut(const std::vector<T> &v, bool ha, int64_t a, bool hb, int64_t b) {
+	const Cut c = cut_at(v.size(), ha, a, hb, b);
+	return std::vector<T>(v.begin() + (int64_t)c.at, v.begin() + (int64_t)(c.at + c.n));
+}
 inline int str_cmp(const std::string &a, const std::string &b) { return a.compare(b); }
 bool str_has(const std::string &needle, const std::string &s);
 inline bool truthy(const std::string &s) { return !s.empty(); }

@@ -1,0 +1,10 @@
+#mode=strict
+~ an in-place method on one piece of a split changes that piece alone
+define function main() -> None: {
+   let const xs: list[str] = ["one two", "three four"]
+   println(xs[0].split(" ")[1].upper(), xs[1].split(" ")[0].upper().lower(), xs)
+   let s := "a-b-c"
+   println(s.split("-")[2].upper() + s, s.split("-")[-1].upper())
+   let p := s.split("-")[0].upper()
+   println(p, s)
+}

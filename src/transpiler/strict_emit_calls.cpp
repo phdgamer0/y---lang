@@ -657,7 +657,8 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				// the callee takes a list or string by `const &` and only reads it: a local variable is bound as it is (no copy per call). A copy is kept when the callee can write
 				// the variable through another name: a global, a boxed / aliased / referenced variable, an `@x` among the arguments, or an argument with effects that mentions it
 				const std::string &vn = static_cast<VarExpr *>(x)->name;
-				bool safe = localArg(x, ar.want);
+				const VarInfo *cv = find(vn);
+				bool safe = localArg(x, ar.want) || (cv && cv->global && !cv->table.empty()); // (a constant table never changes)
 				for (size_t q = 0; q < np && safe; q++) {
 					if (!bound[q]) continue;
 					bool atMe = false, mentions = false;

@@ -87,6 +87,7 @@ inline SL s_split(const std::string &s, const std::string &d) {
 	r.push_back(ys::mkc<std::string>(std::string(p, end)));
 	return r;
 }
+std::string s_piece(const std::string &s, const std::string &d, i64 k, int line, int col); // split(d)[k] for a d that is not empty, k >= -1
 inline bool is_blank(char c) { return c == ' ' || (c >= '\t' && c <= '\r'); } // std::isspace of the "C" locale
 inline SL s_split_ws(const std::string &s) { // runs of blanks separate the words
 	const char *p = s.data(), *const end = p + s.size();

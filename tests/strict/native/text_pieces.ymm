@@ -1,0 +1,49 @@
+#mode=strict
+~ one piece of a split, and slices with plain bounds: what the VM gives, errors included
+let LINE: const str = "key: value: rest"
+define class Rec: {
+   #public:
+      let self.line: str = "id=7;name=ada;x"
+      let self.first: str = ""
+      define function read() -> int: { self.first = self.line.split(";")[1] return int(self.line.split(";")[0].split("=")[1]) }
+   #protected:
+   #private:
+}
+define function head(s: const str) -> str: { return s.split(",")[0] }
+define function third(const s: str) -> str: { return s.split(",")[2] }
+define function size(const s: str) -> int: { return length(s) }
+define function cuts(s: const str, xs: const list[int], const a: int, const b: int) -> None: {
+   println(s[a:b], s[a:], s[:b], s[:], xs[a:b], xs[a:], xs[:b])
+}
+let calls: list[int] = []
+define function at(n: int) -> int: { calls.append(n) return n }
+define function main() -> None: {
+   println(head("a,b,c"), head(""), head(",x"), head("only"), third("a,b,c"), third(",,"))
+   try: { println(third("a,b")) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { println("".split(";")[1]) } catch Error as e do: { println(e.message, e.line, e.col) }
+   println(LINE.split(": ")[1], LINE.split(": ")[-1], LINE.split(":")[-1], LINE.split("::")[0], LINE.split("--")[-1])
+   let r := Rec()
+   println(r.read(), r.first, r.line)
+   let xs: list[str] = ["one two", "three four"]
+   println(xs[1].split(" ")[1], xs[0].split(" ")[0] + "!", f"<{xs[0].split(" ")[1]}>", size(xs[1].split(" ")[0]))
+   let w := xs[0].split(" ")[0]
+   w += "?"
+   println(w, xs)
+   println(xs[0].split(" ")[1][0], xs)
+   let seen: dict[str, int] = {}
+   for const x in ["a:1", "b:2", "a:3"] do: { seen[x.split(":")[0]] = int(x.split(":")[1]) }
+   println(seen, "a:b".split(":")[0] === "a", "b" is in "a:b".split(":")[1])
+   let got: list[str] = []
+   got.append("p/q/r".split("/")[2])
+   got.append("p/q/r".split("/")[1])
+   println(got)
+   let const ns: list[int] = [1, 2, 3, 4, 5]
+   for const p in [(0, 5), (1, 3), (-2, 5), (0, -1), (3, 1), (-99, 99), (9, 12), (2, 2)] do: { cuts("hello", ns, p[0], p[1]) }
+   println("hello"[at(1):at(3)], "hello"[at(2):], ns[:at(4)], calls)
+   println("hello"[1:4][1:], ns[1:4][:2], "hello"[4:1], "hello"[-9223372036854775807:9223372036854775807])
+   let rows: list[list[int]] = [[1], [2], [3]]
+   let part := rows[1:]
+   part[0].append(9)
+   println(part, rows)
+   println([s[1:] for s in ["ab", "c", ""]], "ab,cd".split(",")[1][:1])
+}

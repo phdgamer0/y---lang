@@ -578,6 +578,10 @@ public:
 	bool readsOnly(ForEachStmt *f); // readOnlyBody, and no hook that the body can run (`println(x)` runs __display__) stores anything
 	bool cellsStay(ForEachStmt *f, const std::string &var, TypeP et, TypeP coll); // sp15: nothing in a loop body can change the element cell the variable `var` names, or the collection that holds it
 	bool partsStay(ForEachStmt *f, TypeP et, TypeP coll);
+	bool loopVarStays(ForEachStmt *f, const std::string &var);
+	bool splitPiece(Expr *x, double *at = nullptr);
+	bool holdsCell(ForEachStmt *f, const std::string &var, TypeP et);
+	bool holdsPart(ForEachStmt *f, const std::string &var);
 	std::map<const FuncStmt *, int> deoptMemo; // 0 in progress (taken as pure), 1 pure, 2 not
 	bool deoptMode = false, deoptHit = false;
 	int coldMsg = 0;
