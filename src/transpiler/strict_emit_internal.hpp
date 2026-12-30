@@ -571,6 +571,7 @@ public:
 	// `let` throws ys::Deopt and the call runs again from the start in the ordinary copy (nothing was changed, so the second run is the same call)
 	bool deoptPure(const FuncStmt *f);
 	bool writesNothing(const FuncStmt *f);
+	bool quietCrew(const FuncStmt *f); // a task body that loops over a channel and prints nothing (ys::SpawnSite::crew)
 	bool storesNothing(const FuncStmt *method);
 	bool hookWrites(TypeP t);
 	bool readsOnly(ForEachStmt *f); // readOnlyBody, and no hook that the body can run (`println(x)` runs __display__) stores anything

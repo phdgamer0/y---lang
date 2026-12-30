@@ -1,5 +1,5 @@
-[[1, 9], [2, 7]] [1, 9] [2, 7]
-[[1.5], [2.5], [0.5]] [1.5] [2.5]
+[[1], [2, 7]] [1, 9] [2]
+[[1.5], [2.5], [3.5]] [1.5] [2.5]
 error[E0023 ValueError]: Cannot unpack 3 values into 2 variables
   --> unpack_list_cells.Y:13:4  in main()
    |

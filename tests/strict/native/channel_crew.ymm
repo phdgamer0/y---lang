@@ -1,0 +1,58 @@
+#mode=strict
+~ tasks that loop over a channel: with long messages they spread over the workers, with none, tiny or late ones they start as before
+import Time
+define function heavy(a: Channel[int], b: Channel[int]) -> None: {
+   for const x in a do: {
+      let s: int = x
+      for const i in 0..60000 do: { s = (s * 31 + i) % 1000003 }
+      b.send(s)
+   }
+}
+define function count(a: Channel[int]) -> int: {
+   let n: int = 0
+   for const x in a do: { n += x }
+   return n
+}
+define function feed(const n: int, a: Channel[int]) -> None: { for const i in 0..n do: { a.send(i) } a.close() }
+define function late(a: Channel[int]) -> None: { Time.Sleep(0.03) for const _i in 0..3 do: { a.send(1) } a.close() }
+define function long(const n: int, const feeder_first: bool) -> int: {
+   let const c := Channel[int](4)
+   let const d := Channel[int](4)
+   let fs: list[Task[None]] = []
+   if feeder_first: { fs.append(spawn feed(n, c)) }
+   let const crew := [spawn heavy(c, d) for _i in 0..6]
+   if not feeder_first: { fs.append(spawn feed(n, c)) }
+   let r: int = 0
+   for const _i in 0..n do: { r += d.recv() }
+   for t in crew do: { t.join() }
+   for t in fs do: { t.join() }
+   return r
+}
+define function sums(crew: list[Task[int]]) -> int: {
+   let r: int = 0
+   for t in crew do: { r += t.join() }
+   return r
+}
+define function main() -> None: {
+   println(long(60, true) === long(60, false), long(7, false) === long(7, true))
+   let const empty := Channel[int](2)
+   let const none := [spawn count(empty) for _i in 0..5]
+   empty.close()
+   println("no messages", sums(none))
+   let const a := Channel[int](2)
+   let const tiny := [spawn count(a) for _i in 0..5]
+   for const i in 0..1000 do: { a.send(i) }
+   a.close()
+   println("tiny", sums(tiny))
+   let const b := Channel[int](0)
+   let const waiting := [spawn count(b) for _i in 0..5]
+   let const l := spawn late(b)
+   println("late", sums(waiting))
+   l.join()
+   let const never := Channel[int](0)
+   let const stuck := [spawn count(never) for _i in 0..5]
+   for t in stuck do: { t.cancel() }
+   let ended: int = 0
+   for t in stuck do: { try: { let const _r := t.join() } catch CancelledError as _e do: { ended++ } }
+   println("cancelled", ended)
+}

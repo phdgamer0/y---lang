@@ -91,6 +91,7 @@ define function main() -> None: {
    let e: set[int] = {1, 2}
    let t: tuple[int, str] = (1, "x")
    let lo, hi := 1, 2                        ~ unpack needs := (not `=`); with types: let x: int, y: int = 3, 4
+   let a, b = xs                             ~ each name copies its element, as `let a = xs[0]` does (an object is shared)
    let p: int | None = None                  ~ union; test before use (S0024 otherwise)
    let st := Stack[int]()
    st.push(1).push(2)
@@ -159,7 +160,7 @@ No `str.join`: `["a", "b"].join(",")`. `list.sorted()` returns a list, `list.sor
 
 **global functions**: `println(*any)`, `print(*any)`, `eprintln(*any)`, `eprint(*any)` (the same, to stderr; one write per line, what stdout holds comes out first), `length(x)`, `input()`, `input(prompt)` (`EOFError` at end of input), `int(x) float(x) bool(x) string(x) bigint(x)`, `range(a[, b[, step]])`, `min max sum abs round(x[, nd])`, `chr ord divmod clamp sorted(xs[, desc]) reversed enumerate(xs[, start]) zip any all typeof repr`.
 
-**System**: `Exit(int?)`, `Args() -> list[str]` (script name first, `--` kept), `Argv() -> list[str]` (the words after the script, `--` dropped), `ProcessId() -> int`, `Platform() -> str`, `ReadKey() -> str`.
+**System**: `Exit(int?)`, `Args() -> list[str]` (script name first, `--` kept), `Argv() -> list[str]` (the words after the script, `--` dropped), `ProcessId() -> int`, `Platform() -> str`, `ReadKey() -> str` (EOFError at the end of input).
 Streams: `System.stdout`, `System.stderr` are `OutStream`: `write(str)`, `write_line(str?)`, `flush()`; `System.stdin` is `InStream`: `read_line() -> str`, `read() -> str`, `lines() -> list[str]` (`read_line` raises `EOFError` at the end, like `input()`).
 
 **Os** (paths are `str`): `Exists(path) -> bool` (also `Exists(dir, name)`), `IsFile IsDir -> bool`, `FileSize -> int`, `MTime -> float`, `Cwd() -> str`, `Cd(path)`, `ListNames(dir) -> list[str]` (names only, directory order), `Walk(dir) -> list[str]` (files below dir, sorted),

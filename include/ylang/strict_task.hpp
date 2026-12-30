@@ -177,7 +177,7 @@ ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner, int prio, bool 
 void set_deadline_secs(long id, double secs);
 void error_from(const std::exception_ptr &e, int line, int col); // rethrows e as a ys::Error
 // prio: 0 low, 1 normal, 2 high, -1 the spawning task's own level (`spawn f(x) at low`); thread: a `Thread.start` task (named "thread N")
-template <class R, class F> Task<R> spawn(F f, int /*line*/ = 0, int /*col*/ = 0, int prio = -1, bool thread = false) {
+template <class R, bool Crew = false, class F> Task<R> spawn(F f, int /*line*/ = 0, int /*col*/ = 0, int prio = -1, bool thread = false) {
 	auto *s = new TaskSt<R>();
 	Task<R> keep(s);
 	ys::SchedLock lk_;
@@ -195,6 +195,8 @@ template <class R, class F> Task<R> spawn(F f, int /*line*/ = 0, int /*col*/ = 0
 			throw;
 		}
 	};
+	static ys::SpawnSite site(Crew);
+	ys::g_site = &site;
 	s->h = spawn_core(std::move(fn), s, prio, thread);
 	return keep;
 }
@@ -219,6 +221,8 @@ template <class F> void spawn_detached(F f, int = 0, int = 0, int prio = -1, boo
 			report_detached(name, e.what());
 		}
 	};
+	static ys::SpawnSite site(false);
+	ys::g_site = &site;
 	ys::Handle h = thread ? ys::spawn_thread(std::move(body), prio) : ys::spawn(std::move(body), prio);
 	(void)h; // the handle is dropped: the task runs on by itself
 }
@@ -376,6 +380,7 @@ public:
 		return true;
 	}
 	T take_() { // the channel is locked and the queue is not empty
+		ys::g_msgs++;
 		ChanSt<T> &c = *s_;
 		T v = std::move(c.q.front());
 		c.q.pop_front();

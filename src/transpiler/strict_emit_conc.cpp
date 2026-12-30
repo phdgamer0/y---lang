@@ -327,6 +327,30 @@ bool Emitter::xferNeeded(TypeP t) {
 std::string Emitter::xferCode(const std::string &c, TypeP t, bool) { return xferNeeded(t) ? "ys::xfer(" + c + ")" : c; }
 
 // `spawn f(args)` / `Thread.start(f, args)` of a named function: the call is emitted from the checked copy, inside the task
+bool Emitter::quietCrew(const FuncStmt *f) {
+	if (!f) return false;
+	bool loops = false, quiet = true;
+	for (Stmt *st : f->body)
+		if (st->type == StmtType::FOR_EACH) {
+			auto *fe = static_cast<ForEachStmt *>(st);
+			TypeP t = fe->collections.size() == 1 ? fe->collections[0]->sty : nullptr;
+			loops = loops || (t && t->k == TK::Class && t->name == "channel");
+		}
+	if (!loops) return false;
+	std::set<const FuncStmt *> seen;
+	std::function<void(const FuncStmt *)> look = [&](const FuncStmt *g) {
+		if (!quiet || !g || !seen.insert(g).second) return;
+		visitStmts(g->body, [](Stmt *) {}, [&](Expr *x) {
+			static const std::set<std::string> out = {"print", "println", "eprint", "eprintln", "write", "write_line"};
+			if (x->type == ExprType::CALL && out.count(static_cast<CallExpr *>(x)->name)) quiet = false;
+			else if (x->type == ExprType::METHOD_CALL && out.count(static_cast<MethodCallExpr *>(x)->method)) quiet = false;
+			else if ((x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && x->res) look(x->res->decl);
+		});
+	};
+	look(f);
+	return quiet;
+}
+
 bool Emitter::spawnNamedEmit(CallExpr *in, TypeP styT, const std::string &R, int line, int col, const std::string &L, const std::string &spawnTail, Em &out) {
 	if (!in) unsup("spawn of a function value (only `spawn name(args)` of a named function is native)", line, col);
 	VarInfo *fv = find(in->name); // `spawn held()` where `held` is a function value: the task gets a copy of it; a closure with an `@` capture raises TransferError here, in the spawner
@@ -372,6 +396,7 @@ bool Emitter::spawnNamedEmit(CallExpr *in, TypeP styT, const std::string &R, int
 	}
 	auto *syn = new CallExpr(*in);
 	syn->args.clear();
+	std::string drop;
 	for (size_t i = 0; i < ev.size(); i++) {
 		std::string pn = "sp" + std::to_string(++uniq);
 		caps += (caps.empty() ? "" : ", ") + pn + " = " + ev[i].c;
@@ -391,6 +416,7 @@ bool Emitter::spawnNamedEmit(CallExpr *in, TypeP styT, const std::string &R, int
 			size_t pi = i;
 			if (names[i]) for (pi = 0; d && pi < d->params.size() && d->params[pi].name != static_cast<StringExpr *>(names[i]->left)->val;) pi++;
 			if (!d || pi >= d->params.size() || d->params[pi].mode != CopyMode::SHALLOW || d->params[pi].isVariadic || d->params[pi].isKwargs) unsup("spawn of an object with __copy__ to a parameter that is variadic, `@` or `$`", line, col);
+			drop += pn + ".reset(); "; // the parameter is gone when the result is handed over
 		}
 		if (names[i]) {
 			auto *pair = new BinExpr(*names[i]);
@@ -401,9 +427,9 @@ bool Emitter::spawnNamedEmit(CallExpr *in, TypeP styT, const std::string &R, int
 	syn->modes.assign(syn->args.size(), CopyMode::SHALLOW);
 	Em r = callExpr(syn);
 	pop();
-	std::string body = kindOf(in->sty) == K::N ? r.c + ";" : "return " + r.c + ";";
+	std::string body = kindOf(in->sty) == K::N ? r.c + ";" : drop.empty() ? "return " + r.c + ";" : "auto ys_r = " + r.c + "; " + drop + "return ys_r;";
 	if (gDetachedSpawn) out = Em{"[&]() { ys::tk::spawn_detached([" + caps + "]() mutable { " + body + " }, " + L + spawnTail + "); }()", K::N};
-	else out = Em{"ys::tk::spawn<" + R + ">([" + caps + "]() mutable { " + body + " }, " + L + spawnTail + ")", K::HD, false, styT};
+	else out = Em{"ys::tk::spawn<" + R + (quietCrew(in->res ? in->res->decl : nullptr) ? ", true" : "") + ">([" + caps + "]() mutable { " + body + " }, " + L + spawnTail + ")", K::HD, false, styT};
 	return true;
 }
 

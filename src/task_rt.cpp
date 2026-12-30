@@ -176,6 +176,10 @@ struct Task {
 	int8_t prio = 1, base = 1;                 // 0 low, 1 normal, 2 high: the level now (after inheritance) and the task's own
 	std::pair<int64_t, uint64_t> dkey{0, 0};
 	void *user = nullptr;   // the context hooks' state of this task
+	SpawnSite *site = nullptr; // the `spawn` that made it
+	int64_t msg_run = 0;    // running time since the last measurement of its site, ...
+	int msg_n = 0;          // ... and the messages received in it
+	bool hot = false;       // its site is known to be worth another worker
 };
 
 namespace {
@@ -218,6 +222,7 @@ std::atomic<size_t> g_nchunks{0};
 struct Sched {
 	Ctx ctx;
 	int id = 0;
+	std::deque<Task *> held; // tasks of a crew (SpawnSite) that wait for the first message of a brother
 	std::deque<Task *> runq; // the normal level (the only queue of a program that never uses `at`)
 	std::deque<Task *> rq_lo, rq_hi;
 	std::vector<Task *> lrq; // several workers: tasks woken by a task of this same worker (a hand-off between two tasks of one worker needs no lock); only this worker's thread touches it while `busy`, the scheduler loop drains it into the queues
@@ -269,6 +274,7 @@ struct Shared {
 	bool det = false, running = false, root_done = false, draining = false, deadlock = false, gave_up = false;
 	int budget = 10000;
 	Task *root = nullptr;
+	bool hot = false; // a site whose messages are worth another worker was found (under the scheduler lock)
 	std::atomic<int64_t> svc_ns{0}; // several workers: moving average of the time from a task's first run to its end (0: no task has ended yet)
 	std::atomic<size_t> live{0}; // tasks alive in all workers
 	int nworkers_cfg = 1, nworkers = 1;
@@ -564,7 +570,7 @@ void drain_lrq() { // the scheduler lock is held, on the worker's own thread
 	for (Task *t : W->lrq) queue_push(W, t);
 	W->lrq.clear();
 }
-bool sq_shared_empty(Sched *s) { return s->runq.empty() && s->rq_lo.empty() && s->rq_hi.empty(); } // the queues under the scheduler lock (what other workers may look at)
+bool sq_shared_empty(Sched *s) { return s->held.empty() && s->runq.empty() && s->rq_lo.empty() && s->rq_hi.empty(); } // the queues under the scheduler lock (what other workers may look at)
 bool sq_empty(Sched *s) { return s->lrq.empty() && sq_shared_empty(s); } // plus the private list: only of a worker that is not running (all_quiet)
 bool runq_empty() { return W->lrq.empty() && W->runq.empty() && (!g_prio_used.load(std::memory_order_relaxed) || (W->rq_lo.empty() && W->rq_hi.empty())); }
 bool tm_empty() { return W->timers.empty() && W->dls.empty(); }
@@ -1008,6 +1014,7 @@ int64_t local_age_ns() { // how long a task that has not started waits on its ow
 	static const int64_t v = [] { const char *e = std::getenv("YS_LOCAL_US"); return (e ? std::atoll(e) : 2000000) * 1000; }();
 	return v;
 }
+void spread_site(SpawnSite *s);
 // The pool is off and the tasks that ended were shorter than a hand-off: pick() runs the queue in order (a batch of tiny tasks is not held back for thieves that will not come).
 bool tasks_known_tiny() {
 	const int64_t svc = G.svc_ns.load(std::memory_order_relaxed);
@@ -1024,7 +1031,34 @@ bool lazy_wants_pool() {
 	const int64_t svc = G.svc_ns.load(std::memory_order_relaxed);
 	return svc ? svc >= steal_min_ns() : G.first_start && now - G.first_start >= steal_age_ns();
 }
+void release_held();
+// At a preemption turn: held tasks a steal age old (the first message of their brother takes that long) are for other workers.
+void look_held() {
+	if (W->held.empty() || coarse_now() - W->held.front()->born < steal_age_ns()) return;
+	SpawnSite *s = W->held.front()->site;
+	int64_t none = 0;
+	s->msg_ns.compare_exchange_strong(none, steal_age_ns(), std::memory_order_relaxed);
+	spread_site(s);
+}
+// The held tasks go back to the queue (lock held). `old`: they wait for another worker, see steal().
+void release_held() {
+	for (Task *t : W->held) queue_push(W, t);
+	W->held.clear();
+}
+Task *pick_any();
 Task *pick() {
+	for (;;) {
+		Task *t = pick_any();
+		if (t->started || !t->site || !t->site->crew || t->pinned || t->has_dl || !(g_mt || G.lazy) || G.det || W->solo) return t;
+		if (t->site->began.load(std::memory_order_relaxed) == 0 || t->site->seen.load(std::memory_order_relaxed) > 0) return t;
+		W->held.push_back(t);
+		if (runq_empty()) { // nothing else can run here
+			release_held();
+			return pick_any();
+		}
+	}
+}
+Task *pick_any() {
 	drain_lrq();
 	std::deque<Task *> *q = &W->runq;
 	if (g_prio_used) { // high before normal before low; every 61st decision takes from the lowest non-empty level, so nothing starves
@@ -1075,13 +1109,15 @@ int64_t steal_min_ns() { // YS_STEAL_MIN_US: the shortest average service time f
 	static const int64_t v = [] { const char *e = std::getenv("YS_STEAL_MIN_US"); return (e ? std::atoll(e) : 50) * 1000; }();
 	return v;
 }
+bool site_long(const SpawnSite *s) { return s->msg_ns.load(std::memory_order_relaxed) >= steal_min_ns(); }
 bool steal_worth_it() {
 	const int64_t min_svc = steal_min_ns();
 	const int64_t svc = G.svc_ns.load(std::memory_order_relaxed);
 	return svc == 0 || svc >= min_svc;
 }
 Task *steal() {
-	if (!steal_worth_it()) return nullptr;
+	const bool worth = steal_worth_it();
+	if (!worth && !G.hot) return nullptr;
 	constexpr size_t kBatch = 32, kScan = 256;
 	const size_t n = G.workers.size();
 	const int64_t now = coarse_now(), age = steal_age_ns();
@@ -1094,7 +1130,7 @@ Task *steal() {
 			size_t eligible = 0;
 			for (size_t i = 0; i < q->size() && i < kScan; i++) {
 				Task *t = (*q)[i];
-				if (t->started || t->pinned || t->has_dl || t->state != READY || t == G.root) continue; // the root stays on worker 0 (the main thread, its big stack)
+				if (t->started || t->pinned || t->has_dl || t->state != READY || t == G.root || (!worth && !t->hot)) continue; // the root stays on worker 0 (the main thread, its big stack)
 				if (now - t->born < age) { // too young: tiny tasks finish where they were spawned (a hand-off costs more than they run); this worker looks again when it is old enough
 					const int64_t rest = age - (now - t->born);
 					if (!W->young_wait || rest < W->young_wait) W->young_wait = rest;
@@ -1104,7 +1140,7 @@ Task *steal() {
 				pick_at.push_back(i);
 			}
 			if (pick_at.empty()) continue;
-			size_t take = std::min(kBatch, (eligible + 1) / 2);
+			const size_t take = (*q)[pick_at[0]]->hot ? 1 : std::min(kBatch, (eligible + 1) / 2); // long-lived tasks: one for each worker
 			pick_at.resize(take);
 			std::vector<Task *> got;
 			for (size_t i = pick_at.size(); i-- > 0;) { // from the back: the indices stay valid
@@ -1136,6 +1172,28 @@ void kick_idle() {
 		if (o != W && !o->busy && !o->solo) { nudge(o); return; }
 }
 
+// A task of `s` spent more on each message than a hand-off costs (lock held): its brothers that wait unstarted on this worker go to the others now, not after the steal age, when this worker has started them all.
+void spread_site(SpawnSite *s) {
+	int n = 0;
+	release_held();
+	const int64_t old = coarse_now() - steal_age_ns();
+	for (auto *q : {&W->rq_hi, &W->runq, &W->rq_lo})
+		for (Task *t : *q)
+			if (!t->started && t->site == s && !t->hot && !t->pinned) { t->hot = true; t->born = std::min(t->born, old); n++; }
+	if (!n) return;
+	G.hot = true;
+	if (G.lazy) { G.flip_now = G.flip_wanted = true; return; } // the loop starts the pool before its next pick
+	if (G.pool_pending) { start_pool_threads(); return; }
+	for (Sched *o : G.workers)
+		if (n > 0 && o != W && !o->busy && !o->solo) { nudge(o); n--; }
+}
+constexpr int kSiteSlices = 64; // then the average stands
+void measure_site(SpawnSite *s, int64_t ns, int msgs) {
+	const int64_t per = std::max<int64_t>(1, ns / msgs), was = s->msg_ns.load(std::memory_order_relaxed);
+	s->msg_ns.store(was ? (was * 3 + per) / 4 : per, std::memory_order_relaxed);
+	s->seen.fetch_add(1, std::memory_order_relaxed);
+}
+
 // Every worker has nothing queued, no timer, no deadline, no I/O waiter and runs no task (the caller is the worker that just ran dry).
 bool all_quiet() {
 	for (Sched *w : G.workers) {
@@ -1151,6 +1209,7 @@ void loop() {
 	w->ctx.fib = IsThreadAFiber() ? GetCurrentFiber() : ConvertThreadToFiber(nullptr); // the scheduler's own fiber: tasks switch back to it
 #endif
 	Task *last = nullptr;
+	SpawnSite *spread = nullptr;
 	for (;;) {
 		if (last) { // the task that just switched out: reap it before the next decision (only this worker touches a finished task)
 			if (last->state == DONE) reap(last);
@@ -1158,6 +1217,8 @@ void loop() {
 		}
 		lock_mu();
 		w->busy = false;
+		if (spread) { spread_site(spread); spread = nullptr; }
+		else if (!w->held.empty() && w->held.front()->site->seen.load(std::memory_order_relaxed)) release_held(); // the messages are small: the crew stays here
 		if (G.live.load(std::memory_order_acquire) == 0 || G.gave_up || (w->solo && w->live == 0)) { unlock_mu(); return; }
 		if (G.root_done && !G.draining) {
 			G.draining = true;
@@ -1165,6 +1226,10 @@ void loop() {
 			if (g_mt) nudge_all();
 		}
 		Task *t = nullptr;
+		if (!w->held.empty() && runq_empty()) { // nothing else can run: the held tasks start after all
+			poll_now();
+			if (runq_empty()) release_held();
+		}
 		if (runq_empty()) {
 			poll_now();
 			if (runq_empty() && g_mt && !w->solo) t = steal();
@@ -1205,6 +1270,7 @@ void loop() {
 				if (!G.first_start) G.first_start = coarse_now();
 			}
 		} else if (g_mt && !t->started && (++w->sample & 7) == 0) t->t_start = real_now(); // one task in eight is timed
+		if (!t->started && t->site) t->site->began.fetch_add(1, std::memory_order_relaxed);
 		t->started = true;
 		w->cur = t;
 		w->busy = true;
@@ -1218,7 +1284,18 @@ void loop() {
 		g_stack_limit = t->limit;
 		g_budget = (G.lazy && G.budget > 100000 ? 100000 : G.budget);
 		if (g_hooks) g_hooks->enter(t->user);
+		SpawnSite *const site = (g_mt || G.lazy) && t->site && !G.det && !w->solo && t->site->seen.load(std::memory_order_relaxed) < kSiteSlices ? t->site : nullptr;
+		const int64_t in = site ? real_now() : 0;
+		g_msgs = 0;
 		do_switch(w->ctx, t->ctx);
+		if (site && (t->msg_n += g_msgs) > 0) {
+			t->msg_run += real_now() - in;
+			if (!t->yielded || t->msg_run / t->msg_n >= steal_min_ns()) { // it waits, or a turn ended in the middle of a long message
+				measure_site(site, t->msg_run, t->msg_n);
+				t->msg_run = t->msg_n = 0;
+				if (site_long(site)) spread = site;
+			}
+		}
 		g_vdepth = 0;
 		w->cur = nullptr;
 		g_stack_limit = nullptr;
@@ -1486,6 +1563,7 @@ void tick_slow() {
 	if (t->cancelled.load(std::memory_order_relaxed) && !t->shield) throw Cancelled();
 	{
 		Lk lk;
+		look_held();
 		if (g_mt) kick_idle();
 		else if (G.lazy && !G.flip_now && lazy_wants_pool()) G.flip_now = G.flip_wanted = true; // the loop starts the pool at the yield below
 		if (runq_empty() && tm_empty() && W->io_waiters == 0) return; // alone on this worker: nothing else could run here
@@ -1501,24 +1579,27 @@ void chunk_poll() {
 	tick_slow();
 }
 
-static JoinState *spawn_to(Sched *home, std::function<void()> fn, int prio, bool pinned);
+static JoinState *spawn_to(Sched *home, std::function<void()> fn, int prio, bool pinned, SpawnSite *site = nullptr);
 Handle spawn(std::function<void()> fn, int prio) {
 	sync_point();
 	// the child starts on its parent's worker (spawn + join stays local); an idle worker steals what waits unstarted for a while (steal()); a task of a Thread.start thread is stolen like any other (unless set_pin_children: a program that calls C)
+	SpawnSite *const site = g_site;
+	g_site = nullptr;
+	if (site && !G.det && !W->solo && site_long(site)) want_pool(); // known from the tasks it made before
 	if (W->spread) {
 		W->spread = false;
 		if (g_mt && !G.det && !W->solo) { // want_pool: the task goes to the worker with the fewest live tasks at once and stays there (left here, all of a server's connections would start on the worker that accepts)
 			Lk lk;
 			Sched *h = W;
 			for (int i = 0; i < G.nworkers; i++) if (G.workers[(size_t)i]->live < h->live) h = G.workers[(size_t)i];
-			Handle r(spawn_to(h, std::move(fn), prio, true));
+			Handle r(spawn_to(h, std::move(fn), prio, true, site));
 			if (h != W) nudge(h);
 			return r;
 		}
 	}
-	return Handle(spawn_to(W, std::move(fn), prio, W->solo && G.pin_children));
+	return Handle(spawn_to(W, std::move(fn), prio, W->solo && G.pin_children, site));
 }
-static JoinState *spawn_to(Sched *home, std::function<void()> fn, int prio, bool pinned) {
+static JoinState *spawn_to(Sched *home, std::function<void()> fn, int prio, bool pinned, SpawnSite *site) {
 	Lk lk; // placement, the pool's chunk table, the live lists and the run queues
 #ifdef YS_CTX_FIBER
 	pool_init();
@@ -1542,6 +1623,8 @@ static JoinState *spawn_to(Sched *home, std::function<void()> fn, int prio, bool
 	if (t->base != 1) g_prio_used.store(true, std::memory_order_relaxed);
 	t->home = home;
 	t->pinned = pinned;
+	t->site = site;
+	if (site && site_long(site)) t->hot = G.hot = true;
 	t->pooled = !custom;
 	t->slot = slot;
 #ifndef YS_CTX_FIBER
@@ -1687,6 +1770,7 @@ Handle spawn_thread(std::function<void()> fn, int prio) {
 	S->busy = S->sleeping = false;
 	G.workers.push_back(S);
 	G.solos.fetch_add(1, std::memory_order_relaxed);
+	g_site = nullptr;
 	Handle h(spawn_to(S, std::move(fn), prio, true));
 	S->thr = std::thread(solo_thread, S);
 	return h;

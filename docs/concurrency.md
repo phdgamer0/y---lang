@@ -33,6 +33,7 @@ println(a.join() + b.join())            ~ join waits and returns the result, or 
   `@const x` shares a `let const` value (hook-free graphs only); `@x` only for `Channel`, `Mutex`, `Atomic`, `Task`; any other `@x` is
   `TransferError`. A task cannot return a reference, a FileStream cannot cross (open the file in the task), a closure with an `@` capture
   cannot cross (a named function and a by-value closure can). The same rules apply to arguments of `spawn f(x)`, to `Channel.send`, to results.
+* `spawn f(x)` runs `__copy__` of `x` once, in the parent: the task owns that copy alone, so binding it to the parameter copies nothing (30 Dec 2026).
 * `Task`: `join()`, `done()`, `cancel()`, `cancelled()`, fields `id`, `name` (`task 1`, ...); `current_task()` returns a non-owning handle.
   `join()` of a cancelled task returns `None` (it raises `CancelledError` only in a joiner that is itself cancelled); `join()` twice returns a
   copy of the result again.
@@ -274,6 +275,10 @@ Design and measurements: `docs/concurrency-workers.md`. A native program (`ymm -
   (never the main task). A task that wakes (channel, lock, join, timer, I/O) wakes on its own worker. So everything a task saves at a switch (call depth, stack floor, try registrations, scope marks) is per worker, and ordinary values
   (lists, strings, objects) never need atomic reference counts: they are only touched by one worker at a time, and what crosses is copied or handed over under the scheduler lock. Reference counts of the runtime handles
   (`Channel`, `Mutex`, `RwLock`, `Atomic`, `Task`) are atomic once more than one worker runs, plain increments with one. A `@const` capture of a list is a copy per task natively.
+* **Channel tasks spread (30 Dec 2026).** Tasks that loop over a channel never end, so their length says nothing. The runtime measures the running time per received message for each `spawn` in the program
+  (`ys::SpawnSite`, the first 64 slices). When a message costs more than a hand-off (50 us, `YS_STEAL_MIN_US`), the tasks of that `spawn` that have not started go to idle workers at once, and later ones are placed on the
+  worker with the fewest tasks. Small messages stay on one worker. A task whose body loops over a channel and prints nothing (`Emitter::quietCrew`) starts only when the first task of its `spawn` has had a message, or when
+  nothing else can run: started earlier it would only wait, and a started task cannot move.
 * **Parallelism.** CPU-bound tasks (a parallel map written as tasks, a worker pool) run in parallel. Since 1.4 a `Channel` has a lock of its own and an uncontended `Mutex` lock is one atomic operation: an operation that neither waits nor wakes takes no scheduler lock, and a hand-off between two tasks
   of one worker takes none either. A program that is bound by channel or mutex traffic (a pipeline of tiny messages, 8 tasks hammering one `Mutex`) gets no speedup from more workers (the work is serial) but is no longer slower than with `YMM_WORKERS=1`; a program that spawns very many tiny tasks
   is no slower on several workers than on one: since 1.4.1 the other workers (and the locks) start only when the tasks that ended outlast a hand-off (about 50 us) and a task has waited 10 ms, so a program of tiny tasks never starts them. Numbers: `docs/concurrency-workers.md`, "Measured in 1.4.1". Tasks that are cheaper than a hand-off are not stolen (`YS_STEAL_MIN_US`, 50 us).

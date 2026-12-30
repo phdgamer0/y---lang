@@ -177,6 +177,17 @@ Handle spawn(std::function<void()> fn, int prio = -1); // prio: 0 low, 1 normal,
 // `Thread.start`: the task gets an OS thread of its own (see set_threads); a task it spawns stays on that thread. Without set_threads(true), under --deterministic and outside run() it is spawn().
 Handle spawn_thread(std::function<void()> fn, int prio = -1);
 void set_pin_children(bool on);                 // before run(): tasks that a Thread.start thread spawns never leave it (default: pool workers may steal them)
+// The tasks one `spawn` of the program makes. A long-lived task that takes messages from a channel never ends, so nothing measures it: what it costs per message is measured instead, and when that is
+// more than a hand-off to another worker, the tasks of its spawn are spread over the workers at once. Tiny messages stay on one worker.
+struct SpawnSite {
+	std::atomic<int64_t> msg_ns{0}; // moving average of the running time per received message (0: not known)
+	std::atomic<int> seen{0};       // slices measured
+	std::atomic<int> began{0};      // tasks of it that have started
+	const bool crew;                // they loop over a channel and print nothing: while one of them waits for its first message, its brothers are not started (they would only wait as well, bound to this worker)
+	explicit constexpr SpawnSite(bool c) : crew(c) {}
+};
+inline YS_TLS SpawnSite *g_site = nullptr; // set before spawn: the site of the next task
+inline YS_TLS int g_msgs = 0;              // messages received since the running task was switched in
 void want_pool(); // call before spawn: that task is worth another worker (a server's connection: it never ends, so nothing measures it): the pool starts before the next task is picked, and the task goes to the worker with the fewest tasks
 void set_threads(bool on);                      // before run(): the program may call spawn_thread (the scheduler lock is then on even with one worker)
 // Run `root` as the first task and drive the scheduler until it ends; tasks still alive are then cancelled and

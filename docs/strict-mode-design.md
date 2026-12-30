@@ -209,6 +209,7 @@ strict mode they are inferred, always, and fixed:
 | `catch ValueError as e` | `ValueError` (a list of classes: their nearest common base class) |
 | `let lo, hi = pair` | the tuple element types; a `tuple` of known size must match the number of names at compile time |
 | `let a, b = some_list` | element type for both; the length is checked at run time (`ValueError`, as today) |
+| `let xs := [1, 2]` | `list[int]`, checked like a declared one: storing a value that outgrew 64 bits raises (30 Dec 2026; also dicts and sets of scalars, and names unpacked from a list of lists) |
 
 ```ymm
 ~ proposed, rejected

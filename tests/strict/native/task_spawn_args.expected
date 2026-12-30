@@ -10,6 +10,6 @@ warning[W0044 never-changed]: 'h' is never changed
 warning: task_spawn_args.Y (1 warning)
 xyyt6 a20 18 x4
 a7
-206
+106
 Program finished successfully in X seconds with code 0
 rc=0
