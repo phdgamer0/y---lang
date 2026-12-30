@@ -63,7 +63,6 @@ inline std::string dfmt(const std::string &v) { return "\"" + v + "\""; }
 inline std::string dfmt(const Num &v) { return fmt_num(v); } // a bigint value
 
 template <class T> inline std::string dfmt(const std::vector<T> &v) { return V::str(vof(v)); } // a list inside a set
-template <class... T> inline std::string dfmt(const std::tuple<T...> &t); // (a tuple in a set, or a member of a union key)
 template <class K> using Set = OrdSet<K, DH<K>>;
 template <class K> inline std::string fmt_set(const Set<K> &s) {
 	if (s.empty()) return "{,}";

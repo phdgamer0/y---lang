@@ -1116,7 +1116,7 @@ template <class T, class U> inline void rebind(T &x, U &&v) {
 // A list element that is a string or a list is a shared cell: `[t]`, `append(t)`, `l[i] = t`, a slice, `sorted()` and `copy()` share the object
 // (an in-place method through one name shows through the other); `let b := a`, a parameter and a loop variable copy the container (shallow).
 template <class T> inline ys::Cp<T> mkc(const T &v) { return ys::mkcell<T>(v); }
-template <class T> inline ys::Cp<T> mkc(T &&v) { return ys::mkcell<T>(std::move(v)); }
+template <class T> inline ys::Cp<T> mkc(T &&v) { return ys::mkcell<T>(std::forward<T>(v)); }
 template <class T, class F> inline ys::Cp<T> mkf(F f) { if constexpr (InPlace<T>::value) return ys::mkcell<T>(f()); else return ys::mkcell<T>(typename CellBox<T>::call{}, f); } // a cell for what f() returns
 template <class T> inline Cp<T> ctag(const Cp<T> &p) { return p.cview(); }
 // D217: the copy of a const container (returned, given to a non-const parameter, bound by `let`) holds const views of its elements, like the VM's copy of a const value
