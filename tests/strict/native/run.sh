@@ -18,18 +18,18 @@ flag="--expected --strict"
 fail=0
 log="$(mktemp)"
 cd "$here"
-# Windows: programs the native backend cannot take there. All but native_methods_all_types use tasks: native tasks need Linux x86-64 / macOS (the backend reports VM-only);
-# native_methods_all_types: the cl.exe build has no __int128, so no range proofs (strict_range.hpp) and `fill(k * 2)` may overflow
-winskip=""
-case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) winskip=" channel_crew task_map_nested_split message_tuples exit_from_main_workers spawn_copies_once channel_tuple_with_list task_map_parallel nest_task advance_lazy_self spawn_const_rows error_declared_defaults task_map_named task_map_named_global pure_modules_many_tasks thread_os_ffi_overlap native_methods_all_types n10_each_objs json_deep_tasks task_globals task_spawn_args task_spawn_class task_map_const_strs json_many_tasks union_copies_spawn spawn_tick_call_effects short_loops_tasks value_task sp11_task_recursion sp12_borrow_obj_param sp13_borrow_loop_elem const_task_capture " ;; esac
+# Windows: native tasks need Linux x86-64 / macOS (the backend reports VM-only), so programs with tasks are left out there; and native_methods_all_types: the cl.exe build has no
+# __int128, so no range proofs (strict_range.hpp) and `fill(k * 2)` may overflow
+windows=""
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) windows=1 ;; esac
 for f in *.ymm; do
-	case "$winskip" in *" ${f%.ymm} "*) continue ;; esac
+	[ -n "$windows" ] && { [ $f = native_methods_all_types.ymm ] || grep -qE '\<spawn\>|\<(Task|Channel|Thread)\>' $f; } && continue
 	rep="$("$ymm" --emit-cpp --strict-report "$f" -o /dev/null 2>&1 </dev/null | grep '^strict-native')"
 	if [ "$rep" != "strict-native: yes" ]; then echo "FAIL native/${f%.ymm}: not on the native backend ($rep)"; fail=$((fail + 1)); fi
 done
 while read -r app needs lib; do # the applications that must stay on the native backend (apps/native.txt)
 	case "$app" in ''|'#'*) continue ;; esac
-	if [ "$lib" = tasks ] && [ -n "$winskip" ]; then echo "SKIP apps/$app: native tasks"; continue; fi
+	if [ "$lib" = tasks ] && [ -n "$windows" ]; then echo "SKIP apps/$app: native tasks"; continue; fi
 	rep="$(cd "$here/../../../apps/$app" && "$ymm" --emit-cpp --strict-report src/main.ymm -o /dev/null 2>&1 </dev/null)"
 	if [ "$needs" = needs ] && ! grep -q '^strict-native' <<< "$rep" && grep -qi "$lib" <<< "$rep"; then echo "SKIP apps/$app: $lib is not installed"; continue; fi
 	if ! grep -q '^strict-native: yes' <<< "$rep"; then echo "FAIL apps/$app: not on the native backend ($(grep -m1 -E '^strict-native|error' <<< "$rep"))"; fail=$((fail + 1)); fi
