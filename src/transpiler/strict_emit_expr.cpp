@@ -2890,6 +2890,7 @@ bool reassigns(const std::vector<Stmt *> &body, const std::string &name, const s
 			for (auto *t : static_cast<MultiAssignStmt *>(s)->targets) if (root(t)) r = true;
 	}, [&](Expr *x) {
 		if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && root(static_cast<OwnershipExpr *>(x)->expr)) r = true;
+		if (x->type == ExprType::INC_DEC && root(static_cast<IncDecExpr *>(x)->expr)) r = true; // `i++` moves the variable too
 		if (x->type == ExprType::CALL) {
 			auto *c = static_cast<CallExpr *>(x);
 			if (c->res && c->res->decl)

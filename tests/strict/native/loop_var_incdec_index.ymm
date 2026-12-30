@@ -1,0 +1,61 @@
+#mode=strict
+~ `i++` / `--i` in the body moves the loop variable: s[i] and xs[i] keep their check (the length proof in front of the loop assumes i stays in the range)
+define function text_before(const s: str, const n: int) -> str: {
+   let out := ""
+   for i in 0..n do: { i++ out += s[i] }
+   return out
+}
+define function text_pre(const s: str, const n: int) -> str: {
+   let out := ""
+   for i in 0..n do: { ++i out += s[i] }
+   return out
+}
+define function text_down(const s: str, const n: int) -> str: {
+   let out := ""
+   for i in 0..n do: { i-- out += s[i] }
+   return out
+}
+define function text_value(const s: str, const n: int) -> str: {
+   let out := ""
+   for i in 0..n do: { out += s[i] let const k := i++ out += string(k) }
+   return out
+}
+define function text_nested(const s: str, const n: int) -> str: {
+   let out := ""
+   for i in 0..n do: { if i === 1: { i-- } out += s[i] }
+   return out
+}
+define function text_literal(const s: str) -> str: {
+   let out := ""
+   for i in 0..3 do: { i++ out += s[i] }
+   return out
+}
+define function list_before(const xs: list[int], const n: int) -> int: {
+   let t := 0
+   for i in 0..n do: { i++ t += xs[i] }
+   return t
+}
+define function list_literal(const xs: list[int]) -> int: {
+   let t := 0
+   for i in 0..3 do: { i++ t += xs[i] }
+   return t
+}
+define function untouched(const s: str, const n: int) -> str: {
+   let out := ""
+   for const i in 0..n do: { out += s[i] let const j := i + 1 out += string(j) }
+   return out
+}
+define function main() -> None: {
+   try: { println(text_before("abc", 3)) } catch IndexError as e do: { println(e.message) }
+   try: { println(text_pre("abc", 3)) } catch IndexError as e do: { println(e.message) }
+   try: { println(text_down("abc", 3)) } catch IndexError as e do: { println(e.message) }
+   try: { println(text_value("abc", 2)) } catch IndexError as e do: { println(e.message) }
+   try: { println(text_nested("abc", 3)) } catch IndexError as e do: { println(e.message) }
+   try: { println(text_literal("abc")) } catch IndexError as e do: { println(e.message) }
+   try: { println(text_literal("abcd")) } catch IndexError as e do: { println(e.message) }
+   try: { println(list_before([1, 2, 3], 3)) } catch IndexError as e do: { println(e.message) }
+   try: { println(list_before([1, 2, 3, 4], 3)) } catch IndexError as e do: { println(e.message) }
+   try: { println(list_literal([1, 2, 3])) } catch IndexError as e do: { println(e.message) }
+   println(untouched("abc", 3))
+   try: { println(untouched("abc", 4)) } catch IndexError as e do: { println(e.message) }
+}
