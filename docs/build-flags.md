@@ -62,6 +62,10 @@ Each part includes the parts and the standard headers it needs. The emitter (`sr
 
 `scripts/strict_headers_check.py` is the test of that choice: it builds each program with its parts and with the whole header and compares the assembly of every function (`--quick`: only that it compiles, fast enough for all of `tests/strict/native`).
 
+A small program can miss a part that a bigger one brings by accident. `scripts/strict_alone_check.py` looks for these: it writes about 6,000 programs that each use one type in one place, and compiles every different C++ text (three minutes with three jobs). Give it file names to check those programs instead.
+
+When the C++ of the strict backend does not compile, `ymm -t` says so and builds the program with the older backend. The test suites set `YMM_NO_FALLBACK=1`, which turns that off, so that such a program still counts as a failure.
+
 ### Cost of the include lines (instructions in the compiler, `ymm -t` flags without a precompiled header)
 
 | program | before | after |
