@@ -179,7 +179,7 @@ bool Emitter::concCallEmit(CallExpr *c, Em &out) {
 	bool glob = (n == "sleep" || n == "yield" || n == "current_task") && c->res && c->res->kind == Resolved::Builtin;
 	bool sel = n == "__select_new";
 	if (!spawnC && !ctor && !glob && !sel) return false;
-	if (!kNativeTasks) unsup("concurrency (Task, Channel, Mutex, Atomic, spawn, select) is VM-only on this platform: native tasks need Linux x86-64", c->line, c->col);
+	if (!kNativeTasks) unsup("concurrency (Task, Channel, Mutex, Atomic, spawn, select) is VM-only on this platform: native tasks need Linux or macOS", c->line, c->col);
 	gUsesConc = true;
 	const std::string L = loc(c);
 	if (glob) {
@@ -451,7 +451,7 @@ std::string concNamed(Emitter *, MethodCallExpr *m, const char *name, Expr *&val
 
 // `Task.each(items, f)`, `Task.map(items, f)`, `Task.fold(items, init, f, combine)` and `Thread.start(f, args)`: the receiver is the built-in class
 bool Emitter::concStaticEmit(MethodCallExpr *m, Em &out) {
-	if (!kNativeTasks) unsup("concurrency (Task, Thread) is VM-only on this platform: native tasks need Linux x86-64", m->line, m->col);
+	if (!kNativeTasks) unsup("concurrency (Task, Thread) is VM-only on this platform: native tasks need Linux or macOS", m->line, m->col);
 	gUsesConc = true;
 	const std::string L = loc(m);
 	const std::string cls = static_cast<VarExpr *>(m->object)->name;
@@ -540,7 +540,7 @@ bool Emitter::concMethodEmit(MethodCallExpr *m, Em &out) {
 		return concStaticEmit(m, out);
 	TypeP ot = m->object->sty;
 	if (!ot || ot->k != TK::Class || !(tkName(ot->name) || ot->name == "channel" || ot->name == "mutex" || ot->name == "rwlock" || ot->name == "atomic" || ot->name == "selecth")) return false;
-	if (!kNativeTasks) unsup("concurrency (Task, Channel, Mutex, Atomic, spawn, select) is VM-only on this platform: native tasks need Linux x86-64", m->line, m->col);
+	if (!kNativeTasks) unsup("concurrency (Task, Channel, Mutex, Atomic, spawn, select) is VM-only on this platform: native tasks need Linux or macOS", m->line, m->col);
 	if (kindOf(ot) != K::HD) unsup("a " + ot->str() + " whose element type native tasks cannot hold (int, float, bool, str and flat lists of them)", m->line, m->col);
 	gUsesConc = true;
 	const std::string L = loc(m), &mn = m->method;
@@ -650,7 +650,7 @@ bool Emitter::concMethodEmit(MethodCallExpr *m, Em &out) {
 // `t.id`, `t.name`, `current_task().name`
 bool Emitter::concGetEmit(GetExpr *g, Em &out) {
 	if (g->object->type == ExprType::CALL && !static_cast<CallExpr *>(g->object)->callee && static_cast<CallExpr *>(g->object)->name == "current_task" && static_cast<CallExpr *>(g->object)->res && static_cast<CallExpr *>(g->object)->res->kind == Resolved::Builtin) {
-		if (!kNativeTasks) unsup("concurrency is VM-only on this platform: native tasks need Linux x86-64", g->line, g->col);
+		if (!kNativeTasks) unsup("concurrency is VM-only on this platform: native tasks need Linux or macOS", g->line, g->col);
 		gUsesConc = true;
 		if (g->name == "name") { out = Em{"ys::tk::current_name()", K::S, false, g->sty}; return true; }
 		if (g->name == "id") { out = Em{"ys::tk::current_id()", K::I, false, g->sty}; return true; }
@@ -680,7 +680,7 @@ bool Emitter::concLetEmit(LetStmt *l, std::string &out, bool global) {
 		auto *m = static_cast<MethodCallExpr *>(l->value);
 		const bool rwG = (m->method == "read" || m->method == "write") && m->args.empty() && m->object->sty && m->object->sty->k == TK::Class && m->object->sty->name == "rwlock";
 		if (rwG) {
-			if (!kNativeTasks) unsup("concurrency is VM-only on this platform: native tasks need Linux x86-64", l->line, l->col);
+			if (!kNativeTasks) unsup("concurrency is VM-only on this platform: native tasks need Linux or macOS", l->line, l->col);
 			if (global) unsup("a lock guard in a global variable", l->line, l->col);
 			TypeP vt = m->object->sty->args.empty() ? nullptr : m->object->sty->args[0];
 			K k = kindOf(vt);
@@ -698,7 +698,7 @@ bool Emitter::concLetEmit(LetStmt *l, std::string &out, bool global) {
 			return true;
 		}
 		if (m->method == "lock" && m->args.empty() && m->object->sty && m->object->sty->k == TK::Class && m->object->sty->name == "mutex") {
-			if (!kNativeTasks) unsup("concurrency is VM-only on this platform: native tasks need Linux x86-64", l->line, l->col);
+			if (!kNativeTasks) unsup("concurrency is VM-only on this platform: native tasks need Linux or macOS", l->line, l->col);
 			if (global) unsup("a mutex guard in a global variable", l->line, l->col);
 			TypeP vt = m->object->sty->args.empty() ? nullptr : m->object->sty->args[0];
 			K k = kindOf(vt);

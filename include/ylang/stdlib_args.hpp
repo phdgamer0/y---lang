@@ -1,4 +1,7 @@
 #pragma once
+#ifdef YLANG_HOST_TABLE
+#error "not for libraries: the helpers of ymm's own built-in functions"
+#endif
 #ifndef YLANG_STDLIB_ARGS_HPP
 #define YLANG_STDLIB_ARGS_HPP
 // Argument checks for the native standard-library functions (Os, Time, Random, ...).

@@ -1,6 +1,6 @@
 // Native tasks for `#mode=strict` programs (docs/concurrency.md, "Native tasks"): Task[R], Channel[T], Mutex[T], Atomic[T], select, sleep, yield
 // on top of the stackful single-worker runtime of ylang/task_rt.hpp. Included by generated code only when the program spawns.
-// Linux x86-64 only; the emitter refuses concurrency on every other platform.
+// Linux and macOS (task_platform.hpp); the emitter refuses concurrency on every other platform.
 #pragma once
 #ifdef _MSC_VER
 #include "msvc_compat.hpp" // like the other public headers (this header is Linux-only today)

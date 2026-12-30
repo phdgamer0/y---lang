@@ -160,5 +160,41 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 		if (a.i(0) == 0) return Value::None();
 		return a.i(0) == 1 ? Value::Int(10) : Value::String("text");
 	});
+	// what a library needs of ymm besides the shared variables: dict and set slots, copies, big integers, ordering (on Windows each one is an entry of the host table)
+	m.fn("Squares", {{"n", "int"}}, "dict[tuple[int, str], int]", "A dict from the tuples (i, \"k\") to i * i.", [](Args &a) {
+		ValueMap d;
+		for (long long i = 1; i <= a.i(0); i++) dictSlot(d, Value::Tuple({Value::Int(i), Value::String("k")})) = Value::Int(i * i);
+		return Value::Dict(d);
+	});
+	m.fn("Distinct", {{"xs", "list[any]"}}, "set[any]", "The elements of xs once each.", [](Args &a) {
+		ValueSet s;
+		for (const auto &e : static_cast<ListObject *>(a.v(0).ref.get())->elements) setAdd(s, e);
+		return Value::Set(s);
+	});
+	m.fn("BigSum", {{"xs", "list[int | bigint]"}}, "int | bigint", "The sum of the numbers of xs, exact.", [](Args &a) {
+		Value sum = Value::Int(0);
+		for (const auto &e : static_cast<ListObject *>(a.v(0).ref.get())->elements) sum = BigIntObject::add(sum, e);
+		return sum;
+	});
+	m.fn("BigLess", {{"a", "bigint"}, {"b", "bigint"}}, "bool", "a < b.", [](Args &a) {
+		return Value::Bool(*static_cast<BigIntObject *>(a.v(0).ref.get()) < *static_cast<BigIntObject *>(a.v(1).ref.get()));
+	});
+	m.fn("BigDivMod", {{"a", "bigint"}, {"b", "bigint"}}, "list[bigint]", "[a / b, a % b].", [](Args &a) {
+		auto qr = static_cast<BigIntObject *>(a.v(0).ref.get())->divMod(*static_cast<BigIntObject *>(a.v(1).ref.get()));
+		return Value::List({Value::BigInt(std::make_shared<BigIntObject>(qr.first)), Value::BigInt(std::make_shared<BigIntObject>(qr.second))});
+	});
+	m.fn("Sorted", {{"xs", "list[any]"}}, "list[any]", "xs in ascending order (numbers or strings).", [](Args &a) {
+		std::vector<Value> v = static_cast<ListObject *>(a.v(0).ref.get())->elements;
+		std::stable_sort(v.begin(), v.end(), [](const Value &x, const Value &y) { return lessValue(x, y, builtinEnv, nullptr, nullptr); });
+		return Value::List(v);
+	});
+	m.fn("Cloned", {{"x", "list[Pt]"}}, "list[Pt]", "A deep copy of x.", [](Args &a) { return deepCopy(a.v(0)); });
+	m.fn("SharesObjects", {{"xs", "list[Pt]"}}, "bool", "Is a copy made while instances are shared made of the same objects?", [](Args &a) {
+		ShareInstancesScope share;
+		Value copy = deepCopy(a.v(0));
+		auto &o = static_cast<ListObject *>(a.v(0).ref.get())->elements;
+		auto &c = static_cast<ListObject *>(copy.ref.get())->elements;
+		return Value::Bool(!o.empty() && o[0].ref == c[0].ref);
+	});
 	m.finish();
 }

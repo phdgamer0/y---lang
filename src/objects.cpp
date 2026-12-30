@@ -513,17 +513,6 @@ void printValue(const Value &v) {
 }
 
 
-BigIntObject::BigIntObject(long long n) : HeapObject(ValueType::BIGINT) {
-	isNegative = n < 0;
-	unsigned long long mag = isNegative ? 0ULL - (unsigned long long)n : (unsigned long long)n; // -n overflows for the smallest int
-	if (mag == 0)
-		chunks.push_back(0);
-	while (mag > 0) {
-		chunks.push_back((uint32_t)(mag & 0xFFFFFFFF));
-		mag >>= 32;
-	}
-}
-
 bool BigIntObject::operator<(const BigIntObject &other) const {
 		if (isNegative != other.isNegative)
 			return isNegative;

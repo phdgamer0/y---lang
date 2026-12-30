@@ -8,7 +8,7 @@
 #include <optional>
 struct VM;
 // nested calls the program may make before RecursionError (`ymm --max-depth N`, ymm.json "max_call_depth", env YMM_MAX_DEPTH)
-inline long g_maxCallDepth = 20000;
+YLANG_SHARED(long, g_maxCallDepth, = 20000);
 inline std::string recursionText() { return "Maximum recursion depth exceeded (" + std::to_string(g_maxCallDepth) + " nested calls). Check the base case of the recursive function."; }
 
 // does calling `c` take a call level? A built-in function does not, nor a class without a constructor written in y-- (native programs count the same way)
@@ -188,7 +188,7 @@ ClassObject *builtinClass(const string &name);
 void registerBuiltinClasses(Env &env);
 void markBuiltinClasses(VM &vm);
 bool classIsA(ClassObject *cls, const string &ancestor);
-extern bool g_userHooks;
+YLANG_EXTERN_SHARED(bool, g_userHooks);
 bool typeStays(const ParamSpec &p, const Value &v); // binding the collection v to the declared type of p converts nothing in it and gives no row a type
 // D159: the callee only reads this collection, so the call hands over the caller's own one instead of a shallow copy
 inline bool readInPlace(const ParamSpec &p, const Value &v) {
@@ -221,4 +221,17 @@ bool isThrowableValue(const Value &v);
 [[noreturn]] void throwErrorValue(const Value &v, int line, int col, bool passThrough = false);
 // __function_names__, __variable_names__, __variable_pairs__, __parents__ of a class or instance (src/reflection.cpp)
 bool reflectProperty(const Value &obj, const string &name, Value &out);
+#ifdef YLANG_HOST_TABLE
+inline void VM::run(Chunk &c) { ylangHost().run(*this, c); }
+inline void VM::markObject(HeapObject *o) { ylangHost().markObject(*this, o); }
+inline bool typeStays(const ParamSpec &p, const Value &v) { return ylangHost().typeStays(p, v); }
+inline Value callNested(const std::shared_ptr<Env> &globals, const std::function<Value(MethodCallExpr *)> &methodResolver, const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &importResolver, const Value &fn, const Value *args, size_t n, int line, int col) {
+	Value v;
+	ylangHost().callNested(globals, methodResolver, importResolver, fn, args, n, line, col, v);
+	return v;
+}
+inline ClassObject *builtinClass(const string &name) { return ylangHost().builtinClass(name); }
+inline bool classIsA(ClassObject *cls, const string &ancestor) { return ylangHost().classIsA(cls, ancestor); }
+inline Value errorInstance(const LangError &e) { Value v; ylangHost().errorInstance(e, v); return v; }
+#endif
 #endif // YLANG_VM_HPP

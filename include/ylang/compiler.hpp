@@ -31,7 +31,9 @@ struct ByteCodeCompiler {
 	bool shieldBegin(int line);
 	void shieldEnd(int line, bool begun);
 	void emitShieldEnd(int slot, int line);
+#ifndef YLANG_HOST_TABLE // the compiler is not for libraries
 	void pushTemp() { addLocal(""); }       // a value an enclosing expression keeps on the stack: keeps local slot numbers right
+#endif
 	void popTemps(int n) { while (n-- > 0 && !locals.empty()) locals.pop_back(); }
 	void compileCompoundLogical(TokenType op, Expr *value, int line, int col); // `a &= v`; the current value of a is on the stack
 	void compileSpreadArgs(const vector<Expr *> &args, int line, int col);

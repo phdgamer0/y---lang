@@ -5,6 +5,7 @@
 #ifndef YLANG_OBJECTS_HPP
 #define YLANG_OBJECTS_HPP
 #include "ylang/abi.hpp"
+#include "ylang/library_host.hpp"
 #include "bytes_kit.hpp"
 #include "ordtable.hpp"
 #include "stable_sort.hpp"
@@ -210,7 +211,7 @@ struct TaskHot {
 #endif
 #define YLANG_BRIDGE_MT 1
 #endif
-inline YLANG_VM_TLS TaskHot g_hot;
+YLANG_SHARED_PER_THREAD(YLANG_VM_TLS TaskHot, g_hot, );
 
 struct TaskCtx {
 	TaskHot saved; // the hot state while this task is not running
@@ -246,7 +247,7 @@ private:
 };
 // the main task's context lives for the whole process (never destroyed: objects freed during static destruction still touch it)
 // made on first use, not by a static initialiser: another translation unit may allocate a HeapObject before this one's initialisers ran
-inline YLANG_VM_TLS TaskCtx *g_taskCtx = nullptr;
+YLANG_SHARED_PER_THREAD(YLANG_VM_TLS TaskCtx *, g_taskCtx, = nullptr);
 // concurrency (src/conc.cpp), all null until the first spawn: every live task's context (the cycle collector marks from all of them: one
 // heap and one collector list serve every task at one worker), a hook marking what tasks and sync objects hold, and the test "may a collection run now"
 inline std::vector<TaskCtx *> *g_allCtx = nullptr;
@@ -554,7 +555,16 @@ struct VectorObject : HeapObject {
 struct BigIntObject : HeapObject {
 	std::vector<uint32_t> chunks;
 	bool isNegative;
-	BigIntObject(long long n);
+	BigIntObject(long long n) : HeapObject(ValueType::BIGINT) { // inline: a library on Windows has no ymm to call
+		isNegative = n < 0;
+		unsigned long long mag = isNegative ? 0ULL - (unsigned long long)n : (unsigned long long)n; // -n overflows for the smallest int
+		if (mag == 0)
+			chunks.push_back(0);
+		while (mag > 0) {
+			chunks.push_back((uint32_t)(mag & 0xFFFFFFFF));
+			mag >>= 32;
+		}
+	}
 	BigIntObject(std::vector<uint32_t> c, bool neg)
 		 : HeapObject(ValueType::BIGINT), chunks(c), isNegative(neg) {
 		trim();
@@ -742,7 +752,7 @@ struct ErrorObject : HeapObject {
 };
 // bumped whenever any class changes shape (method/field declared or replaced, MRO recomputed, class freed):
 // per-site attribute caches remember the epoch they were filled in and are dead once it moves
-inline std::atomic<uint64_t> g_classEpoch{1}; // bumped when a class changes (rare); atomic because a native program's workers run VM code under the bridge lock but free VM values outside it
+YLANG_SHARED(std::atomic<uint64_t>, g_classEpoch, {1}); // bumped when a class changes (rare); atomic because a native program's workers run VM code under the bridge lock but free VM values outside it
 // a Value::ref that points at an object owned elsewhere (a class): no control block, no refcount
 inline std::shared_ptr<HeapObject> borrowRef(HeapObject *p) { return std::shared_ptr<HeapObject>(std::shared_ptr<void>(), p); }
 struct ClassObject : HeapObject {
@@ -824,6 +834,7 @@ struct ClassObject : HeapObject {
 	}
 };
 struct InstanceObject;
+void destroyInstance(InstanceObject *inst); // what ~InstanceObject does before the members go
 void registerDestructible(InstanceObject *inst); // src/vm_ops.cpp: instances of classes with __destruct__ are tracked for the exit pass
 struct InstanceObject : HeapObject, std::enable_shared_from_this<InstanceObject> {
 	ClassObject *klass;
@@ -878,8 +889,12 @@ struct ListRefObject : RefObject {
 	std::weak_ptr<ListObject> list;
 	int index;
 	unsigned gen;
+#ifdef YLANG_HOST_TABLE
+	ListRefObject(std::shared_ptr<ListObject> l, int i) = delete; // the VM makes references; a library gets them as arguments and reads them through get_ptr (its vtable is in ymm)
+#else
 	ListRefObject(std::shared_ptr<ListObject> l, int i)
 		 : list(l), index(i), gen(l->elements.gen) {}
+#endif
 	Value *get_ptr() override {
 		auto l = list.lock();
 		if (!l || l->elements.gen != gen || index < 0 || index >= (int)l->elements.size())
@@ -945,8 +960,12 @@ struct VectorRefObject : RefObject { // @v[i]
 	std::weak_ptr<HeapObject> vec;
 	int index;
 	unsigned gen;
+#ifdef YLANG_HOST_TABLE
+	VectorRefObject(std::shared_ptr<HeapObject> v, int i) = delete; // the VM makes references; a library gets them as arguments and reads them through get_ptr (its vtable is in ymm)
+#else
 	VectorRefObject(std::shared_ptr<HeapObject> v, int i)
 		 : vec(v), index(i), gen(v && v->type == ValueType::VECTOR ? static_cast<VectorObject *>(v.get())->gen : 0) {}
+#endif
 	Value *get_ptr() override;
 	void breakCycles() override { vec.reset(); }
 };
@@ -962,8 +981,12 @@ struct PropRefObject : RefObject {
 	std::shared_ptr<InstanceObject> inst;
 	std::string name;
 	unsigned gen;
+#ifdef YLANG_HOST_TABLE
+	PropRefObject(std::shared_ptr<InstanceObject> i, const std::string &n) = delete; // the VM makes references; a library gets them as arguments and reads them through get_ptr (its vtable is in ymm)
+#else
 	PropRefObject(std::shared_ptr<InstanceObject> i, const std::string &n)
 		 : inst(i), name(n), gen(i->fieldGen(n)) {}
+#endif
 	Value *get_ptr() override {
 		if (!inst || inst->deleted || inst->fieldGen(name) != gen)
 			return deadRefTarget();
@@ -977,8 +1000,12 @@ struct DictRefObject : RefObject {
 	std::weak_ptr<DictObject> dict;
 	Value key;
 	unsigned gen;
+#ifdef YLANG_HOST_TABLE
+	DictRefObject(std::shared_ptr<DictObject> d, const Value &k) = delete; // the VM makes references; a library gets them as arguments and reads them through get_ptr (its vtable is in ymm)
+#else
 	DictRefObject(std::shared_ptr<DictObject> d, const Value &k)
 		 : dict(d), key(k), gen(d ? d->gen : 0) {}
+#endif
 	Value *get_ptr() override {
 		auto d = dict.lock();
 		if (!d || d->gen != gen)
@@ -1283,9 +1310,9 @@ ValueSet::const_iterator setFind(const ValueSet &s, const Value &v); // the elem
 extern std::function<bool(const Value &, std::string &)> instanceTextHook;
 extern std::function<bool(const Value &, std::string &)> instanceInspectHook; // __inspect__, for repr()
 // `$x` / `$param`: while g_cloneDunders is set, deepCopy hands every object that has a __clone__ to the hook (installed by the VM) and uses its result
-extern YLANG_VM_TLS bool g_cloneDunders;
+YLANG_EXTERN_SHARED_PER_THREAD(YLANG_VM_TLS bool, g_cloneDunders);
 // task transfer (src/conc.cpp): while set, deepCopy hands an object whose class has __copy__ to this hook (the hook runs __copy__ once, in the sender)
-extern YLANG_VM_TLS bool g_transferCopy;
+YLANG_EXTERN_SHARED_PER_THREAD(YLANG_VM_TLS bool, g_transferCopy);
 extern bool (*transferHook)(const Value &, Value &); // objects and functions: a sync object is shared, a closure is cloned with transferred captures, __copy__ runs; true: out is the result
 extern bool (*instanceCloneHook)(const Value &, Value &); // a plain pointer: constant-initialised, so a static initialiser elsewhere can set it
 struct CloneDunderScope {
@@ -1294,7 +1321,7 @@ struct CloneDunderScope {
 	~CloneDunderScope() { g_cloneDunders = saved; }
 };
 // `list * n` (2026-12-17): the n copies of a list share its class instances (deepCopy leaves an instance as it is while this is set), as native code does
-extern YLANG_VM_TLS bool g_shareInstances;
+YLANG_EXTERN_SHARED_PER_THREAD(YLANG_VM_TLS bool, g_shareInstances);
 struct ShareInstancesScope {
 	bool saved = g_shareInstances;
 	ShareInstancesScope() { g_shareInstances = true; }
@@ -1323,7 +1350,7 @@ struct Var {
 };
 // bumped whenever any Env gains, loses or clears names: a cached Var* stays valid while it is unchanged
 // the Env destructor bumps it too, and a native program frees a library value on any worker: a counter that is a relaxed atomic (a plain mov / add when only one thread runs: g_vmMt false)
-inline bool g_vmMt = false; // set by the native task runtime before it starts a second thread
+YLANG_SHARED(bool, g_vmMt, = false); // set by the native task runtime before it starts a second thread
 struct ShapeCtr {
 	std::atomic<uint64_t> v{1};
 	operator uint64_t() const { return v.load(std::memory_order_relaxed); }
@@ -1332,8 +1359,8 @@ struct ShapeCtr {
 		else v.store(v.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
 	}
 };
-inline ShapeCtr g_envShape;
-inline bool g_vmGcOff = false; // the VM's cycle collector marks from one thread's roots: off while a native program runs several threads
+YLANG_SHARED(ShapeCtr, g_envShape, );
+YLANG_SHARED(bool, g_vmGcOff, = false); // the VM's cycle collector marks from one thread's roots: off while a native program runs several threads
 struct VarMap : unordered_map<string, Var> {
 	using Base = unordered_map<string, Var>;
 	using Base::Base;
@@ -1630,10 +1657,10 @@ struct ModuleInfo {
 	Value exportVal; // the dict `import "f.ymm"` gives; built once so repeated imports share it
 	std::set<string> privateNames; // top-level names under `#private:` (a `#module` file): the export dict and `import *` leave them out
 };
-inline std::shared_ptr<Env> builtinEnv; // print, Error, ...: what every module's globals sit on top of
-inline std::shared_ptr<ModuleInfo> currentLoadingModule; // set while a module is being compiled
-inline std::vector<std::shared_ptr<ModuleInfo>> loadedModules;
-inline bool anyModuleLoaded = false; // false: no function can belong to a module, calls skip the globals switch
+YLANG_SHARED(std::shared_ptr<Env>, builtinEnv, ); // print, Error, ...: what every module's globals sit on top of
+YLANG_SHARED(std::shared_ptr<ModuleInfo>, currentLoadingModule, ); // set while a module is being compiled
+YLANG_SHARED(std::vector<std::shared_ptr<ModuleInfo>>, loadedModules, );
+YLANG_SHARED(bool, anyModuleLoaded, = false); // false: no function can belong to a module, calls skip the globals switch
 struct FunctionObject : HeapObject {
 	std::string name;
 	std::shared_ptr<ModuleInfo> module = currentLoadingModule; // null: part of the main program
@@ -2249,7 +2276,12 @@ struct Interpreter {
 	void bindLibrary(void (*load)(std::shared_ptr<Env>, const std::vector<std::string> &), const std::shared_ptr<Env> &target, const std::vector<std::string> &names);
 	// a library that is linked into the program (`ymm -t --static`): its entry point, found by the module's name in lower case before any file is searched
 	static bool addStaticModule(const std::string &lowerName, void (*load)(std::shared_ptr<Env>, const std::vector<std::string> &));
-	Interpreter();
+#ifdef YLANG_HOST_TABLE
+	Interpreter() { init(); }
+#else
+	Interpreter(); // out of line: libraries built before init() existed call it
+#endif
+	void init(); // the built-in functions, classes and modules
 	Value nativePrint(const vector<Value> &args, int l, int c, bool newline = true, bool toStderr = false); // toStderr: eprint / eprintln, the whole line goes out in one write
 	bool runInstanceMethod(const Value &v, const std::string &method, std::string &out, int l, int c);
 	void registerStdLib();
@@ -2280,6 +2312,60 @@ struct CTLEAbort : public std::exception {};
 extern "C" {
 YLANG_ABI_EXPORT inline const YlangAbiStamp ylang_abi_stamp = {YLANG_ABI_VERSION, (unsigned)sizeof(Value), (unsigned)sizeof(ClassObject),
 	(unsigned)sizeof(InstanceObject), (unsigned)sizeof(FunctionObject), (unsigned)sizeof(Interpreter)};
+#ifdef YLANG_LIBRARY
+YLANG_ABI_EXPORT void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std::string> &symbols); // the entry point that the library defines
+#ifdef _WIN32
+YLANG_ABI_EXPORT inline const YlangAbiStamp *ylang_abi_stamp_at() { return &ylang_abi_stamp; } // cl exports an inline variable only when an exported function uses it (g++ of MinGW: the same table, so the same)
+#endif
+#endif
 }
+
+#ifdef YLANG_HOST_TABLE // the functions above that a library calls: those of the program that loaded it
+inline Value *deadRefTarget() { return ylangHost().deadRefTarget(); }
+inline void throwDeadReference() { ylangHost().throwDeadReference(); std::abort(); } // it never comes back
+inline void registerDestructible(InstanceObject *o) { ylangHost().registerDestructible(o); }
+inline InstanceObject::~InstanceObject() { ylangHost().destroyInstance(this); }
+inline TaskCtx *taskCtxInit() { return ylangHost().taskCtxInit(); }
+inline void normalizeVectorElements(std::vector<Value> &v) { ylangHost().normalizeVectorElements(v); }
+inline std::string valueToString(const Value &v, int l, int c) { std::string s; ylangHost().valueToString(v, l, c, s); return s; }
+inline void DeclaredRefObject::checkStore(const Value &v, int l, int c) { ylangHost().checkStore(*this, v, l, c); }
+inline bool Value::isTruthy() const { return ylangHost().isTruthy(*this); }
+inline bool Value::strictEquals(const Value &o) const { return ylangHost().strictEquals(*this, o); }
+inline size_t ValueHash::operator()(const Value &v) const { return ylangHost().hash(v); }
+inline Value Value::BigInt(const std::string &digits) { Value v; ylangHost().bigInt(digits, v); return v; }
+inline void Env::set(const string &n, Value v, bool locked, bool isConstVar) { ylangHost().envSet(*this, n, v, locked, isConstVar); }
+inline Value Env::get(const string &n) { Value v; ylangHost().envGet(*this, n, v); return v; }
+inline void Interpreter::init() { ylangHost().initInterpreter(*this); }
+inline void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> to) { ylangHost().resolveImport(*this, lib, sym, to); }
+inline Value Interpreter::Resolve_methods(MethodCallExpr *m) { Value v; ylangHost().resolveMethods(*this, m, v); return v; }
+inline Value deepCopy(const Value &v) { return ylangHost().deepCopy(v); }
+inline bool isSharedMutable(const Value &v) { return ylangHost().isSharedMutable(v); }
+inline Value weakResolveSlow(const Value &v) { return ylangHost().weakResolveSlow(v); }
+inline bool lessValue(const Value &a, const Value &b, const std::shared_ptr<Env> &globals, const std::function<Value(MethodCallExpr *)> &methodResolver,
+	const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &importResolver) { return ylangHost().lessValue(a, b, globals, methodResolver, importResolver); }
+inline bool BigIntObject::operator<(const BigIntObject &o) const { return ylangHost().bigIntOp(YBIG_LESS, *this, o, 0, nullptr, nullptr); }
+inline BigIntObject BigIntObject::absAdd(const BigIntObject &o) const { BigIntObject r(0); ylangHost().bigIntOp(YBIG_ABS_ADD, *this, o, 0, &r, nullptr); return r; }
+inline BigIntObject BigIntObject::absSub(const BigIntObject &o) const { BigIntObject r(0); ylangHost().bigIntOp(YBIG_ABS_SUB, *this, o, 0, &r, nullptr); return r; }
+inline BigIntObject BigIntObject::operator+(const BigIntObject &o) const { BigIntObject r(0); ylangHost().bigIntOp(YBIG_ADD, *this, o, 0, &r, nullptr); return r; }
+inline BigIntObject BigIntObject::operator-(const BigIntObject &o) const { BigIntObject r(0); ylangHost().bigIntOp(YBIG_SUB, *this, o, 0, &r, nullptr); return r; }
+inline BigIntObject BigIntObject::operator&(const BigIntObject &o) const { BigIntObject r(0); ylangHost().bigIntOp(YBIG_AND, *this, o, 0, &r, nullptr); return r; }
+inline BigIntObject BigIntObject::operator|(const BigIntObject &o) const { BigIntObject r(0); ylangHost().bigIntOp(YBIG_OR, *this, o, 0, &r, nullptr); return r; }
+inline BigIntObject BigIntObject::operator^(const BigIntObject &o) const { BigIntObject r(0); ylangHost().bigIntOp(YBIG_XOR, *this, o, 0, &r, nullptr); return r; }
+inline BigIntObject BigIntObject::operator<<(long long n) const { BigIntObject r(0); ylangHost().bigIntOp(YBIG_SHL, *this, *this, n, &r, nullptr); return r; }
+inline BigIntObject BigIntObject::operator>>(long long n) const { BigIntObject r(0); ylangHost().bigIntOp(YBIG_SHR, *this, *this, n, &r, nullptr); return r; }
+inline void BigIntObject::lshift(int n) { BigIntObject r(0); ylangHost().bigIntOp(YBIG_LSHIFT, *this, *this, n, &r, nullptr); chunks = std::move(r.chunks); isNegative = r.isNegative; }
+inline Value BigIntObject::pow(Value a, Value b) { return ylangHost().bigIntPow(std::move(a), std::move(b)); }
+inline Value shallowCopy(const Value &v) { return ylangHost().shallowCopy(v); }
+inline Value applyCopy(const Value &v, CopyMode m) { return ylangHost().applyCopy(v, m); }
+inline Value defaultOf(ValueType t) { return ylangHost().defaultOf((int)t); }
+inline void printValue(const Value &v) { ylangHost().printValue(v); }
+inline Value Value::Fixed(uint8_t kind, long long bits) { Value v; ylangHost().newFixed(kind, bits, v); return v; }
+inline Value Value::FixedFloat(uint8_t kind, double d) { Value v; ylangHost().newFixedFloat(kind, d, v); return v; }
+inline Value Value::Range(double s, double e, double st, bool si, bool ei, bool f, bool locked, bool isConst) { Value v; ylangHost().newRange(s, e, st, si, ei, f, locked, isConst, v); return v; }
+inline Value Value::Instance(Value classObj) { Value v; ylangHost().newInstance(classObj, v); return v; }
+inline Value Interpreter::callFunction(const Value &fn, const Value *args, size_t n, int line, int col) { Value v; ylangHost().callFunction(*this, fn, args, n, line, col, v); return v; }
+inline std::vector<uint32_t> BigIntObject::karatsubaMul(const std::vector<uint32_t> &a, const std::vector<uint32_t> &b) { std::vector<uint32_t> r; ylangHost().bigIntMul(a, b, r); return r; }
+inline std::pair<BigIntObject, BigIntObject> BigIntObject::divMod(const BigIntObject &o) const { BigIntObject q(0), r(0); ylangHost().bigIntOp(YBIG_DIVMOD, *this, o, 0, &q, &r); return {std::move(q), std::move(r)}; }
+#endif
 
 #endif // YLANG_OBJECTS_HPP

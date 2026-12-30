@@ -4,7 +4,9 @@
 #include "ylang/strict_task.hpp"
 #include "ylang/conc_hook.hpp"
 namespace ys::bridge { void gc_off(); }
-#ifndef _WIN32
+#ifdef _WIN32
+#include <winsock2.h>
+#else
 #include <poll.h>
 #include <sys/mman.h>
 #endif
@@ -731,12 +733,14 @@ void RwBase::acquire(bool write, int line, int col) {
 // the library hook for a native task (src/conc.cpp, g_concNative): a library called through the VM bridge (Socket, FileStream) parks the task instead of blocking the worker
 static bool native_can_yield() { return !g_det && ys::in_task(); }
 static int native_wait_fd(int fd, bool forWrite, double timeout, int line, int) {
-#ifdef _WIN32
-	(void)fd; (void)forWrite; (void)timeout; (void)line;
-	return -1;
+#ifdef _WIN32 // a socket: the files of the core are not waited for here (concWaitFd)
+	if (fd < 0) return -1; // WSAPoll reports an invalid socket as ready at once: the library waits by itself
+	WSAPOLLFD p{(SOCKET)fd, (short)(forWrite ? POLLOUT : POLLIN), 0};
+	if (WSAPoll(&p, 1, 0) != 0) return 1;
 #else
 	pollfd p{fd, (short)(forWrite ? POLLOUT : POLLIN), 0};
-	if (poll(&p, 1, 0) != 0) return 1; // ready now (or in error: the real call reports it)
+	if (poll(&p, 1, 0) != 0) return 1;
+#endif // (above: ready now, or in error: the real call reports it)
 	if (timeout == 0) return 0;
 	ys::bridge::Release rel; // the task parks: the VM bridge lock goes back for the whole wait (the other tasks, on every worker, keep calling libraries)
 	try {
@@ -745,7 +749,6 @@ static int native_wait_fd(int fd, bool forWrite, double timeout, int line, int) 
 		wait_cut(forWrite ? "a write" : "a read", line);
 	}
 	return 0;
-#endif
 }
 
 // N11 (D210): a library's task with a C++ body (concSpawn): a detached native task, on any worker, without the bridge lock

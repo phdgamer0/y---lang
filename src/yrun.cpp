@@ -1210,7 +1210,7 @@ int main(int argc, char *argv[]) {
 					}
 				}
 			}
-			if (!nativeStrict) { // concurrency (spawn, select, Channel, Mutex, Atomic): the strict native backend compiles it on Linux x86-64 (docs/concurrency.md, "Native tasks"); everything else is VM-only: a native build would miscompile it, so it is refused with a reason
+			if (!nativeStrict) { // concurrency (spawn, select, Channel, Mutex, Atomic): the strict native backend compiles it on Linux and macOS (docs/concurrency.md, "Native tasks"); everything else is VM-only: a native build would miscompile it, so it is refused with a reason
 				std::vector<Token> ctoks = tokenize(code);
 				for (size_t i = 0; i + 1 < ctoks.size(); i++) {
 					const Token &t = ctoks[i], &next = ctoks[i + 1];

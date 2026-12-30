@@ -324,12 +324,13 @@ void registerDestructible(InstanceObject *inst) { inst->dseq = ++destructSeq; de
 
 // the last reference is gone: the fields are moved to a stand-in object (still whole, nothing cleared yet) and __destruct__
 // runs on that. If it stores `self` somewhere the stand-in lives on as an ordinary object whose destructor never runs again.
-InstanceObject::~InstanceObject() {
-	if (needsDestruct) {
-		destructibles().erase(this);
-		if (!destructed) {
-			auto stand = std::make_shared<InstanceObject>(klass, false);
-			stand->fields = std::move(fields);
+void destroyInstance(InstanceObject *selfp) { // a library on Windows calls this from its own ~InstanceObject (library_host.hpp)
+	InstanceObject &self = *selfp;
+	if (self.needsDestruct) {
+		destructibles().erase(&self);
+		if (!self.destructed) {
+			auto stand = std::make_shared<InstanceObject>(self.klass, false);
+			stand->fields = std::move(self.fields);
 			runDestructor(instanceValue(stand));
 		}
 	}
@@ -338,13 +339,13 @@ InstanceObject::~InstanceObject() {
 	int &depth = g_hot.destroyDepth;
 	auto &backlog = taskCtx().destroyBacklog;
 	if (depth >= 200) {
-		backlog.push_back(std::move(fields));
+		backlog.push_back(std::move(self.fields));
 		return;
 	}
 	depth++;
 	{ // ruling 2 (2026-12-14): the objects held in fields are destroyed newest first (C++: members in reverse declaration order), then the rest
 		std::vector<std::pair<unsigned long long, std::string>> order;
-		for (auto &kv : fields)
+		for (auto &kv : self.fields)
 			if (kv.second.type == ValueType::INSTANCE && kv.second.ref) {
 				auto *child = static_cast<InstanceObject *>(kv.second.ref.get());
 				if (child->needsDestruct && !child->destructed)
@@ -353,10 +354,10 @@ InstanceObject::~InstanceObject() {
 		if (order.size() > 1) {
 			std::sort(order.begin(), order.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
 			for (auto &o : order)
-				fields.erase(o.second);
+				self.fields.erase(o.second);
 		}
 	}
-	fields.clear();
+	self.fields.clear();
 	if (depth == 1)
 		while (!backlog.empty()) {
 			auto m = std::move(backlog.back());
@@ -365,6 +366,7 @@ InstanceObject::~InstanceObject() {
 		}
 	depth--;
 }
+InstanceObject::~InstanceObject() { destroyInstance(this); }
 
 std::vector<std::string> g_scriptArgs;
 bool bindCopyHook(Value &v, int line, int col, long extraHolders) {

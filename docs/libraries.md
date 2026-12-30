@@ -1,6 +1,6 @@
 # Libraries in strict mode
 
-External libraries (the C++ ones built with the library kit, `liby-<name>.so`) are usable from a `#mode=strict` file
+External libraries (the C++ ones built with the library kit: `liby-<name>.so`, `.dylib`, or `y-<name>.dll` on Windows) are usable from a `#mode=strict` file
 when they come with their signatures. The checker types their calls, and the strict native backend (`ymm -t`) runs them.
 
 ## The signature file
@@ -9,7 +9,7 @@ The kit writes it: run any program that imports the library with `YMM_LIB_DESCRI
 `<Module>.json` into the folder (the module name as the library spells it: `KitTest.json`, `Raylib.json`). Install it
 next to the library file. The checker looks where `import` looks for the library, in the same order:
 
-1. `./liby-<name>.so`, `build/liby-<name>.so`, `~/.yenv/lib/liby-<name>.so` (the name as written, then lower case);
+1. `./liby-<name>.so`, `build/liby-<name>.so`, `~/.yenv/lib/liby-<name>.so` (the name as written, then lower case; `y-<name>.dll` on Windows);
 2. in the folder of the first one found, the first existing file of: `<Module>.json`, `<module>.json`,
    `<module>.ylib.json`, `ylib.json` (only when its `module` or `name` is this module).
 
@@ -84,7 +84,7 @@ and `yenv install` read it:
 | key | content |
 | --- | --- |
 | `name`, `version`, `description` | library name (the index name, any case), `x.y.z`, one line |
-| `kind` | `cpp` (a `liby-<name>.so`) or `ymm` (`.ymm` files) |
+| `kind` | `cpp` (a `liby-<name>.so`, on Windows `y-<name>.dll`) or `ymm` (`.ymm` files) |
 | `entry` | the library file (`liby-json.so`; `mathx.ymm` for a `ymm` library); a library that builds several modules has `modules: [{"module", "entry"}]` instead |
 | `abi` | `YLANG_ABI_VERSION` (`include/ylang/abi.hpp`) the library was built for; `yenv install` refuses another one |
 | `dependencies` | `{"other": ">=0.1.0"}`, installed first when missing |
@@ -130,7 +130,8 @@ Current limits (the program falls back to the old backend, or is refused with th
 
 `tests/strict/libs/run.sh` builds a kit-based test library (`kittest/`, with a copy of `ymmlib.hpp`), has it describe
 itself, and checks: the VM output, the native output, the diagnostics for wrong calls, the missing-file message, and the
-`ylib.json` form.
+`ylib.json` form. On Linux it does this twice: with the library built as usual, and with `-DYLANG_LIBRARY -DYLANG_HOST_TABLE`, which is how a
+library is built on Windows (`docs/library-abi.md`). On Windows the script builds the library with `cl` (or g++ under MSYS2); the `msvc` workflow runs it.
 
 ## Libraries in a native program with several workers (N2, D197)
 

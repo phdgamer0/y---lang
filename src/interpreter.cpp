@@ -1,5 +1,6 @@
 #include "ylang/features.hpp"
 #include "ylang/vm.hpp"
+#include "ylang/conc.hpp"
 #include <map>
 #include <mutex>
 #include <cstring>
@@ -9,7 +10,66 @@
 #include "ylang/diagnostics.hpp"
 #include "installed_ymm.hpp"
 
-Interpreter::Interpreter() {
+static bool bigIntHostOp(int op, const BigIntObject &a, const BigIntObject &b, long long n, BigIntObject *out, BigIntObject *out2) {
+	auto put = [](BigIntObject *to, BigIntObject &&r) { to->chunks = std::move(r.chunks); to->isNegative = r.isNegative; };
+	switch (op) {
+	case YBIG_ADD: put(out, a + b); break;
+	case YBIG_SUB: put(out, a - b); break;
+	case YBIG_ABS_ADD: put(out, a.absAdd(b)); break;
+	case YBIG_ABS_SUB: put(out, a.absSub(b)); break;
+	case YBIG_AND: put(out, a & b); break;
+	case YBIG_OR: put(out, a | b); break;
+	case YBIG_XOR: put(out, a ^ b); break;
+	case YBIG_SHL: put(out, a << n); break;
+	case YBIG_SHR: put(out, a >> n); break;
+	case YBIG_LSHIFT: { BigIntObject r = a; r.lshift((int)n); put(out, std::move(r)); break; }
+	case YBIG_LESS: return a < b;
+	case YBIG_DIVMOD: { auto qr = a.divMod(b); put(out, std::move(qr.first)); put(out2, std::move(qr.second)); break; }
+	}
+	return false;
+}
+
+// what a library on Windows takes from this program (library_host.hpp)
+extern "C" YLANG_ABI_EXPORT const YlangHost *ylang_host() {
+	static const YlangHost table = {
+		sizeof(YlangHost), [] { return &g_hot; }, [] { return &g_taskCtx; }, &g_classEpoch, &g_vmMt, &g_vmGcOff, &anyModuleLoaded, &g_envShape, &builtinEnv, &currentLoadingModule, &loadedModules, &g_maxCallDepth,
+		&g_userHooks, [] { return &g_cloneDunders; }, [] { return &g_transferCopy; }, [] { return &g_shareInstances; },
+		deadRefTarget, throwDeadReference, registerDestructible, destroyInstance, taskCtxInit, normalizeVectorElements,
+		[](const Value &v, int l, int c, std::string &out) { out = valueToString(v, l, c); },
+		[](DeclaredRefObject &r, const Value &v, int l, int c) { r.DeclaredRefObject::checkStore(v, l, c); },
+		[](const Value &v) { return v.isTruthy(); },
+		[](const Value &a, const Value &b) { return a.strictEquals(b); },
+		[](const Value &v) { return ValueHash()(v); },
+		[](const std::string &digits, Value &out) { out = Value::BigInt(digits); },
+		[](Env &e, const std::string &n, Value &v, bool locked, bool isConst) { e.set(n, std::move(v), locked, isConst); },
+		[](Env &e, const std::string &n, Value &out) { out = e.get(n); },
+		[](Interpreter &i) { i.init(); },
+		[](Interpreter &i, const std::string &lib, const std::vector<std::string> &names, const std::shared_ptr<Env> &to) { i.resolveImport(lib, names, to); },
+		[](Interpreter &i, MethodCallExpr *m, Value &out) { out = i.Resolve_methods(m); },
+		deepCopy, isSharedMutable, typeStays, weakResolveSlow, lessValue, bigIntHostOp,
+		[](const std::vector<uint32_t> &a, const std::vector<uint32_t> &b, std::vector<uint32_t> &out) { out = BigIntObject::karatsubaMul(a, b); },
+		[](Value a, Value b) { return BigIntObject::pow(std::move(a), std::move(b)); },
+		shallowCopy, applyCopy, [](int t) { return defaultOf((ValueType)t); }, [](const Value &v) { printValue(v); },
+		[](uint8_t kind, long long bits, Value &out) { out = Value::Fixed(kind, bits); },
+		[](uint8_t kind, double d, Value &out) { out = Value::FixedFloat(kind, d); },
+		[](double s, double e, double st, bool si, bool ei, bool f, bool locked, bool isConst, Value &out) { out = Value::Range(s, e, st, si, ei, f, locked, isConst); },
+		[](const Value &cls, Value &out) { out = Value::Instance(cls); },
+		[](Interpreter &i, const Value &fn, const Value *args, size_t n, int l, int c, Value &out) { out = i.callFunction(fn, args, n, l, c); },
+		[](const std::shared_ptr<Env> &g, const std::function<Value(MethodCallExpr *)> &mr, const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &ir, const Value &fn, const Value *args, size_t n, int l, int c, Value &out) { out = callNested(g, mr, ir, fn, args, n, l, c); },
+		builtinClass, classIsA, [](const LangError &e, Value &out) { out = errorInstance(e); },
+		[](VM &vm, Chunk &c) { vm.run(c); },
+		[](VM &vm, HeapObject *o) { vm.markObject(o); },
+		concWaitFdFor, concCanYield, concOffload,
+		[](std::function<void()> &body) { concSpawn(std::move(body)); },
+		concBridgeLock, concBridgeUnlock,
+		concWaitFd, concTaskStack, concStdinBuffered, concThreadId, [](std::string &out) { out = concThreadName(); },
+	};
+	return &table;
+}
+
+Interpreter::Interpreter() { init(); }
+
+void Interpreter::init() {
 		enableColors();
 		env = std::make_shared<Env>();
 		env->set("None", Value::None(), true);
@@ -182,11 +242,24 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 
 	const std::vector<std::string> searchPaths = staticModules().empty() ? libraryPaths(lib) : std::vector<std::string>();
 
+	std::cout.flush(); // a library that finds its host table wrong ends the process with _Exit while it loads (library_host.hpp): the output so far must be out
 	void *handle = nullptr;
-	std::string loadedPath;
+	std::string loadedPath, whyNot; // whyNot (Windows): the system's reason for the first library file that exists but did not load
 	for (const auto &path : searchPaths) {
 #ifdef _WIN32
-		handle = (void *)LoadLibraryA(path.c_str());
+		// the absolute path with LOAD_WITH_ALTERED_SEARCH_PATH: the DLLs that lie next to the library are found, whatever the current folder is
+		std::error_code ec;
+		const std::filesystem::path full = std::filesystem::absolute(std::filesystem::u8path(path), ec);
+		handle = (void *)LoadLibraryExW(full.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+		if (!handle && whyNot.empty() && std::filesystem::exists(full, ec)) {
+			const DWORD code = GetLastError();
+			wchar_t *msg = nullptr;
+			FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, code, 0, (LPWSTR)&msg, 0, nullptr);
+			std::string text = msg ? std::filesystem::path(msg).u8string() : "error " + std::to_string(code);
+			if (msg) LocalFree(msg);
+			while (!text.empty() && (text.back() == '\n' || text.back() == '\r' || text.back() == ' ')) text.pop_back();
+			whyNot = "the library '" + lib + "' (" + path + ") exists but cannot be loaded: " + text + " (error " + std::to_string(code) + ")";
+		}
 #else
 		handle = dlopen(path.c_str(), RTLD_LAZY);
 #endif
@@ -195,6 +268,8 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 			break;
 		}
 	}
+	if (!handle && !whyNot.empty())
+		throw ImportError(whyNot, 0, 0).help("the usual cause is another DLL that it needs and that is not found next to it or in the PATH; the library must also be built for the same kind of ymm (64 bit, same compiler)");
 
 	if (!handle) {
 		std::vector<string> names;
@@ -230,7 +305,8 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 				std::to_string(theirs->sizeofClassObject) + "/" + std::to_string(theirs->sizeofInstanceObject) + "/" + std::to_string(theirs->sizeofFunctionObject) +
 				") but this ymm is ABI " + std::to_string(mine.version) + " (" + std::to_string(mine.sizeofValue) + "/" + std::to_string(mine.sizeofClassObject) + "/" +
 				std::to_string(mine.sizeofInstanceObject) + "/" + std::to_string(mine.sizeofFunctionObject) + ")", 0, 0)
-				.help("rebuild it with the current headers (`yenv install " + lib + "`, or the library's own build)");
+				.help(theirs->version == mine.version ? "the same ABI number but other object sizes: the library was built by another compiler (it must be the one that built ymm) or with other headers; rebuild it (`yenv install " + lib + "`, or the library's own build)"
+													  : "rebuild it with the current headers (`yenv install " + lib + "`, or the library's own build)");
 	}
 
 	typedef void (*LoadModuleFunc)(std::shared_ptr<Env>, const std::vector<std::string> &);

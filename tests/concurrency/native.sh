@@ -3,7 +3,7 @@
 # Every strict program of strict_examples/book/ch17 (the strict ports of tests/concurrency) is run by the VM and as a native program (`ymm -t`): the
 # output must be the same. A program the native backend refuses is reported as REFUSED with its reason (not a failure: the listed ones are the
 # known gaps); `~ vm-only: why` in a header line of tests/concurrency/native_vm_only.txt (name: why) lists programs that cannot match on purpose.
-# On platforms without native tasks (anything but Linux x86-64) every program must be refused with the VM-only message.
+# On platforms without native tasks (anything but Linux and macOS) every program must be refused with the VM-only message.
 # usage: tests/concurrency/native.sh [path/to/ymm] [NAME...]
 set -u
 export YMM_NO_FALLBACK=1 # strict C++ that does not compile is a failure here, not a build with the older backend
