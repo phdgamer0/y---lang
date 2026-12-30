@@ -715,6 +715,15 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 		const bool cs = takesCs(fi) && (viaThis ? selfCs() : recv.compare(0, 9, "ys::wmx(") != 0 && borrow != 2);
 		const bool csTemp = cs && !viaThis && !temps && recv.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$>.-") != std::string::npos; // the receiver's text runs once
 		if (csTemp) temps = true;
+		if (!temps) for (size_t i = 0; i < np; i++) if (args[i].asIs && bound[i]->type == ExprType::TERNARY && isList(args[i].want) && args[i].e.k == args[i].want) { // `f(a if c else b)` for a list the callee only reads: the list of the branch taken, a new one lives until the call is over
+			auto *t = static_cast<TernaryExpr *>(bound[i]);
+			const std::string T = cppK(args[i].want, args[i].wantTy);
+			auto lives = [&](Expr *b) { return b->sty && kindOf(b->sty) == args[i].want && cppT(b->sty) == T && (b->type == ExprType::VAR ? localArg(b, args[i].want) : b->type == ExprType::METHOD_CALL || b->type == ExprType::CALL); };
+			if (!lives(t->trueBranch) || !lives(t->falseBranch) || rawEm.count(bound[i])) continue;
+			const Em a = ex(t->trueBranch), b = ex(t->falseBranch);
+			if (a.k != args[i].want || b.k != args[i].want) continue;
+			args[i].e.c = "(" + condOf(t->condition) + " ? static_cast<const " + T + " &>(" + a.c + ") : static_cast<const " + T + " &>(" + b.c + "))";
+		}
 		std::string pre, call;
 		std::string recvT = recv;
 		if (!recv.empty() && recv != "this") { recvT = tmp(); }

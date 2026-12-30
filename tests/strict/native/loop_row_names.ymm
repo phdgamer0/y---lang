@@ -1,0 +1,64 @@
+#mode=strict
+~ a loop over the rows of a grid whose body changes other lists, the grid itself, or a row through another name
+define function shift(const r: list[int]) -> list[int]: { return [x + 1 for x in r] }
+define function both(const a: list[int], const b: list[int]) -> int: { return a.sum() * 100 + b.sum() }
+define function take(@xs: list[list[int]]) -> int: { return length(xs.pop()) }
+define class Board: {
+   #public:
+      define function __construct__() -> object: { let self.rows: list[list[int]] = [[1, 2, 3], [4, 5, 6], [7, 8, 9]] let self.log: list[list[int]] = [] }
+      define function turned(const back: bool) -> list[list[int]]: {
+         let out: list[list[int]] = []
+         for const row in self.rows do: {
+            let line := shift(row.reversed() if back else row)
+            out.append(line.reversed() if back else line)
+         }
+         return out
+      }
+      define function drop() -> int: { self.rows = [[0]] return 1 }
+      define function add(const r: list[int]) -> None: { self.log.append(r) self.rows[0] = [length(self.log)] }
+      define function walk() -> None: {
+         for const row in self.rows do: { let seen: list[int] = [] seen.append(self.drop()) println(row, seen, self.rows) }
+      }
+      define function walk2() -> None: {
+         self.rows = [[1, 2], [3, 4], [5]]
+         for const row in self.rows do: { self.add(row) println(row, self.rows[0], self.log) }
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let g: list[list[int]] = [[1, 2], [3], [4, 5, 6]]
+   let out: list[list[int]] = []
+   for const row in g do: { out.append(shift(row)) out.append(row.reversed()) out[0] = row.sorted() }
+   println(out, g)
+   for const row in g do: { if length(g) < 6: { g.append([length(row)]) } println(row, row.sum(), row.contains(3)) }
+   let h: list[list[int]] = [g[0], g[1]]
+   for const row in g do: { h[0].append(9) out.clear() println(row, length(row), row.max())
+      if length(h[0]) > 6: { break }
+      }
+   println(g, h)
+   let k: list[list[int]] = g
+   for const row in g do: { k[0] = [7] k.append([8]) println(row, k[0], length(k)) }
+   for const row in k do: { let n := take(@g)
+      if length(g) < 2: { g.append([1, 1, 1]) }
+      println(row, n)
+      if length(k) > 9: { break }
+      }
+   let r: list[list[int]] = @g
+   for const row in r do: { g[0] = [5, 5] g.append([6]) println(row, g[0])
+      if length(g) > 6: { break }
+      }
+   for const row in g do: { r[0] = [4, 4] println(row, r[0], g[0]) }
+   for row in g do: { let out: list[list[int]] = [row] out.append([1]) out[0].append(3) println(row, out) }
+   for const i, row in enumerate(g) do: { out.append(row.copy()) out[i].append(i) println(both(row if i > 1 else row.reversed(), out[i])) }
+   println(g, out)
+   let cube: list[list[list[int]]] = [[[1], [2]], [[3], [4]]]
+   for const row in cube[0] do: { cube[0] = [[9]] out = [row.reversed()] println(row, cube, out) }
+   let words: list[list[str]] = [["b", "a"], ["c"]]
+   let sink: list[list[str]] = []
+   for const w in words do: { sink.append(w.sorted()) words[1] = ["z"] println(w, w.join("-"), sink) }
+   let b := Board()
+   println(b.turned(false), b.turned(true), b.rows)
+   b.walk()
+   b.walk2()
+}

@@ -1,0 +1,74 @@
+warning[W0044 never-changed]: 'n' is never changed
+  --> loop_row_names.Y:42:33
+   |
+42 |    for const row in k do: { let n := take(@g)
+   |                                 ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+42 ~    for const row in k do: { let const n := take(@g)
+
+warning[W0026 shadowed-variable]: 'out' hides the variable of the same name
+  --> loop_row_names.Y:52:27
+   |
+52 |    for row in g do: { let out: list[list[int]] = [row] out.append([1]) out[0].append(3) println(row, out) }
+   |                           ^^^
+   = help: the outer 'out' (line 31) is untouched and comes back when this block ends; assign with `out = ...` to change it, or pick another name
+
+warning: loop_row_names.Y (2 warnings)
+[[4, 5, 6], [2, 1], [4], [3], [5, 6, 7], [6, 5, 4]] [[1, 2], [3], [4, 5, 6]]
+[1, 2] 3 false
+[3] 3 true
+[4, 5, 6] 15 false
+[2] 2 false
+[1] 1 false
+[3] 3 true
+[1, 2] 2 2
+[3] 1 3
+[4, 5, 6] 3 6
+[2] 1 2
+[1] 1 1
+[[1, 2, 9, 9, 9, 9, 9], [3], [4, 5, 6], [2], [1], [3]] [[1, 2, 9, 9, 9, 9, 9], [3]]
+[1, 2, 9, 9, 9, 9, 9] [7] 7
+[3] [7] 8
+[4, 5, 6] [7] 9
+[2] [7] 10
+[1] [7] 11
+[3] [7] 12
+[7] 1
+[1, 2, 9, 9, 9, 9, 9] [5, 5]
+[3] [5, 5]
+[5, 5] [4, 4] [4, 4]
+[3] [4, 4] [4, 4]
+[4, 5, 6] [4, 4] [4, 4]
+[2] [4, 4] [4, 4]
+[1] [4, 4] [4, 4]
+[6] [4, 4] [4, 4]
+[6] [4, 4] [4, 4]
+[4, 4, 3] [[4, 4, 3], [1]]
+[3, 3] [[3, 3], [1]]
+[4, 5, 6, 3] [[4, 5, 6, 3], [1]]
+[2, 3] [[2, 3], [1]]
+[1, 3] [[1, 3], [1]]
+[6, 3] [[6, 3], [1]]
+[6, 3] [[6, 3], [1]]
+808
+304
+1517
+205
+105
+611
+612
+[[4, 4], [3], [4, 5, 6], [2], [1], [6], [6]] [[4, 4, 0], [3, 1], [4, 5, 6, 2], [2, 3], [1, 4], [6, 5], [6, 6]]
+[1] [[[9]], [[3], [4]]] [[1]]
+[2] [[[9]], [[3], [4]]] [[2]]
+["b", "a"] b-a [["a", "b"]]
+["z"] z [["a", "b"], ["z"]]
+[[2, 3, 4], [5, 6, 7], [8, 9, 10]] [[2, 3, 4], [5, 6, 7], [8, 9, 10]] [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+[1, 2, 3] [1] [[0]]
+[4, 5, 6] [1] [[0]]
+[7, 8, 9] [1] [[0]]
+[1, 2] [1] [[1, 2]]
+[3, 4] [2] [[1, 2], [3, 4]]
+[5] [3] [[1, 2], [3, 4], [5]]
+Program finished successfully in X seconds with code 0
+rc=0

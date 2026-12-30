@@ -1718,13 +1718,26 @@ bool Emitter::storesNothing(const FuncStmt *d) { // a method and every one that 
 
 bool Emitter::cellsStay(ForEachStmt *f, const std::string &var, TypeP et, TypeP coll) {
 		const std::vector<Stmt *> &body = f->body;
-		bool ok = !gSpawnTicks && !mutatedNames(body).count(var) && !reassigns(body, var); // (with tasks, another one can run at each turn)
+		bool ok = !gSpawnTicks && loopVarStays(f, var); // (with tasks, another one can run at each turn)
 		const std::string te = cppT(et), tc = coll ? cppT(coll) : std::string();
 		auto same = [&](const SType *t) { if (!t) return false; std::string c = cppT(t); return c == te || (!tc.empty() && c == tc); };
+		std::set<std::string> inner; // names the body declares: nothing is known about them here
+		visitStmts(body, [&](Stmt *st) {
+			if (st->type == StmtType::LET) inner.insert(static_cast<LetStmt *>(st)->name);
+			else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) inner.insert(n);
+			else if (st->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) inner.insert(n);
+		}, [](Expr *) {});
+		Expr *walked = f->collections.size() == 1 ? f->collections[0] : nullptr;
+		const bool walkedKnown = walked && (walked->type == ExprType::VAR ? walked->sty && localArg(walked, kindOf(walked->sty)) : walked->type == ExprType::GET || walked->type == ExprType::INDEX);
+		auto apart = [&](Expr *x) { // a plain local list that is not the walked one: a C++ object of its own, a change of it leaves the walked list and its elements alone
+			if (!walkedKnown || x->type != ExprType::VAR || !x->sty) return false;
+			const std::string &n = static_cast<VarExpr *>(x)->name;
+			return !inner.count(n) && localArg(x, kindOf(x->sty)) && !(walked->type == ExprType::VAR && static_cast<VarExpr *>(walked)->name == n);
+		};
 		visitStmts(body, [&](Stmt *st) {
 			switch (st->type) {
-			case StmtType::ASSIGN: { Expr *t = static_cast<AssignStmt *>(st)->target; if (t->type == ExprType::INDEX) { if (same(static_cast<IndexExpr *>(t)->base->sty)) ok = false; } else if (t->type == ExprType::GET) { if (same(t->sty)) ok = false; } else if (t->type != ExprType::VAR) ok = false; break; }
-			case StmtType::LET: case StmtType::IF: case StmtType::WHILE: case StmtType::DO_WHILE: case StmtType::FOR: case StmtType::EXPR: case StmtType::RETURN: case StmtType::BREAK: case StmtType::CONTINUE: case StmtType::THROW: break;
+			case StmtType::ASSIGN: { Expr *t = static_cast<AssignStmt *>(st)->target; if (t->type == ExprType::INDEX) { if (same(static_cast<IndexExpr *>(t)->base->sty) && !apart(static_cast<IndexExpr *>(t)->base)) ok = false; } else if (t->type == ExprType::GET) { if (same(t->sty)) ok = false; } else if (t->type != ExprType::VAR) ok = false; break; }
+			case StmtType::LET: case StmtType::MULTI_LET: case StmtType::IF: case StmtType::WHILE: case StmtType::DO_WHILE: case StmtType::FOR: case StmtType::EXPR: case StmtType::RETURN: case StmtType::BREAK: case StmtType::CONTINUE: case StmtType::THROW: break;
 			case StmtType::FOR_EACH: for (bool r : static_cast<ForEachStmt *>(st)->isRef) if (r) ok = false; break;
 			default: ok = false;
 			}
@@ -1736,7 +1749,7 @@ bool Emitter::cellsStay(ForEachStmt *f, const std::string &var, TypeP et, TypeP 
 			case ExprType::METHOD_CALL: {
 				auto *mc = static_cast<MethodCallExpr *>(x);
 				if (!x->res) { ok = false; break; }
-				if (x->res->kind == Resolved::BuiltinMethod) { if (same(mc->object->sty)) ok = false; }
+				if (x->res->kind == Resolved::BuiltinMethod) { if (same(mc->object->sty) && (aliasMutKind(mc) || x->res->sig.empty()) && !apart(mc->object)) ok = false; }
 				else if (x->res->kind == Resolved::Method && x->res->decl) { if (!deoptPure(x->res->decl) && !storesNothing(x->res->decl)) ok = false; }
 				else ok = false;
 				break;
@@ -1782,9 +1795,11 @@ bool Emitter::loopVarStays(ForEachStmt *f, const std::string &var) {
 				if (std::find(g->isRef.begin(), g->isRef.end(), true) != g->isRef.end()) for (Expr *c : g->collections) no(c);
 			}
 		}, [&](Expr *x) {
-			if (x->type == ExprType::METHOD_CALL) { // (a string method that gives a new string only reads)
+			if (x->type == ExprType::METHOD_CALL) { // (a string method that gives a new string only reads, and so does a built-in method of a list, dict or set that does not change it)
 				auto *m = static_cast<MethodCallExpr *>(x);
-				if (!(m->object->sty && m->object->sty->k == TK::Str && !strInPlaceMethod(m->method))) no(m->object);
+				const TK k = m->object->sty ? m->object->sty->k : TK::Class;
+				const bool reads = k == TK::Str ? !strInPlaceMethod(m->method) : (k == TK::List || k == TK::Dict || k == TK::Set) && m->res && m->res->kind == Resolved::BuiltinMethod && !m->res->sig.empty() && !aliasMutKind(m);
+				if (!reads) no(m->object);
 			} else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) no(static_cast<OwnershipExpr *>(x)->expr);
 			else if (x->type == ExprType::INC_DEC) no(static_cast<IncDecExpr *>(x)->expr);
 			else if (x->type == ExprType::CALL && x->res && x->res->decl) {
