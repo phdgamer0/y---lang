@@ -94,7 +94,7 @@ jobs:
         run: |
           cp -r tests/strict/native natrun && cd natrun
           ok=0; bad=0
-          for f in $(ls ../tests/strict/native/*.ymm | awk 'NR % 20 == 1') ../tests/strict/native/long_text.ymm; do
+          for f in $(ls ../tests/strict/native/*.ymm | awk 'NR % 20 == 1') ../tests/strict/native/{long_text,long_chain,bom}.ymm; do # the last three: limits and habits of Windows
             n=$(basename $f .ymm); [ -f "../tests/strict/native/$n.expected" ] || continue
             grep -q "Program finished" "$n.expected" || continue # an expected-error test
             # .expected is the VM's stdout+stderr plus its "Program finished" and rc= lines: compare without those two

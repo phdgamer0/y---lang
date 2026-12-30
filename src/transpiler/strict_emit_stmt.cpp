@@ -265,11 +265,12 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			auto *i = static_cast<IfStmt *>(s);
 			prepAs(i->body);
 			for (auto &el : i->elifs) prepAs(el.second);
-			out += I + "if (" + condOf(i->condition) + ") {\n";
+			IfChain chain(i->elifs.size() + 1, i->elifs.size() >= 50 ? tmp() : "");
+			out += chain.begin(I) + I + "if (" + condOf(i->condition) + ") {\n";
 			scoped(i->body, out, d + 1);
 			out += I + "}";
 			for (auto &el : i->elifs) {
-				out += " else if (" + condOf(el.first) + ") {\n";
+				out += " " + chain.next(I) + "if (" + condOf(el.first) + ") {\n";
 				scoped(el.second, out, d + 1);
 				out += I + "}";
 			}
@@ -278,7 +279,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				scoped(i->elseBody, out, d + 1);
 				out += I + "}";
 			}
-			out += '\n';
+			out += '\n' + chain.end(I);
 			return;
 		}
 		case StmtType::WHILE: {

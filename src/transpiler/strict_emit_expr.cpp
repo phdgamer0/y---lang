@@ -138,17 +138,19 @@ void Emitter::switchStmt(SwitchStmt *sw, std::string &out, int d) {
 		Em tv{t, T.k, T.big, T.ty};
 		loops.push_back({"", true});
 		bool first = true;
+		IfChain chain(sw->cases.size(), t + "m");
+		out += chain.begin(I + "    ");
 		for (auto &c : sw->cases) {
 			Em C = ex(c.value);
 			std::string cond = binary(TokenType::STRICT_EQ, tv, C, false, false, c.value, nullptr, c.value->line, c.value->col, sw->target->sty, c.value->sty).c;
-			out += I + "    " + (first ? "if" : "else if") + " (" + cond + ") {\n";
+			out += I + "    " + (first ? "" : chain.next(I + "    ")) + "if (" + cond + ") {\n";
 			first = false;
 			scoped(c.body, out, d + 2);
 			out += I + "    }\n";
 		}
 		out += I + "    " + (first ? "" : "else ") + "{\n";
 		scoped(sw->defaultBody, out, d + 2);
-		out += I + "    }\n";
+		out += I + "    }\n" + chain.end(I + "    ");
 		std::string lab = loops.back().label; // a switch entry never takes a label itself
 		loops.pop_back();
 		out += I + "}\n";

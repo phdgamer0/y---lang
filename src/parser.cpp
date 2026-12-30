@@ -565,7 +565,7 @@ Parser::Parser(vector<Token> &t) : tokens(t) {
 			vector<Token> mt;
 			try {
 				std::unordered_map<std::string, std::string> noMacros;
-				static const std::regex pragma("(^|\n)[ \t]*#(mode|module)[^\n]*"); // the pragma lines are blanked before lexing, as scanPragma does
+				static const std::regex pragma("(^|\n)(?:\xEF\xBB\xBF)?[ \t]*#(mode|module)[^\n]*"); // the pragma lines are blanked before lexing, as scanPragma does
 				mt = tokenize(std::regex_replace(ss.str(), pragma, "$1"), noMacros);
 			} catch (LangError &) { continue; }
 			size_t sl = mod.find_last_of("/\\");

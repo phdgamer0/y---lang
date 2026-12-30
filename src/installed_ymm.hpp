@@ -8,8 +8,13 @@
 // yenv's folder: $YENV_HOME, or .yenv in the home folder (as in yenv itself); "" when neither is known
 inline std::string yenvDir() {
 	if (const char *y = getenv("YENV_HOME")) if (*y) return y;
-	const char *h = getenv("HOME");
-	if (!h || !*h) h = getenv("USERPROFILE");
+#ifdef _WIN32
+	const char *first = "USERPROFILE", *second = "HOME"; // Git Bash sets HOME, which may be another folder
+#else
+	const char *first = "HOME", *second = "USERPROFILE";
+#endif
+	const char *h = getenv(first);
+	if (!h || !*h) h = getenv(second);
 	return h && *h ? std::string(h) + "/.yenv" : "";
 }
 inline std::string installedYmmPath(const std::string &name) {

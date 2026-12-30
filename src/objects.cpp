@@ -33,8 +33,11 @@ void tuneAllocator() {
 
 void enableColors() {
 #ifdef _WIN32
+	static const UINT oldOut = GetConsoleOutputCP(), oldIn = GetConsoleCP();
 	SetConsoleOutputCP(CP_UTF8);
-    SetConsoleCP(CP_UTF8);
+	SetConsoleCP(CP_UTF8);
+	static const int back = std::atexit([] { SetConsoleOutputCP(oldOut); SetConsoleCP(oldIn); }); // the console window lives on after the program
+	(void)back;
 	HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
 	DWORD dwMode = 0;
 	if (GetConsoleMode(hOut, &dwMode)) {

@@ -1,0 +1,4 @@
+﻿#mode=strict
+define function main() -> None: {
+    println("the mark is skipped, and the mode line behind it counts")
+}

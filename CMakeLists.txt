@@ -487,6 +487,8 @@ if(MSVC)
     foreach(t ylang_core ymm transpiled_bin)
         target_compile_options(${t} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/FIylang/msvc_compat.hpp>) # not for yyjson.c
     endforeach()
+    target_sources(ymm PRIVATE src/windows_utf8.manifest) # paths, arguments and environment are UTF-8 (Windows 10 1903 and later): a user name may hold any letter
+    target_sources(transpiled_bin PRIVATE src/windows_utf8.manifest)
 endif()
 
 if(YLANG_WARNINGS AND NOT MSVC)

@@ -330,7 +330,8 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 	auto pushToken = [&](TokenType t, string v) {
 		tokens.push_back({t, v, line, tokCol});
 	};
-	if (expandingMacros.empty() && code.compare(0, 2, "#!") == 0) { // shebang line
+	if (code.compare(0, 3, "\xEF\xBB\xBF") == 0) i = 3; // the byte order mark that some Windows editors write takes no column
+	if (expandingMacros.empty() && code.compare(i, 2, "#!") == 0) { // shebang line
 		while (i < code.size() && code[i] != '\n')
 			i++;
 	}
@@ -1310,7 +1311,7 @@ vector<Token> tokenize(const string &code) {
 PragmaInfo scanPragma(const string &code) {
 	PragmaInfo info;
 	info.cleaned = code;
-	size_t i = 0;
+	size_t i = code.compare(0, 3, "\xEF\xBB\xBF") == 0 ? 3 : 0;
 	int line = 1, col = 1;
 	auto adv = [&]() {
 		if (code[i] == '\n') {
@@ -1320,7 +1321,7 @@ PragmaInfo scanPragma(const string &code) {
 			col++;
 		i++;
 	};
-	if (code.compare(0, 2, "#!") == 0) // shebang
+	if (code.compare(i, 2, "#!") == 0) // shebang
 		while (i < code.size() && code[i] != '\n')
 			adv();
 	while (i < code.size()) {

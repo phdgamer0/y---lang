@@ -632,14 +632,15 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 	}
 	case StmtType::IF: {
 		auto ifStmt = static_cast<IfStmt *>(s);
-		output += "    if (" + transpileCond(ifStmt->condition) + ") {\n";
+		IfChain chain(ifStmt->elifs.size() + 1, ifStmt->elifs.size() >= 50 ? "__chain_" + std::to_string(g_switchCounter++) : "");
+		output += chain.begin("    ") + "    if (" + transpileCond(ifStmt->condition) + ") {\n";
 		output += beginScope("env_restorer");
 		for (auto stmt : ifStmt->body)
 			transpileStmt(stmt);
 		endScope(true);
 		output += "    }\n";
 		for (const auto &elif : ifStmt->elifs) {
-			output += "    else if (" + transpileCond(elif.first) + ") {\n";
+			output += "    " + chain.next("    ") + "if (" + transpileCond(elif.first) + ") {\n";
 			output += beginScope("env_restorer");
 			for (auto stmt : elif.second)
 				transpileStmt(stmt);
@@ -654,6 +655,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			endScope(true);
 			output += "    }\n";
 		}
+		output += chain.end("    ");
 		break;
 	}
 	case StmtType::WHILE: {
@@ -1009,6 +1011,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			output += "        const bool __swi = __switch_target.type == ValueType::INT; const long long __swv = __swi ? __switch_target.iVal : 0;\n";
 		bool firstCase = true;
 		size_t swIdx = 0;
+		IfChain chain(sw->cases.size(), "__chain_" + std::to_string(swId));
+		output += chain.begin("        ");
 		for (const auto &c : sw->cases) {
 			string caseValStr = transpileExpr(c.value);
 			std::string eqCode = "__y_strict_eq(__switch_target, " + caseValStr + ")";
@@ -1021,7 +1025,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				output += "        if (" + eqCode + ") {\n";
 				firstCase = false;
 			} else {
-				output += "        else if (" + eqCode + ") {\n";
+				output += "        " + chain.next("        ") + "if (" + eqCode + ") {\n";
 			}
 			output += beginScope("env_restorer");
 			for (auto stmt : c.body)
@@ -1041,6 +1045,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			endScope(true);
 			output += "        }\n";
 		}
+		output += chain.end("        ");
 		output += "    }\n"; // end of for (;;)
 		if (g_openSwitches.back().second)
 			output += "    if (__swc_" + std::to_string(swId) + ") continue;\n";

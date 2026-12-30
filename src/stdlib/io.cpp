@@ -29,6 +29,12 @@
 #include <cstring>
 
 namespace {
+// The line for std::system and popen. cmd.exe /c takes off the first and the last quote of a line that starts with one ("C:\\Program Files\\x.exe" "a b"): it gets a pair to take.
+#ifdef _WIN32
+string shellLine(const string &cmd) { return "\"" + cmd + "\""; }
+#else
+const string &shellLine(const string &cmd) { return cmd; }
+#endif
 // std::system returns a wait status; programs want the exit status (and 128+N when a signal killed it)
 long long exitStatus(int raw) {
 #ifndef _WIN32
@@ -319,13 +325,13 @@ void Interpreter::registerIoModules() {
 			string cmd = args[0].asString();
 			string file = args[1].asString();
 			string full_cmd = cmd + " > " + file + " 2>&1";
-			return Value::Int(exitStatus(std::system(full_cmd.c_str())));
+			return Value::Int(exitStatus(std::system(shellLine(full_cmd).c_str())));
 		}, "command:s, file:s");
 		define("Console", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Console() expects 1 argument (command)", l, c);
 			string cmd = valueToString(args[0]);
-			return Value::Int(exitStatus(std::system(cmd.c_str())));
+			return Value::Int(exitStatus(std::system(shellLine(cmd).c_str())));
 		}, "command:s");
 		define("Exec", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
@@ -334,7 +340,7 @@ void Interpreter::registerIoModules() {
 			string result;
 			char buffer[4096];
 #ifdef _WIN32
-			FILE *pipe = _popen(cmd.c_str(), "r");
+			FILE *pipe = _popen(shellLine(cmd).c_str(), "r");
 #else
          FILE* pipe = popen(cmd.c_str(), "r");
 #endif

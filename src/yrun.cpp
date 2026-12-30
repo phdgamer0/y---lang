@@ -32,6 +32,9 @@ const std::vector<std::string> &builtinMethodNames(const std::string &kind);
 #include <iostream>
 #include <sstream>
 #include <string>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 #ifndef _WIN32
 #include <exception>
 #include <pthread.h>
@@ -40,6 +43,7 @@ const std::vector<std::string> &builtinMethodNames(const std::string &kind);
 #include <sys/wait.h>
 #include <unistd.h>
 #else
+#include <io.h>
 #include <process.h>
 #endif
 
@@ -63,26 +67,42 @@ static void addOldConstraintHints(std::vector<Diagnostic> &diags, const Parser &
 	}
 }
 
+#ifdef _WIN32
+// One argument in quotes: `"` gets a backslash, and backslashes in front of a quote are doubled (C:\\dir\\ must not swallow the closing one).
+static std::string quoteArg(const std::string &a) {
+	std::string q = "\"";
+	size_t slashes = 0;
+	for (char c : a) {
+		if (c == '"') q.append(slashes + 1, '\\');
+		slashes = c == '\\' ? slashes + 1 : 0;
+		q += c;
+	}
+	return q.append(slashes, '\\') + "\"";
+}
+#endif
 static int runArgv(const std::vector<std::string> &args, bool quiet) {
+	std::cout.flush();
+#ifdef _WIN32
+	std::vector<std::string> quoted; // _spawnvp does not quote
+	for (const std::string &a : args) quoted.push_back(quoteArg(a));
+	std::vector<const char *> qv;
+	for (const std::string &a : quoted) qv.push_back(a.c_str());
+	qv.push_back(nullptr);
+	int saved[2] = {-1, -1};
+	if (int nul = quiet ? _open("NUL", _O_WRONLY) : -1; nul >= 0) {
+		for (int fd : {1, 2}) { saved[fd - 1] = _dup(fd); _dup2(nul, fd); }
+		_close(nul);
+	}
+	const int rc = (int)_spawnvp(_P_WAIT, args[0].c_str(), qv.data());
+	for (int fd : {1, 2})
+		if (saved[fd - 1] >= 0) { _dup2(saved[fd - 1], fd); _close(saved[fd - 1]); }
+	return rc;
+#else
 	std::vector<char *> av;
 	av.reserve(args.size());
 	for (const std::string &a : args)
 		av.push_back(const_cast<char *>(a.c_str()));
 	av.push_back(nullptr);
-#ifdef _WIN32
-	std::vector<std::string> quoted; // _spawnvp does not quote: wrap every argument, escaping `"`
-	for (const std::string &a : args) {
-		std::string q = "\"";
-		for (char c : a) q += (c == '"' ? std::string("\\\"") : std::string(1, c));
-		quoted.push_back(q + "\"");
-	}
-	std::vector<const char *> qv;
-	for (const std::string &a : quoted) qv.push_back(a.c_str());
-	qv.push_back(nullptr);
-	(void)quiet;
-	return (int)_spawnvp(_P_WAIT, args[0].c_str(), qv.data());
-#else
-	std::cout.flush();
 	pid_t pid = fork();
 	if (pid < 0) return -1;
 	if (pid == 0) {
@@ -98,6 +118,22 @@ static int runArgv(const std::vector<std::string> &args, bool quiet) {
 	return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
 #endif
 }
+// The file of the running ymm. argv[0] is only the word `ymm` when the shell found it on PATH.
+static std::filesystem::path selfPath() {
+#if defined(_WIN32)
+	std::wstring w(32768, L'\0');
+	w.resize(GetModuleFileNameW(nullptr, w.data(), (DWORD)w.size()));
+	return w;
+#elif defined(__APPLE__)
+	char buf[4096];
+	uint32_t n = sizeof buf;
+	std::error_code ec;
+	return _NSGetExecutablePath(buf, &n) == 0 ? std::filesystem::weakly_canonical(buf, ec) : std::filesystem::path();
+#else
+	std::error_code ec;
+	return std::filesystem::read_symlink("/proc/self/exe", ec);
+#endif
+}
 // The CMake this build was configured with: an older one on PATH cannot open its files (Visual Studio 2026 needs CMake 4.2).
 static std::string cmakeProgram() {
 	std::error_code ec;
@@ -108,12 +144,8 @@ static std::string runArgvCapture(const std::vector<std::string> &args, int &sta
 	std::string out;
 	status = -1;
 #ifdef _WIN32
-	std::string cmd = "\"";
-	for (const std::string &a : args) {
-		std::string q = "\"";
-		for (char c : a) q += (c == '"' ? std::string("\\\"") : std::string(1, c));
-		cmd += q + "\" ";
-	}
+	std::string cmd = "\""; // cmd.exe takes off the first and the last quote
+	for (const std::string &a : args) cmd += quoteArg(a) + " ";
 	cmd += "\" 2>&1";
 	std::cout.flush();
 	FILE *f = _popen(cmd.c_str(), "r");
@@ -180,7 +212,11 @@ static int runSeedRange(int argc, char **argv, int scriptAt, unsigned long long 
 }
 static std::string joinArgs(const std::vector<std::string> &args) {
 	std::string r;
+#ifdef _WIN32 // cmd.exe knows no single quotes
+	for (const std::string &a : args) r += (r.empty() ? "" : " ") + (a.find_first_of(" \t\"&|<>^();") == std::string::npos ? a : quoteArg(a));
+#else
 	for (const std::string &a : args) r += (r.empty() ? "'" : " '") + a + "'";
+#endif
 	return r;
 }
 
@@ -390,6 +426,7 @@ static int fixCommand(const std::string &path, bool dryRun, const std::string &o
 	ss << in.rdbuf();
 	in.close();
 	std::string code = ss.str();
+	if (code.compare(0, 3, "\xEF\xBB\xBF") == 0) code.erase(0, 3); // columns count from the first letter
 	lexSourcePath = path;
 	int applied = 0, syntaxErrors = 0;
 	for (int round = 0; round < 20; round++) {
@@ -489,9 +526,7 @@ static int fixCommand(const std::string &path, bool dryRun, const std::string &o
 static int strictifyCommand(int argc, char *argv[]) {
 	namespace fs = std::filesystem;
 	std::error_code ec;
-	fs::path exe = fs::read_symlink("/proc/self/exe", ec);
-	if (ec || exe.empty()) { ec.clear(); exe = fs::weakly_canonical(argv[0], ec); }
-	fs::path dir = exe.parent_path();
+	const fs::path exe = selfPath(), dir = exe.parent_path();
 	fs::path found;
 	bool native = false;
 	const char *env = getenv("YMM_STRICTIFY");
@@ -517,6 +552,7 @@ static int strictifyCommand(int argc, char *argv[]) {
 	else cmd = {exe.string(), found.string(), "--", "--ymm", exe.string()};
 	for (int i = 2; i < argc; i++) cmd.push_back(argv[i]);
 	int rc = runArgv(cmd, false);
+	if (rc == -1) std::cerr << "ymm strictify: cannot start " << cmd[0] << "\n";
 	return rc < 0 ? 2 : rc;
 }
 
@@ -530,12 +566,10 @@ static const char *coreLibName() {
 	return "libylang_core.so";
 #endif
 }
-static bool installedLayout(const char *argv0, std::filesystem::path &inc, std::filesystem::path &lib) {
+static bool installedLayout(std::filesystem::path &inc, std::filesystem::path &lib) {
 	namespace fs = std::filesystem;
 	std::error_code ec;
-	fs::path exe = fs::read_symlink("/proc/self/exe", ec);
-	if (ec || exe.empty()) exe = fs::weakly_canonical(argv0, ec);
-	fs::path dir = exe.parent_path();
+	const fs::path dir = selfPath().parent_path();
 	for (const fs::path &i : {dir / ".." / "include", dir / "include"})
 		if (fs::exists(i / "ylang" / "transpiler_runtime.hpp", ec)) { inc = fs::weakly_canonical(i, ec); break; }
 	for (const fs::path &l : {dir, dir / ".." / "lib"})
@@ -1330,7 +1364,7 @@ int main(int argc, char *argv[]) {
 				return 0;
 			}
 			std::filesystem::path instInc, instLib;
-			if (installedLayout(argv[0], instInc, instLib)) {
+			if (installedLayout(instInc, instLib)) {
 				// no source tree needed: the installed headers and library, the compiler found by CXX or `c++`
 				const char *cxx = getenv("CXX");
 				std::cout << "Successfully transpiled C++ code to " << outCpp.string() << "\nCompiling with " << (cxx ? cxx : "c++") << " (linking y-- core from " << instLib.string() << ")...\n";
@@ -1376,16 +1410,13 @@ int main(int argc, char *argv[]) {
 			int lockFd = open((runDir / "transpiled.lock").c_str(), O_CREAT | O_RDWR, 0644);
 			if (lockFd >= 0) flock(lockFd, LOCK_EX); // released when the process exits
 #else
-			// no flock here: whoever creates the directory holds the lock; a lock older than 10 minutes belongs to a killed process
-			struct DirLock {
-				std::filesystem::path dir;
-				~DirLock() { std::error_code e; std::filesystem::remove(dir, e); }
-			} dirLock{runDir / "transpiled.lock.d"};
-			for (;;) {
-				std::error_code e;
-				if (std::filesystem::create_directory(dirLock.dir, e)) break;
-				auto t = std::filesystem::last_write_time(dirLock.dir, e);
-				if (!e && std::filesystem::file_time_type::clock::now() - t > std::chrono::minutes(10)) std::filesystem::remove(dirLock.dir, e);
+			// no flock here: a file opened for this process alone (share mode 0), let go when the process exits
+			const std::filesystem::path lockFile = runDir / "transpiled.lock";
+			while (CreateFileW(lockFile.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr) == INVALID_HANDLE_VALUE) {
+				if (GetLastError() != ERROR_SHARING_VIOLATION) {
+					std::cerr << "error: cannot write " << lockFile.string() << "\n";
+					return 1;
+				}
 				std::this_thread::sleep_for(std::chrono::milliseconds(100));
 			}
 #endif

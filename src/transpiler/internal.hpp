@@ -9,6 +9,7 @@
 #include "ylang/compiler.hpp"
 #include <functional>
 #include <iostream>
+#include "if_chain.hpp"
 
 using namespace std;
 

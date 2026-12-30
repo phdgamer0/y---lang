@@ -127,12 +127,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ ubuntu-latest, macos-latest, windows-latest ]
+        os: [ ubuntu-latest, macos-latest, windows-latest, windows-2022 ] # the last one: Visual Studio 2022, and a home folder that is not plain ASCII
     runs-on: ${{ matrix.os }}
+    env:
+      YENV_NO_SYSTEM_PACKAGES: ${{ matrix.os == 'windows-2022' && '1' || '' }} # keeps yenv from bringing the newest Visual Studio
     defaults:
       run:
         shell: bash
     steps:
+      - name: Home folder with a space and other letters (Windows)
+        if: matrix.os == 'windows-2022'
+        run: |
+          mkdir -p "/c/Users/Kullanıcı Ağacı"
+          printf '%s\n' 'USERPROFILE=C:\Users\Kullanıcı Ağacı' 'HOME=/c/Users/Kullanıcı Ağacı' >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           repository: phdgamer0/yenv
@@ -163,3 +170,5 @@ jobs:
           cd demo
           "$YENV" run
           "$YENV" run native
+          "$YENV" run > log.txt # what the program prints goes where yenv's own output goes
+          cat log.txt; grep -q -i hello log.txt

@@ -1,0 +1,4 @@
+﻿~ this file starts with a byte order mark, as Notepad, Visual Studio and PowerShell 5 write it: it is no text of the program
+define function main(): {
+    println("the mark is skipped")
+}

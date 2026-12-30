@@ -1,0 +1,502 @@
+~ more than 80 branches in one chain and more than 80 cases in one switch: cl nests every `else if` and stops there (error C1061),
+~ so a long chain is written in pieces of 50. The values at the borders of the pieces matter.
+define function chain(const x): {
+    if x === 0: { return 0 }
+    elif x === 1: { return 3 }
+    elif x === 2: { return 6 }
+    elif x === 3: { return 9 }
+    elif x === 4: { return 12 }
+    elif x === 5: { return 15 }
+    elif x === 6: { return 18 }
+    elif x === 7: { return 21 }
+    elif x === 8: { return 24 }
+    elif x === 9: { return 27 }
+    elif x === 10: { return 30 }
+    elif x === 11: { return 33 }
+    elif x === 12: { return 36 }
+    elif x === 13: { return 39 }
+    elif x === 14: { return 42 }
+    elif x === 15: { return 45 }
+    elif x === 16: { return 48 }
+    elif x === 17: { return 51 }
+    elif x === 18: { return 54 }
+    elif x === 19: { return 57 }
+    elif x === 20: { return 60 }
+    elif x === 21: { return 63 }
+    elif x === 22: { return 66 }
+    elif x === 23: { return 69 }
+    elif x === 24: { return 72 }
+    elif x === 25: { return 75 }
+    elif x === 26: { return 78 }
+    elif x === 27: { return 81 }
+    elif x === 28: { return 84 }
+    elif x === 29: { return 87 }
+    elif x === 30: { return 90 }
+    elif x === 31: { return 93 }
+    elif x === 32: { return 96 }
+    elif x === 33: { return 99 }
+    elif x === 34: { return 102 }
+    elif x === 35: { return 105 }
+    elif x === 36: { return 108 }
+    elif x === 37: { return 111 }
+    elif x === 38: { return 114 }
+    elif x === 39: { return 117 }
+    elif x === 40: { return 120 }
+    elif x === 41: { return 123 }
+    elif x === 42: { return 126 }
+    elif x === 43: { return 129 }
+    elif x === 44: { return 132 }
+    elif x === 45: { return 135 }
+    elif x === 46: { return 138 }
+    elif x === 47: { return 141 }
+    elif x === 48: { return 144 }
+    elif x === 49: { return 147 }
+    elif x === 50: { return 150 }
+    elif x === 51: { return 153 }
+    elif x === 52: { return 156 }
+    elif x === 53: { return 159 }
+    elif x === 54: { return 162 }
+    elif x === 55: { return 165 }
+    elif x === 56: { return 168 }
+    elif x === 57: { return 171 }
+    elif x === 58: { return 174 }
+    elif x === 59: { return 177 }
+    elif x === 60: { return 180 }
+    elif x === 61: { return 183 }
+    elif x === 62: { return 186 }
+    elif x === 63: { return 189 }
+    elif x === 64: { return 192 }
+    elif x === 65: { return 195 }
+    elif x === 66: { return 198 }
+    elif x === 67: { return 201 }
+    elif x === 68: { return 204 }
+    elif x === 69: { return 207 }
+    elif x === 70: { return 210 }
+    elif x === 71: { return 213 }
+    elif x === 72: { return 216 }
+    elif x === 73: { return 219 }
+    elif x === 74: { return 222 }
+    elif x === 75: { return 225 }
+    elif x === 76: { return 228 }
+    elif x === 77: { return 231 }
+    elif x === 78: { return 234 }
+    elif x === 79: { return 237 }
+    elif x === 80: { return 240 }
+    elif x === 81: { return 243 }
+    elif x === 82: { return 246 }
+    elif x === 83: { return 249 }
+    elif x === 84: { return 252 }
+    elif x === 85: { return 255 }
+    elif x === 86: { return 258 }
+    elif x === 87: { return 261 }
+    elif x === 88: { return 264 }
+    elif x === 89: { return 267 }
+    elif x === 90: { return 270 }
+    elif x === 91: { return 273 }
+    elif x === 92: { return 276 }
+    elif x === 93: { return 279 }
+    elif x === 94: { return 282 }
+    elif x === 95: { return 285 }
+    elif x === 96: { return 288 }
+    elif x === 97: { return 291 }
+    elif x === 98: { return 294 }
+    elif x === 99: { return 297 }
+    elif x === 100: { return 300 }
+    elif x === 101: { return 303 }
+    elif x === 102: { return 306 }
+    elif x === 103: { return 309 }
+    elif x === 104: { return 312 }
+    elif x === 105: { return 315 }
+    elif x === 106: { return 318 }
+    elif x === 107: { return 321 }
+    elif x === 108: { return 324 }
+    elif x === 109: { return 327 }
+    elif x === 110: { return 330 }
+    elif x === 111: { return 333 }
+    elif x === 112: { return 336 }
+    elif x === 113: { return 339 }
+    elif x === 114: { return 342 }
+    elif x === 115: { return 345 }
+    elif x === 116: { return 348 }
+    elif x === 117: { return 351 }
+    elif x === 118: { return 354 }
+    elif x === 119: { return 357 }
+    else: { return -1 }
+}
+define function noElse(const x): {
+    let r = "none"
+    if x === 0: { r = "b0" }
+    elif x === 1: { r = "b1" }
+    elif x === 2: { r = "b2" }
+    elif x === 3: { r = "b3" }
+    elif x === 4: { r = "b4" }
+    elif x === 5: { r = "b5" }
+    elif x === 6: { r = "b6" }
+    elif x === 7: { r = "b7" }
+    elif x === 8: { r = "b8" }
+    elif x === 9: { r = "b9" }
+    elif x === 10: { r = "b10" }
+    elif x === 11: { r = "b11" }
+    elif x === 12: { r = "b12" }
+    elif x === 13: { r = "b13" }
+    elif x === 14: { r = "b14" }
+    elif x === 15: { r = "b15" }
+    elif x === 16: { r = "b16" }
+    elif x === 17: { r = "b17" }
+    elif x === 18: { r = "b18" }
+    elif x === 19: { r = "b19" }
+    elif x === 20: { r = "b20" }
+    elif x === 21: { r = "b21" }
+    elif x === 22: { r = "b22" }
+    elif x === 23: { r = "b23" }
+    elif x === 24: { r = "b24" }
+    elif x === 25: { r = "b25" }
+    elif x === 26: { r = "b26" }
+    elif x === 27: { r = "b27" }
+    elif x === 28: { r = "b28" }
+    elif x === 29: { r = "b29" }
+    elif x === 30: { r = "b30" }
+    elif x === 31: { r = "b31" }
+    elif x === 32: { r = "b32" }
+    elif x === 33: { r = "b33" }
+    elif x === 34: { r = "b34" }
+    elif x === 35: { r = "b35" }
+    elif x === 36: { r = "b36" }
+    elif x === 37: { r = "b37" }
+    elif x === 38: { r = "b38" }
+    elif x === 39: { r = "b39" }
+    elif x === 40: { r = "b40" }
+    elif x === 41: { r = "b41" }
+    elif x === 42: { r = "b42" }
+    elif x === 43: { r = "b43" }
+    elif x === 44: { r = "b44" }
+    elif x === 45: { r = "b45" }
+    elif x === 46: { r = "b46" }
+    elif x === 47: { r = "b47" }
+    elif x === 48: { r = "b48" }
+    elif x === 49: { r = "b49" }
+    elif x === 50: { r = "b50" }
+    elif x === 51: { r = "b51" }
+    elif x === 52: { r = "b52" }
+    elif x === 53: { r = "b53" }
+    elif x === 54: { r = "b54" }
+    elif x === 55: { r = "b55" }
+    elif x === 56: { r = "b56" }
+    elif x === 57: { r = "b57" }
+    elif x === 58: { r = "b58" }
+    elif x === 59: { r = "b59" }
+    elif x === 60: { r = "b60" }
+    elif x === 61: { r = "b61" }
+    elif x === 62: { r = "b62" }
+    elif x === 63: { r = "b63" }
+    elif x === 64: { r = "b64" }
+    elif x === 65: { r = "b65" }
+    elif x === 66: { r = "b66" }
+    elif x === 67: { r = "b67" }
+    elif x === 68: { r = "b68" }
+    elif x === 69: { r = "b69" }
+    elif x === 70: { r = "b70" }
+    elif x === 71: { r = "b71" }
+    elif x === 72: { r = "b72" }
+    elif x === 73: { r = "b73" }
+    elif x === 74: { r = "b74" }
+    elif x === 75: { r = "b75" }
+    elif x === 76: { r = "b76" }
+    elif x === 77: { r = "b77" }
+    elif x === 78: { r = "b78" }
+    elif x === 79: { r = "b79" }
+    elif x === 80: { r = "b80" }
+    elif x === 81: { r = "b81" }
+    elif x === 82: { r = "b82" }
+    elif x === 83: { r = "b83" }
+    elif x === 84: { r = "b84" }
+    elif x === 85: { r = "b85" }
+    elif x === 86: { r = "b86" }
+    elif x === 87: { r = "b87" }
+    elif x === 88: { r = "b88" }
+    elif x === 89: { r = "b89" }
+    elif x === 90: { r = "b90" }
+    elif x === 91: { r = "b91" }
+    elif x === 92: { r = "b92" }
+    elif x === 93: { r = "b93" }
+    elif x === 94: { r = "b94" }
+    elif x === 95: { r = "b95" }
+    elif x === 96: { r = "b96" }
+    elif x === 97: { r = "b97" }
+    elif x === 98: { r = "b98" }
+    elif x === 99: { r = "b99" }
+    elif x === 100: { r = "b100" }
+    elif x === 101: { r = "b101" }
+    elif x === 102: { r = "b102" }
+    elif x === 103: { r = "b103" }
+    elif x === 104: { r = "b104" }
+    elif x === 105: { r = "b105" }
+    elif x === 106: { r = "b106" }
+    elif x === 107: { r = "b107" }
+    elif x === 108: { r = "b108" }
+    elif x === 109: { r = "b109" }
+    elif x === 110: { r = "b110" }
+    elif x === 111: { r = "b111" }
+    elif x === 112: { r = "b112" }
+    elif x === 113: { r = "b113" }
+    elif x === 114: { r = "b114" }
+    elif x === 115: { r = "b115" }
+    elif x === 116: { r = "b116" }
+    elif x === 117: { r = "b117" }
+    elif x === 118: { r = "b118" }
+    elif x === 119: { r = "b119" }
+    return r
+}
+define function ints(const x): {
+    let r = 0
+    switch x: {
+        case 0 then do: { r = 0 break }
+        case 1 then do: { r = 7 break }
+        case 2 then do: { r = 14 break }
+        case 3 then do: { r = 21 break }
+        case 4 then do: { r = 28 break }
+        case 5 then do: { r = 35 break }
+        case 6 then do: { r = 42 break }
+        case 7 then do: { r = 49 break }
+        case 8 then do: { r = 56 break }
+        case 9 then do: { r = 63 break }
+        case 10 then do: { r = 70 break }
+        case 11 then do: { r = 77 break }
+        case 12 then do: { r = 84 break }
+        case 13 then do: { r = 91 break }
+        case 14 then do: { r = 98 break }
+        case 15 then do: { r = 105 break }
+        case 16 then do: { r = 112 break }
+        case 17 then do: { r = 119 break }
+        case 18 then do: { r = 126 break }
+        case 19 then do: { r = 133 break }
+        case 20 then do: { r = 140 break }
+        case 21 then do: { r = 147 break }
+        case 22 then do: { r = 154 break }
+        case 23 then do: { r = 161 break }
+        case 24 then do: { r = 168 break }
+        case 25 then do: { r = 175 break }
+        case 26 then do: { r = 182 break }
+        case 27 then do: { r = 189 break }
+        case 28 then do: { r = 196 break }
+        case 29 then do: { r = 203 break }
+        case 30 then do: { r = 210 break }
+        case 31 then do: { r = 217 break }
+        case 32 then do: { r = 224 break }
+        case 33 then do: { r = 231 break }
+        case 34 then do: { r = 238 break }
+        case 35 then do: { r = 245 break }
+        case 36 then do: { r = 252 break }
+        case 37 then do: { r = 259 break }
+        case 38 then do: { r = 266 break }
+        case 39 then do: { r = 273 break }
+        case 40 then do: { r = 280 break }
+        case 41 then do: { r = 287 break }
+        case 42 then do: { r = 294 break }
+        case 43 then do: { r = 301 break }
+        case 44 then do: { r = 308 break }
+        case 45 then do: { r = 315 break }
+        case 46 then do: { r = 322 break }
+        case 47 then do: { r = 329 break }
+        case 48 then do: { r = 336 break }
+        case 49 then do: { r = 343 break }
+        case 50 then do: { r = 350 break }
+        case 51 then do: { r = 357 break }
+        case 52 then do: { r = 364 break }
+        case 53 then do: { r = 371 break }
+        case 54 then do: { r = 378 break }
+        case 55 then do: { r = 385 break }
+        case 56 then do: { r = 392 break }
+        case 57 then do: { r = 399 break }
+        case 58 then do: { r = 406 break }
+        case 59 then do: { r = 413 break }
+        case 60 then do: { r = 420 break }
+        case 61 then do: { r = 427 break }
+        case 62 then do: { r = 434 break }
+        case 63 then do: { r = 441 break }
+        case 64 then do: { r = 448 break }
+        case 65 then do: { r = 455 break }
+        case 66 then do: { r = 462 break }
+        case 67 then do: { r = 469 break }
+        case 68 then do: { r = 476 break }
+        case 69 then do: { r = 483 break }
+        case 70 then do: { r = 490 break }
+        case 71 then do: { r = 497 break }
+        case 72 then do: { r = 504 break }
+        case 73 then do: { r = 511 break }
+        case 74 then do: { r = 518 break }
+        case 75 then do: { r = 525 break }
+        case 76 then do: { r = 532 break }
+        case 77 then do: { r = 539 break }
+        case 78 then do: { r = 546 break }
+        case 79 then do: { r = 553 break }
+        case 80 then do: { r = 560 break }
+        case 81 then do: { r = 567 break }
+        case 82 then do: { r = 574 break }
+        case 83 then do: { r = 581 break }
+        case 84 then do: { r = 588 break }
+        case 85 then do: { r = 595 break }
+        case 86 then do: { r = 602 break }
+        case 87 then do: { r = 609 break }
+        case 88 then do: { r = 616 break }
+        case 89 then do: { r = 623 break }
+        case 90 then do: { r = 630 break }
+        case 91 then do: { r = 637 break }
+        case 92 then do: { r = 644 break }
+        case 93 then do: { r = 651 break }
+        case 94 then do: { r = 658 break }
+        case 95 then do: { r = 665 break }
+        case 96 then do: { r = 672 break }
+        case 97 then do: { r = 679 break }
+        case 98 then do: { r = 686 break }
+        case 99 then do: { r = 693 break }
+        case 100 then do: { r = 700 break }
+        case 101 then do: { r = 707 break }
+        case 102 then do: { r = 714 break }
+        case 103 then do: { r = 721 break }
+        case 104 then do: { r = 728 break }
+        case 105 then do: { r = 735 break }
+        case 106 then do: { r = 742 break }
+        case 107 then do: { r = 749 break }
+        case 108 then do: { r = 756 break }
+        case 109 then do: { r = 763 break }
+        case 110 then do: { r = 770 break }
+        case 111 then do: { r = 777 break }
+        case 112 then do: { r = 784 break }
+        case 113 then do: { r = 791 break }
+        case 114 then do: { r = 798 break }
+        case 115 then do: { r = 805 break }
+        case 116 then do: { r = 812 break }
+        case 117 then do: { r = 819 break }
+        case 118 then do: { r = 826 break }
+        case 119 then do: { r = 833 break }
+        default do: { r = -2 break }
+    }
+    return r
+}
+define function words(const w): {
+    let hits = 0
+    for const i in 0..3 do: {
+        if i === 1: { skip }
+        switch w: {
+            case "w0" then do: { hits += 0 + 1 break }
+            case "w1" then do: { hits += 1 + 1 break }
+            case "w2" then do: { hits += 2 + 1 break }
+            case "w3" then do: { hits += 3 + 1 break }
+            case "w4" then do: { hits += 4 + 1 break }
+            case "w5" then do: { hits += 5 + 1 break }
+            case "w6" then do: { hits += 6 + 1 break }
+            case "w7" then do: { hits += 7 + 1 break }
+            case "w8" then do: { hits += 8 + 1 break }
+            case "w9" then do: { hits += 9 + 1 break }
+            case "w10" then do: { hits += 10 + 1 break }
+            case "w11" then do: { hits += 11 + 1 break }
+            case "w12" then do: { hits += 12 + 1 break }
+            case "w13" then do: { hits += 13 + 1 break }
+            case "w14" then do: { hits += 14 + 1 break }
+            case "w15" then do: { hits += 15 + 1 break }
+            case "w16" then do: { hits += 16 + 1 break }
+            case "w17" then do: { hits += 17 + 1 break }
+            case "w18" then do: { hits += 18 + 1 break }
+            case "w19" then do: { hits += 19 + 1 break }
+            case "w20" then do: { hits += 20 + 1 break }
+            case "w21" then do: { hits += 21 + 1 break }
+            case "w22" then do: { hits += 22 + 1 break }
+            case "w23" then do: { hits += 23 + 1 break }
+            case "w24" then do: { hits += 24 + 1 break }
+            case "w25" then do: { hits += 25 + 1 break }
+            case "w26" then do: { hits += 26 + 1 break }
+            case "w27" then do: { hits += 27 + 1 break }
+            case "w28" then do: { hits += 28 + 1 break }
+            case "w29" then do: { hits += 29 + 1 break }
+            case "w30" then do: { hits += 30 + 1 break }
+            case "w31" then do: { hits += 31 + 1 break }
+            case "w32" then do: { hits += 32 + 1 break }
+            case "w33" then do: { hits += 33 + 1 break }
+            case "w34" then do: { hits += 34 + 1 break }
+            case "w35" then do: { hits += 35 + 1 break }
+            case "w36" then do: { hits += 36 + 1 break }
+            case "w37" then do: { hits += 37 + 1 break }
+            case "w38" then do: { hits += 38 + 1 break }
+            case "w39" then do: { hits += 39 + 1 break }
+            case "w40" then do: { hits += 40 + 1 break }
+            case "w41" then do: { hits += 41 + 1 break }
+            case "w42" then do: { hits += 42 + 1 break }
+            case "w43" then do: { hits += 43 + 1 break }
+            case "w44" then do: { hits += 44 + 1 break }
+            case "w45" then do: { hits += 45 + 1 break }
+            case "w46" then do: { hits += 46 + 1 break }
+            case "w47" then do: { hits += 47 + 1 break }
+            case "w48" then do: { hits += 48 + 1 break }
+            case "w49" then do: { hits += 49 + 1 break }
+            case "w50" then do: { hits += 50 + 1 break }
+            case "w51" then do: { hits += 51 + 1 break }
+            case "w52" then do: { hits += 52 + 1 break }
+            case "w53" then do: { hits += 53 + 1 break }
+            case "w54" then do: { hits += 54 + 1 break }
+            case "w55" then do: { hits += 55 + 1 break }
+            case "w56" then do: { hits += 56 + 1 break }
+            case "w57" then do: { hits += 57 + 1 break }
+            case "w58" then do: { hits += 58 + 1 break }
+            case "w59" then do: { hits += 59 + 1 break }
+            case "w60" then do: { hits += 60 + 1 break }
+            case "w61" then do: { hits += 61 + 1 break }
+            case "w62" then do: { hits += 62 + 1 break }
+            case "w63" then do: { hits += 63 + 1 break }
+            case "w64" then do: { hits += 64 + 1 break }
+            case "w65" then do: { hits += 65 + 1 break }
+            case "w66" then do: { hits += 66 + 1 break }
+            case "w67" then do: { hits += 67 + 1 break }
+            case "w68" then do: { hits += 68 + 1 break }
+            case "w69" then do: { hits += 69 + 1 break }
+            case "w70" then do: { hits += 70 + 1 break }
+            case "w71" then do: { hits += 71 + 1 break }
+            case "w72" then do: { hits += 72 + 1 break }
+            case "w73" then do: { hits += 73 + 1 break }
+            case "w74" then do: { hits += 74 + 1 break }
+            case "w75" then do: { hits += 75 + 1 break }
+            case "w76" then do: { hits += 76 + 1 break }
+            case "w77" then do: { hits += 77 + 1 break }
+            case "w78" then do: { hits += 78 + 1 break }
+            case "w79" then do: { hits += 79 + 1 break }
+            case "w80" then do: { hits += 80 + 1 break }
+            case "w81" then do: { hits += 81 + 1 break }
+            case "w82" then do: { hits += 82 + 1 break }
+            case "w83" then do: { hits += 83 + 1 break }
+            case "w84" then do: { hits += 84 + 1 break }
+            case "w85" then do: { hits += 85 + 1 break }
+            case "w86" then do: { hits += 86 + 1 break }
+            case "w87" then do: { hits += 87 + 1 break }
+            case "w88" then do: { hits += 88 + 1 break }
+            case "w89" then do: { hits += 89 + 1 break }
+            case "w90" then do: { hits += 90 + 1 break }
+            case "w91" then do: { hits += 91 + 1 break }
+            case "w92" then do: { hits += 92 + 1 break }
+            case "w93" then do: { hits += 93 + 1 break }
+            case "w94" then do: { hits += 94 + 1 break }
+            case "w95" then do: { hits += 95 + 1 break }
+            case "w96" then do: { hits += 96 + 1 break }
+            case "w97" then do: { hits += 97 + 1 break }
+            case "w98" then do: { hits += 98 + 1 break }
+            case "w99" then do: { hits += 99 + 1 break }
+            case "w100" then do: { hits += 100 + 1 break }
+            case "w101" then do: { hits += 101 + 1 break }
+            case "w102" then do: { hits += 102 + 1 break }
+            case "w103" then do: { hits += 103 + 1 break }
+            case "w104" then do: { hits += 104 + 1 break }
+            case "w105" then do: { hits += 105 + 1 break }
+            case "w106" then do: { hits += 106 + 1 break }
+            case "w107" then do: { hits += 107 + 1 break }
+            case "w108" then do: { hits += 108 + 1 break }
+            case "w109" then do: { hits += 109 + 1 break }
+            default do: { hits += 1000 break }
+        }
+    }
+    return hits
+}
+define function main(): {
+    for const x in [0, 1, 48, 49, 50, 51, 52, 98, 99, 100, 101, 102, 119, 120, -5] do: {
+        println(f"{x}: {chain(x)} {noElse(x)} {ints(x)}")
+    }
+    println(words("w0"), words("w49"), words("w50"), words("w51"), words("w99"), words("w100"), words("w109"), words("w110"))
+}

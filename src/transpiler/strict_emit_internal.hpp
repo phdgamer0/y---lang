@@ -24,6 +24,7 @@
 #include <set>
 #include <sstream>
 #include <unordered_map>
+#include "if_chain.hpp"
 
 namespace ysemit {
 
