@@ -6,6 +6,7 @@
 # Skipped (exit 0) when no C compiler is found; the end-to-end part is also skipped when ymm has no libffi.
 # usage: tests/ffi_gen/run.sh [path/to/ymm] [--update]
 set -u
+export YMM_NO_FALLBACK=1 # strict C++ that does not compile is a failure here, not a build with the older backend
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."
 ymm="${1:-$root/build/release/ymm}"

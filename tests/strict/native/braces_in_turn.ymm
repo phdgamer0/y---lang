@@ -1,0 +1,102 @@
+#mode=strict
+~ the arguments of one println and the elements of one tuple run first to last, also when a call takes a text, list, dict, union or object by value
+~ (Visual Studio's compiler runs the elements of a braced list last to first then)
+let trail: str = ""
+define function mark(const n: str) -> None: { trail = trail + n }
+define function text(s: str, const n: str) -> int: { mark(n)
+ s = s + n
+ return length(s) }
+define function back(s: str, const n: str) -> str: { mark(n)
+ s = s + n
+ return s }
+define function rows(xs: list[int], const n: str) -> int: { mark(n)
+ xs.append(1)
+ return length(xs) }
+define function table(d: dict[str, int], const n: str) -> int: { mark(n)
+ d[n] = 1
+ return length(d) }
+define function either(u: int | str, const n: str) -> int: { mark(n)
+ let r: int = 7
+ if u is int: { r = u }
+ u = 8
+ return r }
+define function pick(u: int | None, const n: str) -> float: { mark(n)
+ if u is None: { u = 2 }
+ return u * 0.5 }
+define class Box: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(n: int) -> object: { self.n = n }
+      define function grow(s: str, const n: str) -> int: { mark(n)
+ s = s + n
+ self.n = self.n + length(s)
+ return self.n }
+      define function __to_string__() -> str: { mark("s")
+ return f"Box({self.n})" }
+   #protected:
+   #private:
+}
+define function open(b: Box, const n: str) -> Box: { mark(n)
+ b = Box(b.n + 1)
+ return b }
+define function fail(s: str, const n: str) -> int: { mark(n)
+ s = s + n
+ if length(s) > 0: { throw ValueError(s) }
+ return 0 }
+define function show() -> None: { println("   ", trail)
+ trail = "" }
+define function both(const a: str) -> tuple[int, str]: { return (text(a, "p"), back(a, "q")) }
+define function lists(const a: str) -> tuple[int, list[int], str]: {
+   let xs: list[int] = [1, 2]
+   return (text(a, "p"), xs, back(a, "q"))
+}
+define function main() -> None: {
+   let s: str = "ab"
+   let xs: list[int] = [1, 2, 3]
+   let d: dict[str, int] = {"k": 1}
+   let u: int | str = "t"
+   let o: int | None = None
+   let b: Box = Box(1)
+   println(text(s, "p"), text(s, "q"), text(s, "r"))
+   show()
+   println(back(s, "p"), back(s, "q"), back(s, "r"))
+   show()
+   println(rows(xs, "p"), rows(xs, "q"), table(d, "r"), table(d, "t"))
+   show()
+   println(either(u, "p"), either(3, "q"), pick(o, "r"), pick(5, "t"))
+   show()
+   println(b.grow(s, "p"), b.n, b.grow(s, "q"), b.n)
+   show()
+   println(open(b, "p").n, open(b, "q").n)
+   show()
+   println(open(b, "p"), open(b, "q"))
+   show()
+   print(text(s, "p"), back(s, "q"), text(s, "r") > 2, text(s, "t") * 0.5, "\n")
+   show()
+   let const t: tuple[int, int, str] = (text(s, "p"), rows(xs, "q"), back(s, "r"))
+   println(t)
+   show()
+   let const w: tuple[str, tuple[int, float]] = (back(s, "p"), (text(s, "q"), pick(o, "r")))
+   println(w)
+   show()
+   let const v: tuple[Box, int, Box] = (open(b, "p"), text(s, "q"), open(b, "r"))
+   println(v[0].n, v[1], v[2].n)
+   show()
+   println((open(b, "p"), open(b, "q")))
+   show()
+   println(both(s), lists(s))
+   show()
+   println((b.n, b.grow(s, "p"), b.n))
+   show()
+   let const many: list[tuple[int, str]] = [(text(s, "p"), back(s, "q")), (text(s, "r"), back(s, "t"))]
+   println(many)
+   show()
+   let const seen: dict[tuple[int, int], str] = {(text(s, "p"), text(s, "q")): back(s, "r")}
+   println(seen)
+   show()
+   try: { println(text(s, "p"), fail(s, "q"), fail(s, "r")) } catch ValueError as e do: { println(e.message) }
+   show()
+   try: { let const z: tuple[int, int, int] = (text(s, "p"), fail(s, "q"), fail(s, "r"))
+ println(z) } catch ValueError as e do: { println(e.message) }
+   show()
+}

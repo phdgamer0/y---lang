@@ -1,0 +1,38 @@
+3 3 3
+    pqr
+abp abq abr
+    pqr
+4 4 2 2
+    pqrt
+7 3 1.0 2.5
+    pqrt
+4 4 7 7
+    pq
+8 8
+    pq
+Box(8) Box(8)
+    pqss
+3 abq true 1.5 
+    pqrt
+(3, 4, "abr")
+    pqr
+("abp", (3, 1.0))
+    pqr
+8 3 8
+    pqr
+(Box(8), Box(8))
+    pqss
+(3, "abq") (3, [1, 2], "abq")
+    pqpq
+(7, 10, 10)
+    p
+[(3, "abq"), (3, "abt")]
+    pqrt
+{(3, 3) : "abr"}
+    pqr
+abq
+    pq
+abq
+    pq
+Program finished successfully in X seconds with code 0
+rc=0

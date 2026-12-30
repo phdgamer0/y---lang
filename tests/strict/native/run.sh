@@ -8,6 +8,7 @@
 #
 # usage: tests/strict/native/run.sh [path/to/ymm] [--update]   (--update rewrites the .expected files from the VM)
 set -u
+export YMM_NO_FALLBACK=1 # strict C++ that does not compile is a failure here, not a build with the older backend
 here="$(cd "$(dirname "$0")" && pwd)"
 ymm="${1:-$here/../../../build/release/ymm}"
 [ -x "$ymm" ] || { echo "ymm binary not found: $ymm"; exit 1; }

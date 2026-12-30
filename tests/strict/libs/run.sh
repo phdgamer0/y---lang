@@ -8,6 +8,7 @@
 #  nosig_*.ymm the library is installed without its description file: the file is refused with the reason
 # usage: tests/strict/libs/run.sh [path/to/ymm] [--update]   (--update rewrites the .expected files from the VM / the checker)
 set -u
+export YMM_NO_FALLBACK=1 # strict C++ that does not compile is a failure here, not a build with the older backend
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../../.." && pwd)"
 ymm="${1:-$root/build/release/ymm}"

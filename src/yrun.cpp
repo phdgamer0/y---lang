@@ -1346,6 +1346,24 @@ int main(int argc, char *argv[]) {
 					return 1;
 				}
 			}
+			// The C++ of the strict backend did not compile: the older backend builds the program then, in a second ymm
+			auto failed = [&](const std::string &see) {
+				std::cerr << "C++ compilation of the transpiled code failed (" << see << ")\n";
+#if YLANG_WITH_OLD_BACKEND
+				if (nativeStrict && !std::getenv("YMM_NO_FALLBACK")) {
+					std::cerr << "note: the older, slower backend builds the program now. If that works, the failure is a fault of ymm: please report the program\n";
+#ifdef _WIN32
+					_putenv_s("YMM_STRICT_OLD", "1");
+#else
+					setenv("YMM_STRICT_OLD", "1", 1);
+#endif
+					std::vector<std::string> again(argv, argv + argc);
+					again[0] = selfPath().string();
+					return runArgv(again, false);
+				}
+#endif
+				return 1;
+			};
 			if (staticApp) {
 #ifdef _WIN32
 				std::cerr << "error: `ymm -t --static` is not available on Windows yet (a program made with `ymm -t` has the core linked in there; only imported libraries stay separate files)\n";
@@ -1359,7 +1377,7 @@ int main(int argc, char *argv[]) {
 				const std::filesystem::path src = YLANG_SOURCE_DIR;
 				std::vector<std::string> cmd = {cmakeProgram(), "-DAPP_CPP=" + std::filesystem::absolute(outCpp).string(), "-DAPP_OUT=" + std::filesystem::absolute(outBinPath).string(), "-DYLANG_DIR=" + src.string(),
 					"-DYENV_DIR=" + yenvDir(), "-DCACHE=" + std::string(YLANG_BUILD_DIR) + "/static", "-P", (src / "cmake" / "static_app.cmake").string()};
-				if (runArgv(cmd, false) != 0) return 1;
+				if (runArgv(cmd, false) != 0) return failed("see the messages above");
 				std::cout << "Successfully built native executable: " << outBinPath.string() << "\n";
 				return 0;
 			}
@@ -1392,10 +1410,7 @@ int main(int argc, char *argv[]) {
 				cmd.push_back("-ldl");
 				cmd.push_back("-lrt");
 #endif
-				if (runArgv(cmd, true) != 0) {
-					std::cerr << "C++ compilation of the transpiled code failed (run this to see the errors: " << joinArgs(cmd) << ")\n";
-					return 1;
-				}
+				if (runArgv(cmd, true) != 0) return failed("run this to see the errors: " + joinArgs(cmd));
 				std::cout << "Successfully built native executable: " << outBinPath.string() << "\n";
 				return 0;
 			}
@@ -1413,7 +1428,8 @@ int main(int argc, char *argv[]) {
 #else
 			// no flock here: a file opened for this process alone (share mode 0), let go when the process exits
 			const std::filesystem::path lockFile = runDir / "transpiled.lock";
-			while (CreateFileW(lockFile.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr) == INVALID_HANDLE_VALUE) {
+			HANDLE lock;
+			while ((lock = CreateFileW(lockFile.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr)) == INVALID_HANDLE_VALUE) {
 				if (GetLastError() != ERROR_SHARING_VIOLATION) {
 					std::cerr << "error: cannot write " << lockFile.string() << "\n";
 					return 1;
@@ -1426,8 +1442,12 @@ int main(int argc, char *argv[]) {
 			std::cout << "Compiling with CMake (linking y-- core)...\n";
 			std::vector<std::string> cmd = {cmakeProgram(), "--build", buildDir.string(), "--target", "transpiled_bin", "--config", "Release"}; // --config: a Visual Studio project builds Debug by default; ignored by the others
 			if (runArgv(cmd, true) != 0) {
-				std::cerr << "C++ compilation of the transpiled code failed (run `" << joinArgs(cmd) << "` to see errors)\n";
-				return 1;
+#ifndef _WIN32
+				if (lockFd >= 0) close(lockFd); // (the second ymm takes it)
+#else
+				CloseHandle(lock);
+#endif
+				return failed("run `" + joinArgs(cmd) + "` to see errors");
 			}
 			std::error_code copyEc;
 			std::filesystem::copy_file(runDir / "transpiled_bin" EXE_SUFFIX, outBinPath, std::filesystem::copy_options::overwrite_existing, copyEc);

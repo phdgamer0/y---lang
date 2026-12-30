@@ -861,7 +861,9 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 				if (dunderOn(v.ty, "__equal__") || dunderOn(v.ty, "__hash__")) unsup("set literal of objects whose class has its own equality or hash", e->line, e->col);
 				parts += (i ? ", " : "") + v.c;
 			}
-			return Em{(nonStrHook() ? "(ys::disp_at(" + std::to_string(e->line) + ", " + std::to_string(e->col) + "), " : std::string("(")) + "ys::fmt_oset(std::vector<" + T + ">{" + parts + "}))", K::S};
+			const std::string text = (nonStrHook() ? "(ys::disp_at(" + std::to_string(e->line) + ", " + std::to_string(e->col) + "), " : std::string("(")) + "ys::fmt_oset(", objs = "std::vector<" + T + ">{" + parts + "}";
+			if (!lastInLine(e)) { lateText = text; return Em{objs, K::X}; } // (println makes the text once every argument is evaluated)
+			return Em{text + objs + "))", K::S};
 		}
 		if (kindOf(e->sty) == K::RG && sl->elements.empty() && e->sty->args.size() == 1 && e->sty->args[0]->k == TK::None) return Em{"ys::call_func(\"set\", {}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + ")", K::RG, false, e->sty}; // N6: `{,}` typed set[None]
 		if (kindOf(e->sty) == K::SE && sl->elements.empty() && !e->sty->args.empty()) return Em{cppT(e->sty) + "()", K::SE, false, e->sty}; // LT7: `{,}`
@@ -884,9 +886,9 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 		auto *tl = static_cast<TupleExpr *>(e);
 		const bool tr = trWant.count(e); // (tupReturn)
 		if (kindOf(e->sty) == K::TL && !tr) return tlLit(tl);
-		if (e == printArg && !tl->elements.empty() && e->sty->args.size() == tl->elements.size()) { // 8H: `println((a, b))` of objects: only the printed text is made
+		if (e == printArg && lastInLine(e) && !tl->elements.empty() && e->sty->args.size() == tl->elements.size()) { // 8H: `println((a, b))` of objects: only the printed text is made
 			bool all = true;
-			for (Expr *x : tl->elements) all = all && x->sty && x->sty->k == TK::Class && classOfType(x->sty) && kindOf(x->sty) == K::O;
+			for (Expr *x : tl->elements) all = all && x->sty && x->sty->k == TK::Class && classOfType(x->sty) && kindOf(x->sty) == K::O && (x == tl->elements[0] || !runsCode(x)); // (every element is evaluated before a hook runs)
 			if (all) {
 				std::string parts;
 				for (size_t i = 0; i < tl->elements.size(); i++) parts += (i ? ", " : "") + std::string("ys::lstr_o(") + ex(tl->elements[i]).c + ")";
@@ -895,16 +897,19 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 		}
 		if (kindOf(e->sty) == K::TO && tl->elements.size() == e->sty->args.size()) { // 8J: a tuple of objects and scalars
 			Sink sk{"ys::S_TYPED", "", e->line, e->col};
-			std::string s = cppT(e->sty) + "{";
+			std::string s = cppT(e->sty) + "{", first;
+			const bool turn = bindInTurn(tl->elements);
 			for (size_t i = 0; i < tl->elements.size(); i++) {
 				Em v = ex(tl->elements[i]);
 				{ Expr *el = tl->elements[i]; const bool fromTuple = el->type == ExprType::INDEX && static_cast<IndexExpr *>(el)->base->sty && static_cast<IndexExpr *>(el)->base->sty->k == TK::Tuple && el->sty && el->sty->k == TK::Int; // an int out of a typed tuple already fits
 				if (v.big && !fromTuple && !safeInt(el)) unsup("tuple element that can overflow", e->line, e->col); }
 				TypeP et = e->sty->args[i];
-				const std::string cv = conv(v, kindOf(et), sk, tl->elements[i]->line, tl->elements[i]->col, et);
-				s += (i ? ", " : "") + ((kindOf(et) == K::O || kindOf(et) == K::U) ? ctagIf(tl->elements[i], cv) : cv);
+				std::string cv = conv(v, kindOf(et), sk, tl->elements[i]->line, tl->elements[i]->col, et);
+				if (kindOf(et) == K::O || kindOf(et) == K::U) cv = ctagIf(tl->elements[i], cv);
+				if (turn) { const std::string t = tmp(); first += cppT(et) + " " + t + " = " + cv + "; "; cv = "std::move(" + t + ")"; }
+				s += (i ? ", " : "") + cv;
 			}
-			return Em{s + "}", K::TO, false, e->sty};
+			return Em{turn ? "\001 " + first + s + "}; })" : s + "}", K::TO, false, e->sty};
 		}
 		if ((kindOf(e->sty) != K::T && !tr) || tl->elements.size() != e->sty->args.size()) unsup("tuple literal of type " + e->sty->str(), e->line, e->col);
 		Sink sk{"ys::S_TYPED", "", e->line, e->col};
@@ -943,7 +948,8 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 			s2 += "ys::raise_tuple_big(" + quote(tupSinkPre) + ", " + quote(tupSinkInto.empty() ? vmTypeWord(e->sty) : tupSinkInto) + ", {" + names + "}, {" + flags + "}, " + std::to_string(tupSinkLine) + ", " + std::to_string(tupSinkCol) + "); ";
 			return Em{s2 + T + "{" + built + "}; })", tr ? K::TR : K::T, false, e->sty};
 		}
-		std::string s = T + "{";
+		std::string s = T + "{", first;
+		const bool turn = bindInTurn(tl->elements);
 		for (size_t i = 0; i < tl->elements.size(); i++) {
 			Em v = ex(tl->elements[i]);
 			if (v.big && !safeInt(tl->elements[i])) bigAt.push_back(i);
@@ -955,9 +961,10 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 			bool var = false;
 			if (tr && !tupOwned(tl->elements[i], var)) unsup("a list, dict or set in a returned tuple that something else may hold too (the VM shares it)", tl->elements[i]->line, tl->elements[i]->col);
 			if (var) { s += (i ? ", " : "") + std::string("std::move(") + cv + ")"; continue; } // moved once every element is evaluated: what a later element does to the list shows, as in the VM
-			s += (i ? ", " : "") + (early ? cppT(et) + "(" + cv + ")" : cv);
+			if (turn) { const std::string t = tmp(); first += cppT(et) + " " + t + " = " + cv + "; "; cv = "std::move(" + t + ")"; }
+			s += (i ? ", " : "") + (early && !turn ? cppT(et) + "(" + cv + ")" : cv);
 		}
-		return Em{s + "}", tr ? K::TR : K::T, false, e->sty};
+		return Em{turn ? "\001 " + first + s + "}; })" : s + "}", tr ? K::TR : K::T, false, e->sty};
 	}
 	case ExprType::DICT: {
 		auto *dl = static_cast<DictExpr *>(e);

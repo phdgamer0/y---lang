@@ -1,18 +1,13 @@
 #mode=strict
-~ divmod(): ints give ints, a float among the two gives floats, a big integer among ints gives big integers
+~ divmod(): ints give ints, a float among the two gives floats (big integers: tests/strict/ok_divmod_bigint.ymm)
 define function both(const a: int, const b: int) -> tuple[int, int]: { return divmod(a, b) }
 
 define function half(const x: float) -> tuple[float, float]: { return divmod(x, 2) }
 
-define function wide(const x: bigint, const d: int) -> tuple[bigint, bigint]: { return divmod(x, d) }
-
 define function main() -> None: {
    println(divmod(17, 5), divmod(-17, 5), divmod(17, -5), both(-7, 2))
    println(divmod(7.5, 2.0), divmod(7, 2.5), divmod(-7.5, 2), half(9.0))
-   let const g := bigint("123456789012345678901234567890")
-   println(divmod(g, 7), divmod(g, bigint(7)), divmod(7, g), wide(g, -1000))
-   println(divmod(bigint(7), 2), divmod(bigint(7), 2.0))
-   let q, r = divmod(g, 1000)
+   let q, r = divmod(1234567, 1000)
    q = q + 1
    r = r * 2
    println(q, r)
@@ -20,7 +15,6 @@ define function main() -> None: {
    println(f + 0.5, rest / 2)
    let const parts: list[tuple[float, float]] = [divmod(x, 1.5) for x in [1.0, 2.0, 3.5]]
    println(parts, parts[2][0])
-   try: { println(divmod(g, 0)) } catch DivisionByZeroError as e do: { println(e.message) }
    try: { println(divmod(1.5, 0)) } catch DivisionByZeroError as e do: { println(e.message) }
    try: { println(divmod(1, 0)) } catch DivisionByZeroError as e do: { println(e.message) }
 }

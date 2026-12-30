@@ -1649,7 +1649,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			const bool toErr = n[0] == 'e'; // eprint / eprintln: the same line, written to stderr (ys::LBE, ys::eout)
 			const std::string outFn = toErr ? "ys::eout(" : "ys::out(";
 			std::string items; // the same line as one ys::Line when every argument is an int, float, bool or string (no user code runs while it is formatted)
-			bool oneLine = !c->args.empty();
+			bool oneLine = !c->args.empty() && !bindInTurn(c->args);
 			for (size_t i = 0; i < c->args.size(); i++) {
 				if (VarInfo *ev = erefOf(c->args[i])) {
 					oneLine = false; // a reference that can die prints NoType (S20)
@@ -1686,6 +1686,7 @@ Em Emitter::callExpr(CallExpr *c) {
 				compSinkExpr = nullptr;
 				if (varTuple.count(c->args[i])) v = Em{"ys::tuple_fix(" + fmtAny(v, c->line, c->col) + ", (long long)(" + v.c + ").size())", K::S};
 				std::string t = tmp();
+				if (!lateText.empty()) { oneLine = false; s += "auto " + t + " = " + v.c + "; "; post += (i ? sep : "") + fl + outFn + lateText + t + "))); "; lateText.clear(); continue; }
 				// ys::IT: a BigInt temporary is freed if a later argument raises. A scalar is copied now (a string stays shared: a later argument can change it in place) (`println(c.tick().n, c.tick().n)`: the VM pushes the value of each argument in turn, S15 n05)
 				// a string is copied too unless a later argument calls a method on a string (an in-place change shows in the earlier argument: `fuzz_regress`); `s += x` makes a new string (fuzz --s15)
 				bool strShared = false;

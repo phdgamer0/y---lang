@@ -1,0 +1,14 @@
+#mode=strict
+~ divmod() with a big integer among ints gives big integers, with a float it gives floats
+define function wide(const x: bigint, const d: int) -> tuple[bigint, bigint]: { return divmod(x, d) }
+
+define function main() -> None: {
+   let const g := bigint("123456789012345678901234567890")
+   println(divmod(g, 7), divmod(g, bigint(7)), divmod(7, g), wide(g, -1000))
+   println(divmod(bigint(7), 2), divmod(bigint(7), 2.0))
+   let q, r = divmod(g, 1000)
+   q = q + 1
+   r = r * 2
+   println(q, r)
+   try: { println(divmod(g, 0)) } catch DivisionByZeroError as e do: { println(e.message) }
+}

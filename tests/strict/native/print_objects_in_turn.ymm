@@ -1,0 +1,58 @@
+#mode=strict
+~ println((a, b)) and println({a, b}) of objects: every argument and every element is evaluated before a text hook runs
+let trail: str = ""
+define class Box: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(n: int) -> object: { self.n = n }
+      define function grow(const by: int) -> int: { self.n = self.n + by
+ return self.n }
+      define function __to_string__() -> str: { trail = trail + "s"
+ return f"Box({self.n})" }
+      define function __inspect__() -> str: { trail = trail + "i"
+ return f"Box<{self.n}>" }
+   #protected:
+   #private:
+}
+define class Plain: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(n: int) -> object: { self.n = n }
+      define function grow(const by: int) -> int: { self.n = self.n + by
+ return self.n }
+      define function __inspect__() -> str: { return f"Plain<{self.n}>" }
+   #protected:
+   #private:
+}
+define function open(const n: int) -> Box: { trail = trail + "o"
+ return Box(n) }
+define function bare(const n: int) -> Plain: { return Plain(n) }
+define function count(const n: int) -> int: { trail = trail + "c"
+ return n }
+define function show() -> None: { println("   ", trail)
+ trail = "" }
+define function main() -> None: {
+   let a: Box = Box(1)
+   let b: Box = Box(2)
+   println((a, b), a.grow(10))
+   show()
+   println((a, b, open(3)))
+   show()
+   println((open(1), open(2)))
+   show()
+   println((a, b), (b, a), b.grow(10), (a, b))
+   show()
+   println({a, b}, a.grow(10))
+   show()
+   println({a, open(4)}, count(1))
+   show()
+   println((a.n, 2), a)
+   show()
+   println((a,), a.grow(10), {b})
+   show()
+   let p: Plain = Plain(5)
+   println((p, bare(6)), p.grow(1))
+   println((bare(7), bare(8)))
+   println({p, bare(9)}, p.grow(1))
+   println("end")
+}

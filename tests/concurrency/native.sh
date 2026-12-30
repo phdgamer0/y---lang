@@ -6,6 +6,7 @@
 # On platforms without native tasks (anything but Linux x86-64) every program must be refused with the VM-only message.
 # usage: tests/concurrency/native.sh [path/to/ymm] [NAME...]
 set -u
+export YMM_NO_FALLBACK=1 # strict C++ that does not compile is a failure here, not a build with the older backend
 here="$(cd "$(dirname "$0")" && pwd)"
 ymm="${1:-$here/../../build/release/ymm}"
 [ -f "$ymm" ] || ymm="$ymm.exe"

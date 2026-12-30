@@ -1,0 +1,12 @@
+#mode=strict
+~ (see alone_lambda.ymm)
+define class Pt: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let const t: tuple[Pt, Pt] = (Pt(1), Pt(2))
+   println(t)
+}

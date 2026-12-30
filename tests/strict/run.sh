@@ -15,6 +15,7 @@
 #
 # usage: tests/strict/run.sh [path/to/ymm] [--update]   (--update rewrites the .expected files)
 set -u
+export YMM_NO_FALLBACK=1 # strict C++ that does not compile is a failure here, not a build with the older backend
 export YENV_HOME=/nonexistent-yenv # the libraries installed on this machine must not change the results
 here="$(cd "$(dirname "$0")" && pwd)"
 ymm="${1:-$here/../../build/release/ymm}"

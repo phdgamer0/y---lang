@@ -1,0 +1,22 @@
+(Box<11>, Box<2>) 11
+    ii
+(Box<11>, Box<2>, Box<3>)
+    oiii
+(Box<1>, Box<2>)
+    ooii
+(Box<11>, Box<12>) (Box<12>, Box<11>) 12 (Box<11>, Box<12>)
+    iiiiii
+{Box<21>, Box<12>} 21
+    ii
+{Box<21>, Box<4>} 1
+    ocii
+(21, 2) Box(21)
+    s
+(Box<31>,) 31 {Box<12>}
+    ii
+(Plain<6>, Plain<6>) 6
+(Plain<7>, Plain<8>)
+{Plain<7>, Plain<9>} 7
+end
+Program finished successfully in X seconds with code 0
+rc=0

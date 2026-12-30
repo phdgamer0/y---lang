@@ -35,6 +35,15 @@ line.ymm' 'sp ace $x.ymm'; do
 	check "[$n] strict refusal once" "$(echo "$msg" | grep -c '^error\[unsupported\]')" "1"
 	case "$msg" in *"strict native backend refuses it: resize / reserve"*) ;; *) echo "FAIL [$n] strict refusal text: $msg"; fail=1;; esac
 	case "$msg" in *"old backend has no"*) echo "FAIL [$n] strict refusal mentions the old backend: $msg"; fail=1;; esac
+	# the C++ of the strict backend does not compile (here: a compiler that refuses it): the older backend builds the program and ymm says so
+	if [ $n = 2 ] && [ $win = 0 ]; then
+		printf '#!/bin/sh\nfor a; do case "$a" in *.cpp) grep -q strict_rt "$a" && exit 1 ;; esac; done\nexec c++ "$@"\n' > cxx; chmod +x cxx
+		printf '#mode=strict\ndefine function main() -> None: { println("older") }\n' > fb.ymm
+		msg=$(env -u YMM_NO_FALLBACK CXX="$W/cxx" "$ymm" -t fb.ymm 2>&1)
+		check "[$n] fallback runs" "$(./fb 2>&1)" "older"
+		case "$msg" in *"please report the program"*) ;; *) echo "FAIL [$n] fallback is not reported: $msg"; fail=1;; esac
+		rm -f fb; YMM_NO_FALLBACK=1 CXX="$W/cxx" "$ymm" -t fb.ymm > /dev/null 2>&1; check "[$n] no fallback" "$? $(ls fb 2> /dev/null)" "1 "
+	fi
 	# read-only source directory: a clear error, not an internal one
 	mkdir ro; echo 'define function main(): { println("hi") }' > ro/p.ymm; chmod a-w ro
 	if [ "$(id -u)" != 0 ] && [ $win = 0 ]; then

@@ -4,6 +4,7 @@
 # Skipped (exit 0) when ymm was built without libffi or no C compiler is found.
 # usage: tests/ffi/run.sh [path/to/ymm] [--update]
 set -u
+export YMM_NO_FALLBACK=1 # strict C++ that does not compile is a failure here, not a build with the older backend
 here="$(cd "$(dirname "$0")" && pwd)"
 ymm="${1:-$here/../../build/release/ymm}"
 [ -f "$ymm" ] || ymm="$ymm.exe"

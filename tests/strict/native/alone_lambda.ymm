@@ -1,0 +1,7 @@
+#mode=strict
+~ alone_*: one feature in a program of its own. A native program includes only the parts of the runtime that its C++ names: a bigger program can bring a part by accident
+define function main() -> None: {
+   let const x: int = 3
+   let const g: function[() -> int] = define lambda function<<x>>() -> int: { return x + 1 }
+   println(g())
+}

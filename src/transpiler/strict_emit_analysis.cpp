@@ -2803,6 +2803,22 @@ bool Emitter::runsCode(Expr *e) {
 		return r;
 	}
 
+bool Emitter::lastInLine(Expr *arg) {
+		if (!printSiblings) return true;
+		const auto at = std::find(printSiblings->begin(), printSiblings->end(), arg);
+		return at == printSiblings->end() || std::none_of(at + 1, printSiblings->end(), [&](Expr *x) { return runsCode(x); });
+	}
+
+// cl runs the elements of `T{f(a), g(b)}` last to first when T has a constructor and one of them takes a class by value (VS 2022 and VS 2026, with every option; an aggregate and an
+// initializer_list keep the order)
+bool Emitter::bindInTurn(const std::vector<Expr *> &xs) {
+#ifndef _MSC_VER
+		static const bool cl = getenv("YS_CL_ORDER") != nullptr; // (tests of the cl form on other systems)
+		if (!cl) return false;
+#endif
+		return xs.size() > 1 && std::any_of(xs.begin(), xs.end(), [](Expr *x) { return x->type != ExprType::VAR && x->type != ExprType::NUMBER && x->type != ExprType::STRING && x->type != ExprType::BOOL; });
+	}
+
 int Emitter::laterWrites(Expr *reader, Expr *writer) {
 		if (!reader || !writer) return 0;
 		bool unknown = false;

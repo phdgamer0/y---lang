@@ -378,6 +378,7 @@ public:
 	bool effectful(Expr *e);
 	bool plainUnionIdx(Expr *x);
 	bool runsCode(Expr *e); // evaluating it can run user code or change something: its place among the other operands is visible
+	bool bindInTurn(const std::vector<Expr *> &xs); // the compiler does not keep the order of the braced list `T{xs...}` (cl): each element goes into a temporary first
 	bool replacesPlace(Expr *place, Expr *writer); // a call in the writer assigns a field or global of that name as a whole
 	bool raises(Expr *e);
 	bool quiet(Expr *e);
@@ -1160,6 +1161,8 @@ public:
 	std::set<const Expr *> andOrCopy; // N6: `a or b` on collections whose value goes to a `let`, `return` or `println` (copied there, as on the VM)
 	Expr *printArg = nullptr;
 	std::vector<Expr *> *printSiblings = nullptr; // the arguments of the println that printArg is one of
+	std::string lateText; // the call that makes the text of the argument just written, without its `<objects>))`
+	bool lastInLine(Expr *arg); // no argument behind `arg` runs code: its text can be made at once (the VM evaluates every argument, then the text hooks run)
 	std::set<Expr *> forColls; // the collection expressions of the for loops met so far
 	bool isMixed(Expr *x);
 	void noMixed(Expr *x) { if (isMixed(x)) unsup("a vector whose element kinds the checker types differently (mixed ints and floats, empty, a 2D cross product)", x->line, x->col); }

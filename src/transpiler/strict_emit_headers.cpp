@@ -83,6 +83,11 @@ std::string pickRtHeaders(const std::string &text) {
 			continue;
 		}
 		ids.insert(w);
+		if (w == "ys" && text.compare(j, 2, "::") == 0) { // `:name`: the names that count only as `ys::name`
+			size_t e = j + 2;
+			while (e < text.size() && idc(text[e])) e++;
+			ids.insert(text.substr(j + 1, e - j - 1));
+		}
 		i = j;
 	}
 	if (unknownStd) return text;
