@@ -18,7 +18,7 @@ Cycles of the heavy case, native / hand, best of three runs on a quiet machine. 
 | ledger | 4.70x | 1.84x | 1.71x | 1.63x | flat profile, no single cause |
 | glimmer | 3.18x | 1.59x | 1.82x | 1.73x | `Tree::hit` (47 %): reference counts of the nodes on the way down |
 | logmill | 4.95x | 2.44x | 1.91x | 1.79x | PCRE2 itself, and the pieces of a line that are copied |
-| tarn | 3.78x | 2.50x | 2.50x | 1.93x | values are copied two or three times on their way between two places |
+| tarn | 3.78x | 1.61x | 1.43x | 1.11x | every value on the stack has a counted cell of its own |
 | snake | 5.42x | 2.49x | 3.65x | 3.59x | searching a set of points (the hand version keeps a byte per square) |
 | twenty48 | 8.44x | 4.52x | 5.28x | 5.26x | five blocks of memory per 4 x 4 board (the hand version keeps the board in one) |
 
@@ -27,12 +27,14 @@ Cycles of the heavy case, native / hand, best of three runs on a quiet machine. 
 * **Compiler flags.** GCC stops inlining when a program has grown by 40 % (`inline-unit-growth`); that limit was hit 959 times in glimmer. `ymm -t` now passes `--param=early-inlining-insns=60 --param=inline-unit-growth=100`: about 9 % fewer cycles over the 15 apps, up to 23 % (tarn). With `-flto=auto` GCC compiles the parts of a program side by side, so big programs also build faster (ydb 18.2 s to 13.3 s). The binaries grow (ydb 1.05 MB to 1.8 MB).
 * **Memory.** An allocator for blocks up to 512 bytes (`ys::slab`) sits behind `operator new` of a native program on Linux.
 * **Texts.** f-strings and `a + b + c` are built in one pass; `split` builds the list itself; `s.split(sep)[k]` makes only that piece; a loop over texts or tuples holds the element instead of copying it.
+* **Values in lists.** A text, tuple or union in a list sits in a counted cell that never changes. `ys.append(xs[i])` now shares that cell instead of copying the value into a new one, `let v = xs[i]` and `let v = xs.pop()` name the value inside the cell when nothing changes `v`, and a value made by a call is built inside its cell (tarn 2.50x to 1.43x).
 * **Loops.** Every `enumerate(xs)` walks the list by index; lists filled by loops make room once; a loop names its row as long as the body does not change it; loops over a grid may call functions that store nothing and still lose their bounds checks.
 * **Numbers.** Big integers up to 128 bits are plain numbers and no VM values (ledger 2.5x to 1.8x). Constant tables are fixed arrays. Value ranges know shifts, masks, `min`, `max`, `abs` and the results of small functions.
 * **Dicts.** `d[k] = d.get(k, 0) + 1` looks the key up once; a deleted key leaves no marker behind, so the snake's body no longer makes look-ups longer (9.3x to 3.7x).
 
 ## Did not work
 
+* Storing the unions of tarn directly in the list: no gain, the hand version also uses `std::variant`. The copies were the cost.
 * Reading the stack pointer instead of the frame address, or leaving the stack protector out: no difference.
 * Cheap call frames without a depth count in the leaf functions: at most 15 % on glimmer, 4 % on ydb, nothing elsewhere; not worth a second counting rule.
 * `-O2`, `-fno-plt`, `max-inline-insns-auto=30`, growth limits of 200 and 400: no gain or a loss.
@@ -43,7 +45,6 @@ Cycles of the heavy case, native / hand, best of three runs on a quiet machine. 
 
 * **twenty48**: a grid is `list[list[int]]`, so every board is five blocks of memory; the hand version uses one fixed array. Needs grids stored as one block, where it can be proved that no row is shared and changed (approved, not started).
 * **snake**: 92 % of the time is the search for a free cell in a set of points. The hand version marks cells in a byte grid: another data structure, not another compiler.
-* **tarn**: storing the unions directly in the list was measured by hand and gains nothing on its own; the hand version also uses `std::variant`. What costs are the copies: `let b = stack.pop()` copies the value out of its cell, `stack.append(stack[i])` makes two copies. Moving them instead of copying already saves 20 % of the cycles.
 * **logmill**: PCRE2 does the matching; the hand version has a scanner written for this one format.
 * **glimmer**: `Hit | None` is returned through memory, divisions keep their zero check. **chess**: `attacked`, a third of the time. **sweeper**: 40 % is the text of the board.
 
