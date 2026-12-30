@@ -67,6 +67,12 @@ Em Emitter::ex(Expr *e, bool discard) {
 		return r;
 	}
 
+// `min(a, b)`, `max`, `abs` of ints: nothing but the number comes of it
+bool plainNumFn(const CallExpr *c) {
+	if (c->callee || !c->res || c->res->kind != Resolved::Builtin || !(c->name == "abs" ? c->args.size() == 1 : (c->name == "min" || c->name == "max") && c->args.size() > 1)) return false;
+	return std::all_of(c->args.begin(), c->args.end(), [](Expr *a) { return a && a->sty && a->sty->k == TK::Int; });
+}
+
 bool Emitter::compPure(CompExpr *c) { // no call, lambda, increment or comprehension anywhere in it: evaluating it twice cannot be seen
 		bool ok = true;
 		auto chk = [&](Expr *e) {
@@ -1714,6 +1720,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 	if (base.k == K::LX) { if (idx.big) unsup("list index that can be a BigInt", ix->line, ix->col); return Em{"((" + cppT(base.ty->args[0]) + ")(" + atR(base.c, iv, where, ix, idx.big) + "))", K::FX, false, base.ty->args[0]}; }
 	if (base.k == K::S) return Em{"ys::str_at1(" + base.c + ", " + asI(idx) + ", " + where + ")", K::S};
 	if (!isList(base.k)) unsup("indexing this type", ix->line, ix->col);
+	if (const std::string &t = tableOf(base, ix->base); !t.empty()) base.c = t;
 	std::string v = atR(base.c, iv, where, ix, idx.big);
 	K ek = elemOf(base.k);
 	Em r{ek == K::B ? "(bool)" + v : v, ek};
@@ -2049,12 +2056,14 @@ Em Emitter::binExpr(BinExpr *b) {
 	const TokenType bop = b->op == TokenType::XOR && b->bar && L.k == K::SE && R.k == K::SE ? TokenType::BITWISE_XOR : b->op; // `u ^ v` on two sets: symmetric difference
 	if (proofsOn && L.k == K::I && R.k == K::I && !L.big && !R.big && b->sty && b->sty->k == TK::Int && !b->bar && !b->unary) { // 3b: the range analysis proved the result inside 64 bits (or a non-negative `%` `//`): plain C++
 		const void *key = b;
+		const bool shift = bop == TokenType::BITWISE_SHL || bop == TokenType::BITWISE_SHR;
 		bool arith = bop == TokenType::PLUS || bop == TokenType::MINUS || bop == TokenType::STAR;
 		bool divs = bop == TokenType::MOD || bop == TokenType::FLOOR_DIV;
 		bool calls = false;
-		visit(b, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL) calls = true; });
+		visit(b, [&](Expr *y) { if (y->type == ExprType::METHOD_CALL || (y->type == ExprType::CALL && !plainNumFn(static_cast<CallExpr *>(y)))) calls = true; });
 		if ((verSafe.count(key) || verDiv.count(key)) && quiet(b)) // D235: part of an index the plan has an interval for: every operand is inside its list, no order can be seen
 			return Em{divs && !factNonneg(key) ? std::string(bop == TokenType::MOD ? "ys::modp(" : "ys::fdivp(") + L.c + ", " + R.c + ")" : "(" + L.c + (bop == TokenType::PLUS ? " + " : bop == TokenType::MINUS ? " - " : bop == TokenType::STAR ? " * " : bop == TokenType::MOD ? " % " : " / ") + R.c + ")", K::I};
+		if (shift && !calls && !(raises(b->left) && raises(b->right)) && factSafe(key)) return Em{"(" + L.c + (bop == TokenType::BITWISE_SHL ? " << " : " >> ") + R.c + ")", K::I}; // the count is 0..62, nothing is shifted out
 		if ((!calls || (verCalc.count(key) && !otherCalls(b, true))) && !(raises(b->left) && raises(b->right)) && ((arith && factSafe(key)) || (divs && factNonneg(key))))
 			return Em{"(" + L.c + (bop == TokenType::PLUS ? " + " : bop == TokenType::MINUS ? " - " : bop == TokenType::STAR ? " * " : bop == TokenType::MOD ? " % " : " / ") + R.c + ")", K::I};
 	}

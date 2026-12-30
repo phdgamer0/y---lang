@@ -1828,6 +1828,28 @@ FnInfo *Emitter::constVariant(FnInfo &base, unsigned mask, int line, int col) {
 		return &fns[nf];
 	}
 
+// `return m && 127`: what the results of a small function lie in, whatever its arguments are
+const rng::Table *Emitter::resultRange(const Resolved *r) {
+	if (!r->decl || !fns.count(r->decl) || !(r->kind == Resolved::UserFunction || r->kind == Resolved::Method) || !r->decl->retSty || r->decl->retSty->k != TK::Int) return nullptr;
+	auto known = resultR.find(r->decl);
+	if (known == resultR.end()) {
+		known = resultR.emplace(r->decl, rng::Table()).first; // (a function that calls itself: nothing known)
+		const FuncStmt *f = r->decl;
+		size_t n = 0;
+		visitStmts(f->body, [&](Stmt *) { n++; }, [](Expr *) {});
+		bool one = n <= 12;
+		if (r->kind == Resolved::Method) { directWrites(f); for (const FuncStmt *g : wMethods[f->name]) if (g != f && sameTree(g, f)) one = false; } // (an override may run)
+		if (one) {
+			rng::Facts got;
+			got.retLo = INT64_MIN;
+			got.retHi = INT64_MAX;
+			computeFacts(const_cast<FuncStmt *>(f), &noNodes, &got);
+			if (got.retSeen && (got.retLo != INT64_MIN || got.retHi != INT64_MAX)) known->second = {got.retLo, got.retHi, 1, true};
+		}
+	}
+	return known->second.n ? &known->second : nullptr;
+}
+
 void Emitter::computeFacts(FuncStmt *f, const std::set<const void *> *assume, rng::Facts *only) {
 		if (!proofsOn) return;
 		if (!refPosBuilt) {
@@ -1837,6 +1859,8 @@ void Emitter::computeFacts(FuncStmt *f, const std::set<const void *> *assume, rn
 		rng::Hooks h;
 		h.refParam = [&](const std::string &n, size_t pos) { auto it = refPosMap.find(n); return it != refPosMap.end() && it->second.count(pos) > 0; };
 		h.isGlobal = [&](const std::string &n) { auto it = scopes.front().find(n); return it != scopes.front().end() && it->second.global; };
+		h.result = [&](const Resolved *r) { return resultRange(r); };
+		if (f->captures.empty()) h.table = [&](const std::string &n) -> const rng::Table * { auto it = scopes.front().find(n); return it != scopes.front().end() && it->second.global && !it->second.table.empty() ? &it->second.tab : nullptr; };
 		bool userCode = false, userNoSelf = false; // anything that can run user code or hold an object: a list parameter could then be changed behind the function's back
 		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
 			if (x->sty && (x->sty->k == TK::Class || x->sty->k == TK::ClassObj)) userCode = true;

@@ -1,0 +1,36 @@
+warning[W0044 never-changed]: 'STEPS' is never changed
+  --> const_tables.Y:18:8
+   |
+18 |    let STEPS: list[int] = [11, 22, 33, 44, 55, 66]
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const STEPS = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const STEPS`
+18 ~    let const STEPS: list[int] = [11, 22, 33, 44, 55, 66]
+
+warning: const_tables.Y (1 warning)
+3 200 6 302 5 9223372036854775807 4 0 1
+9 297 12 14001
+-22 30 60 15 -21
+9 0
+12345 3073
+67575 32798
+9 0
+67575 32798
+1047 1147
+10611 2919058
+0.5 -1.25 3.0 2 1 a b true false 33373 27918 0 -93 -1.0
+List index out of range List index out of range
+-9223372036854775808 -1.25 3.0 -7 9223372036854775807
+List index out of range
+List index out of range
+List index out of range
+9223372036854775805
+Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+1500
+Negative shift count
+Negative shift count
+Return type mismatch in '': expected int(), got bigint()
+9223372036854775807
+Return type mismatch in '': expected int(), got bigint()
+Program finished successfully in X seconds with code 0
+rc=0

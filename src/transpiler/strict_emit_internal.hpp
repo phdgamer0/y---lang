@@ -83,6 +83,7 @@ bool isClassUnion(TypeP t);
 bool isIntBig(TypeP t);
 bool bigT(TypeP t);
 bool isOneStrAt(const std::string &c); // the text is one `ys::str_at1(...)` call (sp10)
+bool plainNumFn(const CallExpr *c); // min / max / abs of ints
 std::string litArray(const std::string &base); // a list literal of scalars as a stack std::array (sp8)
 bool hasMember(TypeP t, TK k);
 bool isNumUnion(TypeP t);
@@ -196,6 +197,8 @@ struct VarInfo {
 	bool typedBig = false; // declared `bigint` (with dyn): a plain store, no locked-variable rule
 	std::string fkeep, fplace; // `let r := @obj.f` of an object field: the handle that keeps obj alive, and the field's member name (a closure holding the handle sees the same slot)
 	bool dyn = false;	 // an inferred int whose initialiser can leave 64 bits: held as a ys::I, assigned with the VM's locked-variable rule
+	std::string table; // D240: a global `let const` list of numbers: the C++ name of the fixed array with the same elements,
+	rng::Table tab;    // and what is known about them
 	std::string constLit; // `let const xs = [plain constants]` (local): the C++ initialiser, hoisted into a function-local static where `x is in xs` tests it (D154)
 	bool aliasOk = false; // declared by a plain `let` or a by-value / reference parameter: a `let r = @x` may alias it (S16)
 	bool viaRef = false; // a reference parameter or a `let r := @x`: a failed store says "...locked variable via reference" (S16)
@@ -952,6 +955,10 @@ public:
 	void computeFacts(FuncStmt *f, const std::set<const void *> *assume = nullptr, rng::Facts *only = nullptr);
 	rng::Facts rfv; // D226: the facts of the versioned copies whose element values were checked at run time
 	bool verVal = false; // the copy being emitted is one of them
+	const std::string &tableOf(const Em &e, Expr *x) { static const std::string none; if (!x || x->type != ExprType::VAR) return none; VarInfo *v = find(static_cast<VarExpr *>(x)->name); return v && v->global && e.c == v->cpp ? v->table : none; }
+	std::map<const FuncStmt *, rng::Table> resultR; // resultRange
+	const std::set<const void *> noNodes;
+	const rng::Table *resultRange(const Resolved *r);
 	bool factSafe(const void *k) const { return rf.safe.count(k) || verSafe.count(k) || verCalc.count(k) || (verVal && rfv.safe.count(k)); }
 	bool factNonneg(const void *k) const { return rf.nonneg.count(k) || verCalc.count(k) || (verVal && rfv.nonneg.count(k)); }
 	std::string atR(const std::string &base, const std::string &iv, const std::string &where, const void *ix, bool bigIdx);

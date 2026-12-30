@@ -2467,6 +2467,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		bool plainVar = (col->type == ExprType::VAR && !snap) || livePlain;
 		if (col->type == ExprType::VAR && plainVar && !rebindLoop && !lazyIt && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
 		out += I + "{\n" + lazyDecl;
+		if (const std::string &t = tableOf(c, col); plainVar && !refLoop && !rebindLoop && !t.empty()) c.c = t;
 		std::string ref = plainVar ? c.c : cc;
 		if (rebindLoop) { // 8D: the loop runs over `*cur`; the first `l = ...` moves the old core into `holds` and cur follows it
 			holdN = tmp(); curN = tmp();

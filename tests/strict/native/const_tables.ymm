@@ -1,0 +1,92 @@
+#mode=strict
+~ constant global lists of numbers are fixed arrays in the native program: reads by index, loops, length; names that hide them; the same name in two modules
+import "mod_table_a.ymm"
+import "mod_table_b.ymm"
+let const STEPS: list[int] = [-7, 5, 0, 9223372036854775807]
+let const HALF: list[float] = [0.5, -1.25, 3.0]
+let const EMPTY: list[int] = []
+let const NESTED: list[list[int]] = [[1, 2], [3]]
+let const NAMES: list[str] = ["a", "b"]
+let const FLAGS: list[bool] = [true, false]
+let const ONE: list[int] = [-9223372036854775807 - 1]
+let const SHIFT: list[int] = [0, 1, 62, 63, 64]
+let const TURNS: list[int] = [33, -31, 18, 0]
+let const LEAN: list[float] = [0.25, -0.5]
+
+define function shadow_param(const STEPS: list[int]) -> int: { return STEPS[1] + length(STEPS) }
+define function shadow_local() -> int: {
+   let STEPS: list[int] = [11, 22, 33, 44, 55, 66]
+   let s := 0
+   for const i in 0..length(STEPS) do: { s += STEPS[i] }
+
+   return s + STEPS[5]
+}
+define function shadow_loop() -> int: {
+   let s := 0
+   for const STEPS in [3, 4, 5] do: { s += STEPS }
+   return s
+}
+define function captured() -> int: {
+   let STEPS: list[int] = [1000, 2000, 3000, 4000, 5000]
+   define function inner<<STEPS>>(const i: int) -> int: { return STEPS[i] * 2 }
+   let const f := define lambda function<<STEPS>>(i: int) -> int: { return STEPS[i] + 1 }
+   return inner(4) + f(3)
+}
+define function at_turn(const i: int) -> int: { return TURNS[i] * 3 }
+define function turns(const n: int) -> int: {
+   let s := 0
+   for const i in 0..4 do: { s = s * 10 + TURNS[i] + n }
+   for const t in TURNS do: { if t === 0: { break } s -= t * n }
+   for const i in 0..length(TURNS) do: { s += TURNS[length(TURNS) - 1 - i] }
+   return s
+}
+define function low3(const x: int) -> int: { return x && 7 }
+define function sum_low(const n: int) -> int: {
+   let s := 0
+   for i in 0..n do: { s += STEPS[low3(i) && 1] * (low3(i) + 1) }
+   return s
+}
+define function pick(const k: int) -> int: {
+   let r := 0
+   switch k: {
+      case 1 then do: { r = 10 break }
+      case 2 then do: { r = 20 break }
+      default do: { r = STEPS[k && 1] break }
+   }
+   return r * 3
+}
+define function bits(const a: int, const b: int) -> int: {
+   let const x := a && 255
+   let const y := b && 15
+   let r := (x << y) + (x >> y) + (x || y) + (x ^^ y)
+   r += min(x, y) * max(x, y) - abs(y - x)
+   return r
+}
+define function probe(const f: function[() -> int]) -> str: {
+   try: { return string(f()) } catch Error as e do: { return e.message }
+}
+define function main() -> None: {
+   println(mod_table_a.a_at(2), mod_table_b.b_at(1), mod_table_a.a_sum(), mod_table_b.b_sum(), STEPS[1], STEPS[3], length(STEPS), length(EMPTY), length(ONE))
+   println(shadow_param([5, 6, 7]), shadow_local(), shadow_loop(), captured())
+   println(sum_low(20), pick(1), pick(2), pick(5), pick(-4))
+   for a in [0, 3, 255, 256, -1, -255, 12345678] do: { println(bits(a, a + 9), bits(-a, a)) }
+   for const h in HALF do: { print(h, "") }
+   for const e in EMPTY do: { println(e) }
+   for const r in NESTED do: { print(length(r), "") }
+   for const n in NAMES do: { print(n, "") }
+   for const f in FLAGS do: { print(f, "") }
+   println(turns(3), turns(-2), at_turn(3), at_turn(-3), LEAN[1] * 2.0)
+   println(probe(define lambda function() -> int: { return at_turn(4) }), probe(define lambda function() -> int: { return at_turn(-5) }))
+   println(ONE[0], HALF[1], HALF[-1], STEPS[-4], STEPS[-1])
+   println(probe(define lambda function() -> int: { return STEPS[4] }))
+   println(probe(define lambda function() -> int: { return STEPS[-5] }))
+   println(probe(define lambda function() -> int: { return EMPTY[0] }))
+   println(probe(define lambda function() -> int: { let t := 0 for const d in STEPS do: { t += d } return t }))
+   println(probe(define lambda function() -> int: { let t := 0 for const s in SHIFT do: { t += 1 << s } return t }))
+   println(probe(define lambda function() -> int: { let t := 0 for const s in SHIFT do: { t += 1000 >> s } return t }))
+   println(probe(define lambda function() -> int: { return 1 << STEPS[0] }))
+   println(probe(define lambda function() -> int: { return 1000 >> STEPS[0] }))
+   println(probe(define lambda function() -> int: { return abs(ONE[0]) }))
+   println(probe(define lambda function() -> int: { return abs(ONE[0]) - 1 }))
+   println(probe(define lambda function() -> int: { return min(ONE[0], 5) - 1 }))
+}

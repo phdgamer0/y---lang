@@ -1716,6 +1716,7 @@ Em Emitter::callExpr(CallExpr *c) {
 		}
 		if (n == "length" && c->args.size() == 1) {
 			Em v = ex(c->args[0]);
+			if (const std::string &t = tableOf(v, c->args[0]); !t.empty()) v.c = t;
 			if (v.k == K::S || v.k == K::M || isList(v.k) || v.k == K::G || v.k == K::LO || v.k == K::D || v.k == K::SE || v.k == K::LX) return Em{"((long long)(" + v.c + ").size())", K::I};
 			if (v.k == K::T || v.k == K::TO) return Em{"ys::tlen(" + v.c + ")", K::I};
 			if (v.k == K::VC) return Em{"ys::vec_len(" + v.c + ")", K::I};

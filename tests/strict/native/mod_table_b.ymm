@@ -1,0 +1,8 @@
+#mode=strict
+let const STEPS: list[int] = [100, 200]
+define function b_at(const i: int) -> int: { return STEPS[i] }
+define function b_sum() -> int: {
+   let s := 0
+   for d in STEPS do: { s += d }
+   return s + length(STEPS)
+}

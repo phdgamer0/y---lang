@@ -13,6 +13,7 @@
 #include "ylang/int128.hpp"
 #include "ylang/strict_types.hpp"
 #include "../strict_walk.hpp"
+#include <algorithm>
 #include <cerrno>
 #include <cstdlib>
 #include <functional>
@@ -36,10 +37,15 @@ struct Facts {
 	bool recOk = false;
 	int recParam = -1;
 	long long recLo = 0;
+	bool retSeen = false; // the int results of the function lie in [retLo, retHi]
+	long long retLo = 0, retHi = 0;
 };
 
-// what the emitter tells the analysis about calls
+// what the emitter tells the analysis about calls and globals
+struct Table { long long lo = 0, hi = 0, n = 0; bool ints = false; }; // a constant global list of numbers: how many, and what its ints lie in
 struct Hooks {
+	std::function<const Table *(const std::string &name)> table; // the global `let const` list of this name, null: there is none
+	std::function<const Table *(const Resolved *call)> result; // what the int result of a function of the program lies in, null: not known
 	std::function<bool(const std::string &name, size_t pos)> refParam; // a function / method of this name has a `@x` parameter at pos
 	std::function<bool(const std::string &name)> isGlobal; // the program has a global variable of this name
 };
@@ -97,6 +103,8 @@ private:
 	std::set<std::string> counters;     // C2
 	std::set<std::string> localLists;   // list names declared exactly once in the function (a `let` or a parameter): no global of that name is meant
 	std::map<std::string, Iv> consts;   // names set once to a constant and never changed
+	std::set<std::string> own;          // every name the function declares: none of them means a global
+	const Table *tableOf(Expr *e) const { return H.table && e && e->type == ExprType::VAR && !own.count(static_cast<VarExpr *>(e)->name) ? H.table(static_cast<VarExpr *>(e)->name) : nullptr; }
 	bool userCalls = false;
 	bool record = false;
 	// B4 bookkeeping
@@ -238,6 +246,19 @@ private:
 		}
 		return false;
 	}
+	static bool leaves(const std::vector<Stmt *> &b) { // every way through b ends in break, continue, return or throw
+		if (b.empty() || !b.back()) return false;
+		Stmt *s = b.back();
+		if (s->type == StmtType::BREAK || s->type == StmtType::CONTINUE || s->type == StmtType::RETURN || s->type == StmtType::THROW) return true;
+		if (s->type != StmtType::IF) return false;
+		auto *i = static_cast<IfStmt *>(s);
+		for (auto &el : i->elifs) if (!leaves(el.second)) return false;
+		return leaves(i->body) && leaves(i->elseBody);
+	}
+	static bool overInts(const ForEachStmt *f) { // `for d in xs`, `for d in [a, b]`: an int of a list
+		Expr *c = f->collections[0];
+		return c && (c->type == ExprType::VAR || c->type == ExprType::LIST) && c->sty && c->sty->k == TK::List && f->varStys.size() == 1 && isIntT(f->varStys[0]) && !(f->isRef.size() == 1 && f->isRef[0]);
+	}
 	bool isSelf(Expr *e) const { return !selfName.empty() && e->type == ExprType::CALL && !static_cast<CallExpr *>(e)->callee && static_cast<CallExpr *>(e)->name == selfName && e->res && e->res->kind == Resolved::UserFunction && e->res->decl == selfDecl; }
 	void selfShape(CallExpr *c, const std::vector<ParamSpec> &params) {
 		if (c->args.size() != params.size()) { recBad = true; return; }
@@ -265,7 +286,7 @@ private:
 		std::map<std::string, int> decls, listDecls;
 		std::map<std::string, std::vector<Mod>> mods;
 		std::set<std::string> otherMod;
-		for (const ParamSpec &p : params) if (p.mode == CopyMode::REF || p.isVariadic || p.isKwargs) { bad.insert(p.name); unstableList.insert(p.name); }
+		for (const ParamSpec &p : params) { own.insert(p.name); if (p.mode == CopyMode::REF || p.isVariadic || p.isKwargs) { bad.insert(p.name); unstableList.insert(p.name); } }
 		auto killName = [&](const std::string &n) { bad.insert(n); unstableList.insert(n); };
 		auto markIn = [&](Expr *x) { sw::visit(x, [&](Expr *y) { if (y->type == ExprType::VAR) killName(static_cast<VarExpr *>(y)->name); }); };
 		auto nested = [&](const std::vector<Stmt *> &b) { // every name a nested function or lambda mentions or declares
@@ -321,6 +342,7 @@ private:
 					auto *l = static_cast<LetStmt *>(s);
 					if (l->value && l->value->type == ExprType::OWNERSHIP) killName(l->name);
 					decls[l->name]++;
+					own.insert(l->name);
 					for (size_t i = 0; i + 1 < open.size(); i++) if (open[i].count(l->name)) bad.insert(l->name);
 					open.back().insert(l->name);
 					if (l->sty && l->sty->k == TK::List) listDecls[l->name]++;
@@ -329,7 +351,7 @@ private:
 					expr(l->value, nullptr);
 					break;
 				}
-				case StmtType::MULTI_LET: { auto *m = static_cast<MultiLetStmt *>(s); for (auto &n : m->names) killName(n); for (Expr *v : m->values) expr(v, nullptr); break; }
+				case StmtType::MULTI_LET: { auto *m = static_cast<MultiLetStmt *>(s); for (auto &n : m->names) { killName(n); own.insert(n); } for (Expr *v : m->values) expr(v, nullptr); break; }
 				case StmtType::MULTI_ASSIGN: { auto *m = static_cast<MultiAssignStmt *>(s); for (Expr *t : m->targets) markIn(t); for (Expr *v : m->values) expr(v, nullptr); break; }
 				case StmtType::ASSIGN: {
 					auto *a = static_cast<AssignStmt *>(s);
@@ -360,20 +382,21 @@ private:
 				}
 				case StmtType::RETURN: expr(static_cast<ReturnStmt *>(s)->value, nullptr); break;
 				case StmtType::DELETE: markIn(static_cast<DeleteStmt *>(s)->target); break;
-				case StmtType::FUNC: { auto *f = static_cast<FuncStmt *>(s); killName(f->name); for (auto &c : f->captures) killName(c.name); for (auto &p : f->params) killName(p.name); nested(f->body); break; }
+				case StmtType::FUNC: { auto *f = static_cast<FuncStmt *>(s); killName(f->name); own.insert(f->name); for (auto &c : f->captures) killName(c.name); for (auto &p : f->params) killName(p.name); nested(f->body); break; }
 				case StmtType::IF: { auto *i = static_cast<IfStmt *>(s); expr(i->condition, nullptr); stmts(i->body); for (auto &el : i->elifs) { expr(el.first, nullptr); stmts(el.second); } stmts(i->elseBody); break; }
 				case StmtType::WHILE: expr(static_cast<WhileStmt *>(s)->condition, nullptr); stmts(static_cast<WhileStmt *>(s)->body); break;
 				case StmtType::DO_WHILE: expr(static_cast<DoWhileStmt *>(s)->condition, nullptr); stmts(static_cast<DoWhileStmt *>(s)->body); break;
 				case StmtType::FOR: { auto *f = static_cast<ForStmt *>(s); stmts(f->inits); expr(f->condition, nullptr); stmts(f->steps); stmts(f->body); break; }
 				case StmtType::FOR_EACH: {
 					auto *f = static_cast<ForEachStmt *>(s);
-					bool range = f->collections.size() == 1 && f->loopVars.size() == 1 && rangeOf(f->collections[0], nullptr, nullptr, nullptr, nullptr);
+					const bool range = f->collections.size() == 1 && f->loopVars.size() == 1 && (rangeOf(f->collections[0], nullptr, nullptr, nullptr, nullptr) || overInts(f)); // (one variable of its own per turn)
 					for (size_t i = 0; i < f->loopVars.size(); i++) {
 						otherMod.insert(f->loopVars[i]);
+						own.insert(f->loopVars[i]);
 						if ((i < f->isRef.size() && f->isRef[i]) || !range) killName(f->loopVars[i]);
 					}
 					for (Expr *c : f->collections) { if (!(c && c->type == ExprType::VAR)) expr(c, nullptr); } // iterating a list does not change it
-					if (range) { // a loop variable the body assigns (or skips past) is not an interval of the range
+					if (range) { // a loop variable the body assigns (or skips past) is not an interval of the range or list
 						const std::string &lv = f->loopVars[0];
 						sw::visitStmts(f->body, [&](Stmt *b) {
 							if (b->type == StmtType::SKIP) killName(lv);
@@ -386,7 +409,7 @@ private:
 				case StmtType::TRY: {
 					auto *t = static_cast<TryStmt *>(s);
 					stmts(t->tryBlock);
-					for (auto &c : t->catches) { if (!c.binding.empty()) killName(c.binding); stmts(c.body); }
+					for (auto &c : t->catches) { if (!c.binding.empty()) { killName(c.binding); own.insert(c.binding); } stmts(c.body); }
 					stmts(t->elseBlock); stmts(t->finallyBlock);
 					break;
 				}
@@ -453,6 +476,27 @@ private:
 			nn = a.lo >= 0 && b.lo > 0;
 			return clip(r);
 		}
+		// bits: what is known about numbers that are not negative
+		case TokenType::BITWISE_AND: return a.lo >= 0 && b.lo >= 0 ? mk(0, a.hi < b.hi ? a.hi : b.hi) : a.lo >= 0 ? mk(0, a.hi) : b.lo >= 0 ? mk(0, b.hi) : Iv();
+		case TokenType::BITWISE_OR: case TokenType::BITWISE_XOR: {
+			if (a.lo < 0 || b.lo < 0) return Iv();
+			W top = 1;
+			while (top <= a.hi || top <= b.hi) top *= 2;
+			return mk(op == TokenType::BITWISE_OR ? (a.lo > b.lo ? a.lo : b.lo) : (W)0, top - 1);
+		}
+		case TokenType::BITWISE_SHR: {
+			if (b.lo < 0) return Iv();
+			if (b.hi > 62) return a.lo >= 0 ? mk(0, a.hi) : Iv();
+			safe = true;
+			const W s = (W)1 << (int)b.lo, t = (W)1 << (int)b.hi;
+			return mk(a.lo >= 0 ? fdivW(a.lo, t) : fdivW(a.lo, s), a.hi >= 0 ? fdivW(a.hi, s) : fdivW(a.hi, t));
+		}
+		case TokenType::BITWISE_SHL: {
+			if (a.lo < 0 || b.lo < 0 || b.hi > 62) return Iv();
+			Iv r = mk(a.lo * ((W)1 << (int)b.lo), a.hi * ((W)1 << (int)b.hi));
+			safe = fits(r);
+			return clip(r);
+		}
 		default: return Iv();
 		}
 	}
@@ -467,6 +511,17 @@ private:
 		auto c = consts.find(n);
 		if (c != consts.end() && !bad.count(n)) return c->second;
 		return Iv();
+	}
+	Iv resultIv(Expr *x) const {
+		const Table *t = isIntT(x->sty) && x->res && H.result ? H.result(x->res) : nullptr;
+		return t ? mk(t->lo, t->hi) : Iv();
+	}
+	Iv quietEv(Expr *x, Env &e) { // again, without noting anything
+		const bool rec = record;
+		record = false;
+		const Iv r = ev(x, e);
+		record = rec;
+		return r;
 	}
 	Iv ev(Expr *x, Env &e) {
 		if (!x) return Iv();
@@ -485,7 +540,7 @@ private:
 			if (b->bar || !isIntT(b->sty) || !isIntT(b->left->sty) || !isIntT(b->right->sty)) return Iv();
 			bool safe, nn;
 			Iv res = binop(b->op, l, r, safe, nn);
-			if (b->op == TokenType::PLUS || b->op == TokenType::MINUS || b->op == TokenType::STAR || b->op == TokenType::MOD || b->op == TokenType::FLOOR_DIV) note(b, safe, nn);
+			if (b->op == TokenType::PLUS || b->op == TokenType::MINUS || b->op == TokenType::STAR || b->op == TokenType::MOD || b->op == TokenType::FLOOR_DIV || b->op == TokenType::BITWISE_SHL || b->op == TokenType::BITWISE_SHR) note(b, safe, nn);
 			return res;
 		}
 		case ExprType::CALL: {
@@ -499,14 +554,36 @@ private:
 			if (isLen(x)) {
 				Expr *a = c->args[0];
 				if (!a->sty || !(a->sty->k == TK::List || a->sty->k == TK::Str || a->sty->k == TK::Set || a->sty->k == TK::Dict || a->sty->k == TK::Tuple || a->sty->k == TK::Bytes)) return Iv(); // a class may define its own length
+				if (const Table *t = tableOf(a)) return mk(t->n, t->n);
 				if (a->type == ExprType::VAR) { auto it = e.len.find(static_cast<VarExpr *>(a)->name); if (it != e.len.end() && trusted(static_cast<VarExpr *>(a)->name) && (a->sty && (a->sty->k == TK::List))) return it->second; }
 				return mk(0, MAXLEN);
 			}
-			return Iv();
+			if (!c->callee && x->res && x->res->kind == Resolved::Builtin && isIntT(x->sty) && !c->args.empty() && std::all_of(c->args.begin(), c->args.end(), [](Expr *a) { return a && isIntT(a->sty); })) {
+				auto of = [&](Expr *a) { return a->type == ExprType::VAR ? (bad.count(static_cast<VarExpr *>(a)->name) ? Iv() : varIv(e, static_cast<VarExpr *>(a)->name)) : quietEv(a, e); };
+				if ((c->name == "min" || c->name == "max") && c->args.size() > 1) {
+					Iv r = of(c->args[0]);
+					for (size_t i = 1; i < c->args.size(); i++) {
+						const Iv o = of(c->args[i]);
+						if (c->name == "min") r = mk(r.lo < o.lo ? r.lo : o.lo, r.hi < o.hi ? r.hi : o.hi);
+						else r = mk(r.lo > o.lo ? r.lo : o.lo, r.hi > o.hi ? r.hi : o.hi);
+					}
+					return r;
+				}
+				if (c->name == "abs" && c->args.size() == 1) {
+					const Iv o = of(c->args[0]);
+					return o.lo >= 0 ? o : o.hi <= 0 ? mk(-o.hi, -o.lo) : mk(0, -o.lo > o.hi ? -o.lo : o.hi); // (2**63 for the smallest int)
+				}
+			}
+			return resultIv(x);
 		}
+		case ExprType::METHOD_CALL: sw::kids(x, [&](Expr *k) { ev(k, e); }); return resultIv(x);
 		case ExprType::INDEX: {
 			auto *ix = static_cast<IndexExpr *>(x);
 			Iv i = ev(ix->index, e);
+			if (const Table *t = isIntT(ix->index->sty) ? tableOf(ix->base) : nullptr) {
+				if (record && i.lo >= 0 && i.hi < (W)t->n) F.inb.insert(ix);
+				return t->ints ? mk(t->lo, t->hi) : Iv();
+			}
 			if (ix->base->type != ExprType::VAR) ev(ix->base, e);
 			if (ix->base->type == ExprType::VAR && ix->index->type != ExprType::SLICE && ix->index->type != ExprType::RANGE && ix->base->sty && ix->base->sty->k == TK::List && isIntT(ix->index->sty)) {
 				const std::string &ln = static_cast<VarExpr *>(ix->base)->name;
@@ -746,7 +823,16 @@ private:
 			} else ev(x, e);
 			break;
 		}
-		case StmtType::RETURN: ev(static_cast<ReturnStmt *>(s)->value, e); e.dead = true; break;
+		case StmtType::RETURN: {
+			const Iv r = clip(ev(static_cast<ReturnStmt *>(s)->value, e));
+			if (record) {
+				F.retLo = F.retSeen && F.retLo < (long long)r.lo ? F.retLo : (long long)r.lo;
+				F.retHi = F.retSeen && F.retHi > (long long)r.hi ? F.retHi : (long long)r.hi;
+				F.retSeen = true;
+			}
+			e.dead = true;
+			break;
+		}
 		case StmtType::THROW: ev(static_cast<ThrowStmt *>(s)->message, e); e.dead = true; break;
 		case StmtType::BREAK: if (!ctxs.empty()) ctxs.back().breaks.push_back(e); e.dead = true; break;
 		case StmtType::CONTINUE: for (size_t i = ctxs.size(); i-- > 0;) if (!ctxs[i].isSwitch) { ctxs[i].conts.push_back(e); break; } e.dead = true; break;
@@ -820,6 +906,20 @@ private:
 		case StmtType::SWITCH: {
 			auto *w = static_cast<SwitchStmt *>(s);
 			ev(w->target, e);
+			bool once = w->defaultBody.empty() || leaves(w->defaultBody);
+			for (auto &c : w->cases) once = once && leaves(c.body);
+			if (once) { // no body comes to its end, where the switch would start again
+				ctxs.push_back(Ctx());
+				ctxs.back().isSwitch = true;
+				for (auto &c : w->cases) { ev(c.value, e); Env ce = e; block(c.body, ce); }
+				Env out = e;
+				block(w->defaultBody, out);
+				const Ctx c = ctxs.back();
+				ctxs.pop_back();
+				for (auto &be : c.breaks) out = joinE(out, be);
+				e = std::move(out);
+				break;
+			}
 			std::set<std::string> m;
 			for (auto &c : w->cases) modified(c.body, m);
 			modified(w->defaultBody, m);
@@ -912,6 +1012,23 @@ private:
 				if (trusted(ln)) belowList = ln;
 			}
 		} else for (Expr *c : f->collections) ev(c, e);
+		const bool ints = !isRange && f->collections.size() == 1 && f->loopVars.size() == 1 && overInts(f) && !bad.count(var);
+		W known = INF; // the elements of a list written out or of a constant table
+		if (ints) {
+			Expr *c = f->collections[0];
+			if (const Table *t = tableOf(c)) { if (t->ints) lv = mk(t->lo, t->hi); known = t->n; }
+			else if (c->type == ExprType::LIST) {
+				auto &el = static_cast<ListExpr *>(c)->elements;
+				bool all = !el.empty();
+				for (Expr *x : el) if (!x || x->type == ExprType::SPREAD || !isIntT(x->sty)) all = false;
+				if (all) {
+					lv = quietEv(el[0], e);
+					for (Expr *x : el) lv = hull(lv, quietEv(x, e));
+					lv = clip(lv);
+					known = (W)el.size();
+				}
+			}
+		}
 		W T = INF; // the most turns of this loop
 		if (isRange) {
 			Iv ia = r53(a ? ev(a, e) : mk(0, 0)), ib = r53(ev(b, e)), is = step ? r53(ev(step, e)) : mk(1, 1);
@@ -923,10 +1040,11 @@ private:
 		} else if (!f->collections.empty()) {
 			T = MAXLEN;
 			for (Expr *c : f->collections) if (!c->sty || !(c->sty->k == TK::List || c->sty->k == TK::Str || c->sty->k == TK::Set || c->sty->k == TK::Dict || c->sty->k == TK::Tuple || c->sty->k == TK::Bytes)) T = INF;
+			if (known < T) T = known;
 		}
 		auto withVar = [&](Env h) {
 			for (auto &n : f->loopVars) { h.v.erase(n); h.below.erase(n); h.len.erase(n); }
-			if (isRange) { h.v[var] = lv; if (!belowList.empty()) h.below[var] = belowList; }
+			if (isRange || ints) { h.v[var] = lv; if (!belowList.empty()) h.below[var] = belowList; }
 			return h;
 		};
 		auto pass = [&](const Env &head) {
@@ -940,7 +1058,7 @@ private:
 		};
 		loopDepth++;
 		mults.push_back(T);
-		Env pre = fixpoint(e, pass, m, isRange ? var : std::string());
+		Env pre = fixpoint(e, pass, m, isRange || ints ? var : std::string());
 		loopDepth--;
 		tripRefine(pre, e, f->body, T, pass, m);
 		pass(pre); // the recorded pass

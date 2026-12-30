@@ -1635,6 +1635,33 @@ void Emitter::aliasLet(LetStmt *l, std::string &out, bool global) {
 		out += ind(1) + (copy.boxed ? "ys::Cp<" + cppK(copy.k, copy.ty) + ">" : cppK(copy.k, copy.ty)) + " &" + vi.cpp + " = " + copy.cpp + ";\n";
 	}
 
+// `std::vector<T>{1, 2, 3}` of plain numbers as `std::array<T, 3>{1, 2, 3}`, and what is known about them; "" when it is anything else
+static std::string numTable(const std::string &val, K k, rng::Table &t) {
+	const std::string arr = litArray(val);
+	if (arr == val) return "";
+	static const std::regex num("(?:INT64_C\\((-?[0-9]{1,17})\\)|\\(?(-?[0-9]{1,17})(?:LL)?\\)?)"), flt("\\(?-?[0-9][0-9.e+-]*\\)?");
+	const std::string in = arr.substr(arr.find('{') + 1, arr.size() - arr.find('{') - 2);
+	std::string plain;
+	for (size_t a = 0, b; a <= in.size(); a = b + 1) {
+		b = std::min(in.find(',', a), in.size());
+		std::string x = in.substr(a, b - a);
+		x.erase(0, x.find_first_not_of(' '));
+		std::smatch m;
+		if (k == K::LF) { if (!std::regex_match(x, flt)) return ""; }
+		else {
+			if (!std::regex_match(x, m, num)) return "";
+			const long long v = std::stoll(m[1].matched ? m[1].str() : m[2].str());
+			t.lo = t.n ? std::min(t.lo, v) : v;
+			t.hi = t.n ? std::max(t.hi, v) : v;
+			x = std::to_string(v);
+		}
+		plain += (t.n ? ", " : "") + x;
+		t.n++;
+	}
+	t.ints = k == K::LI;
+	return t.n > 4096 ? "" : arr.substr(0, arr.find('{') + 1) + plain + "}";
+}
+
 void Emitter::finishLet(const std::string &name, K k, bool locked, const std::string &val0, int line, int col, std::string &out, bool global, bool dyn, TypeP sty) {
 		VarInfo &vi = declare(name, k, locked, line, col, sty);
 		vi.aliasOk = !global;
@@ -1658,6 +1685,15 @@ void Emitter::finishLet(const std::string &name, K k, bool locked, const std::st
 		if (global && !dyn && !vi.boxed && k == K::I && !bigT(sty) && isConstName(name) && binds.count(name) && binds[name].n == 1 && binds[name].isConst) {
 			static const std::regex lit("(INT64_C\\(-?[0-9]{1,17}\\))|(\\(?-?[0-9]{1,17}(LL)?\\)?)");
 			litConst = std::regex_match(val, lit);
+		}
+		if (global && !dyn && !vi.boxed && (k == K::LI || k == K::LF) && isConstName(name) && binds.count(name) && binds[name].n == 1 && binds[name].isConst && proofsOn) { // D240: a constant list of numbers written out: a fixed array for the reads by index and the loops
+			rng::Table t;
+			const std::string arr = numTable(val, k, t);
+			if (!arr.empty()) {
+				vi.table = tmp((name + "_table").c_str());
+				vi.tab = t;
+				globals += "static constexpr " + arr.substr(0, arr.find('{')) + " " + vi.table + arr.substr(arr.find('{')) + ";\n";
+			}
 		}
 		if (litConst) {
 			globals += "static constexpr " + ty + " " + vi.cpp + " = " + val + ";\n";
