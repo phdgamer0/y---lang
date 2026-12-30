@@ -7,6 +7,10 @@ namespace sw {
 inline void visitStmts(const std::vector<Stmt *> &ss, const std::function<void(Stmt *)> &sf, const std::function<void(Expr *)> &ef);
 inline void visitStmt(Stmt *s, const std::function<void(Stmt *)> &sf, const std::function<void(Expr *)> &ef);
 inline void visit(Expr *e, const std::function<void(Expr *)> &f);
+inline bool plainSkip(Stmt *s) { // `skip` without a count (the parser writes 1) ends the turn like `continue`
+	Expr *n = static_cast<SkipStmt *>(s)->count;
+	return n && n->type == ExprType::NUMBER && !static_cast<NumberExpr *>(n)->isFloat && static_cast<NumberExpr *>(n)->val == 1;
+}
 inline void kids(Expr *e, const std::function<void(Expr *)> &f) {
 		if (!e) return;
 		switch (e->type) {

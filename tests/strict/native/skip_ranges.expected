@@ -1,0 +1,7 @@
+index List index out of range
+divide Division by zero
+while Division by zero
+shift Negative shift count
+[10, 30, 50, 70, 1, 2, 5, 6, 7, 13, 21, 23, 31]
+Program finished successfully in X seconds with code 0
+rc=0

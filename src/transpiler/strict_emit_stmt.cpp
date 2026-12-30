@@ -2203,7 +2203,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		std::string A = a ? convE(a, K::I, sk) : "0LL", B = convE(b, K::I, sk), S = st ? convE(st, K::I, sk) : "1LL";
 		bool shadowed = false; // `skip` moves the variable by hand; an inner binding of the same name is another variable
 		visitStmts(f->body, [&](Stmt *inner) {
-			if (inner->type == StmtType::SKIP) shadowed = true;
+			if (inner->type == StmtType::SKIP && !sw::plainSkip(inner)) shadowed = true;
 			if (inner->type == StmtType::LET && static_cast<LetStmt *>(inner)->name == name) shadowed = true;
 			if (inner->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(inner)->names) if (n == name) shadowed = true;
 			if (inner->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(inner)->loopVars) if (n == name) shadowed = true;

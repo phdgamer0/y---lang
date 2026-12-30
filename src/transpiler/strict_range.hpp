@@ -399,7 +399,7 @@ private:
 					if (range) { // a loop variable the body assigns (or skips past) is not an interval of the range or list
 						const std::string &lv = f->loopVars[0];
 						sw::visitStmts(f->body, [&](Stmt *b) {
-							if (b->type == StmtType::SKIP) killName(lv);
+							if (b->type == StmtType::SKIP && !sw::plainSkip(b)) killName(lv);
 							if (b->type == StmtType::ASSIGN && static_cast<AssignStmt *>(b)->target->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<AssignStmt *>(b)->target)->name == lv) killName(lv);
 						}, [](Expr *) {});
 					}
@@ -835,6 +835,7 @@ private:
 		}
 		case StmtType::THROW: ev(static_cast<ThrowStmt *>(s)->message, e); e.dead = true; break;
 		case StmtType::BREAK: if (!ctxs.empty()) ctxs.back().breaks.push_back(e); e.dead = true; break;
+		case StmtType::SKIP: ev(static_cast<SkipStmt *>(s)->count, e); [[fallthrough]]; // the next turn starts with the values the variables have here
 		case StmtType::CONTINUE: for (size_t i = ctxs.size(); i-- > 0;) if (!ctxs[i].isSwitch) { ctxs[i].conts.push_back(e); break; } e.dead = true; break;
 		case StmtType::ASSERT: { auto *a = static_cast<AssertStmt *>(s); ev(a->condition, e); ev(a->message, e); refine(e, a->condition, true); break; }
 		case StmtType::DELETE: ev(static_cast<DeleteStmt *>(s)->target, e); break;

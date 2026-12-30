@@ -1,0 +1,31 @@
+#mode=strict
+~ loops with a few literal turns give no turn to other tasks; everything around them still does
+define class P: {
+   #public:
+      define function __construct__(const x: float, const y: float, const z: float) -> object: { let self.x: float = x let self.y: float = y let self.z: float = z }
+      define function longest() -> float: {
+         let best: float = 0.0
+         for const axis in 0..3 do: {
+            let const v := [self.x, self.y, self.z][axis]
+            if Math.Abs(v) < 0.5: { skip }
+            best = max(best, Math.Abs(v))
+         }
+         return best
+      }
+   #protected:
+   #private:
+}
+import Math
+define function work(const n: int) -> float: {
+    let total: float = 0.0
+    for const i in 0..n do: {
+        let p: P = P(float(i % 7) - 3.0, float(i % 3) * 0.2, float(i % 5) - 2.5)
+        total += p.longest()
+    }
+    return total
+}
+define function main() -> None: {
+    let ts: list[Task[float]] = []
+    for const i in 1...4 do: { ts.append(spawn work(i * 1000)) }
+    for const t in ts do: { println(f"{t.join():.3f}") }
+}

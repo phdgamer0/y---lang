@@ -1200,15 +1200,16 @@ public:
 	int fitOf(FuncStmt *f, const std::vector<Expr *> &args);
 	std::map<const ForEachStmt *, std::function<void(std::string &, int)>> compBodies;
 	// a loop body; when a `continue` inside a switch jumps to its end the body gets its own scope and the label
-	void wrapBody(const std::string &body0, std::string &out, int d) {
-		const std::string body = (gSpawnTicks ? ind(d) + "ys::tk::tick();\n" : std::string()) + body0;
+	bool shortLoop(ForEachStmt *f);
+	void wrapBody(const std::string &body0, std::string &out, int d, bool tick = true) {
+		const std::string body = (gSpawnTicks && tick ? ind(d) + "ys::tk::tick();\n" : std::string()) + body0;
 		if (loops.back().label.empty()) { out += body; return; }
 		out += ind(d) + "{\n" + body + ind(d) + "}\n" + ind(d) + loops.back().label + ": ;\n";
 	}
 	void bodyOf(ForEachStmt *f, std::string &out, int d) {
 		auto it = compBodies.find(f);
 		if (it != compBodies.end()) it->second(out, d);
-		else { std::string b; push(); block(f->body, b, d); pop(); wrapBody(b, out, d); }
+		else { std::string b; push(); block(f->body, b, d); pop(); wrapBody(b, out, d, !gSpawnTicks || !shortLoop(f)); }
 	}
 	void switchStmt(SwitchStmt *sw, std::string &out, int d);
 	static std::string vmTypeName(TypeP t, int line, int col); // the VM's typeName of the value a hook returned

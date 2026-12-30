@@ -1,0 +1,93 @@
+#mode=strict
+~ `skip` ends a turn: the next turn starts with the values the variables have at the `skip`, so nothing may be proven from the end of the body alone
+define function index_after_skip(const xs: list[int]) -> int: {
+    let x: int = 0
+    let s: int = 0
+    for const i in 0..4 do: {
+        s += xs[x]
+        if i === 1: {
+            x = 100
+            skip
+        }
+        x = 0
+    }
+    return s
+}
+define function divide_after_skip() -> int: {
+    let x: int = 1
+    let s: int = 0
+    for const i in 0..5 do: {
+        s += 10 // x
+        if i === 1: {
+            x = 0
+            skip
+        }
+        x = 1
+    }
+    return s
+}
+define function divide_in_while() -> int: {
+    let x: int = 1
+    let s: int = 0
+    let i: int = 0
+    while i < 5 do: {
+        i += 1
+        s += 100 // x
+        switch i: {
+            case 3 then do: {
+                x = 0
+                skip
+            }
+            default do: { break }
+        }
+        x = 2
+    }
+    return s
+}
+define function shift_after_skip() -> int: {
+    let n: int = 1
+    let s: int = 0
+    for const v in [1, 2, 3, 4] do: {
+        s += 1 << n
+        if v === 2: {
+            n = -1
+            skip
+        }
+        n = 3
+    }
+    return s
+}
+define function counted(xs: list[int]) -> list[int]: { ~ the loop variable of a loop with a plain `skip` stays inside the range
+    let out: list[int] = []
+    for const i in 0..length(xs) do: {
+        if xs[i] % 2 === 0: { skip }
+        out.append(xs[i] * 10)
+    }
+    for const i in 0..length(xs) do: { ~ `skip 2` moves it
+        if xs[i] === 3: { skip 2 }
+        out.append(xs[i])
+    }
+    for const i in 0..3 do: {
+        for const j in 0..3 do: {
+            if j === 1: { skip }
+            if i === j: { skip }
+            out.append([10, 20, 30][i] + [1, 2, 3][j])
+        }
+    }
+    return out
+}
+define function show(const name: str, const f: function[() -> int]) -> None: {
+    try: {
+        println(name, f())
+    } catch Error as e do: {
+        println(name, e.message)
+    }
+}
+define function main() -> None: {
+    let xs: list[int] = [1, 2, 3, 4, 5, 6, 7]
+    show("index", define lambda function<<xs>>() -> int: { return index_after_skip(xs) })
+    show("divide", define lambda function() -> int: { return divide_after_skip() })
+    show("while", define lambda function() -> int: { return divide_in_while() })
+    show("shift", define lambda function() -> int: { return shift_after_skip() })
+    println(counted(xs))
+}

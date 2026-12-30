@@ -1325,11 +1325,15 @@ int main(int argc, char *argv[]) {
 				std::cout << "Successfully transpiled C++ code to " << outCpp.string() << "\nCompiling with " << (cxx ? cxx : "c++") << " (linking y-- core from " << instLib.string() << ")...\n";
 				std::vector<std::string> cmd = {cxx ? cxx : "c++", "-std=c++17", "-O3", "-w", "-fPIE", "-ffp-contract=off", "-DYLANG_NO_HEAVY_INCLUDES", "-I" + (instInc / "ylang").string(), "-I" + instInc.string(),
 					outCpp.string(), "-o", outBinPath.string(), "-pthread"};
+				// GCC stops inlining once a program has grown by 40 %: small functions of hot loops then stay calls (15 apps: 9 % fewer cycles with these two, up to 23 %). clang ignores them
+				for (const char *f : {"--param=early-inlining-insns=60", "--param=inline-unit-growth=100"}) cmd.push_back(f);
 #ifdef YS_WIN_FIBERS
 				cmd.push_back("-DYS_WIN_FIBERS"); // the same task backend as this ymm (include/ylang/task_platform.hpp)
 #endif
 #if defined(__linux__)
 				for (const char *f : {"-no-pie", "-rdynamic"}) cmd.push_back(f);
+				int st = 0;
+				if (runArgvCapture({cmd[0], "--version"}, st).find("clang") == std::string::npos) cmd.push_back("-flto=auto"); // GCC compiles the parts of a big program side by side
 #endif
 #if !defined(_WIN32)
 				cmd.push_back("-Wl,-rpath," + instLib.string());

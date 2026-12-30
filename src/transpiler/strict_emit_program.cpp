@@ -1948,6 +1948,39 @@ double literalTurns(ForEachStmt *f) {
 	return n > 0 ? n : 0;
 }
 
+// A loop with a few literal turns whose body runs no other loop and no code of the program: no other task gets a turn inside it (ys::tk::tick), the loop or the call around it gives the turns
+bool Emitter::shortLoop(ForEachStmt *f) {
+	if (literalTurns(f) > 64) return false;
+	bool ok = true;
+	std::set<const Expr *> part; // what is only looked into: the object of a field, the list of an index
+	std::function<bool(TypeP)> objects = [&](TypeP t) {
+		if (!t) return false;
+		if (t->k == TK::Class || t->k == TK::ClassObj || t->k == TK::Func || t->k == TK::Any || objects(t->ret)) return true;
+		for (TypeP a : t->args) if (objects(a)) return true;
+		return false;
+	};
+	auto see = [&](Expr *x) {
+		if (x->type == ExprType::GET) part.insert(static_cast<GetExpr *>(x)->object);
+		else if (x->type == ExprType::INDEX) part.insert(static_cast<IndexExpr *>(x)->base);
+		else if (x->type == ExprType::COMPREHENSION || x->type == ExprType::LAMBDA) ok = false;
+		else if (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) {
+			const Resolved *r = x->res;
+			if (!r || !(r->kind == Resolved::Builtin || r->kind == Resolved::BuiltinMethod || (r->kind == Resolved::ModuleFunction && r->owner == "Math"))) ok = false;
+			if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->callee) part.insert(static_cast<CallExpr *>(x)->callee);
+			if (x->type == ExprType::METHOD_CALL && r && r->kind == Resolved::ModuleFunction) part.insert(static_cast<MethodCallExpr *>(x)->object);
+		}
+	};
+	visitStmts(f->body, [&](Stmt *s) {
+		switch (s->type) {
+		case StmtType::LET: case StmtType::MULTI_LET: case StmtType::ASSIGN: case StmtType::EXPR: case StmtType::IF: case StmtType::RETURN: case StmtType::BREAK: case StmtType::CONTINUE: break;
+		case StmtType::SKIP: ok = ok && sw::plainSkip(s); break;
+		default: ok = false;
+		}
+	}, see);
+	visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (objects(x->sty) && !part.count(x)) ok = false; }); // any other use of an object can run a method of its class
+	return ok;
+}
+
 // The lists the turns of a counted loop append to. Room is only capacity: nothing a program can see depends on it, so a guess may be wrong
 std::vector<Emitter::Fill> Emitter::fillsOf(const std::vector<Stmt *> &body) {
 	std::vector<Fill> r;
@@ -1989,7 +2022,7 @@ std::vector<Emitter::Fill> Emitter::fillsOf(const std::vector<Stmt *> &body) {
 			case StmtType::TRY: walk(static_cast<TryStmt *>(st)->tryBlock, turns, false, inner); break;
 			default: break;
 			}
-			visitStmts({st}, [&](Stmt *in) { if (in->type == StmtType::CONTINUE || in->type == StmtType::BREAK || in->type == StmtType::RETURN) sure = false; }, [](Expr *) {}); // what follows may not run
+			visitStmts({st}, [&](Stmt *in) { if (in->type == StmtType::CONTINUE || in->type == StmtType::SKIP || in->type == StmtType::BREAK || in->type == StmtType::RETURN) sure = false; }, [](Expr *) {}); // what follows may not run
 		}
 	};
 	walk(body, 1, true, false);

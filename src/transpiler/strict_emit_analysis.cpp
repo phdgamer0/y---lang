@@ -2335,7 +2335,8 @@ const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 			static const std::set<std::string> plainFn = {"length", "len", "abs", "min", "max", "sum", "string", "int", "float", "bool", "round", "ord", "chr", "typeof", "print", "println", "eprint", "eprintln", "range", "sorted", "reversed", "enumerate", "zip", "list", "set", "dict", "tuple", "hash", "isinstance", "any", "all"};
 			visitStmts(f->body, [&](Stmt *st) {
 				switch (st->type) {
-				case StmtType::WHILE: case StmtType::DO_WHILE: case StmtType::FOR: case StmtType::FOR_EACH: case StmtType::FUNC: case StmtType::CLASS: case StmtType::IMPORT: yields = true; break;
+				case StmtType::FOR_EACH: if (shortLoop(static_cast<ForEachStmt *>(st))) break; [[fallthrough]];
+				case StmtType::WHILE: case StmtType::DO_WHILE: case StmtType::FOR: case StmtType::FUNC: case StmtType::CLASS: case StmtType::IMPORT: yields = true; break;
 				default: break;
 				}
 			}, [&](Expr *x) {

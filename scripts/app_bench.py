@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Native strict backend against hand-written C++ for the applications (apps/<name>/hand/main.cpp, see HAND-CPP.md).
 For every app: build the y-- program with `ymm -t` (cached by source hash), build the hand version with the flags `ymm -t` uses for its
-own output (the transpiled_bin target: -std=c++17 -O3 -DNDEBUG -w -fPIE -ffp-contract=off -fno-lto, linked -no-pie; CMakeLists.txt, src/yrun.cpp), run the heavy case of the table below,
+own output (the transpiled_bin target: -std=c++17 -O3 -DNDEBUG -w -fPIE -ffp-contract=off, the inlining limits and -flto=auto, linked -no-pie; CMakeLists.txt, src/yrun.cpp), run the heavy case of the table below,
 check stdout and exit status are equal, print best-of-N time (CPU time user+system, wall time for glimmer), instructions:u (perf stat), peak memory (max RSS) and native / hand.
 An app the strict backend refuses is reported with the reason and not measured as native. --vm adds one VM run (can take minutes).
 
@@ -47,7 +47,7 @@ a = ap.parse_args()
 YMM = os.path.abspath(a.ymm)
 S = os.path.abspath(a.scratch)
 os.makedirs(S, exist_ok=True)
-FLAGS = ["-std=c++17", "-O3", "-DNDEBUG", "-w", "-fPIE", "-ffp-contract=off", "-fno-lto"]
+FLAGS = ["-std=c++17", "-O3", "-DNDEBUG", "-w", "-fPIE", "-ffp-contract=off", "--param=early-inlining-insns=60", "--param=inline-unit-growth=100", "-flto=auto"]  # those of `ymm -t` (src/yrun.cpp)
 env = dict(os.environ, TMPDIR=S)
 if os.path.isdir(R + "/build/yenv-home"):
     env.setdefault("YENV_HOME", R + "/build/yenv-home")
