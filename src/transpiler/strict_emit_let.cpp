@@ -251,8 +251,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 			}
 			deoptInner.clear();
 		}
-		if (proofsOn && !deoptMode && !f->isCached && prologue.empty() && !slotMode && !cellMode && !refMode && !pendOn && !fi.isCtor && !fi.wide && !fi.retFld && !fi.retRef && fi.retElem < 0 && rit == recInfo.end() && !getenv("YS_NO_DEOPT") &&
-			(fi.ret == K::I || fi.ret == K::F || fi.ret == K::B || fi.ret == K::N) && !bigT(f->retSty)) {
+		if (proofsOn && !deoptMode && !f->isCached && prologue.empty() && !slotMode && !cellMode && !refMode && !pendOn && !fi.isCtor && !fi.wide && !fi.retFld && !fi.retRef && fi.retElem < 0 && rit == recInfo.end() && !getenv("YS_NO_DEOPT") && !bigT(f->retSty)) {
 			rng::Facts g;
 			const std::string cond = entryGuard(f, fi, g);
 			if (!cond.empty()) {

@@ -598,6 +598,9 @@ public:
 	std::string guardInner;
 	rng::Facts gf; // the facts that hold after the test, for the copy being emitted
 	std::string entryGuard(FuncStmt *f, FnInfo &fi, rng::Facts &got);
+	bool fieldLenStable(const FuncStmt *f, const std::string &name);
+	std::set<std::string> refFields; // names of the fields some `@` in the program reaches
+	bool refFieldsBuilt = false;
 	int coldMsg = 0;
 	std::string deoptInner;
 	void checkCached(const std::vector<ParamSpec> &ps, TypeP ret, bool method, int line, int col);
@@ -715,7 +718,7 @@ public:
 	std::set<std::string> pGlobals;
 	// D227: what a call can write: the C++ types of the variables, fields and containers it (and all it calls) can store into. `sub`: types written through a
 	// reference to a single value (an element or field of any holder of that type). `all`: not known (a closure, a function value, another task ...).
-	struct Writes { bool all = false, obj = false; std::set<std::string> t, sub, fields, ip, names, refT; }; // fields, names: names of the fields / variables that are assigned as a whole; refT: types assigned as a whole through a reference; ip: types a built-in method changes in place (the same object, not a new one)
+	struct Writes { bool all = false, obj = false; std::set<std::string> t, sub, fields, ip, names, refT; std::vector<const FuncStmt *> reach; }; // fields, names: names of the fields / variables that are assigned as a whole; refT: types assigned as a whole through a reference; ip: types a built-in method changes in place (the same object, not a new one)
 	struct DirectWrites { Writes w; std::vector<const FuncStmt *> calls; };
 	std::map<const FuncStmt *, DirectWrites> directW;
 	std::map<const FuncStmt *, Writes> totalW;

@@ -38,6 +38,7 @@ struct Facts {
 	bool recOk = false;
 	int recParam = -1;
 	long long recLo = 0;
+	std::map<std::string, long long> need; // list fields of `self` the entry test may assume: how many elements the proven indexes want
 	bool retSeen = false; // the int results of the function lie in [retLo, retHi]
 	long long retLo = 0, retHi = 0;
 };
@@ -686,7 +687,7 @@ private:
 			if (entry && record && ix->base->type == ExprType::GET && isIntT(ix->index->sty) && ix->index->type != ExprType::SLICE && ix->index->type != ExprType::RANGE) { // `self.cells[i]` with the length tested at the entry
 				auto *g = static_cast<GetExpr *>(ix->base);
 				auto fl = entry->fields.find(g->name);
-				if (fl != entry->fields.end() && g->object->type == ExprType::VAR && static_cast<VarExpr *>(g->object)->name == "self" && i.lo >= 0 && i.hi < fl->second) F.inb.insert(ix);
+				if (fl != entry->fields.end() && g->object->type == ExprType::VAR && static_cast<VarExpr *>(g->object)->name == "self" && i.lo >= 0 && i.hi < fl->second) { F.inb.insert(ix); long long &nd = F.need[g->name]; if ((long long)i.hi + 1 > nd) nd = (long long)i.hi + 1; }
 			}
 			if (ix->base->type == ExprType::VAR && ix->index->type != ExprType::SLICE && ix->index->type != ExprType::RANGE && ix->base->sty && ix->base->sty->k == TK::List && isIntT(ix->index->sty)) {
 				const std::string &ln = static_cast<VarExpr *>(ix->base)->name;

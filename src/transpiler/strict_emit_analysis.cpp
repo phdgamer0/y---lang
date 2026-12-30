@@ -2723,7 +2723,49 @@ const Emitter::Writes &Emitter::writesOf(const FuncStmt *f, bool method) {
 			w.refT.insert(d.w.refT.begin(), d.w.refT.end());
 			todo.insert(todo.end(), d.calls.begin(), d.calls.end());
 		}
+		w.reach.assign(seen.begin(), seen.end());
 		return totalW.emplace(f, std::move(w)).first->second;
+	}
+
+// Nothing in f or what it calls can change the number of elements of the list in a field called `name`, or give the field another list: no whole store to a field of that name, no `@` in
+// the program that reaches such a field (a reference parameter then cannot be that list), and no call in f or its callees that resizes a list through a receiver that could be it
+bool Emitter::fieldLenStable(const FuncStmt *f, const std::string &name) {
+		if (!refFieldsBuilt) {
+			refFieldsBuilt = true;
+			std::function<void(Expr *)> names = [&](Expr *x) { if (x->type == ExprType::GET) refFields.insert(static_cast<GetExpr *>(x)->name); sw::kids(x, names); };
+			auto scan = [&](const std::vector<Stmt *> &body) {
+				visitStmts(body, [&](Stmt *st) {
+					if (st->type != StmtType::FOR_EACH) return;
+					auto *fe = static_cast<ForEachStmt *>(st);
+					for (size_t i = 0; i < fe->isRef.size(); i++) if (fe->isRef[i]) for (Expr *c : fe->collections) names(c);
+				}, [&](Expr *x) { if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) names(static_cast<OwnershipExpr *>(x)->expr); });
+			};
+			for (auto &kv : fns) scan(kv.first->body);
+			for (Stmt *st : *progPtr) if (st->type != StmtType::FUNC && st->type != StmtType::CLASS) scan({st});
+		}
+		if (refFields.count(name)) return false;
+		const Writes &w = writesOf(f, true);
+		if (w.all || w.fields.count(name)) return false; // (an object stored somewhere else does not touch the list of `this`: the object stays where it is)
+		static const std::set<std::string> keeps = {"sort", "reverse"}, pureFn = {"length", "len", "min", "max", "sum", "sorted", "reversed", "enumerate", "zip", "any", "all", "list", "set", "tuple", "string", "str", "print", "println", "eprint", "eprintln", "hash", "typeof", "abs", "int", "float", "bool"};
+		// a receiver that is the field itself, or that we cannot tell from it (an element, a call result), may be the list
+		auto mayBe = [&](Expr *o) { return o->type != ExprType::VAR && !(o->type == ExprType::GET && static_cast<GetExpr *>(o)->name != name); };
+		std::function<bool(Expr *)> has = [&](Expr *x) { if (x->type == ExprType::GET && static_cast<GetExpr *>(x)->name == name) return true; bool r = false; sw::kids(x, [&](Expr *k) { if (has(k)) r = true; }); return r; };
+		bool ok = true;
+		for (const FuncStmt *g : w.reach) {
+			if (!g) continue;
+			visitStmts(g->body, [&](Stmt *st) {
+				if (st->type == StmtType::DELETE && mayBe(static_cast<DeleteStmt *>(st)->target->type == ExprType::INDEX ? static_cast<IndexExpr *>(static_cast<DeleteStmt *>(st)->target)->base : static_cast<DeleteStmt *>(st)->target)) ok = false;
+				if (st->type == StmtType::ASSIGN) { Expr *t = static_cast<AssignStmt *>(st)->target; if (t->type == ExprType::INDEX && (static_cast<IndexExpr *>(t)->index->type == ExprType::SLICE || static_cast<IndexExpr *>(t)->index->type == ExprType::RANGE) && mayBe(static_cast<IndexExpr *>(t)->base)) ok = false; }
+			}, [&](Expr *x) {
+				if (x->type == ExprType::METHOD_CALL) {
+					auto *m = static_cast<MethodCallExpr *>(x);
+					if (m->object->sty && m->object->sty->k == TK::List && !readOnlyMethods().count(m->method) && !keeps.count(m->method) && mayBe(m->object)) ok = false;
+				} else if (x->type == ExprType::CALL && x->res && (x->res->kind == Resolved::Builtin || x->res->kind == Resolved::ModuleFunction || x->res->kind == Resolved::ImportedFunction) && !pureFn.count(static_cast<CallExpr *>(x)->name)) {
+					for (Expr *a : static_cast<CallExpr *>(x)->args) if (a && has(a)) ok = false;
+				}
+			});
+		}
+		return ok;
 	}
 
 bool Emitter::mayOverwrite(const FuncStmt *f, bool method, Expr *arg, TypeP t) {
