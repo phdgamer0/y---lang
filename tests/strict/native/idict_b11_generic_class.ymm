@@ -1,0 +1,15 @@
+#mode=strict
+
+define class Box[T]: {
+   #public:
+      define function __construct__(const x: T) -> object: { let self.x: T = x }
+      define function walk(const n: int) -> int: {
+         let d: dict[int, int] = {}
+         d[1] = n
+         if n > 0: { d[2] = self.walk(n - 1) }
+         return d.get(1, 0) + d.get(2, 0)
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: { println(Box[int](1).walk(30), Box[str]("a").walk(5)) }

@@ -279,6 +279,47 @@ template <class V> inline V &dmake(ChDict<V> &d, char c, V dflt) { return d.make
 template <class K, class V> inline void dset(Dict<K, V> &d, const K &k, V v) { d.set(k, std::move(v)); }
 template <class K, class V> inline std::vector<std::pair<K, V>> dsnap(const Dict<K, V> &d) { return std::vector<std::pair<K, V>>(d.begin(), d.end()); } // a loop runs over a snapshot (probed)
 template <class K, class V> inline std::vector<std::pair<K, char>> dsnap_k(const Dict<K, V> &d) { std::vector<std::pair<K, char>> r; r.reserve(d.size()); for (auto &kv : d) r.emplace_back(kv.first, 0); return r; } // a reference loop over objects: keys only, so a replaced object is freed at once
+// A local `dict[int, V]` of scalars (Emitter::idictLocals: made by `{}`, never passed, returned or deleted from, written only by `d[k] = v`): the first CAP entries live in the frame in the order
+// they were made, found by a byte table when the key is below 256; any other key, or the CAP+1st entry, moves the whole dict into a Dict once, which keeps the order.
+template <class V, int CAP = 48> struct IDict {
+	using P = std::pair<i64, V>;
+	alignas(P) unsigned char raw[CAP * sizeof(P)];
+	unsigned n = 0;
+	uint8_t pos[256];
+	std::unique_ptr<Dict<i64, V>> big;
+	IDict() { memset(pos, 0xFF, 256); }
+	P *e() { return reinterpret_cast<P *>(raw); }
+	const P *e() const { return reinterpret_cast<const P *>(raw); }
+	size_t size() const { return big ? big->size() : n; }
+	void spill() { big.reset(new Dict<i64, V>()); for (unsigned i = 0; i < n; i++) big->set(e()[i].first, std::move(e()[i].second)); }
+	V &operator[](i64 k) { return make(k, V()); } // the store `d[k] = v` of an assignment whose key or value calls a function
+	V *find(i64 k) {
+		if (big) return dfind(*big, k);
+		if ((uint64_t)k < 256 && pos[k] != 0xFF) return &e()[pos[k]].second;
+		return nullptr;
+	}
+	V &make(i64 k, V dflt) { // the slot of k; a new one holds dflt (it stays where it is until the next make)
+		if (__builtin_expect(!big, 1)) {
+			if ((uint64_t)k < 256) {
+				if (pos[k] != 0xFF) return e()[pos[k]].second;
+				if (n < (unsigned)CAP) { pos[k] = (uint8_t)n; new (&e()[n]) P(k, dflt); return e()[n++].second; }
+			}
+			spill();
+		}
+		return dmake(*big, k, dflt);
+	}
+};
+template <class V, int C> inline V dget(const IDict<V, C> &d, i64 k, const V &dflt) { V *p = const_cast<IDict<V, C> &>(d).find(k); return p ? *p : dflt; }
+template <class V, int C> inline V *dfind(IDict<V, C> &d, i64 k) { return d.find(k); }
+template <class V, int C> inline V &dmake(IDict<V, C> &d, i64 k, V dflt) { return d.make(k, dflt); }
+template <class V, int C> inline void dset(IDict<V, C> &d, i64 k, V v) { d.make(k, v) = std::move(v); }
+// the entries of the loop: the frame's own array while the body does not write d (the emitter checks), else a copy
+template <class V> struct IDSnap { std::vector<std::pair<i64, V>> own; const std::pair<i64, V> *p; size_t n; size_t size() const { return n; } const std::pair<i64, V> &operator[](size_t i) const { return p[i]; } };
+template <class V, int C> inline IDSnap<V> dsnap(const IDict<V, C> &d) {
+	IDSnap<V> s;
+	if (d.big) { s.own.assign(d.big->begin(), d.big->end()); s.p = s.own.data(); s.n = s.own.size(); } else { s.p = d.e(); s.n = d.n; }
+	return s;
+}
 inline void dpush(std::vector<i64> &v, i64 x) { v.push_back(x); }
 inline void dpush(std::vector<double> &v, double x) { v.push_back(x); }
 inline void dpush(std::vector<B8> &v, bool x) { v.push_back(x); }

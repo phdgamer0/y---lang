@@ -1,0 +1,9 @@
+#mode=strict
+
+define function main() -> None: {
+   let d: dict[int, int] = {}
+   d[1] = 1 d[2] = 2
+   let t := spawn<<*>>: { return length(d) }
+   d[3] = 3
+   println(t.join(), length(d))
+}

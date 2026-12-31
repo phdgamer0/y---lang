@@ -822,9 +822,12 @@ public:
 	// `self` escape nowhere (same rule, checked in m's body); `c` is declared once and never rebound; the class has no inheritance, no `__` method but the constructor
 	// (no __destruct__, __copy__, __clone__, __display__...), is not an error class, and the file has no cycle collector. Anything else keeps the heap object.
 	std::set<std::string> stackSet; // the locals of the function being emitted that are stack objects
+	std::set<std::string> iSet; // the locals of the function being emitted that can be a ys::IDict
 	std::set<std::string> chSet; // the locals of the function being emitted that can be a ys::ChDict
 	std::set<std::string> chDictLocals(FuncStmt *f);
 	void stackFields(const std::vector<Stmt *> &program); // a list field that always holds N numbers and is only indexed, measured and looped over becomes a stack_array in the object
+	std::set<std::string> idictLocals(FuncStmt *f); // the locals that can be a ys::IDict
+	bool reachesSelf(const FuncStmt *f); // a call of f can lead to a call of f
 	void stackListLocals(FuncStmt *f); // a local `[x] * N` list of numbers (N constant, 1..64) that is only indexed, measured and looped over becomes a stack_array
 	void sinkInits(const std::vector<Stmt *> &program); // `let x := y` of a list, then an `if` that assigns x on some path: y is copied on the other paths only
 	bool chDictVar(Expr *base) { if (!base || base->type != ExprType::VAR) return false; VarInfo *v = find(static_cast<VarExpr *>(base)->name); return v && v->chDict; }

@@ -1,0 +1,8 @@
+#mode=strict
+
+define function main() -> None: {
+   let d: dict[int, int] = {}
+   d[1] = 10 d[2] = 20
+   for k, v in d do: { v = v + 1 k = k + 100 print(k, v, "") }
+   println(d.get(1, -1), d.get(2, -1), d.get(101, -1), length(d))
+}

@@ -1,0 +1,8 @@
+#mode=strict
+
+define function main() -> None: {
+   let d: dict[int, int] = {}
+   d[1] = 2
+   try: { throw ValueError("x") } catch ValueError as d do: { println(d.message) }
+   println(length(d), d.get(1, 0))
+}
