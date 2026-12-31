@@ -17,6 +17,8 @@ inline std::string yenvDir() {
 	if (!h || !*h) h = getenv(second);
 	return h && *h ? std::string(h) + "/.yenv" : "";
 }
+// the file of the running program: ymm itself or a native program. argv[0] is only its name when the shell found it on PATH
+std::filesystem::path selfPath();
 inline std::string installedYmmPath(const std::string &name) {
 	namespace fs = std::filesystem;
 	const std::string yenv = yenvDir();

@@ -9,7 +9,8 @@ The kit writes it: run any program that imports the library with `YMM_LIB_DESCRI
 `<Module>.json` into the folder (the module name as the library spells it: `KitTest.json`, `Raylib.json`). Install it
 next to the library file. The checker looks where `import` looks for the library, in the same order:
 
-1. `./liby-<name>.so`, `build/liby-<name>.so`, `~/.yenv/lib/liby-<name>.so` (the name as written, then lower case; `y-<name>.dll` on Windows);
+1. `./liby-<name>.so`, `build/liby-<name>.so`, `liby-<name>.so` in the folder of the running program (a native program can be handed on with its
+   libraries next to it), `~/.yenv/lib/liby-<name>.so` (the name as written, then lower case; `y-<name>.dll` on Windows);
 2. in the folder of the first one found, the first existing file of: `<Module>.json`, `<module>.json`,
    `<module>.ylib.json`, `ylib.json` (only when its `module` or `name` is this module).
 

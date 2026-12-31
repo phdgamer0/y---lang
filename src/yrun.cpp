@@ -32,9 +32,6 @@ const std::vector<std::string> &builtinMethodNames(const std::string &kind);
 #include <iostream>
 #include <sstream>
 #include <string>
-#ifdef __APPLE__
-#include <mach-o/dyld.h>
-#endif
 #ifndef _WIN32
 #include <exception>
 #include <pthread.h>
@@ -116,22 +113,6 @@ static int runArgv(const std::vector<std::string> &args, bool quiet) {
 	int st = 0;
 	if (waitpid(pid, &st, 0) < 0) return -1;
 	return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
-#endif
-}
-// The file of the running ymm. argv[0] is only the word `ymm` when the shell found it on PATH.
-static std::filesystem::path selfPath() {
-#if defined(_WIN32)
-	std::wstring w(32768, L'\0');
-	w.resize(GetModuleFileNameW(nullptr, w.data(), (DWORD)w.size()));
-	return w;
-#elif defined(__APPLE__)
-	char buf[4096];
-	uint32_t n = sizeof buf;
-	std::error_code ec;
-	return _NSGetExecutablePath(buf, &n) == 0 ? std::filesystem::weakly_canonical(buf, ec) : std::filesystem::path();
-#else
-	std::error_code ec;
-	return std::filesystem::read_symlink("/proc/self/exe", ec);
 #endif
 }
 // The CMake this build was configured with: an older one on PATH cannot open its files (Visual Studio 2026 needs CMake 4.2).

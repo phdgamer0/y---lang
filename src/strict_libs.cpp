@@ -298,7 +298,7 @@ const StrictLib *strictLibrary(const std::string &module, std::string *problem) 
 		std::string so;
 		std::string dir = libraryFolder(module, so);
 		if (dir.empty())
-			e.problem = "no liby-" + module + " library file was found (looked in ./, build/ and ~/.yenv/lib, as `import` does)";
+			e.problem = "no liby-" + module + " library file was found (looked in ./, build/, the folder of ymm and ~/.yenv/lib, as `import` does)";
 		else {
 			std::string lower = module;
 			std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char ch) { return (char)std::tolower(ch); });

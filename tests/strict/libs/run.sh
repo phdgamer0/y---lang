@@ -123,6 +123,10 @@ lane() { # lane NAME: everything below, with the library built as the lane says
 		printf 'import KitTest\nimport "twicer.ymm"\ndefine function main(): { println(twicer.twice(21)) }\n' > yh.ymm
 		[ "$(YENV_HOME="$yhome" "$ymm" --quiet yh.ymm 2>/dev/null </dev/null | tr -d "\r")" = 42 ] || { echo "FAIL yenv_home: a library in \$YENV_HOME/lib is not found"; exit 1; }
 		$to "$ymm" -t yh.ymm > yh.build.log 2>&1 && [ "$(YENV_HOME="$yhome" ./yh 2>/dev/null </dev/null | tr -d "\r")" = 42 ] || { echo "FAIL yenv_home: a native program does not find a library in \$YENV_HOME/lib"; tail -3 yh.build.log; exit 1; }
+		# a program handed on with its libraries in one folder: they are found next to it, whatever the current folder is
+		mkdir ship && printf 'import KitTest\ndefine function main(): { println(42) }\n' > sh.ymm && YENV_HOME="$yhome" $to "$ymm" -t sh.ymm > sh.build.log 2>&1 && mv sh ship/ 2>/dev/null || mv sh.exe ship/ || { echo "FAIL ship: build"; exit 1; }
+		YENV_HOME="$PWD/none" ship/sh >/dev/null 2>&1 </dev/null && { echo "FAIL ship: runs without its library"; exit 1; }
+		cp "$yhome/lib/${pre}kittest.$so" ship/ && [ "$(YENV_HOME="$PWD/none" ship/sh 2>/dev/null </dev/null | tr -d "\r")" = 42 ] || { echo "FAIL ship: a native program does not find the library next to it"; exit 1; }
 		HOME="$PWD" "$ymm" --quiet yh.ymm >/dev/null 2>&1 </dev/null && { echo "FAIL yenv_home: found without YENV_HOME"; exit 1; }; exit 0) || return 1
 	# Windows: a DLL that another DLL next to it needs is found there, whatever the folder of the program; without that DLL the reason is named
 	if [ $win = 1 ] && command -v cl > /dev/null; then

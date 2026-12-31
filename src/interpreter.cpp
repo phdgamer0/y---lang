@@ -107,8 +107,26 @@ Value Interpreter::eval(Expr *e) {
 #ifdef __linux__
 #include <elf.h>
 #include <link.h>
+#elif defined(__APPLE__)
+#include <mach-o/dyld.h>
 #endif
 #endif
+
+std::filesystem::path selfPath() {
+#if defined(_WIN32)
+	std::wstring w(32768, L'\0');
+	w.resize(GetModuleFileNameW(nullptr, w.data(), (DWORD)w.size()));
+	return w;
+#elif defined(__APPLE__)
+	char buf[4096];
+	uint32_t n = sizeof buf;
+	std::error_code ec;
+	return _NSGetExecutablePath(buf, &n) == 0 ? std::filesystem::weakly_canonical(buf, ec) : std::filesystem::path();
+#else
+	std::error_code ec;
+	return std::filesystem::read_symlink("/proc/self/exe", ec);
+#endif
+}
 
 // the places where `import Raylib` looks for liby-raylib.so, in order: library files are installed lowercase
 static std::vector<std::string> libraryPaths(const std::string &lib) {
@@ -121,12 +139,14 @@ static std::vector<std::string> libraryPaths(const std::string &lib) {
 #endif
 	std::string lower = lib;
 	std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char ch) { return std::tolower(ch); });
-	const std::string yenv = yenvDir();
+	const std::string yenv = yenvDir(), beside = selfPath().parent_path().u8string(); // beside: a program that is handed on with its libraries in one folder
 	std::vector<std::string> searchPaths;
 	for (const std::string &name : {lib, lower}) {
 		std::string file = prefix + name + suffix;
 		searchPaths.push_back("./" + file);
 		searchPaths.push_back("build/" + file);
+		if (!beside.empty())
+			searchPaths.push_back(beside + "/" + file);
 		if (!yenv.empty())
 			searchPaths.push_back(yenv + "/lib/" + file);
 	}
