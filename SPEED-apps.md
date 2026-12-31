@@ -22,6 +22,41 @@ Native / hand for the heavy case, both sides built with the flags of `ymm -t`, b
 | snake | 5.42x | 2.49x | 1.78x | 1.46x | 4.04x | 2.26x | 2.02x | the list of free cells: 16 bytes for a point, 4 bytes in the hand version |
 | twenty48 | 8.44x | 3.72x | 2.88x | 2.88x | 5.20x | 3.16x | 3.13x | nothing since 1 Jan (the board is a fixed array: an app change, see the last section) |
 
+## 1 January, quiet machine: all 15 apps
+
+Best of 5 to 9 runs, runs of the three programs alternate, nothing else running, flags of `ymm -t`. "31 Dec" is the program built by the compiler of that day, measured in the same run. Millions of instructions and cycles.
+
+| app | instructions: native / hand | cycles: 31 Dec | 1 Jan | hand | native / hand, 31 Dec | 1 Jan |
+|---|---|---|---|---|---|---|
+| bourse | 1763 / 790 = 2.23x | 819 | 804 | 1748 | 0.47x | 0.46x |
+| sudoku | 4009 / 2708 = 1.48x | 1898 | 2009 | 2014 | 0.94x | 1.00x |
+| calc | 2064 / 2633 = 0.78x | 1041 | 1047 | 1011 | 1.03x | 1.04x |
+| topview | 622 / 719 = 0.87x | 342 | 340 | 312 | 1.10x | 1.09x |
+| twenty48 (app changed) | 1298 / 1296 = 1.00x | 1362 | 485 | 435 | 3.14x | 1.12x |
+| cavern | 3312 / 2510 = 1.32x | 1945 | 1955 | 1717 | 1.13x | 1.14x |
+| chess (app changed) | 4791 / 4278 = 1.12x | 1996 | 1717 | 1504 | 1.33x | 1.14x |
+| ledger | 3082 / 2479 = 1.24x | 1679 | 1629 | 1413 | 1.19x | 1.15x |
+| wordle | 397 / 385 = 1.03x | 273 | 234 | 201 | 1.36x | 1.17x |
+| logmill | 4591 / 3538 = 1.30x | 3331 | 2517 | 2040 | 1.63x | 1.23x |
+| sweeper | 1193 / 1236 = 0.96x | 564 | 567 | 457 | 1.23x | 1.24x (1.15x without the idle class) |
+| tarn | 2880 / 1923 = 1.50x | 936 | 894 | 676 | 1.38x | 1.32x |
+| glimmer | 9476 / 6909 = 1.37x | 5773 | 5803 | 4107 | 1.41x | 1.41x |
+| ydb | 2891 / 2123 = 1.36x | 1671 | 1447 | 1023 | 1.63x | 1.41x |
+| snake | 5444 / 3718 = 1.46x | 1729 | 1736 | 889 | 1.95x | 1.95x (1.17x on branch apps/snake-grid) |
+| geometric mean | | | | | 1.29x | 1.15x |
+
+topview needs its recording (`python3 hand/gen_rec.py /tmp/topview_heavy 15000`): it lies in /tmp and is gone after a reboot. Without it both programs only print an error, and the ratio is that of two start-ups.
+
+**ydb** (3141 M to 2891 M instructions): a loop variable gets a cell of its own only when its own loop body shares it with a list; a variable in a cell goes to a call that writes no value of its type without a copy; `x is in ["a", "b"]` compares with the texts directly.
+
+**snake is a question of the layout.** The hand version marks taken cells in a byte grid and keeps free cells as 4-byte numbers; the app keeps a set of pairs and a list of points. With the app's own layout the hand version takes 1.87x of its time, so like for like y-- was at 1.08x. Branch `apps/snake-grid` gives the app the hand version's layout (10 lines). That variant showed a fault of the loop planner: `for y: for x: if not self.occupied[y * self.opt.w + x]: { free.append(...) }` was not planned at all, for three reasons:
+
+* `not x` has no left side in the tree and the planner took the missing side for an unknown expression, so **no loop with a `not` in it ever lost its checks**;
+* an `append` ended the plan, also one to a local list that the loop names nowhere else;
+* `self.opt.w` (a field of an object in a field) was not taken as constant, and C++ read such fields again in every turn, because for it a store into a list of ints could be that field. Scalar fields the loop only reads are now read once in front of it.
+
+The scan went from 8025 M to 3105 M instructions (hand 3718 M). Loops that call `float()`, `int()`, `length(text)` or a function of Math are planned too: a grid of floats filled with `float(x) * 0.5` and `Math.Sqrt(...)` went from 2673 M to 1149 M instructions. None of the other 14 apps has such a loop in a hot place.
+
 ## What moved the numbers on 30 December
 
 * **Compiler flags.** GCC stops inlining when a program has grown by 40 % (`inline-unit-growth`); that limit was hit 959 times in glimmer. `ymm -t` now passes `--param=early-inlining-insns=60 --param=inline-unit-growth=100`: about 9 % fewer cycles over the 15 apps, up to 23 % (tarn). With `-flto=auto` GCC compiles the parts of a program side by side, so big programs also build faster (ydb 18.2 s to 13.3 s). The binaries grow (ydb 1.05 MB to 1.8 MB).
