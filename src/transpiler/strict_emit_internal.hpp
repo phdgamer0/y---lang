@@ -992,6 +992,10 @@ public:
 	bool plainBase(Expr *base) { VarInfo *v = base->type == ExprType::VAR ? find(static_cast<VarExpr *>(base)->name) : nullptr; return v && v->plainTexts; }
 	std::set<std::string> mutatedNames(const std::vector<Stmt *> &body);
 	bool writesParam(const FuncStmt *f, const std::string &name);
+	std::string rootName(Expr *x);
+	bool sharesInner(TypeP t);
+	bool writesInner(const std::vector<Stmt *> &body, const std::string &name);
+	std::set<std::pair<const FuncStmt *, std::string>> sharedLocals; // locals that share inner lists or objects with a field of self
 	TypeP kwargsDict(const ParamSpec &p); // `**kw: T` is a dict[str, T] (run-time dict, insertion order of the call's keywords)
 	bool dictScalar(TypeP t) { // dict[int | str, int | float | bool | str]: a table of plain values
 		if (!t || t->k != TK::Dict || t->args.size() != 2 || bigT(t->args[0]) || bigT(t->args[1])) return false;

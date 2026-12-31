@@ -784,6 +784,38 @@ void Emitter::stackLet(LetStmt *l, std::string &out) {
 		} else if (!c->args.empty()) unsup("arguments to a class without a constructor", l->line, l->col);
 	}
 
+std::string Emitter::rootName(Expr *x) {
+	while (x && (x->type == ExprType::INDEX || x->type == ExprType::GET)) x = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : static_cast<GetExpr *>(x)->object;
+	return x && x->type == ExprType::VAR ? static_cast<VarExpr *>(x)->name : "";
+}
+
+// a value whose parts (inner lists, dicts, objects) are shared when it is copied
+bool Emitter::sharesInner(TypeP t) {
+	if (!t) return false;
+	auto inner = [](TypeP e) { return e && (e->k == TK::List || e->k == TK::Dict || e->k == TK::Set || e->k == TK::Class); };
+	if (t->k == TK::Class) return true;
+	if (t->k == TK::List || t->k == TK::Vector) return !t->args.empty() && inner(t->args[0]);
+	if (t->k == TK::Dict) return t->args.size() > 1 && inner(t->args[1]);
+	return false;
+}
+
+// does the body write INTO a part of `name` (`name[i][j] = v`, `name[i].append(v)`, `name[i].f = v`, `for @r in name`)? A write to `name` itself is no such write
+bool Emitter::writesInner(const std::vector<Stmt *> &body, const std::string &name) {
+	bool w = false;
+	auto deep = [&](Expr *e) { int n = 0; for (; e && (e->type == ExprType::INDEX || e->type == ExprType::GET); e = e->type == ExprType::INDEX ? static_cast<IndexExpr *>(e)->base : static_cast<GetExpr *>(e)->object) n++; return n > 0 && e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == name; };
+	visitStmts(body, [&](Stmt *s) {
+		if (s->type == StmtType::ASSIGN) w = w || deep(static_cast<AssignStmt *>(s)->target);
+		else if (s->type == StmtType::DELETE) w = w || deep(static_cast<DeleteStmt *>(s)->target);
+		else if (s->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(s)->targets) w = w || deep(t);
+		else if (s->type == StmtType::FOR_EACH) { auto *f = static_cast<ForEachStmt *>(s); for (size_t i = 0; i < f->collections.size(); i++) if (i < f->isRef.size() && f->isRef[i] && rootName(f->collections[i]) == name) w = true; }
+	}, [&](Expr *x) {
+		if (x->type == ExprType::INC_DEC) w = w || deep(static_cast<IncDecExpr *>(x)->expr);
+		else if (x->type == ExprType::OWNERSHIP) w = w || (static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && deep(static_cast<OwnershipExpr *>(x)->expr));
+		else if (x->type == ExprType::METHOD_CALL && x->res && x->res->kind == Resolved::BuiltinMethod && !x->res->sig.empty() && x->res->sig[0] == '!') w = w || deep(static_cast<MethodCallExpr *>(x)->object);
+	});
+	return w;
+}
+
 void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 		struct AccMark { Emitter &e; LetStmt *l; ~AccMark() { if (!e.accLets.count(l)) return; auto it = e.scopes.back().find(l->name); if (it != e.scopes.back().end()) it->second.acc = true; } } accMark{*this, l};
 		letNow = l;
@@ -912,6 +944,10 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 			}
 		}
 		if (l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF) { aliasLet(l, out, global); return; }
+		if (!global && cur && cur->f && l->value && sharesInner(l->sty) && ((selfCs() && selfPlace(l->value)) || sharedLocals.count({cur->f, rootName(l->value)}))) { // `let g := self.l` shares the inner lists and objects: they are const when self is
+			if (writesInner(cur->f->body, l->name)) unsup("a write to a list, dict or object that a local shares with a field of a const object (the VM raises ConstError)", l->line, l->col);
+			sharedLocals.insert({cur->f, l->name});
+		}
 		if (l->value->type == ExprType::CALL && !global && cur && cur->f) { // S23: `let r = f(@x)` of a function that returns its reference parameter: r is that variable
 			auto *c = static_cast<CallExpr *>(l->value);
 			if (c->res && c->res->kind == Resolved::UserFunction && c->res->decl) {
