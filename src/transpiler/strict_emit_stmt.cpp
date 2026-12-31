@@ -665,7 +665,7 @@ std::string Emitter::incCheck(IncDecExpr *inc, const std::string &I) {
 		if (!pure) unsup("++/-- on a list element whose index has side effects", inc->line, inc->col);
 		Em b = ex(ix->base), i = ex(ix->index);
 		if (i.k != K::I) unsup("++/-- index of this type", inc->line, inc->col);
-		return I + "ys::inc_check(" + b.c + ".size(), " + i.c + ", " + std::to_string(inc->line) + ", " + std::to_string(inc->col) + ");\n";
+		return (orderSeen({ix->base, ix->index}) ? I + "(void)" + b.c + ";\n" : "") + I + "ys::inc_check(" + b.c + ".size(), " + i.c + ", " + std::to_string(inc->line) + ", " + std::to_string(inc->col) + ");\n";
 	}
 
 AssignStmt *Emitter::incToAssign(IncDecExpr *inc) {
@@ -1048,21 +1048,22 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			if (ix->base->type == ExprType::GET && objMoves(static_cast<GetExpr *>(ix->base)->object, effOf({ix->index, a->value}))) { throughHeld(static_cast<GetExpr *>(ix->base), false); return; }
 			if (replacesPlace(ix->base, a->value)) unsup("a store whose value puts another list in the place the store goes to", a->line, a->col); // the VM stores into the list it read first
 			std::vector<Expr **> once; // the parts of the target that run code, innermost first: each runs once, before the index and the value
+			Expr *ahead = nullptr; // the row the first of them is an index of
 			Expr **root = &ix->base;
 			while ((*root)->type == ExprType::GET || (*root)->type == ExprType::INDEX) {
 				if ((*root)->type == ExprType::INDEX) {
 					Expr *&at = static_cast<IndexExpr *>(*root)->index;
-					if (runsCode(at) && at->sty && (kindOf(at->sty) == K::I || kindOf(at->sty) == K::S) && !bigT(at->sty)) once.insert(once.begin(), &at);
+					if (runsCode(at) && at->sty && (kindOf(at->sty) == K::I || kindOf(at->sty) == K::S) && !bigT(at->sty)) { once.insert(once.begin(), &at); ahead = static_cast<IndexExpr *>(*root)->base; }
 				}
 				root = (*root)->type == ExprType::GET ? &static_cast<GetExpr *>(*root)->object : &static_cast<IndexExpr *>(*root)->base;
 			}
-			if (((*root)->type == ExprType::CALL || (*root)->type == ExprType::METHOD_CALL) && (*root)->sty && kindOf((*root)->sty) == K::O && !mayBeNull(*root)) once.insert(once.begin(), root);
+			if (((*root)->type == ExprType::CALL || (*root)->type == ExprType::METHOD_CALL) && (*root)->sty && kindOf((*root)->sty) == K::O && !mayBeNull(*root)) { once.insert(once.begin(), root); ahead = nullptr; }
 			if (!once.empty()) {
 				Expr **part = once[0], *call = *part;
 				const std::string o = tmp("part");
 				Em v0 = ex(call);
 				if (v0.big) unsup("a store through an index that can be a BigInt", a->line, a->col);
-				out += I + "{\n" + I + "    auto " + o + " = " + v0.c + ";\n";
+				out += I + "{\n" + (ahead && raises(ahead) ? I + "    (void)" + ex(ahead).c + ";\n" : "") + I + "    auto " + o + " = " + v0.c + ";\n";
 				push();
 				const std::string name = "ys_" + o;
 				declare(name, v0.k, false, a->line, a->col, call->sty).cpp = o;
@@ -1079,6 +1080,9 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			{ WCtx wsv = wctx; if (constTags) wctx = WCtx{true, "", a->line, a->col, true}; base = ex(ix->base); wctx = wsv; } // D190
 			std::string baseRd = base.c; // the read of `l[i] += v` is no write: a const field raises at the store, after the value was worked out
 			if (a->op != TokenType::ASSIGN && constTags && fieldHeld(ix->base)) baseRd = ex(ix->base).c;
+			auto rowFirst = [&] { // `c[i][j] = v`: an error of the row comes before one of j or v (a row that only reads is read once more; one that runs code is held: withHeld)
+				if (raises(ix->base) && !runsCode(ix->base) && (raises(ix->index) || raises(a->value))) out += I + "    (void)" + base.c + ";\n";
+			};
 			if (ix->index->type == ExprType::RANGE && a->op == TokenType::ASSIGN && (base.k == K::LI || base.k == K::LF || base.k == K::LB) && ix->base->type == ExprType::VAR && loops.empty()) {
 				// LT2: `xs[a..b] = ys` / `xs[a...b] = ys` with literal non-negative bounds on a local list of scalars: the elements [a, b) (clamped to the length; an empty or
 				// reversed span inserts at a) are replaced by those of ys (probed: negative bounds and a step behave otherwise and stay refused)
@@ -1267,7 +1271,9 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				Sink sk{"ys::S_ELEM", "", a->line, a->col};
 				// the index and the value first, then the store looks the slot up: the value may change the list (a held C++ reference would dangle)
 				std::string iv = tmp(), vv = tmp();
-				out += I + "{\n" + I + "    auto " + iv + " = " + idx.c + ";\n";
+				out += I + "{\n";
+				rowFirst();
+				out += I + "    auto " + iv + " = " + idx.c + ";\n";
 				out += I + "    auto " + vv + " = " + convO(a->value, sk) + ";\n";
 				out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + std::to_string(a->line) + ", " + std::to_string(a->col) + ") = std::move(" + vv + ");\n" + I + "}\n";
 				return;
@@ -1278,6 +1284,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				if (idx.k != K::I) unsup("index of this type", a->line, a->col);
 				std::string where = std::to_string(a->line) + ", " + std::to_string(a->col); // the VM reports the position of the assignment operator
 				out += I + "{\n";
+				rowFirst();
 				// the VM: index, then (compound) the old value, then the value, then the store checks the slot again. No C++ reference is held
 				// across the value: it may change the list (append, clear) and the slot would dangle
 				std::string iv = tmp();
@@ -1366,6 +1373,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				if (idx.k != K::I || idx.big) unsup("index of this type", a->line, a->col);
 				std::string ref = tmp(), where2 = std::to_string(a->line) + ", " + std::to_string(a->col); // the VM reports the position of the assignment operator
 				out += I + "{\n";
+				rowFirst();
 				if (a->op == TokenType::ASSIGN) { // the VM evaluates the index and the value (which can raise) before the store checks the index
 					std::string iv = tmp(), vv = tmp();
 					out += I + "    long long " + iv + " = " + idx.c + ";\n" + I + "    " + T + " " + vv + " = " + convE(a->value, K::FX, sk, et) + ";\n";
@@ -1387,7 +1395,9 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				if (idx.k != K::I) unsup("index of this type", a->line, a->col);
 				TypeP rt = base.ty->args[0];
 				std::string iv = tmp(), vv = tmp(), where = std::to_string(a->line) + ", " + std::to_string(a->col);
-				out += I + "{\n" + I + "    auto " + iv + " = " + idx.c + ";\n";
+				out += I + "{\n";
+				rowFirst();
+				out += I + "    auto " + iv + " = " + idx.c + ";\n";
 				out += I + "    " + cppT(rt) + " " + vv + " = " + ex(a->value).c + ";\n";
 				out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + where + ") = " + vv + ";\n" + I + "}\n";
 				return;
@@ -1402,6 +1412,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			out += I + "{\n";
 			// `c[i][j] = v`, `c[i][j] += v`: the VM fetches the row c[i] before it evaluates j and v, so an index error of the row comes first
 			if (ix->base->type == ExprType::INDEX && quietRow(ix->base) && !verFast.count(ix->base)) out += I + "    (void)" + base.c + ";\n";
+			else rowFirst();
 			// the VM reads the target before it evaluates the right-hand side only for compound assignment; the index first. The value may change
 			// the list (append, clear), so no C++ reference into it is held across the value: the old value is copied, the store looks the slot up again
 			std::string iv = tmp();

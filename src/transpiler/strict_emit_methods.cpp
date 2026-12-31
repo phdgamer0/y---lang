@@ -68,6 +68,7 @@ bool Emitter::strMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bo
 		c.seq = nonCalm > 0 && (nonCalm > 1 || n > 0) && !(nonCalm == 1 && n == 0);
 		// receiver only non-calm and no arguments: nothing to order. Otherwise any non-calm operand with another operand: sequence them
 		if (nonCalm == 1 && n > 0) c.seq = true;
+		if (n > 0 && !c.seq) c.seq = actsInTurn(m);
 	}
 	bool ok = true;
 	auto S = [&](size_t i) { Em e = ownedArg(*this, c, m->args[i]); if (e.k != K::S) ok = false; c.args.push_back(e.c); c.isInt.push_back(false); return (int)i; };
@@ -234,7 +235,7 @@ bool Emitter::listMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, b
 		if (n) { a = ex(m->args[0]); if (a.k != K::S) return false; sep = a.c; }
 		gUsesMeth = true;
 		std::string fn = recv.k == K::G ? "ys::sm::s_join" : "ys::sm::s_join_ints";
-		if (!owner.obj && (calmArgs || simpleObj(m->object))) out = Em{fn + "(" + recv.c + ", " + sep + ")", K::S};
+		if (!owner.obj && (calmArgs || simpleObj(m->object)) && !actsInTurn(m)) out = Em{fn + "(" + recv.c + ", " + sep + ")", K::S};
 		else { std::string r = tmp(), s = tmp(); out = Em{"\001 auto &&" + r + " = " + recv.c + "; " + owner.pre + "auto &&" + s + " = " + sep + "; " + fn + "(" + r + ", " + s + "); })", K::S}; }
 		return true;
 	}
@@ -247,7 +248,7 @@ bool Emitter::listMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, b
 		int nonCalm = 0;
 		if (!(simpleObj(m->object) || litExpr(m->object))) nonCalm++;
 		for (auto *a : m->args) if (!(simpleObj(a) || litExpr(a) || a->type == ExprType::LAMBDA)) nonCalm++;
-		c.seq = nonCalm > 0 && n > 0;
+		c.seq = n > 0 && (nonCalm > 0 || actsInTurn(m));
 	}
 	bool ok = true;
 	auto isTy = [&](size_t i, TK k) { return m->args[i]->sty && m->args[i]->sty->k == k; };
@@ -414,7 +415,7 @@ bool Emitter::dictMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, b
 		int nonCalm = 0;
 		if (!(simpleObj(m->object) || litExpr(m->object))) nonCalm++;
 		for (auto *a : m->args) if (!(simpleObj(a) || litExpr(a))) nonCalm++;
-		c.seq = nonCalm > 0 && n > 0;
+		c.seq = n > 0 && (nonCalm > 0 || actsInTurn(m));
 	}
 	bool ok = true;
 	auto A = [&](size_t i, K want) { Em e = ownedArg(*this, c, m->args[i]); if (e.k != want || e.big) ok = false; c.args.push_back(e.c); c.isInt.push_back(false); };
@@ -458,7 +459,7 @@ bool Emitter::setMethodNative(MethodCallExpr *m, const Em &recv, Em &out) {
 		int nonCalm = 0;
 		if (!(simpleObj(m->object) || litExpr(m->object))) nonCalm++;
 		for (auto *a : m->args) if (!(simpleObj(a) || litExpr(a) || a->type == ExprType::LAMBDA)) nonCalm++;
-		c.seq = nonCalm > 0 && n > 0;
+		c.seq = n > 0 && (nonCalm > 0 || actsInTurn(m));
 	}
 	bool ok = true;
 	auto FN = [&](size_t i) { Em e = ownedArg(*this, c, m->args[i]); if (e.k != K::FN) ok = false; c.args.push_back(e.c); c.isInt.push_back(false); };

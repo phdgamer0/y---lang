@@ -316,6 +316,7 @@ bool Emitter::otherCalls(Expr *e, bool pure) {
 	return r;
 }
 bool Emitter::raises(Expr *e) { globalReads = false; const bool r = effectful(e); globalReads = true; return r; }
+bool Emitter::orderSeen(const std::vector<Expr *> &xs) { return std::count_if(xs.begin(), xs.end(), [&](Expr *x) { return x && raises(x); }) > 1; }
 bool Emitter::effectful(Expr *e) {
 		bool r = false;
 		visit(e, [&](Expr *x) {

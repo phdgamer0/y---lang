@@ -1,0 +1,24 @@
+1 range step must not be zero
+2 range step must not be zero
+3 boom1
+4 range step must not be zero
+5 range step must not be zero
+say 1
+say 2
+say 3
+[1, 2, 3]
+say 1
+7 boom2
+8 range step must not be zero
+9 text1
+10 List index out of range
+11 List index out of range
+12 List index out of range
+13 boom4
+14 boom5
+15 range step must not be zero
+16 range step must not be zero
+17 A range used as an index must be a non-empty integer range with a positive step
+18 range step must not be zero
+Program finished successfully in X seconds with code 0
+rc=0

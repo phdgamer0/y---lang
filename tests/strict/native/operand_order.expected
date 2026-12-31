@@ -1,0 +1,1645 @@
+warning[W0024 unused-parameter]: parameter 'ss' is never read
+  --> operand_order.Y:30:52
+   |
+30 | ...tion t0(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[...
+   |                                            ^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'bb' is never read
+  --> operand_order.Y:30:67
+   |
+30 | ...t[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd...
+   |                                            ^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'tw' is never read
+  --> operand_order.Y:30:83
+   |
+30 | ...[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str]...
+   |                                            ^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'd' is never read
+  --> operand_order.Y:30:104
+   |
+30 | ...], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[...
+   |                                            ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'sd' is never read
+  --> operand_order.Y:30:145
+   |
+30 | ...: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: li...
+   |                                            ^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'ld' is never read
+  --> operand_order.Y:30:165
+   |
+30 | ...: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts:...
+   |                                            ^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'dl' is never read
+  --> operand_order.Y:30:191
+   |
+30 | ...ct[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob:...
+   |                                            ^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'sets' is never read
+  --> operand_order.Y:30:217
+   |
+30 | ..., list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: l...
+   |                                            ^^^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'dicts' is never read
+  --> operand_order.Y:30:239
+   |
+30 | ...[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int...
+   |                                            ^^^^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'ob' is never read
+  --> operand_order.Y:30:268
+   |
+30 | ...set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[li...
+   |                                            ^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'obs' is never read
+  --> operand_order.Y:30:276
+   |
+30 | ...], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]...
+   |                                            ^^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'ssl' is never read
+  --> operand_order.Y:30:291
+   |
+30 | ...dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[l...
+   |                                            ^^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'g3' is never read
+  --> operand_order.Y:30:332
+   |
+30 | ...sl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist...
+   |                                            ^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'rows' is never read
+  --> operand_order.Y:30:359
+   |
+30 | ..., fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: func...
+   |                                            ^^^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'i32s' is never read
+  --> operand_order.Y:30:382
+   |
+30 | ...ist[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]...
+   |                                            ^^^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'olist' is never read
+  --> operand_order.Y:30:407
+   |
+30 | ...]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+   |                                                         ^^^^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'fun' is never read
+  --> operand_order.Y:30:430
+   |
+30 | ...]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+   |                                                                                ^^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0044 never-changed]: 'xs' is never changed
+  --> operand_order.Y:30:20
+   |
+30 | define function t0(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int]...
+   |                    ^^ only read
+   = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const xs`
+30 ~ define function t0(const xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str...
+
+warning[W0044 never-changed]: 'fs' is never changed
+  --> operand_order.Y:30:35
+   |
+30 | define function t0(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int]...
+   |                                   ^^ only read
+   = help: write `const fs` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const fs`
+30 ~ define function t0(xs: list[int], const fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str...
+
+warning[W0044 never-changed]: 'fd' is never changed
+  --> operand_order.Y:30:123
+   |
+30 | ...tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str...
+   |                                            ^^ only read
+   = help: write `const fd` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const fd`
+30 ~ ...tw: list[list[int]], d: dict[str, int], const fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: di...
+
+warning[W0044 never-changed]: 'z' is never changed
+  --> operand_order.Y:30:313
+   |
+30 | ...b, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[...
+   |                                            ^ only read
+   = help: write `const z` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const z`
+30 ~ ...b, obs: list[Ob], ssl: list[list[str]], const z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s:...
+
+warning[W0044 never-changed]: 'fz' is never changed
+  --> operand_order.Y:30:321
+   |
+30 | ...list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int...
+   |                                            ^^ only read
+   = help: write `const fz` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const fz`
+30 ~ ...list[Ob], ssl: list[list[str]], z: int, const fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[li...
+
+warning[W0024 unused-parameter]: parameter 'bb' is never read
+  --> operand_order.Y:72:68
+   |
+72 | ...t[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd...
+   |                                            ^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'd' is never read
+  --> operand_order.Y:72:105
+   |
+72 | ...], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[...
+   |                                            ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'sd' is never read
+  --> operand_order.Y:72:146
+   |
+72 | ...: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: li...
+   |                                            ^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'dl' is never read
+  --> operand_order.Y:72:192
+   |
+72 | ...ct[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob:...
+   |                                            ^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'sets' is never read
+  --> operand_order.Y:72:218
+   |
+72 | ..., list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: l...
+   |                                            ^^^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'dicts' is never read
+  --> operand_order.Y:72:240
+   |
+72 | ...[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int...
+   |                                            ^^^^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'obs' is never read
+  --> operand_order.Y:72:277
+   |
+72 | ...], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]...
+   |                                            ^^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'ssl' is never read
+  --> operand_order.Y:72:292
+   |
+72 | ...dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[l...
+   |                                            ^^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'g3' is never read
+  --> operand_order.Y:72:333
+   |
+72 | ...sl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist...
+   |                                            ^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'rows' is never read
+  --> operand_order.Y:72:360
+   |
+72 | ..., fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: func...
+   |                                            ^^^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'i32s' is never read
+  --> operand_order.Y:72:383
+   |
+72 | ...ist[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]...
+   |                                            ^^^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'olist' is never read
+  --> operand_order.Y:72:408
+   |
+72 | ...]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+   |                                                         ^^^^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'fun' is never read
+  --> operand_order.Y:72:431
+   |
+72 | ...]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+   |                                                                                ^^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0044 never-changed]: 'fs' is never changed
+  --> operand_order.Y:72:36
+   |
+72 | define function t40(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int...
+   |                                    ^^ only read
+   = help: write `const fs` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const fs`
+72 ~ define function t40(xs: list[int], const fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[st...
+
+warning[W0044 never-changed]: 'ss' is never changed
+  --> operand_order.Y:72:53
+   |
+72 | ...ion t40(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[...
+   |                                            ^^ only read
+   = help: write `const ss` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const ss`
+72 ~ ...ion t40(xs: list[int], fs: list[float], const ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd:...
+
+warning[W0044 never-changed]: 'tw' is never changed
+  --> operand_order.Y:72:84
+   |
+72 | ...[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str]...
+   |                                            ^^ only read
+   = help: write `const tw` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const tw`
+72 ~ ...[float], ss: list[str], bb: list[bool], const tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str...
+
+warning[W0044 never-changed]: 'fd' is never changed
+  --> operand_order.Y:72:124
+   |
+72 | ...tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str...
+   |                                            ^^ only read
+   = help: write `const fd` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const fd`
+72 ~ ...tw: list[list[int]], d: dict[str, int], const fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: di...
+
+warning[W0044 never-changed]: 'ld' is never changed
+  --> operand_order.Y:72:166
+   |
+72 | ...: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts:...
+   |                                            ^^ only read
+   = help: write `const ld` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const ld`
+72 ~ ...: dict[str, float], sd: dict[str, str], const ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], ...
+
+warning[W0044 never-changed]: 'ob' is never changed
+  --> operand_order.Y:72:269
+   |
+72 | ...set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[li...
+   |                                            ^^ only read
+   = help: write `const ob` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const ob`
+72 ~ ...set[int]], dicts: list[dict[str, int]], const ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[l...
+
+warning[W0044 never-changed]: 'z' is never changed
+  --> operand_order.Y:72:314
+   |
+72 | ...b, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[...
+   |                                            ^ only read
+   = help: write `const z` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const z`
+72 ~ ...b, obs: list[Ob], ssl: list[list[str]], const z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s:...
+
+warning[W0044 never-changed]: 'fz' is never changed
+  --> operand_order.Y:72:322
+   |
+72 | ...list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int...
+   |                                            ^^ only read
+   = help: write `const fz` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const fz`
+72 ~ ...list[Ob], ssl: list[list[str]], z: int, const fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[li...
+
+warning[W0024 unused-parameter]: parameter 'fs' is never read
+   --> operand_order.Y:114:36
+    |
+114 | define function t80(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int...
+    |                                    ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'tw' is never read
+   --> operand_order.Y:114:84
+    |
+114 | ...[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str]...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'd' is never read
+   --> operand_order.Y:114:105
+    |
+114 | ...], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[...
+    |                                            ^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'ld' is never read
+   --> operand_order.Y:114:166
+    |
+114 | ...: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts:...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'dl' is never read
+   --> operand_order.Y:114:192
+    |
+114 | ...ct[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob:...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'obs' is never read
+   --> operand_order.Y:114:277
+    |
+114 | ...], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]...
+    |                                            ^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'ssl' is never read
+   --> operand_order.Y:114:292
+    |
+114 | ...dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[l...
+    |                                            ^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'g3' is never read
+   --> operand_order.Y:114:333
+    |
+114 | ...sl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'rows' is never read
+   --> operand_order.Y:114:360
+    |
+114 | ..., fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: func...
+    |                                            ^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'i32s' is never read
+   --> operand_order.Y:114:383
+    |
+114 | ...ist[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]...
+    |                                            ^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'olist' is never read
+   --> operand_order.Y:114:408
+    |
+114 | ...]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+    |                                                         ^^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'fun' is never read
+   --> operand_order.Y:114:431
+    |
+114 | ...]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+    |                                                                                ^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0044 never-changed]: 'bb' is never changed
+   --> operand_order.Y:114:68
+    |
+114 | ...t[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd...
+    |                                            ^^ only read
+    = help: write `const bb` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const bb`
+114 ~ ...t[int], fs: list[float], ss: list[str], const bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, floa...
+
+warning[W0044 never-changed]: 'sd' is never changed
+   --> operand_order.Y:114:146
+    |
+114 | ...: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: li...
+    |                                            ^^ only read
+    = help: write `const sd` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const sd`
+114 ~ ...: dict[str, int], fd: dict[str, float], const sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], se...
+
+warning[W0044 never-changed]: 'sets' is never changed
+   --> operand_order.Y:114:218
+    |
+114 | ..., list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: l...
+    |                                            ^^^^ only read
+    = help: write `const sets` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const sets`
+114 ~ ..., list[int]], dl: dict[str, list[int]], const sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ...
+
+warning[W0044 never-changed]: 'dicts' is never changed
+   --> operand_order.Y:114:240
+    |
+114 | ...[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int...
+    |                                            ^^^^^ only read
+    = help: write `const dicts` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const dicts`
+114 ~ ...[str, list[int]], sets: list[set[int]], const dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], ...
+
+warning[W0044 never-changed]: 'z' is never changed
+   --> operand_order.Y:114:314
+    |
+114 | ...b, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[...
+    |                                            ^ only read
+    = help: write `const z` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const z`
+114 ~ ...b, obs: list[Ob], ssl: list[list[str]], const z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s:...
+
+warning[W0044 never-changed]: 'fz' is never changed
+   --> operand_order.Y:114:322
+    |
+114 | ...list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int...
+    |                                            ^^ only read
+    = help: write `const fz` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const fz`
+114 ~ ...list[Ob], ssl: list[list[str]], z: int, const fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[li...
+
+warning[W0024 unused-parameter]: parameter 'bb' is never read
+   --> operand_order.Y:156:69
+    |
+156 | ...t[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'd' is never read
+   --> operand_order.Y:156:106
+    |
+156 | ...], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[...
+    |                                            ^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'sd' is never read
+   --> operand_order.Y:156:147
+    |
+156 | ...: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: li...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'sets' is never read
+   --> operand_order.Y:156:219
+    |
+156 | ..., list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: l...
+    |                                            ^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'dicts' is never read
+   --> operand_order.Y:156:241
+    |
+156 | ...[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int...
+    |                                            ^^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'ssl' is never read
+   --> operand_order.Y:156:293
+    |
+156 | ...dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[l...
+    |                                            ^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'g3' is never read
+   --> operand_order.Y:156:334
+    |
+156 | ...sl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'rows' is never read
+   --> operand_order.Y:156:361
+    |
+156 | ..., fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: func...
+    |                                            ^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'i32s' is never read
+   --> operand_order.Y:156:384
+    |
+156 | ...ist[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]...
+    |                                            ^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'olist' is never read
+   --> operand_order.Y:156:409
+    |
+156 | ...]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+    |                                                         ^^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'fun' is never read
+   --> operand_order.Y:156:432
+    |
+156 | ...]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+    |                                                                                ^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0044 never-changed]: 'dl' is never changed
+   --> operand_order.Y:156:193
+    |
+156 | ...ct[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob:...
+    |                                            ^^ only read
+    = help: write `const dl` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const dl`
+156 ~ ...ct[str, str], ld: dict[str, list[int]], const dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]...
+
+warning[W0044 never-changed]: 'z' is never changed
+   --> operand_order.Y:156:315
+    |
+156 | ...b, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[...
+    |                                            ^ only read
+    = help: write `const z` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const z`
+156 ~ ...b, obs: list[Ob], ssl: list[list[str]], const z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s:...
+
+warning[W0044 never-changed]: 'fz' is never changed
+   --> operand_order.Y:156:323
+    |
+156 | ...list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int...
+    |                                            ^^ only read
+    = help: write `const fz` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const fz`
+156 ~ ...list[Ob], ssl: list[list[str]], z: int, const fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[li...
+
+warning[W0024 unused-parameter]: parameter 'fs' is never read
+   --> operand_order.Y:198:37
+    |
+198 | define function t160(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, in...
+    |                                     ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'bb' is never read
+   --> operand_order.Y:198:69
+    |
+198 | ...t[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'fd' is never read
+   --> operand_order.Y:198:125
+    |
+198 | ...tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'sd' is never read
+   --> operand_order.Y:198:147
+    |
+198 | ...: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: li...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'dicts' is never read
+   --> operand_order.Y:198:241
+    |
+198 | ...[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int...
+    |                                            ^^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'ssl' is never read
+   --> operand_order.Y:198:293
+    |
+198 | ...dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[l...
+    |                                            ^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'fz' is never read
+   --> operand_order.Y:198:323
+    |
+198 | ...list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'g3' is never read
+   --> operand_order.Y:198:334
+    |
+198 | ...sl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'rows' is never read
+   --> operand_order.Y:198:361
+    |
+198 | ..., fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: func...
+    |                                            ^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'i32s' is never read
+   --> operand_order.Y:198:384
+    |
+198 | ...ist[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]...
+    |                                            ^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'olist' is never read
+   --> operand_order.Y:198:409
+    |
+198 | ...]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+    |                                                         ^^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'fun' is never read
+   --> operand_order.Y:198:432
+    |
+198 | ...]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+    |                                                                                ^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0044 never-changed]: 'z' is never changed
+   --> operand_order.Y:198:315
+    |
+198 | ...b, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[...
+    |                                            ^ only read
+    = help: write `const z` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const z`
+198 ~ ...b, obs: list[Ob], ssl: list[list[str]], const z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s:...
+
+warning[W0024 unused-parameter]: parameter 'fs' is never read
+   --> operand_order.Y:240:37
+    |
+240 | define function t200(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, in...
+    |                                     ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'bb' is never read
+   --> operand_order.Y:240:69
+    |
+240 | ...t[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'fd' is never read
+   --> operand_order.Y:240:125
+    |
+240 | ...tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'ld' is never read
+   --> operand_order.Y:240:167
+    |
+240 | ...: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts:...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'dl' is never read
+   --> operand_order.Y:240:193
+    |
+240 | ...ct[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob:...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'sets' is never read
+   --> operand_order.Y:240:219
+    |
+240 | ..., list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: l...
+    |                                            ^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'obs' is never read
+   --> operand_order.Y:240:278
+    |
+240 | ...], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]...
+    |                                            ^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'fz' is never read
+   --> operand_order.Y:240:323
+    |
+240 | ...list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'olist' is never read
+   --> operand_order.Y:240:409
+    |
+240 | ...]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+    |                                                         ^^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'fun' is never read
+   --> operand_order.Y:240:432
+    |
+240 | ...]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+    |                                                                                ^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0044 never-changed]: 'sd' is never changed
+   --> operand_order.Y:240:147
+    |
+240 | ...: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: li...
+    |                                            ^^ only read
+    = help: write `const sd` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const sd`
+240 ~ ...: dict[str, int], fd: dict[str, float], const sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], se...
+
+warning[W0044 never-changed]: 'z' is never changed
+   --> operand_order.Y:240:315
+    |
+240 | ...b, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[...
+    |                                            ^ only read
+    = help: write `const z` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const z`
+240 ~ ...b, obs: list[Ob], ssl: list[list[str]], const z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s:...
+
+warning[W0044 never-changed]: 'rows' is never changed
+   --> operand_order.Y:240:361
+    |
+240 | ..., fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: func...
+    |                                            ^^^^ only read
+    = help: write `const rows` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const rows`
+240 ~ ..., fz: float, g3: list[list[list[int]]], const rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun...
+
+warning[W0048 dropped-mutation]: 'ssl' is a copy: the change made with an element store is lost when 't200' returns
+   --> operand_order.Y:255:28
+    |
+255 |  try: { ssl[ob.m(xs[9], 1)][dicts[9]["k"]] = "x" } catch Error as e do: { println("rowstore", e.__class_name__, e.messag...
+    |                            ^ the caller's collection is not changed
+    = help: return it (`return ssl`) and use the result, take it by reference (`@ssl`), or keep it in a field
+
+warning[W0024 unused-parameter]: parameter 'fs' is never read
+   --> operand_order.Y:282:37
+    |
+282 | define function t240(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, in...
+    |                                     ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'bb' is never read
+   --> operand_order.Y:282:69
+    |
+282 | ...t[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'fd' is never read
+   --> operand_order.Y:282:125
+    |
+282 | ...tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'sd' is never read
+   --> operand_order.Y:282:147
+    |
+282 | ...: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: li...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'ld' is never read
+   --> operand_order.Y:282:167
+    |
+282 | ...: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts:...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'dl' is never read
+   --> operand_order.Y:282:193
+    |
+282 | ...ct[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob:...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'sets' is never read
+   --> operand_order.Y:282:219
+    |
+282 | ..., list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: l...
+    |                                            ^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'dicts' is never read
+   --> operand_order.Y:282:241
+    |
+282 | ...[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int...
+    |                                            ^^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'ob' is never read
+   --> operand_order.Y:282:270
+    |
+282 | ...set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[li...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'fz' is never read
+   --> operand_order.Y:282:323
+    |
+282 | ...list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'rows' is never read
+   --> operand_order.Y:282:361
+    |
+282 | ..., fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: func...
+    |                                            ^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'fun' is never read
+   --> operand_order.Y:282:432
+    |
+282 | ...]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+    |                                                                                ^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0044 never-changed]: 'z' is never changed
+   --> operand_order.Y:282:315
+    |
+282 | ...b, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[...
+    |                                            ^ only read
+    = help: write `const z` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const z`
+282 ~ ...b, obs: list[Ob], ssl: list[list[str]], const z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s:...
+
+warning[W0048 dropped-mutation]: 'i32s' is a copy: the change made with an element store is lost when 't240' returns
+   --> operand_order.Y:283:23
+    |
+283 |  try: { i32s[(7 // z)][0] += int32(d["q"]) } catch Error as e do: { println("i32comp", e.__class_name__, e.message) }
+    |                       ^ the caller's collection is not changed
+    = help: return it (`return i32s`) and use the result, take it by reference (`@i32s`), or keep it in a field
+
+warning[W0024 unused-parameter]: parameter 'fs' is never read
+   --> operand_order.Y:324:37
+    |
+324 | define function t280(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, in...
+    |                                     ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'bb' is never read
+   --> operand_order.Y:324:69
+    |
+324 | ...t[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'd' is never read
+   --> operand_order.Y:324:106
+    |
+324 | ...], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[...
+    |                                            ^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'fd' is never read
+   --> operand_order.Y:324:125
+    |
+324 | ...tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'ld' is never read
+   --> operand_order.Y:324:167
+    |
+324 | ...: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts:...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'dl' is never read
+   --> operand_order.Y:324:193
+    |
+324 | ...ct[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob:...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'sets' is never read
+   --> operand_order.Y:324:219
+    |
+324 | ..., list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: l...
+    |                                            ^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'dicts' is never read
+   --> operand_order.Y:324:241
+    |
+324 | ...[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int...
+    |                                            ^^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'ssl' is never read
+   --> operand_order.Y:324:293
+    |
+324 | ...dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[l...
+    |                                            ^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'fz' is never read
+   --> operand_order.Y:324:323
+    |
+324 | ...list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'rows' is never read
+   --> operand_order.Y:324:361
+    |
+324 | ..., fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: func...
+    |                                            ^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'i32s' is never read
+   --> operand_order.Y:324:384
+    |
+324 | ...ist[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]...
+    |                                            ^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'olist' is never read
+   --> operand_order.Y:324:409
+    |
+324 | ...]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+    |                                                         ^^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'fun' is never read
+   --> operand_order.Y:324:432
+    |
+324 | ...]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+    |                                                                                ^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0044 never-changed]: 'tw' is never changed
+   --> operand_order.Y:324:85
+    |
+324 | ...[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str]...
+    |                                            ^^ only read
+    = help: write `const tw` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const tw`
+324 ~ ...[float], ss: list[str], bb: list[bool], const tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str...
+
+warning[W0044 never-changed]: 'obs' is never changed
+   --> operand_order.Y:324:278
+    |
+324 | ...], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]...
+    |                                            ^^^ only read
+    = help: write `const obs` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const obs`
+324 ~ ...], dicts: list[dict[str, int]], ob: Ob, const obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list...
+
+warning[W0044 never-changed]: 'z' is never changed
+   --> operand_order.Y:324:315
+    |
+324 | ...b, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[...
+    |                                            ^ only read
+    = help: write `const z` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const z`
+324 ~ ...b, obs: list[Ob], ssl: list[list[str]], const z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s:...
+
+warning[W0044 never-changed]: 'g3' is never changed
+   --> operand_order.Y:324:334
+    |
+324 | ...sl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist...
+    |                                            ^^ only read
+    = help: write `const g3` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const g3`
+324 ~ ...sl: list[list[str]], z: int, fz: float, const g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]],...
+
+warning[W0024 unused-parameter]: parameter 'fs' is never read
+   --> operand_order.Y:366:37
+    |
+366 | define function t320(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, in...
+    |                                     ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'bb' is never read
+   --> operand_order.Y:366:69
+    |
+366 | ...t[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'd' is never read
+   --> operand_order.Y:366:106
+    |
+366 | ...], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[...
+    |                                            ^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'fd' is never read
+   --> operand_order.Y:366:125
+    |
+366 | ...tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'sd' is never read
+   --> operand_order.Y:366:147
+    |
+366 | ...: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: li...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'fz' is never read
+   --> operand_order.Y:366:323
+    |
+366 | ...list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'rows' is never read
+   --> operand_order.Y:366:361
+    |
+366 | ..., fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: func...
+    |                                            ^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'i32s' is never read
+   --> operand_order.Y:366:384
+    |
+366 | ...ist[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]...
+    |                                            ^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'olist' is never read
+   --> operand_order.Y:366:409
+    |
+366 | ...]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+    |                                                         ^^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'fun' is never read
+   --> operand_order.Y:366:432
+    |
+366 | ...]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+    |                                                                                ^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0044 never-changed]: 'ld' is never changed
+   --> operand_order.Y:366:167
+    |
+366 | ...: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts:...
+    |                                            ^^ only read
+    = help: write `const ld` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const ld`
+366 ~ ...: dict[str, float], sd: dict[str, str], const ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], ...
+
+warning[W0044 never-changed]: 'z' is never changed
+   --> operand_order.Y:366:315
+    |
+366 | ...b, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[...
+    |                                            ^ only read
+    = help: write `const z` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const z`
+366 ~ ...b, obs: list[Ob], ssl: list[list[str]], const z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s:...
+
+warning[W0044 never-changed]: 'g3' is never changed
+   --> operand_order.Y:366:334
+    |
+366 | ...sl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist...
+    |                                            ^^ only read
+    = help: write `const g3` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const g3`
+366 ~ ...sl: list[list[str]], z: int, fz: float, const g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]],...
+
+warning[W0048 dropped-mutation]: 'dl' is a copy: the change made with an element store is lost when 't320' returns
+   --> operand_order.Y:376:18
+    |
+376 |  try: { dl[ss[9]][ob.f[8]] = 1 } catch Error as e do: { println("dlstore", e.__class_name__, e.message) }
+    |                  ^ the caller's collection is not changed
+    = help: return it (`return dl`) and use the result, take it by reference (`@dl`), or keep it in a field
+
+warning[W0024 unused-parameter]: parameter 'fs' is never read
+   --> operand_order.Y:408:37
+    |
+408 | define function t360(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, in...
+    |                                     ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'bb' is never read
+   --> operand_order.Y:408:69
+    |
+408 | ...t[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'd' is never read
+   --> operand_order.Y:408:106
+    |
+408 | ...], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[...
+    |                                            ^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'sd' is never read
+   --> operand_order.Y:408:147
+    |
+408 | ...: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: li...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'dl' is never read
+   --> operand_order.Y:408:193
+    |
+408 | ...ct[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob:...
+    |                                            ^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'sets' is never read
+   --> operand_order.Y:408:219
+    |
+408 | ..., list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: l...
+    |                                            ^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'dicts' is never read
+   --> operand_order.Y:408:241
+    |
+408 | ...[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int...
+    |                                            ^^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'ssl' is never read
+   --> operand_order.Y:408:293
+    |
+408 | ...dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[l...
+    |                                            ^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'rows' is never read
+   --> operand_order.Y:408:361
+    |
+408 | ..., fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: func...
+    |                                            ^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'i32s' is never read
+   --> operand_order.Y:408:384
+    |
+408 | ...ist[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]...
+    |                                            ^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'olist' is never read
+   --> operand_order.Y:408:409
+    |
+408 | ...]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+    |                                                         ^^^^^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0044 never-changed]: 'ss' is never changed
+   --> operand_order.Y:408:54
+    |
+408 | ...on t360(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[...
+    |                                            ^^ only read
+    = help: write `const ss` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const ss`
+408 ~ ...on t360(xs: list[int], fs: list[float], const ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd:...
+
+warning[W0044 never-changed]: 'tw' is never changed
+   --> operand_order.Y:408:85
+    |
+408 | ...[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str]...
+    |                                            ^^ only read
+    = help: write `const tw` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const tw`
+408 ~ ...[float], ss: list[str], bb: list[bool], const tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str...
+
+warning[W0044 never-changed]: 'fd' is never changed
+   --> operand_order.Y:408:125
+    |
+408 | ...tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str...
+    |                                            ^^ only read
+    = help: write `const fd` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const fd`
+408 ~ ...tw: list[list[int]], d: dict[str, int], const fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: di...
+
+warning[W0044 never-changed]: 'ld' is never changed
+   --> operand_order.Y:408:167
+    |
+408 | ...: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts:...
+    |                                            ^^ only read
+    = help: write `const ld` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const ld`
+408 ~ ...: dict[str, float], sd: dict[str, str], const ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], ...
+
+warning[W0044 never-changed]: 'z' is never changed
+   --> operand_order.Y:408:315
+    |
+408 | ...b, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[...
+    |                                            ^ only read
+    = help: write `const z` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const z`
+408 ~ ...b, obs: list[Ob], ssl: list[list[str]], const z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s:...
+
+warning[W0044 never-changed]: 'fz' is never changed
+   --> operand_order.Y:408:323
+    |
+408 | ...list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int...
+    |                                            ^^ only read
+    = help: write `const fz` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const fz`
+408 ~ ...list[Ob], ssl: list[list[str]], z: int, const fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[li...
+
+warning[W0044 never-changed]: 'fun' is never changed
+   --> operand_order.Y:408:432
+    |
+408 | ...]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+    |                                                                                ^^^ only read
+    = help: write `const fun` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const fun`
+408 ~ ...ows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], const fun: function[(int, int) -> int]) -> None: {
+
+warning: operand_order.Y (166 warnings)
+int+ IndexError List index out of range
+int+ ValueError range step must not be zero
+int- IndexError List index out of range
+int- ValueError range step must not be zero
+int* IndexError List index out of range
+int* ValueError range step must not be zero
+int// IndexError List index out of range
+int// ValueError range step must not be zero
+int% IndexError List index out of range
+int% ValueError range step must not be zero
+int&& IndexError List index out of range
+int&& ValueError range step must not be zero
+int|| IndexError List index out of range
+int|| ValueError range step must not be zero
+int^^ IndexError List index out of range
+int^^ ValueError range step must not be zero
+int<< IndexError List index out of range
+int<< ValueError range step must not be zero
+int** IndexError List index out of range
+int** ValueError range step must not be zero
+int=== IndexError List index out of range
+int=== ValueError range step must not be zero
+int< IndexError List index out of range
+int< ValueError range step must not be zero
+int>= IndexError List index out of range
+int>= ValueError range step must not be zero
+flt+ IndexError List index out of range
+flt+ KeyError Key not found: q
+mix+ DivisionByZeroError Division by zero
+bi
+mix+ ValueError bi1
+mix2+ IndexError List index out of range
+mix2+ KeyError Key not found: q
+flt- IndexError List index out of range
+flt- KeyError Key not found: q
+mix- DivisionByZeroError Division by zero
+bi
+mix- ValueError bi1
+mix2- IndexError List index out of range
+mix2- KeyError Key not found: q
+flt* IndexError List index out of range
+flt* KeyError Key not found: q
+mix* DivisionByZeroError Division by zero
+bi
+mix* ValueError bi1
+mix2* IndexError List index out of range
+mix2* KeyError Key not found: q
+flt/ IndexError List index out of range
+flt/ KeyError Key not found: q
+mix/ DivisionByZeroError Division by zero
+bi
+mix/ ValueError bi1
+mix2/ IndexError List index out of range
+mix2/ KeyError Key not found: q
+flt=== IndexError List index out of range
+flt=== KeyError Key not found: q
+mix=== DivisionByZeroError Division by zero
+bi
+mix=== ValueError bi1
+mix2=== IndexError List index out of range
+mix2=== KeyError Key not found: q
+flt< IndexError List index out of range
+flt< KeyError Key not found: q
+mix< DivisionByZeroError Division by zero
+bi
+mix< ValueError bi1
+mix2< IndexError List index out of range
+mix2< KeyError Key not found: q
+str+ IndexError List index out of range
+str+ ValueError range step must not be zero
+str=== IndexError List index out of range
+str=== ValueError range step must not be zero
+str< IndexError List index out of range
+str< ValueError range step must not be zero
+list+ IndexError List index out of range
+list+ KeyError Key not found: q
+list=== IndexError List index out of range
+list=== KeyError Key not found: q
+strmul IndexError List index out of range
+strmul ValueError range step must not be zero
+listmul IndexError List index out of range
+listmul KeyError Key not found: q
+list1mul IndexError List index out of range
+list1mul ValueError range step must not be zero
+isin IndexError List index out of range
+isin ValueError range step must not be zero
+isinset IndexError List index out of range
+isinset ValueError range step must not be zero
+isindict IndexError List index out of range
+isindict KeyError Key not found: q
+isinstr IndexError List index out of range
+isinstr ValueError range step must not be zero
+isinlit IndexError List index out of range
+isinlit ValueError range step must not be zero
+isintup IndexError List index out of range
+isintup ValueError range step must not be zero
+booland IndexError List index out of range
+booland DivisionByZeroError Division by zero
+boolor IndexError List index out of range
+boolor DivisionByZeroError Division by zero
+bset
+set| ValueError bset1
+bset
+set& ValueError bset1
+listlit IndexError List index out of range
+listlit ValueError range step must not be zero
+strlist IndexError List index out of range
+strlist ValueError range step must not be zero
+tup IndexError List index out of range
+tup ValueError range step must not be zero
+tup2 IndexError List index out of range
+tup2 ValueError range step must not be zero
+setlit IndexError List index out of range
+setlit ValueError range step must not be zero
+setlit2 IndexError List index out of range
+setlit2 ValueError range step must not be zero
+dictlit ValueError range step must not be zero
+dictlit2 IndexError List index out of range
+dictlit2 ValueError range step must not be zero
+nest IndexError List index out of range
+nest ValueError range step must not be zero
+fstr IndexError List index out of range
+fstr ValueError range step must not be zero
+fstr2 IndexError List index out of range
+fstr2 ValueError range step must not be zero
+print2 IndexError List index out of range
+print2 ValueError range step must not be zero
+concat3 IndexError List index out of range
+concat3 ValueError range step must not be zero
+call2 IndexError List index out of range
+call2 ValueError range step must not be zero
+callsi IndexError List index out of range
+callsi ValueError range step must not be zero
+calllist IndexError List index out of range
+calllist KeyError Key not found: q
+method IndexError List index out of range
+method ValueError range step must not be zero
+ctor IndexError List index out of range
+ctor ValueError range step must not be zero
+methrecv IndexError List index out of range
+methrecv IndexError List index out of range
+max IndexError List index out of range
+max ValueError range step must not be zero
+min IndexError List index out of range
+min KeyError Key not found: q
+max3 IndexError List index out of range
+max3 ValueError range step must not be zero
+hyp IndexError List index out of range
+hyp KeyError Key not found: q
+round IndexError List index out of range
+round KeyError Key not found: q
+index IndexError List index out of range
+bl
+index ValueError bl1
+strindex IndexError List index out of range
+strindex ValueError range step must not be zero
+slice IndexError List index out of range
+slice ValueError range step must not be zero
+slicebase IndexError List index out of range
+slicebase KeyError Key not found: q
+range IndexError List index out of range
+range ValueError range step must not be zero
+tern DivisionByZeroError Division by zero
+tern DivisionByZeroError Division by zero
+cmpchain IndexError List index out of range
+cmpchain ValueError range step must not be zero
+dictidx IndexError List index out of range
+dictidx ValueError range step must not be zero
+twidx IndexError List index out of range
+twidx ValueError range step must not be zero
+vec IndexError List index out of range
+vec ValueError range step must not be zero
+replace IndexError List index out of range
+replace ValueError range step must not be zero
+find IndexError List index out of range
+find ValueError range step must not be zero
+get ValueError range step must not be zero
+store IndexError List index out of range
+store ValueError range step must not be zero
+store2 IndexError List index out of range
+store2 ValueError range step must not be zero
+store3 IndexError List index out of range
+store3 ValueError range step must not be zero
+storedict IndexError List index out of range
+storedict ValueError range step must not be zero
+storestr IndexError List index out of range
+storestr ValueError range step must not be zero
+compound IndexError List index out of range
+compound ValueError range step must not be zero
+compdict IndexError List index out of range
+compdict ValueError range step must not be zero
+compstr IndexError List index out of range
+compstr ValueError range step must not be zero
+field IndexError List index out of range
+field ValueError range step must not be zero
+fieldidx IndexError List index out of range
+fieldidx ValueError range step must not be zero
+compfield IndexError List index out of range
+compfield ValueError range step must not be zero
+append IndexError List index out of range
+append ValueError range step must not be zero
+insert IndexError List index out of range
+insert ValueError range step must not be zero
+extend IndexError List index out of range
+extend ValueError range step must not be zero
+addset IndexError List index out of range
+addset ValueError range step must not be zero
+push IndexError List index out of range
+push ValueError range step must not be zero
+throw IndexError List index out of range
+throw ValueError range step must not be zero
+forr IndexError List index out of range
+forr ValueError range step must not be zero
+fors IndexError List index out of range
+fors ValueError range step must not be zero
+ret IndexError List index out of range
+ret ValueError range step must not be zero
+int2+ IndexError List index out of range
+int2- IndexError List index out of range
+int2// IndexError List index out of range
+int2&& IndexError List index out of range
+int2< IndexError List index out of range
+int2=== IndexError List index out of range
+rowstore IndexError List index out of range
+rowstore2 IndexError List index out of range
+rowstore3 DivisionByZeroError Division by zero
+rowstore3 IndexError List index out of range
+rowcomp IndexError List index out of range
+rowcomp IndexError List index out of range
+g3store IndexError List index out of range
+g3store IndexError List index out of range
+g3store2 IndexError List index out of range
+g3store2 IndexError List index out of range
+g3store3 IndexError List index out of range
+g3store3 IndexError List index out of range
+g3store4 DivisionByZeroError Division by zero
+g3store4 IndexError List index out of range
+g3read IndexError List index out of range
+g3read IndexError List index out of range
+g3read2 IndexError List index out of range
+g3read2 IndexError List index out of range
+i32store DivisionByZeroError Division by zero
+i32store IndexError List index out of range
+i32store2 DivisionByZeroError Division by zero
+i32store2 IndexError List index out of range
+i32read DivisionByZeroError Division by zero
+i32read IndexError List index out of range
+i32add DivisionByZeroError Division by zero
+i32add IndexError List index out of range
+i32comp DivisionByZeroError Division by zero
+i32comp IndexError List index out of range
+objstore DivisionByZeroError Division by zero
+objstore IndexError List index out of range
+objstore2 DivisionByZeroError Division by zero
+objstore2 IndexError List index out of range
+objread DivisionByZeroError Division by zero
+objread IndexError List index out of range
+objins DivisionByZeroError Division by zero
+objins2 DivisionByZeroError Division by zero
+objins2 IndexError List index out of range
+objins3 IndexError List index out of range
+rowins DivisionByZeroError Division by zero
+rowins2 DivisionByZeroError Division by zero
+rowins2 IndexError List index out of range
+g3ins IndexError List index out of range
+g3ins2 DivisionByZeroError Division by zero
+g3ins2 IndexError List index out of range
+g3app DivisionByZeroError Division by zero
+g3app IndexError List index out of range
+count DivisionByZeroError Division by zero
+count IndexError List index out of range
+idxof DivisionByZeroError Division by zero
+idxof IndexError List index out of range
+contains DivisionByZeroError Division by zero
+contains IndexError List index out of range
+removeat DivisionByZeroError Division by zero
+removeat IndexError List index out of range
+pop DivisionByZeroError Division by zero
+pop IndexError List index out of range
+lget DivisionByZeroError Division by zero
+lget IndexError List index out of range
+lget2 DivisionByZeroError Division by zero
+lget2 IndexError List index out of range
+take DivisionByZeroError Modulo by zero
+take IndexError List index out of range
+drop DivisionByZeroError Modulo by zero
+drop IndexError List index out of range
+lslice DivisionByZeroError Division by zero
+lslice IndexError List index out of range
+lslice2 DivisionByZeroError Division by zero
+lslice2 IndexError List index out of range
+lslice3 DivisionByZeroError Division by zero
+lslice3 IndexError List index out of range
+lsliceT DivisionByZeroError Division by zero
+lsliceT IndexError List index out of range
+lsliceT2 DivisionByZeroError Division by zero
+lsliceT2 IndexError List index out of range
+lsliceT3 DivisionByZeroError Division by zero
+lsliceT3 IndexError List index out of range
+sslice DivisionByZeroError Division by zero
+sslice IndexError List index out of range
+sslice2 DivisionByZeroError Division by zero
+sslice2 IndexError List index out of range
+sslice3 IndexError List index out of range
+sslice3 ValueError range step must not be zero
+startsw IndexError List index out of range
+startsw ValueError range step must not be zero
+contsw IndexError List index out of range
+contsw ValueError range step must not be zero
+rfind IndexError List index out of range
+rfind ValueError range step must not be zero
+scount IndexError List index out of range
+scount ValueError range step must not be zero
+split IndexError List index out of range
+split ValueError range step must not be zero
+repl2 IndexError List index out of range
+repl2 ValueError range step must not be zero
+repl3 IndexError List index out of range
+repl3 ValueError range step must not be zero
+strip IndexError List index out of range
+strip KeyError Key not found: q
+rjust IndexError List index out of range
+rjust KeyError Key not found: q
+rjust2 IndexError List index out of range
+rjust2 KeyError Key not found: q
+ljust IndexError List index out of range
+ljust KeyError Key not found: q
+repeat IndexError List index out of range
+repeat KeyError Key not found: q
+join1 DivisionByZeroError Division by zero
+join1 IndexError List index out of range
+dget DivisionByZeroError Division by zero
+dget IndexError List index out of range
+dhas DivisionByZeroError Division by zero
+dfield3 IndexError List index out of range
+dfield3 ValueError range step must not be zero
+dfield4 IndexError List index out of range
+dfield4 ValueError range step must not be zero
+dlstore IndexError List index out of range
+dlstore ValueError range step must not be zero
+dlstore2 IndexError List index out of range
+dlstore2 ValueError range step must not be zero
+sadd2 DivisionByZeroError Modulo by zero
+sadd2 IndexError List index out of range
+shas IndexError List index out of range
+ladd2 IndexError List index out of range
+ladd2 ValueError range step must not be zero
+tern2 ValueError max() of an empty collection
+tern2 IndexError List index out of range
+not2 DivisionByZeroError Division by zero
+not2 IndexError List index out of range
+fieldstore IndexError List index out of range
+fieldstore2 IndexError List index out of range
+fieldcomp IndexError List index out of range
+fieldapp IndexError List index out of range
+fieldread IndexError List index out of range
+fieldins IndexError List index out of range
+fieldins2 IndexError List index out of range
+meth3 IndexError List index out of range
+meth4 IndexError List index out of range
+vecidx IndexError List index out of range
+vecidx ValueError range step must not be zero
+minl DivisionByZeroError Division by zero
+minl IndexError List index out of range
+sum2 DivisionByZeroError Division by zero
+sum2 IndexError List index out of range
+sorted DivisionByZeroError Division by zero
+sorted IndexError List index out of range
+ordch DivisionByZeroError Division by zero
+ordch IndexError List index out of range
+substr2 DivisionByZeroError Division by zero
+substr2 IndexError List index out of range
+cmpch IndexError List index out of range
+cmpch2 IndexError List index out of range
+cmpch2 ValueError range step must not be zero
+cmpch3 IndexError List index out of range
+cmpch3 ValueError range step must not be zero
+floor DivisionByZeroError Division by zero
+floor IndexError List index out of range
+clamp DivisionByZeroError Division by zero
+clamp IndexError List index out of range
+lam IndexError List index out of range
+gen DivisionByZeroError Division by zero
+gen IndexError List index out of range
+dflt DivisionByZeroError Division by zero
+dflt IndexError List index out of range
+incs DivisionByZeroError Modulo by zero
+incs IndexError List index out of range
+step DivisionByZeroError Division by zero
+step IndexError List index out of range
+print3 IndexError List index out of range
+print3 ValueError range step must not be zero
+fmt DivisionByZeroError Division by zero
+fmt IndexError List index out of range
+strrep DivisionByZeroError Division by zero
+strrep IndexError List index out of range
+isl DivisionByZeroError Division by zero
+isl IndexError List index out of range
+Program finished successfully in X seconds with code 0
+rc=0

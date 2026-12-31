@@ -398,6 +398,9 @@ public:
 	bool bindInTurn(const std::vector<Expr *> &xs); // the compiler does not keep the order of the braced list `T{xs...}` (cl): each element goes into a temporary first
 	bool replacesPlace(Expr *place, Expr *writer); // a call in the writer assigns a field or global of that name as a whole
 	bool raises(Expr *e);
+	std::string mcallText(MethodCallExpr *m, const std::string &pre, const std::string &recv, const std::string &post, const std::string &list, const std::string &where);
+	bool actsInTurn(MethodCallExpr *m) { std::vector<Expr *> xs = m->args; xs.push_back(m->object); return orderSeen(xs); }
+	bool orderSeen(const std::vector<Expr *> &xs); // more than one of them can raise or run code: it shows which one is evaluated first, and C++ leaves the order of the arguments of a call open
 	bool quiet(Expr *e);
 	bool quietRow(Expr *e);
 	bool globalReads = true;
@@ -1256,6 +1259,7 @@ public:
 	Em vecLit(VectorExpr *v);
 	Em vecCall(CallExpr *c);
 	Em vecBinary(BinExpr *b);
+	Em vecOp(BinExpr *b, const Em &L, const Em &R);
 	Em vecMethod(MethodCallExpr *m, const Em &recv);
 	void vecLoop(ForEachStmt *f, std::string &out, int d);
 	void vecAssign(AssignStmt *a, std::string &out, int d);

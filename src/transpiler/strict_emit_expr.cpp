@@ -1786,7 +1786,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 			hc = "true";
 		}
 		std::string sa = tmp(), sb = tmp(), sc = tmp(), pre;
-		if (runsCode(ix->base) && (runsCode(r->start) || runsCode(r->end) || runsCode(r->step))) { // the base first
+		if (raises(ix->base) && ((r->start && raises(r->start)) || raises(r->end) || (r->step && raises(r->step)))) { // the base first
 			std::string t = tmp();
 			pre = "auto &&" + t + " = " + base.c + "; ";
 			base.c = t;
@@ -1807,8 +1807,9 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		if (idx.k != K::I) unsup("vector index of this type", ix->line, ix->col);
 		K ek = kindOf(ix->sty);
 		if (ek != K::I && ek != K::F) unsup("vector element of this type", ix->line, ix->col);
-		std::string i = idx.big ? "ys::vec_small(" + idx.c + ", " + where + ")" : idx.c;
-		return Em{std::string("ys::vec_get") + (ek == K::I ? "i" : "f") + "(" + base.c + ", " + i + ", " + where + ")", ek, false, ix->sty};
+		std::string i = idx.big ? "ys::vec_small(" + idx.c + ", " + where + ")" : idx.c, pre;
+		if (orderSeen({ix->base, ix->index})) { const std::string t = tmp(); pre = "\001 const auto &" + t + " = " + base.c + "; "; base.c = t; }
+		return Em{pre + "ys::vec_get" + (ek == K::I ? "i" : "f") + "(" + base.c + ", " + i + ", " + where + ")" + (pre.empty() ? "" : "; })"), ek, false, ix->sty};
 	}
 	if (base.k == K::T || base.k == K::TO || base.k == K::TR) { // a literal index only (the checker types the element from it)
 		Expr *ie = ix->index;
@@ -1859,7 +1860,9 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		idx = ixNative(idx);
 	}
 	std::string iv = idx.c;
-	if ((runsCode(ix->base) && (runsCode(ix->index) || laterWrites(ix->index, ix->base))) || (runsCode(ix->index) && laterWrites(ix->base, ix->index) == 1)) { // C++ leaves the order of two arguments open, a braced list does not
+	// `q[i][p[j]]`: the VM checks q[i] before it reads p[j]; the arguments of a C++ call have no order, so an index that only reads is handed over unevaluated
+	const bool inTurn = !verFast.count(ix) && orderSeen({ix->base, ix->index}), late = inTurn && quiet(ix->index) && (base.k != K::S || !verFlags.count(ix));
+	if ((inTurn && !late) || (runsCode(ix->base) && (runsCode(ix->index) || laterWrites(ix->index, ix->base))) || (runsCode(ix->index) && laterWrites(ix->base, ix->index) == 1)) { // C++ leaves the order of two arguments open, a braced list does not
 		if (base.k == K::S) {
 			std::string t = tmp(), i = tmp();
 			return Em{"\001 auto " + t + " = " + base.c + "; ys::IT " + i + " = " + asI(idx) + "; ys::str_at1(" + t + ", " + i + ", " + where + "); })", K::S};
@@ -1877,8 +1880,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 			return Em{"ys::dr(" + wcell(at) + ")", kindOf(et), false, et};
 		}
 	}
-	// `q[i][p[j]]`: the VM checks q[i] before it reads p[j]; the arguments of a C++ call have no order, so the index is handed over unevaluated
-	if (ix->base->type == ExprType::INDEX && !verFast.count(ix) && effectful(ix->base) && effectful(ix->index) && quiet(ix->index)) iv = "ys::later([&] { return " + iv + "; })";
+	if (late) iv = "ys::later([&] { return " + iv + "; })";
 	if (base.k == K::G) {
 		TypeP et = base.ty->args[0];
 		if (plainBase(ix->base)) return Em{"ys::at(" + base.c + ", " + iv + ", " + where + ")", K::S, false, et};
@@ -1891,7 +1893,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 	if (base.k == K::LX) { if (idx.big) unsup("list index that can be a BigInt", ix->line, ix->col); return Em{"((" + cppT(base.ty->args[0]) + ")(" + atR(base.c, iv, where, ix, idx.big) + "))", K::FX, false, base.ty->args[0]}; }
 	if (base.k == K::S) {
 		auto vf = verFlags.find(ix); // a counted loop proved the text long enough once, in front of the loop
-		return Em{"ys::str_at1(" + (proofsOn && !idx.big && vf != verFlags.end() ? "ys::Fit{" + vf->second + "}, " : std::string()) + base.c + ", " + asI(idx) + ", " + where + ")", K::S};
+		return Em{"ys::str_at1(" + (proofsOn && !idx.big && vf != verFlags.end() ? "ys::Fit{" + vf->second + "}, " : std::string()) + base.c + ", " + (late ? "ys::later([&] { return " + asI(idx) + "; })" : asI(idx)) + ", " + where + ")", K::S};
 	}
 	if (!isList(base.k)) unsup("indexing this type", ix->line, ix->col);
 	if (const std::string &t = tableOf(base, ix->base); !t.empty()) base.c = t;
@@ -2719,12 +2721,13 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			return Em{call, op == TokenType::FLOOR_DIV ? K::I : K::F, op == TokenType::FLOOR_DIV};
 		}
 	}
-	auto fnSeq = [&](const std::string &fn, const std::string &r) { // fn(L, r), L first when both sides run code (a field of a temporary object is copied: the object dies with its statement)
+	const bool bothAct = orderSeen({lexpr, rexpr}); // (`xs[9] + ys[0..2..0]`: the left side's error is the one that counts)
+	auto fnSeq = [&](const std::string &fn, const std::string &r) { // fn(L, r), L first when both sides run code or can raise (a field of a temporary object is copied: the object dies with its statement)
 		if (pinned.count(L.c) && runsCode(rexpr)) { // a held place says after r which list it was; C++ leaves the order of two arguments to the compiler
 			const std::string b = tmp();
 			return "\001 auto &&" + b + " = " + r + "; " + fn + "(" + L.c + ", std::forward<decltype(" + b + ")>(" + b + ")); })";
 		}
-		if (!runsCode(lexpr) || !runsCode(rexpr)) return fn + "(" + L.c + ", " + r + ")";
+		if (!bothAct) return fn + "(" + L.c + ", " + r + ")";
 		std::string a = tmp();
 		return std::string("\001 auto ") + (tempRoot(lexpr) ? "" : "&&") + a + " = " + L.c + "; " + fn + "(std::forward<decltype(" + a + ")>(" + a + "), " + r + "); })";
 	};
@@ -2757,7 +2760,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 	case TokenType::STAR:
 		if (op == TokenType::STAR) {
 			if (L.k == K::S && rint) return Em{fnSeq("ys::str_mul", asIntLike(R)), K::S};
-				if (isList(L.k) && rint && lexpr && lexpr->type == ExprType::LIST && static_cast<ListExpr *>(lexpr)->elements.size() == 1 && (!runsCode(lexpr) || !runsCode(rexpr)) && L.c.rfind("std::vector<", 0) == 0 && L.c.back() == '}') { // sp4: `[x] * n`, one allocation
+				if (isList(L.k) && rint && lexpr && lexpr->type == ExprType::LIST && static_cast<ListExpr *>(lexpr)->elements.size() == 1 && !bothAct && L.c.rfind("std::vector<", 0) == 0 && L.c.back() == '}') { // sp4: `[x] * n`, one allocation
 					size_t lb = L.c.find(">{");
 					if (lb != std::string::npos) return Em{"ys::list_rep1<" + L.c.substr(12, lb - 12) + ">(" + L.c.substr(lb + 2, L.c.size() - lb - 3) + ", " + asIntLike(R) + ")", L.k, false, L.ty};
 				}
@@ -3294,9 +3297,19 @@ Em Emitter::vecCall(CallExpr *c) { // the constructor of the Vector library: `ve
 }
 
 Em Emitter::vecBinary(BinExpr *b) {
-	const TokenType op = b->op;
 	if (!vecPure(b->left) || !vecPure(b->right)) unsup("operator on a vector with a call in an operand", b->line, b->col);
 	Em L = ex(b->left), R = ex(b->right);
+	if (!orderSeen({b->left, b->right})) return vecOp(b, L, R);
+	const std::string l = tmp(), r = tmp(), pre = "\001 const auto &" + l + " = " + L.c + "; const auto &" + r + " = " + R.c + "; ";
+	L.c = l;
+	R.c = r;
+	Em v = vecOp(b, L, R);
+	v.c = pre + v.c + "; })";
+	return v;
+}
+
+Em Emitter::vecOp(BinExpr *b, const Em &L, const Em &R) {
+	const TokenType op = b->op;
 	const std::string where = loc(b);
 	const bool lv = L.k == K::VC, rv = R.k == K::VC;
 	auto num = [](const Em &e) { return e.k == K::I || e.k == K::F; };

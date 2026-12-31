@@ -1,0 +1,450 @@
+#mode=strict
+import Math
+define class Ob: {
+	#protected:
+	#private:
+	#public:
+		define function __construct__(const g: int, const f: list[int]) -> object: {
+			let self.g: int = g
+			let self.f: list[int] = $f
+			let self.dm: dict[str, int] = {"a": 1}
+		}
+		define function m(const a: int, const b: int) -> int: { return a - b + self.g }
+}
+define function bi(const n: int) -> int: { println("bi") throw ValueError("bi" + string(n)) }
+define function bf(const n: int) -> float: { println("bf") throw ValueError("bf" + string(n)) }
+define function bs(const n: int) -> str: { println("bs") throw ValueError("bs" + string(n)) }
+define function bl(const n: int) -> list[int]: { println("bl") throw ValueError("bl" + string(n)) }
+define function bsl(const n: int) -> list[str]: { println("bsl") throw ValueError("bsl" + string(n)) }
+define function bbool(const n: int) -> bool: { println("bb") throw ValueError("bb" + string(n)) }
+define function bset(const n: int) -> set[int]: { println("bset") throw ValueError("bset" + string(n)) }
+define function bdict(const n: int) -> dict[str, int]: { println("bdict") throw ValueError("bdict" + string(n)) }
+define function bobj(const n: int) -> Ob: { println("bobj") throw ValueError("bobj" + string(n)) }
+define function clampi(const a: int, const b: int, const c: int) -> int: { return a + b * c }
+define function dfl(const a: int, const b: int = 2, const c: int = 3) -> int: { return a + b * c }
+define function pick[T](const a: T, const _b: T) -> T: { return a }
+define function add2(const a: int, const b: int) -> int: { return a - b }
+define function pairof(const a: int, const b: int) -> tuple[int, int]: { return (a, b) }
+define function mix3(const a: str, const b: int, const c: int) -> str: { return a + string(b - c) }
+define function two(const a: list[int], const b: list[int]) -> int: { return length(a) - length(b) }
+define function t0(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+	try: { println((xs[9] + bi(1))) } catch Error as e do: { println("int+", e.__class_name__, e.message) }
+	try: { println((length(xs[0..2..z]) + bi(1))) } catch Error as e do: { println("int+", e.__class_name__, e.message) }
+	try: { println((xs[9] - bi(1))) } catch Error as e do: { println("int-", e.__class_name__, e.message) }
+	try: { println((length(xs[0..2..z]) - bi(1))) } catch Error as e do: { println("int-", e.__class_name__, e.message) }
+	try: { println((xs[9] * bi(1))) } catch Error as e do: { println("int*", e.__class_name__, e.message) }
+	try: { println((length(xs[0..2..z]) * bi(1))) } catch Error as e do: { println("int*", e.__class_name__, e.message) }
+	try: { println((xs[9] // bi(1))) } catch Error as e do: { println("int//", e.__class_name__, e.message) }
+	try: { println((length(xs[0..2..z]) // bi(1))) } catch Error as e do: { println("int//", e.__class_name__, e.message) }
+	try: { println((xs[9] % bi(1))) } catch Error as e do: { println("int%", e.__class_name__, e.message) }
+	try: { println((length(xs[0..2..z]) % bi(1))) } catch Error as e do: { println("int%", e.__class_name__, e.message) }
+	try: { println((xs[9] && bi(1))) } catch Error as e do: { println("int&&", e.__class_name__, e.message) }
+	try: { println((length(xs[0..2..z]) && bi(1))) } catch Error as e do: { println("int&&", e.__class_name__, e.message) }
+	try: { println((xs[9] || bi(1))) } catch Error as e do: { println("int||", e.__class_name__, e.message) }
+	try: { println((length(xs[0..2..z]) || bi(1))) } catch Error as e do: { println("int||", e.__class_name__, e.message) }
+	try: { println((xs[9] ^^ bi(1))) } catch Error as e do: { println("int^^", e.__class_name__, e.message) }
+	try: { println((length(xs[0..2..z]) ^^ bi(1))) } catch Error as e do: { println("int^^", e.__class_name__, e.message) }
+	try: { println((xs[9] << bi(1))) } catch Error as e do: { println("int<<", e.__class_name__, e.message) }
+	try: { println((length(xs[0..2..z]) << bi(1))) } catch Error as e do: { println("int<<", e.__class_name__, e.message) }
+	try: { println((xs[9] ** bi(1))) } catch Error as e do: { println("int**", e.__class_name__, e.message) }
+	try: { println((length(xs[0..2..z]) ** bi(1))) } catch Error as e do: { println("int**", e.__class_name__, e.message) }
+	try: { println((xs[9] === bi(1))) } catch Error as e do: { println("int===", e.__class_name__, e.message) }
+	try: { println((length(xs[0..2..z]) === bi(1))) } catch Error as e do: { println("int===", e.__class_name__, e.message) }
+	try: { println((xs[9] < bi(1))) } catch Error as e do: { println("int<", e.__class_name__, e.message) }
+	try: { println((length(xs[0..2..z]) < bi(1))) } catch Error as e do: { println("int<", e.__class_name__, e.message) }
+	try: { println((xs[9] >= bi(1))) } catch Error as e do: { println("int>=", e.__class_name__, e.message) }
+	try: { println((length(xs[0..2..z]) >= bi(1))) } catch Error as e do: { println("int>=", e.__class_name__, e.message) }
+	try: { println((fs[9] + fd["q"])) } catch Error as e do: { println("flt+", e.__class_name__, e.message) }
+	try: { println((fd["q"] + (1.5 / fz))) } catch Error as e do: { println("flt+", e.__class_name__, e.message) }
+	try: { println(((7 // z) + (1.5 / fz))) } catch Error as e do: { println("mix+", e.__class_name__, e.message) }
+	try: { println((bi(1) + fs[9])) } catch Error as e do: { println("mix+", e.__class_name__, e.message) }
+	try: { println((fs[9] + bi(1))) } catch Error as e do: { println("mix2+", e.__class_name__, e.message) }
+	try: { println((fd["q"] + length(xs[0..2..z]))) } catch Error as e do: { println("mix2+", e.__class_name__, e.message) }
+	try: { println((fs[9] - fd["q"])) } catch Error as e do: { println("flt-", e.__class_name__, e.message) }
+	try: { println((fd["q"] - (1.5 / fz))) } catch Error as e do: { println("flt-", e.__class_name__, e.message) }
+	try: { println(((7 // z) - (1.5 / fz))) } catch Error as e do: { println("mix-", e.__class_name__, e.message) }
+	try: { println((bi(1) - fs[9])) } catch Error as e do: { println("mix-", e.__class_name__, e.message) }
+	try: { println((fs[9] - bi(1))) } catch Error as e do: { println("mix2-", e.__class_name__, e.message) }
+	try: { println((fd["q"] - length(xs[0..2..z]))) } catch Error as e do: { println("mix2-", e.__class_name__, e.message) }
+	try: { println((fs[9] * fd["q"])) } catch Error as e do: { println("flt*", e.__class_name__, e.message) }
+	try: { println((fd["q"] * (1.5 / fz))) } catch Error as e do: { println("flt*", e.__class_name__, e.message) }
+}
+define function t40(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+	try: { println(((7 // z) * (1.5 / fz))) } catch Error as e do: { println("mix*", e.__class_name__, e.message) }
+	try: { println((bi(1) * fs[9])) } catch Error as e do: { println("mix*", e.__class_name__, e.message) }
+	try: { println((fs[9] * bi(1))) } catch Error as e do: { println("mix2*", e.__class_name__, e.message) }
+	try: { println((fd["q"] * length(xs[0..2..z]))) } catch Error as e do: { println("mix2*", e.__class_name__, e.message) }
+	try: { println((fs[9] / fd["q"])) } catch Error as e do: { println("flt/", e.__class_name__, e.message) }
+	try: { println((fd["q"] / (1.5 / fz))) } catch Error as e do: { println("flt/", e.__class_name__, e.message) }
+	try: { println(((7 // z) / (1.5 / fz))) } catch Error as e do: { println("mix/", e.__class_name__, e.message) }
+	try: { println((bi(1) / fs[9])) } catch Error as e do: { println("mix/", e.__class_name__, e.message) }
+	try: { println((fs[9] / bi(1))) } catch Error as e do: { println("mix2/", e.__class_name__, e.message) }
+	try: { println((fd["q"] / length(xs[0..2..z]))) } catch Error as e do: { println("mix2/", e.__class_name__, e.message) }
+	try: { println((fs[9] === fd["q"])) } catch Error as e do: { println("flt===", e.__class_name__, e.message) }
+	try: { println((fd["q"] === (1.5 / fz))) } catch Error as e do: { println("flt===", e.__class_name__, e.message) }
+	try: { println(((7 // z) === (1.5 / fz))) } catch Error as e do: { println("mix===", e.__class_name__, e.message) }
+	try: { println((bi(1) === fs[9])) } catch Error as e do: { println("mix===", e.__class_name__, e.message) }
+	try: { println((fs[9] === bi(1))) } catch Error as e do: { println("mix2===", e.__class_name__, e.message) }
+	try: { println((fd["q"] === length(xs[0..2..z]))) } catch Error as e do: { println("mix2===", e.__class_name__, e.message) }
+	try: { println((fs[9] < fd["q"])) } catch Error as e do: { println("flt<", e.__class_name__, e.message) }
+	try: { println((fd["q"] < (1.5 / fz))) } catch Error as e do: { println("flt<", e.__class_name__, e.message) }
+	try: { println(((7 // z) < (1.5 / fz))) } catch Error as e do: { println("mix<", e.__class_name__, e.message) }
+	try: { println((bi(1) < fs[9])) } catch Error as e do: { println("mix<", e.__class_name__, e.message) }
+	try: { println((fs[9] < bi(1))) } catch Error as e do: { println("mix2<", e.__class_name__, e.message) }
+	try: { println((fd["q"] < length(xs[0..2..z]))) } catch Error as e do: { println("mix2<", e.__class_name__, e.message) }
+	try: { println((ss[9] + "abc"[0..2..z])) } catch Error as e do: { println("str+", e.__class_name__, e.message) }
+	try: { println(("abc"[0..2..z] + bs(1))) } catch Error as e do: { println("str+", e.__class_name__, e.message) }
+	try: { println((ss[9] === "abc"[0..2..z])) } catch Error as e do: { println("str===", e.__class_name__, e.message) }
+	try: { println(("abc"[0..2..z] === bs(1))) } catch Error as e do: { println("str===", e.__class_name__, e.message) }
+	try: { println((ss[9] < "abc"[0..2..z])) } catch Error as e do: { println("str<", e.__class_name__, e.message) }
+	try: { println(("abc"[0..2..z] < bs(1))) } catch Error as e do: { println("str<", e.__class_name__, e.message) }
+	try: { println((tw[7] + ld["q"])) } catch Error as e do: { println("list+", e.__class_name__, e.message) }
+	try: { println((ld["q"] + xs[0..2..z])) } catch Error as e do: { println("list+", e.__class_name__, e.message) }
+	try: { println((tw[7] === ld["q"])) } catch Error as e do: { println("list===", e.__class_name__, e.message) }
+	try: { println((ld["q"] === xs[0..2..z])) } catch Error as e do: { println("list===", e.__class_name__, e.message) }
+	try: { println((ss[9] * (7 % z))) } catch Error as e do: { println("strmul", e.__class_name__, e.message) }
+	try: { println(("abc"[0..2..z] * ob.f[8])) } catch Error as e do: { println("strmul", e.__class_name__, e.message) }
+	try: { println((tw[7] * (7 % z))) } catch Error as e do: { println("listmul", e.__class_name__, e.message) }
+	try: { println((ld["q"] * (7 % z))) } catch Error as e do: { println("listmul", e.__class_name__, e.message) }
+	try: { println(([xs[9]] * bi(1))) } catch Error as e do: { println("list1mul", e.__class_name__, e.message) }
+	try: { println(([length(xs[0..2..z])] * bi(1))) } catch Error as e do: { println("list1mul", e.__class_name__, e.message) }
+	try: { println((xs[9] is in ld["q"])) } catch Error as e do: { println("isin", e.__class_name__, e.message) }
+	try: { println((length(xs[0..2..z]) is in ld["q"])) } catch Error as e do: { println("isin", e.__class_name__, e.message) }
+}
+define function t80(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+	try: { println((xs[9] is in bset(1))) } catch Error as e do: { println("isinset", e.__class_name__, e.message) }
+	try: { println((length(xs[0..2..z]) is in bset(1))) } catch Error as e do: { println("isinset", e.__class_name__, e.message) }
+	try: { println((ss[9] is in bdict(1))) } catch Error as e do: { println("isindict", e.__class_name__, e.message) }
+	try: { println((sd["q"] is in dicts[9])) } catch Error as e do: { println("isindict", e.__class_name__, e.message) }
+	try: { println((ss[9] is in "abc"[0..2..z])) } catch Error as e do: { println("isinstr", e.__class_name__, e.message) }
+	try: { println(("abc"[0..2..z] is in bs(1))) } catch Error as e do: { println("isinstr", e.__class_name__, e.message) }
+	try: { println((xs[9] is in [bi(1), 3])) } catch Error as e do: { println("isinlit", e.__class_name__, e.message) }
+	try: { println((length(xs[0..2..z]) is in [bi(1), 3])) } catch Error as e do: { println("isinlit", e.__class_name__, e.message) }
+	try: { println((xs[9] is in (bi(1), 3))) } catch Error as e do: { println("isintup", e.__class_name__, e.message) }
+	try: { println((length(xs[0..2..z]) is in (bi(1), 3))) } catch Error as e do: { println("isintup", e.__class_name__, e.message) }
+	try: { println((bb[9] and (7 // z === 1))) } catch Error as e do: { println("booland", e.__class_name__, e.message) }
+	try: { println(((7 // z === 1) and (xs[8] > 1))) } catch Error as e do: { println("booland", e.__class_name__, e.message) }
+	try: { println((bb[9] or (7 // z === 1))) } catch Error as e do: { println("boolor", e.__class_name__, e.message) }
+	try: { println(((7 // z === 1) or (xs[8] > 1))) } catch Error as e do: { println("boolor", e.__class_name__, e.message) }
+	try: { println((bset(1) | sets[9])) } catch Error as e do: { println("set|", e.__class_name__, e.message) }
+	try: { println((bset(1) & sets[9])) } catch Error as e do: { println("set&", e.__class_name__, e.message) }
+	try: { println([xs[9], bi(1)]) } catch Error as e do: { println("listlit", e.__class_name__, e.message) }
+	try: { println([length(xs[0..2..z]), bi(1)]) } catch Error as e do: { println("listlit", e.__class_name__, e.message) }
+	try: { println([ss[9], "abc"[0..2..z]]) } catch Error as e do: { println("strlist", e.__class_name__, e.message) }
+	try: { println(["abc"[0..2..z], bs(1)]) } catch Error as e do: { println("strlist", e.__class_name__, e.message) }
+	try: { println((xs[9], "abc"[0..2..z])) } catch Error as e do: { println("tup", e.__class_name__, e.message) }
+	try: { println((length(xs[0..2..z]), "abc"[0..2..z])) } catch Error as e do: { println("tup", e.__class_name__, e.message) }
+	try: { println((ss[9], (1.5 / fz))) } catch Error as e do: { println("tup2", e.__class_name__, e.message) }
+	try: { println(("abc"[0..2..z], bf(1))) } catch Error as e do: { println("tup2", e.__class_name__, e.message) }
+	try: { println(set([xs[9], bi(1)])) } catch Error as e do: { println("setlit", e.__class_name__, e.message) }
+	try: { println(set([length(xs[0..2..z]), bi(1)])) } catch Error as e do: { println("setlit", e.__class_name__, e.message) }
+	try: { println({xs[9], bi(1)}) } catch Error as e do: { println("setlit2", e.__class_name__, e.message) }
+	try: { println({length(xs[0..2..z]), bi(1)}) } catch Error as e do: { println("setlit2", e.__class_name__, e.message) }
+	try: { println({"abc"[0..2..z]: ob.f[8]}) } catch Error as e do: { println("dictlit", e.__class_name__, e.message) }
+	try: { println({"a": xs[9], "b": bi(1)}) } catch Error as e do: { println("dictlit2", e.__class_name__, e.message) }
+	try: { println({"a": length(xs[0..2..z]), "b": bi(1)}) } catch Error as e do: { println("dictlit2", e.__class_name__, e.message) }
+	try: { println([[xs[9]], [bi(1)]]) } catch Error as e do: { println("nest", e.__class_name__, e.message) }
+	try: { println([[length(xs[0..2..z])], [bi(1)]]) } catch Error as e do: { println("nest", e.__class_name__, e.message) }
+	try: { println(f"{xs[9]} {"abc"[0..2..z]}") } catch Error as e do: { println("fstr", e.__class_name__, e.message) }
+	try: { println(f"{length(xs[0..2..z])} {"abc"[0..2..z]}") } catch Error as e do: { println("fstr", e.__class_name__, e.message) }
+	try: { println(f"{xs[9]:>4}|{fd["q"]:.2f}") } catch Error as e do: { println("fstr2", e.__class_name__, e.message) }
+	try: { println(f"{length(xs[0..2..z]):>4}|{fd["q"]:.2f}") } catch Error as e do: { println("fstr2", e.__class_name__, e.message) }
+	try: { println(ss[9], (7 % z)) } catch Error as e do: { println("print2", e.__class_name__, e.message) }
+	try: { println("abc"[0..2..z], ob.f[8]) } catch Error as e do: { println("print2", e.__class_name__, e.message) }
+	try: { println("a" + ss[9] + "b" + string((7 % z))) } catch Error as e do: { println("concat3", e.__class_name__, e.message) }
+}
+define function t120(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+	try: { println("a" + "abc"[0..2..z] + "b" + string(ob.f[8])) } catch Error as e do: { println("concat3", e.__class_name__, e.message) }
+	try: { println(add2(xs[9], bi(1))) } catch Error as e do: { println("call2", e.__class_name__, e.message) }
+	try: { println(add2(length(xs[0..2..z]), bi(1))) } catch Error as e do: { println("call2", e.__class_name__, e.message) }
+	try: { println(mix3(ss[9], (7 % z), 1)) } catch Error as e do: { println("callsi", e.__class_name__, e.message) }
+	try: { println(mix3("abc"[0..2..z], ob.f[8], 1)) } catch Error as e do: { println("callsi", e.__class_name__, e.message) }
+	try: { println(two(tw[7], ld["q"])) } catch Error as e do: { println("calllist", e.__class_name__, e.message) }
+	try: { println(two(ld["q"], xs[0..2..z])) } catch Error as e do: { println("calllist", e.__class_name__, e.message) }
+	try: { println(ob.m(xs[9], bi(1))) } catch Error as e do: { println("method", e.__class_name__, e.message) }
+	try: { println(ob.m(length(xs[0..2..z]), bi(1))) } catch Error as e do: { println("method", e.__class_name__, e.message) }
+	try: { println(Ob(xs[9], ld["q"]).g) } catch Error as e do: { println("ctor", e.__class_name__, e.message) }
+	try: { println(Ob(length(xs[0..2..z]), ld["q"]).g) } catch Error as e do: { println("ctor", e.__class_name__, e.message) }
+	try: { println(obs[9].m(1, (7 // z))) } catch Error as e do: { println("methrecv", e.__class_name__, e.message) }
+	try: { println(obs[9].m(1, bi(1))) } catch Error as e do: { println("methrecv", e.__class_name__, e.message) }
+	try: { println(max(xs[9], bi(1))) } catch Error as e do: { println("max", e.__class_name__, e.message) }
+	try: { println(max(length(xs[0..2..z]), bi(1))) } catch Error as e do: { println("max", e.__class_name__, e.message) }
+	try: { println(min(fs[9], fd["q"])) } catch Error as e do: { println("min", e.__class_name__, e.message) }
+	try: { println(min(fd["q"], (1.5 / fz))) } catch Error as e do: { println("min", e.__class_name__, e.message) }
+	try: { println(max(1, xs[9], bi(1))) } catch Error as e do: { println("max3", e.__class_name__, e.message) }
+	try: { println(max(1, length(xs[0..2..z]), bi(1))) } catch Error as e do: { println("max3", e.__class_name__, e.message) }
+	try: { println(Math.Hypot(fs[9], fd["q"])) } catch Error as e do: { println("hyp", e.__class_name__, e.message) }
+	try: { println(Math.Hypot(fd["q"], (1.5 / fz))) } catch Error as e do: { println("hyp", e.__class_name__, e.message) }
+	try: { println(round(fs[9], (7 % z))) } catch Error as e do: { println("round", e.__class_name__, e.message) }
+	try: { println(round(fd["q"], (7 % z))) } catch Error as e do: { println("round", e.__class_name__, e.message) }
+	try: { println(tw[7][(7 % z)]) } catch Error as e do: { println("index", e.__class_name__, e.message) }
+	try: { println(bl(1)[(7 % z)]) } catch Error as e do: { println("index", e.__class_name__, e.message) }
+	try: { println(ss[9][(7 % z)]) } catch Error as e do: { println("strindex", e.__class_name__, e.message) }
+	try: { println("abc"[0..2..z][ob.f[8]]) } catch Error as e do: { println("strindex", e.__class_name__, e.message) }
+	try: { println(xs[xs[9]..bi(1)]) } catch Error as e do: { println("slice", e.__class_name__, e.message) }
+	try: { println(xs[length(xs[0..2..z])..bi(1)]) } catch Error as e do: { println("slice", e.__class_name__, e.message) }
+	try: { println(tw[7][(7 % z)..3]) } catch Error as e do: { println("slicebase", e.__class_name__, e.message) }
+	try: { println(ld["q"][(7 % z)..3]) } catch Error as e do: { println("slicebase", e.__class_name__, e.message) }
+	try: { println(list(range(xs[9], bi(1)))) } catch Error as e do: { println("range", e.__class_name__, e.message) }
+	try: { println(list(range(length(xs[0..2..z]), bi(1)))) } catch Error as e do: { println("range", e.__class_name__, e.message) }
+	try: { println((xs[9] if (7 // z === 1) else 1)) } catch Error as e do: { println("tern", e.__class_name__, e.message) }
+	try: { println((length(xs[0..2..z]) if (7 // z === 1) else 1)) } catch Error as e do: { println("tern", e.__class_name__, e.message) }
+	try: { println((xs[9] < bi(1) and bi(1) < xs[9])) } catch Error as e do: { println("cmpchain", e.__class_name__, e.message) }
+	try: { println((length(xs[0..2..z]) < bi(1) and bi(1) < length(xs[0..2..z]))) } catch Error as e do: { println("cmpchain", e.__class_name__, e.message) }
+	try: { println(dl[ss[9]][(7 % z)]) } catch Error as e do: { println("dictidx", e.__class_name__, e.message) }
+	try: { println(dl["abc"[0..2..z]][ob.f[8]]) } catch Error as e do: { println("dictidx", e.__class_name__, e.message) }
+	try: { println(tw[xs[9]][bi(1)]) } catch Error as e do: { println("twidx", e.__class_name__, e.message) }
+}
+define function t160(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+	try: { println(tw[length(xs[0..2..z])][bi(1)]) } catch Error as e do: { println("twidx", e.__class_name__, e.message) }
+	try: { println(<xs[9], bi(1)>) } catch Error as e do: { println("vec", e.__class_name__, e.message) }
+	try: { println(<length(xs[0..2..z]), bi(1)>) } catch Error as e do: { println("vec", e.__class_name__, e.message) }
+	try: { println(ss[0].replaced(ss[9], "abc"[0..2..z])) } catch Error as e do: { println("replace", e.__class_name__, e.message) }
+	try: { println(ss[0].replaced("abc"[0..2..z], bs(1))) } catch Error as e do: { println("replace", e.__class_name__, e.message) }
+	try: { println(ss[9].find("abc"[0..2..z])) } catch Error as e do: { println("find", e.__class_name__, e.message) }
+	try: { println("abc"[0..2..z].find(bs(1))) } catch Error as e do: { println("find", e.__class_name__, e.message) }
+	try: { println(d.get("abc"[0..2..z], ob.f[8])) } catch Error as e do: { println("get", e.__class_name__, e.message) }
+	try: { xs[xs[9]] = bi(1) } catch Error as e do: { println("store", e.__class_name__, e.message) }
+	try: { xs[length(xs[0..2..z])] = bi(1) } catch Error as e do: { println("store", e.__class_name__, e.message) }
+	try: { tw[xs[9]][0] = bi(1) } catch Error as e do: { println("store2", e.__class_name__, e.message) }
+	try: { tw[length(xs[0..2..z])][0] = bi(1) } catch Error as e do: { println("store2", e.__class_name__, e.message) }
+	try: { tw[0][xs[9]] = bi(1) } catch Error as e do: { println("store3", e.__class_name__, e.message) }
+	try: { tw[0][length(xs[0..2..z])] = bi(1) } catch Error as e do: { println("store3", e.__class_name__, e.message) }
+	try: { d[ss[9]] = (7 % z) } catch Error as e do: { println("storedict", e.__class_name__, e.message) }
+	try: { d["abc"[0..2..z]] = ob.f[8] } catch Error as e do: { println("storedict", e.__class_name__, e.message) }
+	try: { ss[xs[9]] = "abc"[0..2..z] } catch Error as e do: { println("storestr", e.__class_name__, e.message) }
+	try: { ss[length(xs[0..2..z])] = "abc"[0..2..z] } catch Error as e do: { println("storestr", e.__class_name__, e.message) }
+	try: { xs[xs[9]] += bi(1) } catch Error as e do: { println("compound", e.__class_name__, e.message) }
+	try: { xs[length(xs[0..2..z])] += bi(1) } catch Error as e do: { println("compound", e.__class_name__, e.message) }
+	try: { d[ss[9]] += (7 % z) } catch Error as e do: { println("compdict", e.__class_name__, e.message) }
+	try: { d["abc"[0..2..z]] += ob.f[8] } catch Error as e do: { println("compdict", e.__class_name__, e.message) }
+	try: { ss[xs[9]] += "abc"[0..2..z] } catch Error as e do: { println("compstr", e.__class_name__, e.message) }
+	try: { ss[length(xs[0..2..z])] += "abc"[0..2..z] } catch Error as e do: { println("compstr", e.__class_name__, e.message) }
+	try: { obs[xs[9]].g = bi(1) } catch Error as e do: { println("field", e.__class_name__, e.message) }
+	try: { obs[length(xs[0..2..z])].g = bi(1) } catch Error as e do: { println("field", e.__class_name__, e.message) }
+	try: { ob.f[xs[9]] = bi(1) } catch Error as e do: { println("fieldidx", e.__class_name__, e.message) }
+	try: { ob.f[length(xs[0..2..z])] = bi(1) } catch Error as e do: { println("fieldidx", e.__class_name__, e.message) }
+	try: { obs[xs[9]].g += bi(1) } catch Error as e do: { println("compfield", e.__class_name__, e.message) }
+	try: { obs[length(xs[0..2..z])].g += bi(1) } catch Error as e do: { println("compfield", e.__class_name__, e.message) }
+	try: { tw[xs[9]].append(bi(1)) } catch Error as e do: { println("append", e.__class_name__, e.message) }
+	try: { tw[length(xs[0..2..z])].append(bi(1)) } catch Error as e do: { println("append", e.__class_name__, e.message) }
+	try: { xs.insert(xs[9], bi(1)) } catch Error as e do: { println("insert", e.__class_name__, e.message) }
+	try: { xs.insert(length(xs[0..2..z]), bi(1)) } catch Error as e do: { println("insert", e.__class_name__, e.message) }
+	try: { tw[xs[9]].extend(ld["q"]) } catch Error as e do: { println("extend", e.__class_name__, e.message) }
+	try: { tw[length(xs[0..2..z])].extend(ld["q"]) } catch Error as e do: { println("extend", e.__class_name__, e.message) }
+	try: { sets[xs[9]].add(bi(1)) } catch Error as e do: { println("addset", e.__class_name__, e.message) }
+	try: { sets[length(xs[0..2..z])].add(bi(1)) } catch Error as e do: { println("addset", e.__class_name__, e.message) }
+	try: { dl[ss[9]].append((7 % z)) } catch Error as e do: { println("push", e.__class_name__, e.message) }
+	try: { dl["abc"[0..2..z]].append(ob.f[8]) } catch Error as e do: { println("push", e.__class_name__, e.message) }
+}
+define function t200(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+	try: { throw ValueError(ss[9] + string((7 % z))) } catch Error as e do: { println("throw", e.__class_name__, e.message) }
+	try: { throw ValueError("abc"[0..2..z] + string(ob.f[8])) } catch Error as e do: { println("throw", e.__class_name__, e.message) }
+	try: { for const _i in xs[9]..bi(1) do: { println(0) } } catch Error as e do: { println("forr", e.__class_name__, e.message) }
+	try: { for const _i in length(xs[0..2..z])..bi(1) do: { println(0) } } catch Error as e do: { println("forr", e.__class_name__, e.message) }
+	try: { for const _i in 0..xs[9]..bi(1) do: { println(0) } } catch Error as e do: { println("fors", e.__class_name__, e.message) }
+	try: { for const _i in 0..length(xs[0..2..z])..bi(1) do: { println(0) } } catch Error as e do: { println("fors", e.__class_name__, e.message) }
+	try: { println(pairof(xs[9], bi(1))) } catch Error as e do: { println("ret", e.__class_name__, e.message) }
+	try: { println(pairof(length(xs[0..2..z]), bi(1))) } catch Error as e do: { println("ret", e.__class_name__, e.message) }
+	try: { println((ob.m(xs[9], 1) + rows[9][0])) } catch Error as e do: { println("int2+", e.__class_name__, e.message) }
+	try: { println((ob.m(xs[9], 1) - rows[9][0])) } catch Error as e do: { println("int2-", e.__class_name__, e.message) }
+	try: { println((ob.m(xs[9], 1) // rows[9][0])) } catch Error as e do: { println("int2//", e.__class_name__, e.message) }
+	try: { println((ob.m(xs[9], 1) && rows[9][0])) } catch Error as e do: { println("int2&&", e.__class_name__, e.message) }
+	try: { println((ob.m(xs[9], 1) < rows[9][0])) } catch Error as e do: { println("int2<", e.__class_name__, e.message) }
+	try: { println((ob.m(xs[9], 1) === rows[9][0])) } catch Error as e do: { println("int2===", e.__class_name__, e.message) }
+	try: { ssl[ob.m(xs[9], 1)][dicts[9]["k"]] = "x" } catch Error as e do: { println("rowstore", e.__class_name__, e.message) }
+	try: { ssl[ob.m(xs[9], 1)][0] = "abc"[0..2..z] } catch Error as e do: { println("rowstore2", e.__class_name__, e.message) }
+	try: { ssl[0][(7 // z)] = ss[9] } catch Error as e do: { println("rowstore3", e.__class_name__, e.message) }
+	try: { ssl[0][g3[9][0][0]] = ss[9] } catch Error as e do: { println("rowstore3", e.__class_name__, e.message) }
+	try: { ssl[xs[9]][0] += sd["q"] } catch Error as e do: { println("rowcomp", e.__class_name__, e.message) }
+	try: { ssl[ob.m(xs[9], 1)][0] += "abc"[0..2..z] } catch Error as e do: { println("rowcomp", e.__class_name__, e.message) }
+	try: { g3[xs[9]][0][0] = int(ss[0]) } catch Error as e do: { println("g3store", e.__class_name__, e.message) }
+	try: { g3[ob.m(xs[9], 1)][0][0] = dicts[9]["k"] } catch Error as e do: { println("g3store", e.__class_name__, e.message) }
+	try: { g3[xs[9]][int(ss[0])][0] = 1 } catch Error as e do: { println("g3store2", e.__class_name__, e.message) }
+	try: { g3[ob.m(xs[9], 1)][dicts[9]["k"]][0] = 1 } catch Error as e do: { println("g3store2", e.__class_name__, e.message) }
+	try: { g3[0][xs[9]][int(ss[0])] = 1 } catch Error as e do: { println("g3store3", e.__class_name__, e.message) }
+	try: { g3[0][ob.m(xs[9], 1)][dicts[9]["k"]] = 1 } catch Error as e do: { println("g3store3", e.__class_name__, e.message) }
+	try: { g3[(7 // z)][0] = tw[7] } catch Error as e do: { println("g3store4", e.__class_name__, e.message) }
+	try: { g3[g3[9][0][0]][0] = tw[7] } catch Error as e do: { println("g3store4", e.__class_name__, e.message) }
+	try: { println(g3[xs[9]][int(ss[0])][0]) } catch Error as e do: { println("g3read", e.__class_name__, e.message) }
+	try: { println(g3[ob.m(xs[9], 1)][dicts[9]["k"]][0]) } catch Error as e do: { println("g3read", e.__class_name__, e.message) }
+	try: { println(g3[0][xs[9]][int(ss[0])]) } catch Error as e do: { println("g3read2", e.__class_name__, e.message) }
+	try: { println(g3[0][ob.m(xs[9], 1)][dicts[9]["k"]]) } catch Error as e do: { println("g3read2", e.__class_name__, e.message) }
+	try: { i32s[(7 // z)][0] = int32(d["q"]) } catch Error as e do: { println("i32store", e.__class_name__, e.message) }
+	try: { i32s[g3[9][0][0]][0] = int32((7 // z)) } catch Error as e do: { println("i32store", e.__class_name__, e.message) }
+	try: { i32s[0][(7 // z)] = int32(d["q"]) } catch Error as e do: { println("i32store2", e.__class_name__, e.message) }
+	try: { i32s[0][g3[9][0][0]] = int32((7 // z)) } catch Error as e do: { println("i32store2", e.__class_name__, e.message) }
+	try: { println(i32s[(7 // z)][d["q"]]) } catch Error as e do: { println("i32read", e.__class_name__, e.message) }
+	try: { println(i32s[g3[9][0][0]][(7 // z)]) } catch Error as e do: { println("i32read", e.__class_name__, e.message) }
+	try: { println((int32((7 // z)) + int32(d["q"]))) } catch Error as e do: { println("i32add", e.__class_name__, e.message) }
+	try: { println((int32(g3[9][0][0]) + int32((7 // z)))) } catch Error as e do: { println("i32add", e.__class_name__, e.message) }
+}
+define function t240(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+	try: { i32s[(7 // z)][0] += int32(d["q"]) } catch Error as e do: { println("i32comp", e.__class_name__, e.message) }
+	try: { i32s[g3[9][0][0]][0] += int32((7 // z)) } catch Error as e do: { println("i32comp", e.__class_name__, e.message) }
+	try: { olist[(7 // z)][0] = obs[9] } catch Error as e do: { println("objstore", e.__class_name__, e.message) }
+	try: { olist[g3[9][0][0]][0] = obs[9] } catch Error as e do: { println("objstore", e.__class_name__, e.message) }
+	try: { olist[0][(7 // z)] = obs[9] } catch Error as e do: { println("objstore2", e.__class_name__, e.message) }
+	try: { olist[0][g3[9][0][0]] = obs[9] } catch Error as e do: { println("objstore2", e.__class_name__, e.message) }
+	try: { println(olist[(7 // z)][d["q"]].g) } catch Error as e do: { println("objread", e.__class_name__, e.message) }
+	try: { println(olist[g3[9][0][0]][(7 // z)].g) } catch Error as e do: { println("objread", e.__class_name__, e.message) }
+	try: { olist[(7 // z)].insert(d["q"], Ob(1, [1])) } catch Error as e do: { println("objins", e.__class_name__, e.message) }
+	try: { olist[(7 // z)].insert(0, obs[9]) } catch Error as e do: { println("objins2", e.__class_name__, e.message) }
+	try: { olist[g3[9][0][0]].insert(0, obs[9]) } catch Error as e do: { println("objins2", e.__class_name__, e.message) }
+	try: { olist[0].insert(g3[9][0][0], obs[9]) } catch Error as e do: { println("objins3", e.__class_name__, e.message) }
+	try: { ssl[(7 // z)].insert(d["q"], "x") } catch Error as e do: { println("rowins", e.__class_name__, e.message) }
+	try: { ssl[(7 // z)].insert(0, ss[9]) } catch Error as e do: { println("rowins2", e.__class_name__, e.message) }
+	try: { ssl[g3[9][0][0]].insert(0, ss[9]) } catch Error as e do: { println("rowins2", e.__class_name__, e.message) }
+	try: { g3[0].insert(g3[9][0][0], tw[7]) } catch Error as e do: { println("g3ins", e.__class_name__, e.message) }
+	try: { g3[(7 // z)].insert(0, tw[7]) } catch Error as e do: { println("g3ins2", e.__class_name__, e.message) }
+	try: { g3[g3[9][0][0]].insert(0, tw[7]) } catch Error as e do: { println("g3ins2", e.__class_name__, e.message) }
+	try: { g3[(7 // z)].append(tw[7]) } catch Error as e do: { println("g3app", e.__class_name__, e.message) }
+	try: { g3[g3[9][0][0]].append(tw[7]) } catch Error as e do: { println("g3app", e.__class_name__, e.message) }
+	try: { println(tw[(7 // z)].count(obs[9].g)) } catch Error as e do: { println("count", e.__class_name__, e.message) }
+	try: { println(tw[g3[9][0][0]].count(xs[9])) } catch Error as e do: { println("count", e.__class_name__, e.message) }
+	try: { println(tw[(7 // z)].index(obs[9].g)) } catch Error as e do: { println("idxof", e.__class_name__, e.message) }
+	try: { println(tw[g3[9][0][0]].index(xs[9])) } catch Error as e do: { println("idxof", e.__class_name__, e.message) }
+	try: { println(tw[(7 // z)].contains(obs[9].g)) } catch Error as e do: { println("contains", e.__class_name__, e.message) }
+	try: { println(tw[g3[9][0][0]].contains(xs[9])) } catch Error as e do: { println("contains", e.__class_name__, e.message) }
+	try: { tw[(7 // z)].remove(obs[9].g) } catch Error as e do: { println("removeat", e.__class_name__, e.message) }
+	try: { tw[g3[9][0][0]].remove(xs[9]) } catch Error as e do: { println("removeat", e.__class_name__, e.message) }
+	try: { tw[(7 // z)].pop(obs[9].g) } catch Error as e do: { println("pop", e.__class_name__, e.message) }
+	try: { tw[g3[9][0][0]].pop(xs[9]) } catch Error as e do: { println("pop", e.__class_name__, e.message) }
+	try: { println(tw[(7 // z)].get(obs[9].g)) } catch Error as e do: { println("lget", e.__class_name__, e.message) }
+	try: { println(tw[g3[9][0][0]].get(xs[9])) } catch Error as e do: { println("lget", e.__class_name__, e.message) }
+	try: { println(xs.get((7 // z), obs[9].g)) } catch Error as e do: { println("lget2", e.__class_name__, e.message) }
+	try: { println(xs.get(g3[9][0][0], xs[9])) } catch Error as e do: { println("lget2", e.__class_name__, e.message) }
+	try: { println(tw[(7 % z)].take(bi(1))) } catch Error as e do: { println("take", e.__class_name__, e.message) }
+	try: { println(tw[g3[0][9][0]].take(d["q"])) } catch Error as e do: { println("take", e.__class_name__, e.message) }
+	try: { println(tw[(7 % z)].drop(bi(1))) } catch Error as e do: { println("drop", e.__class_name__, e.message) }
+	try: { println(tw[g3[0][9][0]].drop(d["q"])) } catch Error as e do: { println("drop", e.__class_name__, e.message) }
+	try: { println(tw[(7 // z)][0..obs[9].g]) } catch Error as e do: { println("lslice", e.__class_name__, e.message) }
+	try: { println(tw[g3[9][0][0]][0..xs[9]]) } catch Error as e do: { println("lslice", e.__class_name__, e.message) }
+}
+define function t280(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+	try: { println(tw[(7 // z)][0..2..obs[9].g]) } catch Error as e do: { println("lslice2", e.__class_name__, e.message) }
+	try: { println(tw[g3[9][0][0]][0..2..xs[9]]) } catch Error as e do: { println("lslice2", e.__class_name__, e.message) }
+	try: { println(xs[0..(7 // z)..obs[9].g]) } catch Error as e do: { println("lslice3", e.__class_name__, e.message) }
+	try: { println(xs[0..g3[9][0][0]..xs[9]]) } catch Error as e do: { println("lslice3", e.__class_name__, e.message) }
+	try: { println(xs[(7 // z):obs[9].g]) } catch Error as e do: { println("lsliceT", e.__class_name__, e.message) }
+	try: { println(xs[g3[9][0][0]:xs[9]]) } catch Error as e do: { println("lsliceT", e.__class_name__, e.message) }
+	try: { println(tw[(7 // z)][obs[9].g:2]) } catch Error as e do: { println("lsliceT2", e.__class_name__, e.message) }
+	try: { println(tw[g3[9][0][0]][xs[9]:2]) } catch Error as e do: { println("lsliceT2", e.__class_name__, e.message) }
+	try: { println(tw[(7 // z)][:obs[9].g]) } catch Error as e do: { println("lsliceT3", e.__class_name__, e.message) }
+	try: { println(tw[g3[9][0][0]][:xs[9]]) } catch Error as e do: { println("lsliceT3", e.__class_name__, e.message) }
+	try: { println(ss[(7 // z)][0..obs[9].g]) } catch Error as e do: { println("sslice", e.__class_name__, e.message) }
+	try: { println(ss[g3[9][0][0]][0..xs[9]]) } catch Error as e do: { println("sslice", e.__class_name__, e.message) }
+	try: { println(ss[(7 // z)][obs[9].g:1]) } catch Error as e do: { println("sslice2", e.__class_name__, e.message) }
+	try: { println(ss[g3[9][0][0]][xs[9]:1]) } catch Error as e do: { println("sslice2", e.__class_name__, e.message) }
+	try: { println(ss[9][0:ob.f[8]]) } catch Error as e do: { println("sslice3", e.__class_name__, e.message) }
+	try: { println("abc"[0..2..z][0:int(ss[0])]) } catch Error as e do: { println("sslice3", e.__class_name__, e.message) }
+	try: { println(ss[9].startswith("abc"[0..2..z])) } catch Error as e do: { println("startsw", e.__class_name__, e.message) }
+	try: { println("abc"[0..2..z].startswith(bs(1))) } catch Error as e do: { println("startsw", e.__class_name__, e.message) }
+	try: { println(ss[9].contains("abc"[0..2..z])) } catch Error as e do: { println("contsw", e.__class_name__, e.message) }
+	try: { println("abc"[0..2..z].contains(bs(1))) } catch Error as e do: { println("contsw", e.__class_name__, e.message) }
+	try: { println(ss[9].rfind("abc"[0..2..z])) } catch Error as e do: { println("rfind", e.__class_name__, e.message) }
+	try: { println("abc"[0..2..z].rfind(bs(1))) } catch Error as e do: { println("rfind", e.__class_name__, e.message) }
+	try: { println(ss[9].count("abc"[0..2..z])) } catch Error as e do: { println("scount", e.__class_name__, e.message) }
+	try: { println("abc"[0..2..z].count(bs(1))) } catch Error as e do: { println("scount", e.__class_name__, e.message) }
+	try: { println(ss[9].split("abc"[0..2..z])) } catch Error as e do: { println("split", e.__class_name__, e.message) }
+	try: { println("abc"[0..2..z].split(bs(1))) } catch Error as e do: { println("split", e.__class_name__, e.message) }
+	try: { println(ss[9].replaced("abc"[0..2..z], "x")) } catch Error as e do: { println("repl2", e.__class_name__, e.message) }
+	try: { println("abc"[0..2..z].replaced(bs(1), "x")) } catch Error as e do: { println("repl2", e.__class_name__, e.message) }
+	try: { println(ss[9].replaced("x", "abc"[0..2..z])) } catch Error as e do: { println("repl3", e.__class_name__, e.message) }
+	try: { println("abc"[0..2..z].replaced("x", bs(1))) } catch Error as e do: { println("repl3", e.__class_name__, e.message) }
+	try: { println(ss[9].trimmed(bs(1))) } catch Error as e do: { println("strip", e.__class_name__, e.message) }
+	try: { println(sd["q"].trimmed(ss[9])) } catch Error as e do: { println("strip", e.__class_name__, e.message) }
+	try: { println(ss[9].rjust(ob.m(xs[9], 1))) } catch Error as e do: { println("rjust", e.__class_name__, e.message) }
+	try: { println(sd["q"].rjust(xs[9])) } catch Error as e do: { println("rjust", e.__class_name__, e.message) }
+	try: { println(ss[9].rjust(3, sd["q"])) } catch Error as e do: { println("rjust2", e.__class_name__, e.message) }
+	try: { println(sd["q"].rjust(3, ss[9])) } catch Error as e do: { println("rjust2", e.__class_name__, e.message) }
+	try: { println(ss[9].ljust(ob.m(xs[9], 1), "x")) } catch Error as e do: { println("ljust", e.__class_name__, e.message) }
+	try: { println(sd["q"].ljust(xs[9], "x")) } catch Error as e do: { println("ljust", e.__class_name__, e.message) }
+	try: { println(ss[9].repeat(ob.m(xs[9], 1))) } catch Error as e do: { println("repeat", e.__class_name__, e.message) }
+	try: { println(sd["q"].repeat(xs[9])) } catch Error as e do: { println("repeat", e.__class_name__, e.message) }
+}
+define function t320(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+	try: { println(ssl[(7 // z)].join(ss[9])) } catch Error as e do: { println("join1", e.__class_name__, e.message) }
+	try: { println(ssl[g3[9][0][0]].join(ss[9])) } catch Error as e do: { println("join1", e.__class_name__, e.message) }
+	try: { println(dicts[(7 // z)].get("a", obs[9].g)) } catch Error as e do: { println("dget", e.__class_name__, e.message) }
+	try: { println(dicts[g3[9][0][0]].get("a", xs[9])) } catch Error as e do: { println("dget", e.__class_name__, e.message) }
+	try: { println(dicts[(7 // z)].has_key("abc"[7])) } catch Error as e do: { println("dhas", e.__class_name__, e.message) }
+	try: { ob.dm[ss[9]] = ob.f[8] } catch Error as e do: { println("dfield3", e.__class_name__, e.message) }
+	try: { ob.dm["abc"[0..2..z]] = int(ss[0]) } catch Error as e do: { println("dfield3", e.__class_name__, e.message) }
+	try: { ob.dm[ss[9]] += ob.f[8] } catch Error as e do: { println("dfield4", e.__class_name__, e.message) }
+	try: { ob.dm["abc"[0..2..z]] += int(ss[0]) } catch Error as e do: { println("dfield4", e.__class_name__, e.message) }
+	try: { dl[ss[9]][ob.f[8]] = 1 } catch Error as e do: { println("dlstore", e.__class_name__, e.message) }
+	try: { dl["abc"[0..2..z]][int(ss[0])] = 1 } catch Error as e do: { println("dlstore", e.__class_name__, e.message) }
+	try: { dl[ss[9]][0] = ob.f[8] } catch Error as e do: { println("dlstore2", e.__class_name__, e.message) }
+	try: { dl["abc"[0..2..z]][0] = int(ss[0]) } catch Error as e do: { println("dlstore2", e.__class_name__, e.message) }
+	try: { sets[0].add((7 % z) + int(ss[0])) } catch Error as e do: { println("sadd2", e.__class_name__, e.message) }
+	try: { sets[0].add(g3[0][9][0] + g3[9][0][0]) } catch Error as e do: { println("sadd2", e.__class_name__, e.message) }
+	try: { println((g3[9][0][0] is in sets[xs[9]])) } catch Error as e do: { println("shas", e.__class_name__, e.message) }
+	try: { println(([1, xs[9]] + bl(1))) } catch Error as e do: { println("ladd2", e.__class_name__, e.message) }
+	try: { println(([1, length(xs[0..2..z])] + ld["q"])) } catch Error as e do: { println("ladd2", e.__class_name__, e.message) }
+	try: { println(((7 // z) if xs[max(xs[5..6])] > 1 else 2)) } catch Error as e do: { println("tern2", e.__class_name__, e.message) }
+	try: { println((g3[9][0][0] if xs[ord(ss[9])] > 1 else 2)) } catch Error as e do: { println("tern2", e.__class_name__, e.message) }
+	try: { println((not ((7 // z) > 1) and max(xs[5..6]) > 2)) } catch Error as e do: { println("not2", e.__class_name__, e.message) }
+	try: { println((not (g3[9][0][0] > 1) and ord(ss[9]) > 2)) } catch Error as e do: { println("not2", e.__class_name__, e.message) }
+	try: { obs[ob.m(xs[9], 1)].f[min(xs[0..2..z])] = 1 } catch Error as e do: { println("fieldstore", e.__class_name__, e.message) }
+	try: { obs[ob.m(xs[9], 1)].f[0] = min(xs[0..2..z]) } catch Error as e do: { println("fieldstore2", e.__class_name__, e.message) }
+	try: { obs[ob.m(xs[9], 1)].f[0] += min(xs[0..2..z]) } catch Error as e do: { println("fieldcomp", e.__class_name__, e.message) }
+	try: { obs[ob.m(xs[9], 1)].f.append(min(xs[0..2..z])) } catch Error as e do: { println("fieldapp", e.__class_name__, e.message) }
+	try: { println(obs[ob.m(xs[9], 1)].f[min(xs[0..2..z])]) } catch Error as e do: { println("fieldread", e.__class_name__, e.message) }
+	try: { obs[ob.m(xs[9], 1)].f.insert(min(xs[0..2..z]), 1) } catch Error as e do: { println("fieldins", e.__class_name__, e.message) }
+	try: { obs[ob.m(xs[9], 1)].f.insert(0, min(xs[0..2..z])) } catch Error as e do: { println("fieldins2", e.__class_name__, e.message) }
+	try: { println(obs[ob.m(xs[9], 1)].m(min(xs[0..2..z]), 1)) } catch Error as e do: { println("meth3", e.__class_name__, e.message) }
+	try: { println(obs[ob.m(xs[9], 1)].m(1, min(xs[0..2..z]))) } catch Error as e do: { println("meth4", e.__class_name__, e.message) }
+	try: { println(<1, 2, xs[9]>[bi(1)]) } catch Error as e do: { println("vecidx", e.__class_name__, e.message) }
+	try: { println(<1, 2, length(xs[0..2..z])>[bi(1)]) } catch Error as e do: { println("vecidx", e.__class_name__, e.message) }
+	try: { println(min(tw[(7 // z)]) + obs[9].g) } catch Error as e do: { println("minl", e.__class_name__, e.message) }
+	try: { println(min(tw[g3[9][0][0]]) + xs[9]) } catch Error as e do: { println("minl", e.__class_name__, e.message) }
+	try: { println(sum(tw[(7 // z)]) - obs[9].g) } catch Error as e do: { println("sum2", e.__class_name__, e.message) }
+	try: { println(sum(tw[g3[9][0][0]]) - xs[9]) } catch Error as e do: { println("sum2", e.__class_name__, e.message) }
+	try: { println((tw[(7 // z)].sorted() + tw[obs[9].g])) } catch Error as e do: { println("sorted", e.__class_name__, e.message) }
+	try: { println((tw[g3[9][0][0]].sorted() + tw[xs[9]])) } catch Error as e do: { println("sorted", e.__class_name__, e.message) }
+	try: { println(ord(ss[(7 // z)]) - obs[9].g) } catch Error as e do: { println("ordch", e.__class_name__, e.message) }
+}
+define function t360(xs: list[int], fs: list[float], ss: list[str], bb: list[bool], tw: list[list[int]], d: dict[str, int], fd: dict[str, float], sd: dict[str, str], ld: dict[str, list[int]], dl: dict[str, list[int]], sets: list[set[int]], dicts: list[dict[str, int]], ob: Ob, obs: list[Ob], ssl: list[list[str]], z: int, fz: float, g3: list[list[list[int]]], rows: list[list[int]], i32s: list[list[int32]], olist: list[list[Ob]], fun: function[(int, int) -> int]) -> None: {
+	try: { println(ord(ss[g3[9][0][0]]) - xs[9]) } catch Error as e do: { println("ordch", e.__class_name__, e.message) }
+	try: { println((ss[(7 // z)][0] + ss[obs[9].g][0])) } catch Error as e do: { println("substr2", e.__class_name__, e.message) }
+	try: { println((ss[g3[9][0][0]][0] + ss[xs[9]][0])) } catch Error as e do: { println("substr2", e.__class_name__, e.message) }
+	try: { println((ss[ob.m(xs[9], 1)][0] === ss[min(xs[0..2..z])][0])) } catch Error as e do: { println("cmpch", e.__class_name__, e.message) }
+	try: { println((ss[9][xs[9]] === "abc"[0..2..z][0])) } catch Error as e do: { println("cmpch2", e.__class_name__, e.message) }
+	try: { println(("abc"[0..2..z][xs[9]] === bs(1)[0])) } catch Error as e do: { println("cmpch2", e.__class_name__, e.message) }
+	try: { println((ss[9][0] === "abc"[0..2..z][xs[9]])) } catch Error as e do: { println("cmpch3", e.__class_name__, e.message) }
+	try: { println(("abc"[0..2..z][0] === bs(1)[xs[9]])) } catch Error as e do: { println("cmpch3", e.__class_name__, e.message) }
+	try: { println((float((7 // z)) / (1.5 / fz))) } catch Error as e do: { println("floor", e.__class_name__, e.message) }
+	try: { println((float(g3[9][0][0]) / fd["q"])) } catch Error as e do: { println("floor", e.__class_name__, e.message) }
+	try: { println(clampi((7 // z), obs[9].g, 3)) } catch Error as e do: { println("clamp", e.__class_name__, e.message) }
+	try: { println(clampi(g3[9][0][0], xs[9], 3)) } catch Error as e do: { println("clamp", e.__class_name__, e.message) }
+	try: { println(fun(xs[9], length(xs[0..2..z]))) } catch Error as e do: { println("lam", e.__class_name__, e.message) }
+	try: { println(pick((7 // z), obs[9].g)) } catch Error as e do: { println("gen", e.__class_name__, e.message) }
+	try: { println(pick(g3[9][0][0], xs[9])) } catch Error as e do: { println("gen", e.__class_name__, e.message) }
+	try: { println(dfl((7 // z), %c = obs[9].g)) } catch Error as e do: { println("dflt", e.__class_name__, e.message) }
+	try: { println(dfl(g3[9][0][0], %c = xs[9])) } catch Error as e do: { println("dflt", e.__class_name__, e.message) }
+	try: { xs[(7 % z)]++ } catch Error as e do: { println("incs", e.__class_name__, e.message) }
+	try: { xs[g3[9][0][0]]++ } catch Error as e do: { println("incs", e.__class_name__, e.message) }
+	try: { for const _i in range((7 // z), 5, obs[9].g) do: { println(0) } } catch Error as e do: { println("step", e.__class_name__, e.message) }
+	try: { for const _i in range(g3[9][0][0], 5, xs[9]) do: { println(0) } } catch Error as e do: { println("step", e.__class_name__, e.message) }
+	try: { println(ss[9], 1, ob.f[8]) } catch Error as e do: { println("print3", e.__class_name__, e.message) }
+	try: { println("abc"[0..2..z], 1, int(ss[0])) } catch Error as e do: { println("print3", e.__class_name__, e.message) }
+	try: { println(f"{ss[(7 // z)]}{obs[9].g}") } catch Error as e do: { println("fmt", e.__class_name__, e.message) }
+	try: { println(f"{ss[g3[9][0][0]]}{xs[9]}") } catch Error as e do: { println("fmt", e.__class_name__, e.message) }
+	try: { println((ss[(7 // z)] * obs[9].g)) } catch Error as e do: { println("strrep", e.__class_name__, e.message) }
+	try: { println((ss[g3[9][0][0]] * xs[9])) } catch Error as e do: { println("strrep", e.__class_name__, e.message) }
+	try: { println((tw[(7 // z)] === xs[0..2..z])) } catch Error as e do: { println("isl", e.__class_name__, e.message) }
+	try: { println((tw[g3[9][0][0]] === ld["q"])) } catch Error as e do: { println("isl", e.__class_name__, e.message) }
+}
+define function main() -> None: {
+	t0([1, 2, 3], [1.5, 2.5], ["ab", "cd"], [true, false], [[1, 2], [3]], {"a": 1}, {"a": 1.5}, {"a": "x"}, {"a": [1]}, {"a": [1]}, [{1, 2}], [{"a": 1}], Ob(1, [1, 2]), [Ob(2, [3])], [["a"]], 0, 0.0, [[[1]]], [[1]], [[int32(1)]], [[Ob(3, [4])]], add2)
+	t40([1, 2, 3], [1.5, 2.5], ["ab", "cd"], [true, false], [[1, 2], [3]], {"a": 1}, {"a": 1.5}, {"a": "x"}, {"a": [1]}, {"a": [1]}, [{1, 2}], [{"a": 1}], Ob(1, [1, 2]), [Ob(2, [3])], [["a"]], 0, 0.0, [[[1]]], [[1]], [[int32(1)]], [[Ob(3, [4])]], add2)
+	t80([1, 2, 3], [1.5, 2.5], ["ab", "cd"], [true, false], [[1, 2], [3]], {"a": 1}, {"a": 1.5}, {"a": "x"}, {"a": [1]}, {"a": [1]}, [{1, 2}], [{"a": 1}], Ob(1, [1, 2]), [Ob(2, [3])], [["a"]], 0, 0.0, [[[1]]], [[1]], [[int32(1)]], [[Ob(3, [4])]], add2)
+	t120([1, 2, 3], [1.5, 2.5], ["ab", "cd"], [true, false], [[1, 2], [3]], {"a": 1}, {"a": 1.5}, {"a": "x"}, {"a": [1]}, {"a": [1]}, [{1, 2}], [{"a": 1}], Ob(1, [1, 2]), [Ob(2, [3])], [["a"]], 0, 0.0, [[[1]]], [[1]], [[int32(1)]], [[Ob(3, [4])]], add2)
+	t160([1, 2, 3], [1.5, 2.5], ["ab", "cd"], [true, false], [[1, 2], [3]], {"a": 1}, {"a": 1.5}, {"a": "x"}, {"a": [1]}, {"a": [1]}, [{1, 2}], [{"a": 1}], Ob(1, [1, 2]), [Ob(2, [3])], [["a"]], 0, 0.0, [[[1]]], [[1]], [[int32(1)]], [[Ob(3, [4])]], add2)
+	t200([1, 2, 3], [1.5, 2.5], ["ab", "cd"], [true, false], [[1, 2], [3]], {"a": 1}, {"a": 1.5}, {"a": "x"}, {"a": [1]}, {"a": [1]}, [{1, 2}], [{"a": 1}], Ob(1, [1, 2]), [Ob(2, [3])], [["a"]], 0, 0.0, [[[1]]], [[1]], [[int32(1)]], [[Ob(3, [4])]], add2)
+	t240([1, 2, 3], [1.5, 2.5], ["ab", "cd"], [true, false], [[1, 2], [3]], {"a": 1}, {"a": 1.5}, {"a": "x"}, {"a": [1]}, {"a": [1]}, [{1, 2}], [{"a": 1}], Ob(1, [1, 2]), [Ob(2, [3])], [["a"]], 0, 0.0, [[[1]]], [[1]], [[int32(1)]], [[Ob(3, [4])]], add2)
+	t280([1, 2, 3], [1.5, 2.5], ["ab", "cd"], [true, false], [[1, 2], [3]], {"a": 1}, {"a": 1.5}, {"a": "x"}, {"a": [1]}, {"a": [1]}, [{1, 2}], [{"a": 1}], Ob(1, [1, 2]), [Ob(2, [3])], [["a"]], 0, 0.0, [[[1]]], [[1]], [[int32(1)]], [[Ob(3, [4])]], add2)
+	t320([1, 2, 3], [1.5, 2.5], ["ab", "cd"], [true, false], [[1, 2], [3]], {"a": 1}, {"a": 1.5}, {"a": "x"}, {"a": [1]}, {"a": [1]}, [{1, 2}], [{"a": 1}], Ob(1, [1, 2]), [Ob(2, [3])], [["a"]], 0, 0.0, [[[1]]], [[1]], [[int32(1)]], [[Ob(3, [4])]], add2)
+	t360([1, 2, 3], [1.5, 2.5], ["ab", "cd"], [true, false], [[1, 2], [3]], {"a": 1}, {"a": 1.5}, {"a": "x"}, {"a": [1]}, {"a": [1]}, [{1, 2}], [{"a": 1}], Ob(1, [1, 2]), [Ob(2, [3])], [["a"]], 0, 0.0, [[[1]]], [[1]], [[int32(1)]], [[Ob(3, [4])]], add2)
+}

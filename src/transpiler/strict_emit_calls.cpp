@@ -2007,7 +2007,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			Em st{"ys::mk(1)", K::I, true};
 			if (r->step) { Em s2 = ex(r->step); if (s2.k != K::I) unsup("range step", c->line, c->col); st = Em{asI(s2), K::I, true}; }
 			std::string pre;
-			if (runsCode(r->start) + runsCode(r->end) + runsCode(r->step) > 1) { // in source order
+			if (orderSeen({r->start, r->end, r->step})) { // in source order
 				std::string A = tmp(), B = tmp(), S = tmp();
 				pre = "\001 ys::IT " + A + " = " + asI(a) + "; ys::IT " + B + " = " + asI(b) + "; ys::IT " + S + " = " + st.c + "; ";
 				a = Em{A, K::I, true}; b = Em{B, K::I, true}; st.c = S;
@@ -2021,10 +2021,8 @@ Em Emitter::callExpr(CallExpr *c) {
 				std::vector<Em> as;
 				for (auto *x : rc->args) { as.push_back(ex(x)); if (as.back().k != K::I) unsup("range bound", c->line, c->col); }
 				std::string A = as.size() == 1 ? "ys::mk(0)" : asI(as[0]), B = as.size() == 1 ? asI(as[0]) : asI(as[1]), S = as.size() == 3 ? asI(as[2]) : "ys::mk(1)";
-				int run = 0;
-				for (auto *x : rc->args) run += runsCode(x);
 				std::string pre;
-				if (run > 1) for (std::string *p : {&A, &B, &S}) { std::string t = tmp(); pre += "ys::IT " + t + " = " + *p + "; "; *p = t; } // in source order
+				if (orderSeen(rc->args)) for (std::string *p : {&A, &B, &S}) { std::string t = tmp(); pre += "ys::IT " + t + " = " + *p + "; "; *p = t; } // in source order
 				return Em{(pre.empty() ? "" : "\001 " + pre) + "ys::range_list(" + A + ", " + B + ", " + S + ", false, " + std::to_string(rc->line) + ", " + std::to_string(rc->col) + ", true)" + (pre.empty() ? "" : "; })"), K::LI};
 			}
 		}
@@ -2275,6 +2273,14 @@ void Emitter::constResult(Expr *x) {
 	auto &names = constObj ? constSelfResults : constResults;
 	if (!names) names = std::make_unique<std::set<std::string>>(sw::heldTextFns(*progPtr, true, constObj));
 	if (names->count(x->res->decl->name) || fieldHeldFns.count(x->res->decl->name)) unsup("the result of a function that may hand back something const, changed in place (the VM raises ConstError)", x->line, x->col);
+}
+
+// the VM's own method: the receiver (pre + recv + post) first, then the arguments
+std::string Emitter::mcallText(MethodCallExpr *m, const std::string &pre, const std::string &recv, const std::string &post, const std::string &list, const std::string &where) {
+	auto text = [&](const std::string &r) { return "ys::mcall(" + pre + r + post + ", " + quote(m->method) + ", {" + list + "}, " + where + ")"; };
+	if (!actsInTurn(m) || std::any_of(m->args.begin(), m->args.end(), [&](Expr *x) { return laterWrites(m->object, x) == 1; })) return text(recv); // (an argument that replaces the receiver: a name for the old one would dangle)
+	const std::string r = tmp();
+	return "\001 auto &&" + r + " = " + recv + "; " + text(r) + "; })";
 }
 
 Em Emitter::methodCall(MethodCallExpr *m) {
@@ -2614,6 +2620,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (lv && dc && mn == "insert" && m->args.size() == 2) {
 			Em i = ex(m->args[0]);
 			if (i.k != K::I || i.big) unsup("insert index", m->line, m->col);
+			if (orderSeen({m->object, m->args[0], m->args[1]})) { const std::string r = tmp(), at = tmp(), v = tmp(); return Em{"\001 auto &&" + r + " = " + recv.c + "; const ys::i64 " + at + " = " + i.c + "; " + cppT(et) + " " + v + "(" + convO(m->args[1], sk) + "); ys::list_insert(" + r + ", " + at + ", std::move(" + v + "), " + where + "); 0; })", K::N}; }
 			return Em{"(ys::list_insert(" + recv.c + ", " + i.c + ", " + cppT(et) + "(" + convO(m->args[1], sk) + "), " + where + "), 0)", K::N};
 		}
 		if (lv && dc && mn == "clear" && m->args.empty()) return Em{"(" + recv.c + ".clear(), 0)", K::N};
@@ -2815,7 +2822,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			if (mutating && !isPlace(m->object)) unsup("in-place dict method on a temporary", m->line, m->col);
 			std::string list;
 			for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
-			std::string call = "ys::mcall(" + (mutating ? recv.c : "static_cast<const " + cppT(recv.ty) + " &>(" + recv.c + ")") + ", " + quote(mn) + ", {" + list + "}, " + where + ")";
+			std::string call = mcallText(m, mutating ? "" : "static_cast<const " + cppT(recv.ty) + " &>(", recv.c, mutating ? "" : ")", list, where);
 			if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};
 			if (mutating && unionVals && m == discardExpr) return Em{"((void)" + call + ")", K::N}; // 8L: the result (the dict itself) is dropped
 			return fromV(call, m->sty, m->line, m->col);
@@ -2868,7 +2875,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (mutating && !lv) unsup("in-place list method on a temporary", m->line, m->col);
 		std::string list;
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
-		std::string call = "ys::mcall(" + (mutating ? recv.c : "static_cast<const " + cppT(recv.ty) + " &>(" + recv.c + ")") + ", " + quote(mn) + ", {" + list + "}, " + where + ")";
+		std::string call = mcallText(m, mutating ? "" : "static_cast<const " + cppT(recv.ty) + " &>(", recv.c, mutating ? "" : ")", list, where);
 		if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};
 		return fromV(call, m->sty, m->line, m->col);
 	}
@@ -2945,6 +2952,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (lvalue && disc && mn == "insert" && m->args.size() == 2) {
 			Em i = ex(m->args[0]);
 			if (i.k != K::I || i.big) unsup("insert index", m->line, m->col);
+			if (orderSeen({m->object, m->args[0], m->args[1]})) { const std::string r = tmp(), at = tmp(), v = tmp(); return Em{"\001 auto &&" + r + " = " + recv.c + "; const ys::i64 " + at + " = " + i.c + "; auto " + v + " = " + handle(m->args[1], et) + "; ys::list_insert(" + r + ", " + at + ", std::move(" + v + "), " + where + "); 0; })", K::N}; }
 			return Em{"(ys::list_insert(" + recv.c + ", " + i.c + ", " + handle(m->args[1], et) + ", " + where + "), 0)", K::N};
 		}
 		if (lvalue && disc && mn == "clear" && m->args.empty()) return Em{"(" + recv.c + ".clear(), 0)", K::N};
@@ -3010,7 +3018,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		std::string list;
 		if (noVmForm(recv.ty)) unsup("list method " + mn + " on a list of functions, bitsets or ordered maps", m->line, m->col);
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
-		std::string call = "ys::mcall(" + (mutating ? recv.c : "ys::cv(" + recv.c + ")") + ", " + quote(m->method) + ", {" + list + "}, " + where + ")";
+		std::string call = mcallText(m, mutating ? "" : "ys::cv(", recv.c, mutating ? "" : ")", list, where);
 		if (m->sty && m->sty->k == TK::None) return Em{tpre.empty() ? "((void)" + call + ")" : "\001 " + tpre + "(void)" + call + "; })", K::N};
 		if (!tpre.empty()) { Em r = fromV(call, m->sty, m->line, m->col); r.c = "\001 " + tpre + r.c + "; })"; return r; }
 		return fromV(call, m->sty, m->line, m->col);
@@ -3055,7 +3063,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		return r;
 	}
 	if (noVmForm(recv.ty)) unsup("method " + m->method + " of this type", m->line, m->col);
-	std::string call = "ys::mcall(" + (lvalue ? recv.c : std::string(cppOf(recv.k)) + "(" + recv.c + ")") + ", " + quote(m->method) + ", {" + list + "}, " + where + ")";
+	std::string call = mcallText(m, lvalue ? "" : std::string(cppOf(recv.k)) + "(", recv.c, lvalue ? "" : ")", list, where);
 	if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};
 	return fromV(call, m->sty, m->line, m->col);
 }

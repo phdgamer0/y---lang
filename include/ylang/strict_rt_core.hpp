@@ -1100,6 +1100,8 @@ template <class F> inline Later<F> later(F f) { return {f}; }
 template <class T, class F> inline decltype(auto) at(std::vector<T> &v, const Later<F> &i, int line, int col) { return at(v, i.f(), line, col); }
 template <class T, class F> inline decltype(auto) at(const std::vector<T> &v, const Later<F> &i, int line, int col) { return at(v, i.f(), line, col); }
 template <class V, class F> inline decltype(auto) atu(V &v, const Later<F> &i) { return atu(v, i.f()); }
+template <class F> inline char str_ch(const std::string &s, const Later<F> &i, int line, int col) { return str_ch(s, i.f(), line, col); }
+template <class F> inline std::string str_at1(const std::string &s, const Later<F> &i, int line, int col) { return str_at1(s, i.f(), line, col); }
 template <class T, class F> inline T at(std::vector<T> &&v, const Later<F> &i, int line, int col) { return at(std::move(v), i.f(), line, col); }
 // `[x] * n` of a one-element list literal: one allocation (no temporary list); the same check and the same result as list_mul
 template <class T> inline std::vector<T> list_rep1(const T &x, I n) {
