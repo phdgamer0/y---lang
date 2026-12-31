@@ -1399,16 +1399,23 @@ bool Emitter::rxLet(LetStmt *l, std::string &out) {
 	if (getenv("YMM_STRICT_BOXED_LIB") || getenv("YS_NO_PROOFS") || !l->isConst || !l->value || !cur || !cur->f || l->name.compare(0, 5, "self.") == 0 || l->asNarrow || !rxLib(l->value, "search", args, rs) || args.size() != 2) return false;
 	if (!l->sty || l->sty->k != TK::List) return false;
 	if (!onlyIndexLen(l, true, nullptr, nullptr)) return false;
-	std::set<const FuncStmt *> seen; // the half-KB RxM in every frame would end a task's 64 KB stack (RecursionError) at a depth where the VM still runs: not in a function that can reach itself
+	// the half-KB RxM in every frame would end a task's 64 KB stack (RecursionError) at a depth where the VM still runs: not in a function that can reach itself, be it through an
+	// override or a hook that no call in the text names
+	directWrites(nullptr); // fills wMethods
+	std::set<const FuncStmt *> seen;
 	std::function<bool(const FuncStmt *)> loops = [&](const FuncStmt *g) {
 		bool hit = false;
+		auto go = [&](const FuncStmt *h) { if (!hit && h) hit = h == cur->f || (seen.insert(h).second && loops(h)); };
 		visitStmts(g->body, [](Stmt *) {}, [&](Expr *x) {
-			if ((x->type != ExprType::CALL && x->type != ExprType::METHOD_CALL) || !x->res) return;
-			if (x->res->kind == Resolved::FunctionValue || x->res->decl == cur->f) hit = true;
-			else if (x->res->decl && seen.insert(x->res->decl).second && loops(x->res->decl)) hit = true;
+			if (hit || !x->res) return;
+			if (x->res->kind == Resolved::FunctionValue) { hit = true; return; }
+			go(x->res->decl);
+			if (x->res->decl) if (auto m = wMethods.find(x->res->decl->name); m != wMethods.end()) for (const FuncStmt *h : m->second) if (sameTree(h, x->res->decl)) go(h);
+			if (x->res->kind == Resolved::Constructor) if (auto ci = classes.find(x->res->owner); ci != classes.end()) for (const CInfo *c : ci->second.mro) for (const FuncStmt *h : c->ctors) go(h);
 		});
 		return hit;
 	};
+	for (auto &kv : wMethods) if (isHookName(kv.first)) for (const FuncStmt *h : kv.second) if (h == cur->f || (seen.insert(h).second && loops(h))) return false;
 	if (loops(cur->f)) return false;
 	const std::string &n = l->name;
 	int impure = 0, read = 0;

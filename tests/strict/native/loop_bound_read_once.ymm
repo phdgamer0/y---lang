@@ -1,0 +1,53 @@
+#mode=strict
+~ the bound of a counted loop is read once, also when a closure, a reference, a method or a reference parameter changes the variable inside the loop
+define class Box: {
+#public:
+   let self.n: int = 5
+   define function __construct__() -> object: { }
+   define function grow() -> None: { self.n += 3 }
+#protected:
+#private:
+}
+define function grow(n: @int) -> None: { n += 2 }
+define function a(n: int) -> int: {
+   let const f := define lambda function<<@n>>() -> None: { n = n - 1 }
+   let c := 0
+   for const i in 0..n do: { f() c += i }
+   return c * 100 + n
+}
+define function b(n: int) -> int: {
+   let const f := define lambda function<<@n>>() -> None: { n = n + 2 }
+   let c := 0
+   for const _i in 0..n do: { c++ if c > 50: { break } f() }
+   return c * 100 + n
+}
+define function c(n: int) -> int: {
+   let k := 0
+   for const _i in 0..n do: { k++ if k > 50: { break } grow(@n) }
+   return k * 100 + n
+}
+define function d(b: Box) -> int: {
+   let k := 0
+   for const _i in 0..b.n do: { k++ if k > 50: { break } b.grow() }
+   return k * 100 + b.n
+}
+define function e(xs: list[int]) -> int: {
+   let k := 0
+   for const _i in 0..length(xs) do: { k++ if k > 50: { break } xs.append(1) }
+   return k * 100 + length(xs)
+}
+define function f(n: int) -> int: {
+   let k := 0
+   let r := @n
+   for const _i in 0..n do: { k++ if k > 50: { break } r = r + 1 }
+   return k * 100 + n
+}
+define function g(const n: int, st: int) -> int: {
+   let k := 0
+   let const h := define lambda function<<@st>>() -> None: { st = 1 }
+   for const _i in 0..n..st do: { k++ h() }
+   return k * 100 + st
+}
+define function main() -> None: {
+   println(a(5), b(5), c(5), d(Box()), e([1, 2, 3]), f(5))
+}

@@ -1,0 +1,93 @@
+#mode=strict
+~ lists, texts and indexes that a loop reads change through a closure or a reference inside it
+define function pop_by_closure(xs: list[int]) -> int: {
+   let s := 0
+   let const cut := define lambda function<<@xs>>() -> None: { if length(xs) > 2: { xs.pop() } }
+   try: {
+      for const i in 0..length(xs) do: {
+ s += xs[i]
+ cut()
+ }
+   } catch Error as e do: { println(e.message) }
+   return s
+}
+define function pop_by_ref(xs: list[int]) -> int: {
+   let s := 0
+   let r := @xs
+   try: {
+      for const i in 0..length(xs) do: {
+ s += xs[i]
+ if length(r) > 2: { r.pop() }
+ }
+   } catch Error as e do: { println(e.message) }
+   return s
+}
+define function cut_text(t: str) -> str: {
+   let out := ""
+   let const f := define lambda function<<@t>>() -> None: { t = "ab" }
+   try: {
+      for const i in 0..length(t) do: {
+ out = out + t[i]
+ if i === 1: { f() }
+ }
+   } catch Error as e do: { println(e.message) }
+   return out
+}
+define function while_index(const xs: list[int]) -> int: {
+   let i := 0
+   let s := 0
+   let const jump := define lambda function<<@i>>() -> None: { i = i + 7 }
+   try: {
+      while i < length(xs) do: {
+ if i === 2: { jump() }
+ s += xs[i]
+ i++
+ }
+   } catch Error as e do: { println(e.message) }
+   return s * 100 + i
+}
+define function while_bound(n: int) -> int: {
+   let i := 0
+   let s := 0
+   let const more := define lambda function<<@n>>() -> None: { n = n + 1 }
+   while i < n do: {
+ s += i * i
+ if i < 4: { more() }
+ i++
+ }
+   return s * 100 + n
+}
+define function grow_int(n: int) -> str: {
+   let const f := define lambda function<<@n>>() -> None: { n = n * 1000000007 }
+   let s := 0
+   try: {
+      for const i in 0..n do: {
+ s += i * n
+ if i < 3: { f() }
+ if i > 5: { break }
+ }
+   } catch Error as _e do: { return "too big " + string(s) }
+   return string(s)
+}
+define function nested(n: int) -> int: {
+   let k := 0
+   let const f := define lambda function<<@n>>() -> None: { n = 2 }
+   for const i in 0..n do: { for const j in 0..n do: {
+ k += i * 10 + j
+ if j === 1: { f() }
+ } }
+   return k
+}
+define function mask(const xs: list[int], m: int) -> int: {
+   let s := 0
+   let const f := define lambda function<<@m>>() -> None: { m = 9 }
+   try: { for const i in 0..6 do: {
+ s += xs[i && m]
+ if i === 2: { f() }
+ } } catch Error as e do: { println(e.message) }
+   return s
+}
+define function main() -> None: {
+   println(pop_by_closure([1, 2, 3, 4, 5, 6]), pop_by_ref([1, 2, 3, 4, 5, 6]), cut_text("abcdef"))
+   println(while_index([1, 2, 3, 4, 5]), while_bound(4), grow_int(7), nested(4), mask([1, 2, 3, 4], 3))
+}

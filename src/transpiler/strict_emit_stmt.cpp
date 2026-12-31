@@ -2340,10 +2340,10 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			bool aLit = litNum(a, av), bLit = litNum(b, bv), sLit = !st || litNum(st, sv);
 			bool bVar = false;
 			std::string bTxt;
-			if (!bLit && b->type == ExprType::VAR && static_cast<VarExpr *>(b)->name != name && aLit) { // an int local nothing in the loop can change
+			if (!bLit && b->type == ExprType::VAR && static_cast<VarExpr *>(b)->name != name && aLit) { // an int local nothing in the loop can change (refNames: a closure or a reference holds it)
 				const std::string &bn = static_cast<VarExpr *>(b)->name;
 				VarInfo *bi = find(bn);
-				if (bi && bi->k == K::I && !bi->boxed && !bi->global && !bi->dyn && !bi->typedBig && !bi->viaRef && !bi->isAlias && !bi->eref && !bi->vref && !bi->capBoxed && !bi->borrowed && !bi->refElem && bi->alive.empty() && bi->gcnt.empty() && !bigT(bi->ty) && !bi->cpp.empty() && !reassigns(f->body, bn) && !mutatedNames(f->body).count(bn)) { bVar = true; bTxt = bi->cpp; }
+				if (bi && bi->k == K::I && !bi->boxed && !bi->global && !bi->dyn && !bi->typedBig && !bi->viaRef && !bi->isAlias && !bi->eref && !bi->vref && !bi->capBoxed && !bi->borrowed && !bi->refElem && bi->alive.empty() && bi->gcnt.empty() && !bigT(bi->ty) && !bi->cpp.empty() && !refNames.count(bn) && !reassigns(f->body, bn) && !mutatedNames(f->body).count(bn)) { bVar = true; bTxt = bi->cpp; }
 			}
 			if (aLit && sLit && sv != 0 && (bLit || bVar)) {
 				auto lit = [](double v) { return std::to_string((long long)v) + (v >= 2147483648.0 || v < -2147483648.0 ? "LL" : ""); };
