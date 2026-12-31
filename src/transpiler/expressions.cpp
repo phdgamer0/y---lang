@@ -611,16 +611,13 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			argCodes.push_back(argsStr);
 		}
 		// the VM evaluates the arguments (left to right), then the callee expression. The arguments sit in one braced list (ordered); when the
-		// callee is not trivial and an argument can run code, the list is built first, so the callee is read after it
+		// callee is not trivial and an argument can run code, or raise as the callee can, the list is built first, so the callee is read after it
 		string argsStr;
 		for (size_t i = 0; i < argCodes.size(); i++)
 			argsStr += (i ? ", " : "") + argCodes[i];
 		std::string seqPre, argList = "{" + argsStr + "}";
 		if (call->callee && !trivialOperand(call->callee, false)) {
-			bool argCall = false;
-			for (Expr *a : call->args)
-				argCall |= hasCall(a);
-			if (argCall) {
+			if (actsWith(call->callee, call->args)) {
 				std::string tmp = getUniqueVar("_qa");
 				seqPre = "std::vector<Value> " + tmp + "{" + argsStr + "}; ";
 				argList = tmp;
@@ -815,13 +812,10 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				argCodes.push_back(flagArg(mc->args[i], "__y_val(" + transpileExpr(mc->args[i]) + ")"));
 		}
 		// the arguments sit in one braced list (evaluated left to right); the receiver is taken into a temporary before them when an
-		// argument can run code and the receiver is not trivial
+		// argument can run code, or raise as the receiver can, and the receiver is not trivial
 		std::string seqPre;
 		if (!trivialOperand(mc->object, false)) {
-			bool argCall = false;
-			for (Expr *a : mc->args)
-				argCall |= hasCall(a);
-			if (argCall) {
+			if (actsWith(mc->object, mc->args)) {
 				std::string tmp = getUniqueVar("_q");
 				seqPre = "Value " + tmp + " = " + objStr + "; ";
 				objStr = tmp;

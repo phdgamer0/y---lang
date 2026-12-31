@@ -386,6 +386,12 @@ bool CppTranspiler::canRaise(Expr *e, bool &number) {
 	default: return true;
 	}
 }
+// does it show whether `one` (a receiver, a callee) or the arguments are evaluated first?
+bool CppTranspiler::actsWith(Expr *one, const std::vector<Expr *> &args) {
+	bool number;
+	const bool raises = canRaise(one, number);
+	return std::any_of(args.begin(), args.end(), [&](Expr *a) { return hasCall(a) || (raises && canRaise(a, number)); });
+}
 bool CppTranspiler::seqNeeded(const std::vector<Expr *> &es) {
 	bool anyCall = false, inc = false;
 	for (Expr *e : es) {

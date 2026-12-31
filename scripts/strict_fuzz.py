@@ -4094,6 +4094,84 @@ define function more(n: @int) -> None: { n = (n + 2) % 9 }"""
         return "\n".join(out) + "\n"
 
 
+class GCo:
+    """constructors: chains of one to three classes whose fields are set in a random order, with method calls, functions, prints, registrations and closures in between that read
+    fields which may not be set yet (the VM raises AttributeError); overridden methods called by the constructor of a base class; then loops over `self.opt.w` with `not` and append."""
+    INIT = {"int": lambda r: str(r.randint(0, 9)), "float": lambda r: f"{r.randint(0, 9)}.5", "str": lambda r: f"\"{r.choice('xyz') * r.choice([1, 30])}\"", "bool": lambda r: r.choice(["true", "false"]),
+            "list[int]": lambda r: "[" + ", ".join(str(r.randint(0, 5)) for _ in range(r.randint(1, 5))) + "]", "dict[str, int]": lambda r: "{\"a\": " + str(r.randint(1, 9)) + "}", "Opt": lambda r: f"Opt({r.randint(0, 5)}, {r.randint(0, 4)})"}
+    READ = {"int": "self.%s", "float": "int(self.%s)", "str": "length(self.%s)", "bool": "(1 if self.%s else 0)", "list[int]": "self.%s[0]", "dict[str, int]": "self.%s[\"a\"]", "Opt": "self.%s.w"}
+    HEAD = """#mode=strict
+~ generated: constructors
+define class Opt: {
+#public:
+   define function __construct__(const w: int, const h: int) -> object: {
+      let self.w: int = w
+      let self.h: int = h
+   }
+#protected:
+#private:
+}"""
+
+    def __init__(self, rng):
+        self.r = rng
+
+    def step(self, methods, cls, i):
+        r = self.r
+        m = r.choice(methods)
+        try_ = lambda x: f"try: {{ {x} }} catch Error as e do: {{ println(e.__class_name__, e.message) }}"
+        kind = r.randint(0, 6)
+        if kind == 6:
+            return [f"let me{i} := self", f"let get{i}: function[() -> int] = define lambda function<<me{i}>>() -> int: {{ return me{i}.{m}() }}", try_(f"println(get{i}())")]
+        return [try_([f"println(self.{m}())", f"let const v := self.{m}() println(v + 1)", f"println(ask(self))", f"KEPT.append(self) println(KEPT[-1].{m}())", "println(self)", f"println(string(self) + \"!\")"][kind])]
+
+    def program(self):
+        r = self.r
+        out = [self.HEAD]
+        depth, methods, fields, bodies = r.randint(1, 3), ["m0", "m1"], [], []
+        for c in range(depth):
+            mine = [(f"f{c}{i}", r.choice(list(self.INIT))) for i in range(r.randint(1, 4))]
+            if c == 0:
+                mine.append(("opt", "Opt"))
+            r.shuffle(mine)
+            body = []
+            early = r.random() < 0.6  # half of the programs read only what is set, those stay native
+            for i, (f, t) in enumerate(mine):
+                if early and r.random() < 0.5:
+                    body += self.step(methods, c, len(body))
+                val = self.INIT[t](r)
+                done = [x for x in mine[:i] if x[1] in ("int", "str", "list[int]")]
+                if t == "int" and done and r.random() < 0.5:
+                    val = self.READ[done[-1][1]] % done[-1][0] + " + k"
+                body.append(f"let self.{f}: {t} = {val}")
+            sup = [f"super().__construct__(k + {r.randint(0, 3)})"] if c else []
+            at = r.randint(0, len(body)) if early and r.random() < 0.4 else 0
+            while at and body[at - 1].startswith("let me") or (0 < at < len(body) and body[at - 1].startswith("let get")):
+                at -= 1
+            body[at:at] = sup
+            if early or c == depth - 1:
+                body += self.step(methods, c, len(body))
+            fields += mine
+            ms = []
+            for m in (methods if c == 0 else r.sample(methods, r.randint(0, 2))):
+                seen = r.sample(fields, r.randint(1, min(3, len(fields))))
+                expr = " + ".join(self.READ[t] % f for f, t in seen)
+                ms.append(f"   define function {m}() -> int: {{ return {expr} }}")
+            if c == 0 or r.random() < 0.3:
+                f, t = r.choice(fields)
+                ms.append(f"   define function __to_string__() -> str: {{ return \"C{c} \" + string({self.READ[t] % f}) }}")
+            if c == 0:
+                lst = next((f for f, t in fields if t == "list[int]"), None)
+                cond = r.choice([f"not (x + y === {r.randint(0, 4)})", "not (x > y)"] + ([f"not (x < length(self.{lst}) and self.{lst}[x] === y)"] if lst else []))
+                ms += ["   define function scan() -> list[int]: {", "      let out: list[int] = []", "      for const y in 0..self.opt.h do: {",
+                       f"         for const x in 0..self.opt.w do: {{ if {cond}: {{ out.append(y * self.opt.w + x) }}" + (" if x === 2: { self.opt.w -= 1 }" if r.random() < 0.3 else "") + " }", "      }", "      return out", "   }"]
+            out += [f"define class C{c}:" + (f" inherits C{c - 1}:" if c else "") + " {", "#public:", "   define function __construct__(const k: int) -> object: {"] + ["      " + x for x in body] + ["   }"] + ms + ["#protected:", "#private:", "}"]
+        out += ["let KEPT: list[C0] = []", "define function ask(const o: C0) -> int: { return o.m0() - o.m1() }", "define function make(const k: int) -> None: {"]
+        for c in range(depth):
+            out += ["   try: {", f"      let o := C{c}(k)", "      println(o.m0(), o.m1(), ask(o), o)", "      println(o.scan())", "   } catch Error as e do: { println(e.__class_name__, e.message) }"]
+        out += ["}", "define function main() -> None: {", "   make(1)", "   make(4)", "}"]
+        return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -4122,6 +4200,7 @@ def main():
     ap.add_argument("--s25", action="store_true", help="generate stage S25 programs: skip with a computed count, calls in top-level initialisers, string / tuple element assignment, is against types and objects, nested functions, caught errors against classes, return @g[i] of a global list, overflowing int comprehensions")
     ap.add_argument("--fixed", action="store_true", help="generate fixed-width number programs: int8 .. uint64, float32, float64 arithmetic with overflow edges, conversions, shifts, Rust-style methods")
     ap.add_argument("--vectors", action="store_true", help="generate LT3 programs: vectors (literals, copies, operators, methods, loops, caught errors)")
+    ap.add_argument("--constructors", action="store_true", help="generate constructor programs: fields set in a random order, methods, overrides, hooks and closures that read them too early")
     ap.add_argument("--closures", action="store_true", help="generate closure programs: lambdas that replace, drop and share each other, captures and references that change loops around them")
     ap.add_argument("--share", action="store_true", help="N5 sharing mode: one container shared through a source and a sink route per program; with --ymm, compare the VM with `-t` where the strict backend says no (the kept programs are the differing ones)")
     ap.add_argument("--verbose", action="store_true")
@@ -4140,8 +4219,8 @@ def main():
         return share_main(a)
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GF(rng) if a.closures else GFx(rng) if a.fixed else GVec(rng) if a.vectors else GH(rng) if a.s25 else GJ(rng) if a.s24 else GK(rng) if a.s23 else GQ(rng) if a.s22 else GL(rng) if a.s21 else GR(rng) if a.s20 else GA(rng) if a.s19 else GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, ("fcl_" if a.closures else "ffx_" if a.fixed else "fvec_" if a.vectors else "fh25_" if a.s25 else "fj24_" if a.s24 else "fk23_" if a.s23 else "fq22_" if a.s22 else "fl" if a.s21 else "fr" if a.s20 else "fa" if a.s19 else "fw" if a.s18 else "fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
+        src = (GCo(rng) if a.constructors else GF(rng) if a.closures else GFx(rng) if a.fixed else GVec(rng) if a.vectors else GH(rng) if a.s25 else GJ(rng) if a.s24 else GK(rng) if a.s23 else GQ(rng) if a.s22 else GL(rng) if a.s21 else GR(rng) if a.s20 else GA(rng) if a.s19 else GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ("fco_" if a.constructors else "fcl_" if a.closures else "ffx_" if a.fixed else "fvec_" if a.vectors else "fh25_" if a.s25 else "fj24_" if a.s24 else "fk23_" if a.s23 else "fq22_" if a.s22 else "fl" if a.s21 else "fr" if a.s20 else "fa" if a.s19 else "fw" if a.s18 else "fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:

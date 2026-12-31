@@ -1,0 +1,57 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> operand_order_receiver.Y:7:21
+  |
+7 |   define function m(a, b): { return a - b + self.g }
+  |                     ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+7 ~   define function m(const a, b): { return a - b + self.g }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> operand_order_receiver.Y:7:24
+  |
+7 |   define function m(a, b): { return a - b + self.g }
+  |                        ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+7 ~   define function m(a, const b): { return a - b + self.g }
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> operand_order_receiver.Y:9:20
+  |
+9 | define function bs(n): { println("bs") throw ValueError("bs" + string(n)) }
+  |                    ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+9 ~ define function bs(const n): { println("bs") throw ValueError("bs" + string(n)) }
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> operand_order_receiver.Y:10:19
+   |
+10 | define function t(f): { try: { println(f()) } catch Error as e do: { println(e.__class_name__, e.message) } }
+   |                   ^ only read
+   = help: write `const f` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const f`
+10 ~ define function t(const f): { try: { println(f()) } catch Error as e do: { println(e.__class_name__, e.message) } }
+
+warning: operand_order_receiver.Y (4 warnings)
+IndexError List index out of range
+KeyError Key not found: q
+IndexError String index out of range
+IndexError List index out of range
+bs
+ValueError bs1
+IndexError List index out of range
+IndexError List index out of range
+IndexError List index out of range
+DivisionByZeroError Division by zero
+DivisionByZeroError Division by zero
+IndexError List index out of range
+IndexError List index out of range
+DivisionByZeroError Division by zero
+AttributeError Instance of 'Box' has no attribute 'nofield'
+DivisionByZeroError Division by zero
+IndexError List index out of range
+2
+Program finished successfully in X seconds with code 0
+rc=0

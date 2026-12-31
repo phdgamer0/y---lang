@@ -1,0 +1,35 @@
+~ a receiver (or a callee) and an argument that can both raise: the VM evaluates the receiver first, and the arguments of a call before its callee
+define class Box: {
+	#protected:
+	#private:
+	#public:
+		define function __construct__(g): { let self.g = g let self.xs = [1, 2] }
+		define function m(a, b): { return a - b + self.g }
+}
+define function bs(n): { println("bs") throw ValueError("bs" + string(n)) }
+define function t(f): { try: { println(f()) } catch Error as e do: { println(e.__class_name__, e.message) } }
+define function main(): {
+	let ss = ["ab"]
+	let sd = {"a": "b"}
+	let tw = [[1, 2], [3]]
+	let obs = [Box(1)]
+	let fs = [define lambda function(x): { return x }]
+	let z = 0
+	t(define lambda function<<ss, sd>>(): { return ss[9].split(sd["q"]) })
+	t(define lambda function<<ss, sd>>(): { return sd["q"].split(ss[9]) })
+	t(define lambda function<<ss>>(): { return "abc"[7].replaced(ss[9], "x") })
+	t(define lambda function<<ss>>(): { return ss[9].replaced("x", "abc"[7]) })
+	t(define lambda function<<ss>>(): { return bs(1).find(ss[9]) })
+	t(define lambda function<<ss>>(): { return ss[9].find(bs(2)) })
+	t(define lambda function<<ss, sd>>(): { return ss[9].contains(sd["q"]) })
+	t(define lambda function<<tw, z>>(): { return tw[7].count(7 // z) })
+	t(define lambda function<<tw, z>>(): { return tw[7 // z].count(tw[7][0]) })
+	t(define lambda function<<tw, z>>(): { tw[7 // z].append(tw[7]) return 1 })
+	t(define lambda function<<tw, z>>(): { tw[7].insert(0, 7 % z) return 1 })
+	t(define lambda function<<tw, obs, z>>(): { return obs[5].m(tw[7][0], 7 // z) })
+	t(define lambda function<<tw, obs, z>>(): { return obs[7 // z].m(1, tw[7][0]) })
+	t(define lambda function<<tw, obs>>(): { return obs[0].nofield.count(tw[7]) })
+	t(define lambda function<<fs, z>>(): { return fs[9](7 // z) })
+	t(define lambda function<<fs, tw, z>>(): { return fs[7 // z](tw[7]) })
+	t(define lambda function<<ss, tw>>(): { return ss[0].count("a") + tw[0].count(1) })
+}
