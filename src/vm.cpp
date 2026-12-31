@@ -2653,6 +2653,7 @@ void VM::run(Chunk &chunk) {
 						Value *ptr = v.alias ? v.alias : &v.value;
 						if (!invokeRefHook(ptr, line, col)) {
 							stack.push_back(Value::FromExisting(std::make_shared<VarRefObject>(globals, name), ValueType::REFERENCE));
+							stack.back().isConst = v.isConst || ptr->isConst; // like a reference to a local
 						}
 					}
 					DISPATCH();

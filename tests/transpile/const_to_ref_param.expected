@@ -1,0 +1,17 @@
+a: Cannot assign to const reference
+a, no @: Cannot assign to const reference
+f: Cannot assign to const reference
+t: Cannot assign to const reference
+s: Cannot assign to const reference
+top: Cannot assign to const reference
+in late
+3
+in late
+late: Cannot assign to const reference
+in late
+101
+p: Cannot assign to const reference
+5
+2 1.5 true text 7 100
+Program finished successfully in X seconds with code 0
+rc=0

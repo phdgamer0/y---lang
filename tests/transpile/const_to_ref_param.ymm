@@ -1,0 +1,34 @@
+~ a const handed to an `@` parameter: the write in the function raises, in the VM and natively
+let const top: int = 7
+define function bump(n: @int) -> None: { n += 1 }
+define function grow(x: @float) -> None: { x = x * 2.0 }
+define function flip(b: @bool) -> None: { b = not b }
+define function tag(s: @str) -> None: { s = s + "!" }
+define function late(n: @int, const go: bool) -> int: {
+   println("in late")
+   if go: { n = 100 }
+   return n + 1
+}
+define function pass_on(const p: int) -> None: {
+   try: { bump(@p) } catch Error as e do: { println("p:", e.message) }
+   println(p)
+}
+define function main() -> None: {
+   let const a: int = 2
+   let const f: float = 1.5
+   let const t: bool = true
+   let const s: str = "text"
+   let v: int = 3
+   try: { bump(@a) } catch Error as e do: { println("a:", e.message) }
+   try: { bump(a) } catch Error as e do: { println("a, no @:", e.message) }
+   try: { grow(@f) } catch Error as e do: { println("f:", e.message) }
+   try: { flip(@t) } catch Error as e do: { println("t:", e.message) }
+   try: { tag(@s) } catch Error as e do: { println("s:", e.message) }
+   try: { bump(@top) } catch Error as e do: { println("top:", e.message) }
+   println(late(@a, false))
+   try: { println(late(@a, true)) } catch Error as e do: { println("late:", e.message) }
+   bump(@v)
+   println(late(@v, true))
+   pass_on(5)
+   println(a, f, t, s, top, v)
+}

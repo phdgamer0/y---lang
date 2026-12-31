@@ -134,6 +134,9 @@ TypeP StrictTc::expr(Expr *e, TypeP expected) {
 	}
 	if ((e->type == ExprType::VAR || e->type == ExprType::GET) && t->k == TK::Str && constSrcAny(e))
 		gConstStrVar.insert(e);
+	if (e->type == ExprType::VAR)
+		if (VarInfo *vi = lookup(static_cast<VarExpr *>(e)->name); vi && vi->isConst)
+			gConstVar.insert(e);
 	if (callCanMutate(e))
 		killPaths();
 	if (dumping && !quiet && !curFn.empty() && e->type != ExprType::OMIT_MARKER_EXPR)

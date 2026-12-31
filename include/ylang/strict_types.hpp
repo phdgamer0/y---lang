@@ -46,6 +46,7 @@ inline std::set<const Expr *> gConstShared;
 // D190: values that are const sources (a const name or one that may hold a const value, an element / field of one, a call returning a const parameter): where one is stored in a collection or returned, the native
 // reference gets the const bit (a later write through the collection raises the VM's ConstError); calls of methods that provably write to `self` (the receiver is checked for the bit)
 inline std::set<const Expr *> gConstSrc;
+inline std::set<const Expr *> gConstVar; // a read of a const variable: `let const`, a const parameter, a const loop variable (handed to an `@` parameter that is written, the VM raises)
 inline std::set<const Expr *> gConstStrVar; // a const string variable or field that is read (stored in a collection, the element stays const on the VM)
 // those of them that start at a variable which is not const itself but may hold a const object (`g = next` in one branch): the native handle in the variable carries the bit, nothing is known here
 inline std::set<const Expr *> gConstMay;

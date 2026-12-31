@@ -1,0 +1,33 @@
+p: Cannot assign to const reference
+q: Cannot assign to const reference
+s: Cannot assign to const reference
+2 8
+5 2.5 text [1, 2]
+i: Cannot assign to const reference
+1 7
+i: Cannot assign to const reference
+2 8
+w: Cannot assign to const reference
+a
+w: Cannot assign to const reference
+b
+x: Cannot assign to const reference
+1.5
+x: Cannot assign to const reference
+2.5
+a: Cannot assign to const reference
+a, no @: Cannot assign to const reference
+f: Cannot assign to const reference
+t: Cannot assign to const reference
+top: Cannot assign to const reference
+in late
+3
+in late
+late: Cannot assign to const reference
+in late
+101
+p: Cannot assign to const reference
+5
+2 1.5 true 7 100
+Program finished successfully in X seconds with code 0
+rc=0

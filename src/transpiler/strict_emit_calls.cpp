@@ -612,7 +612,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 					ar.ref = true;
 					continue;
 				}
-				if (isConstName(static_cast<VarExpr *>(x)->name) && !constRefP.count(&p)) unsup("a const variable passed with @ (the VM raises ConstError)", line, col);
+				if ((isConstName(static_cast<VarExpr *>(x)->name) || (gConstVar.count(x) && !p.isConst && ar.want != K::O && writesParam(fi.f, p.name))) && !constRefP.count(&p)) unsup("a const variable passed with @ (the VM raises ConstError)", line, col);
 				VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
 				if (vi && vi->constRef) unsup("a const reference passed with @ (the VM raises ConstError)", line, col);
 				if (!vi || vi->k != ar.want) unsup("reference argument of another type", line, col);
@@ -1687,11 +1687,13 @@ Em Emitter::callExpr(CallExpr *c) {
 			Expr *x = c->args[i];
 			if (x->type == ExprType::OWNERSHIP) x = static_cast<OwnershipExpr *>(x)->expr;
 			const ParamSpec &pp = it->second.f->params[i];
-			if (pp.mode != CopyMode::REF || x->type != ExprType::VAR || !isConstName(static_cast<VarExpr *>(x)->name)) continue;
+			if (pp.mode != CopyMode::REF || x->type != ExprType::VAR) continue;
 			K pk = kindOf(pp.sty);
+			const bool other = !isConstName(static_cast<VarExpr *>(x)->name); // a const parameter or loop variable
+			if (other && (!gConstVar.count(x) || pp.isConst || pk == K::O || !writesParam(it->second.f, pp.name))) continue;
 			auto bi = binds.find(static_cast<VarExpr *>(x)->name);
 			VarInfo *cv = find(static_cast<VarExpr *>(x)->name);
-			if (anyLambda || bi == binds.end() || bi->second.n != 1 || bi->second.odd || !bi->second.isConst || !cv || cv->constRef || cv->k != pk || !(pk == K::I || pk == K::F || pk == K::B || pk == K::S) || bigT(pp.sty) || pp.isVariadic || pp.isKwargs || cv->boxed || cv->dyn) unsup("a const variable passed with @ (the VM raises ConstError)", c->line, c->col);
+			if ((!other && (anyLambda || bi == binds.end() || bi->second.n != 1 || bi->second.odd || !bi->second.isConst)) || !cv || cv->constRef || cv->k != pk || !(pk == K::I || pk == K::F || pk == K::B || pk == K::S) || bigT(pp.sty) || pp.isVariadic || pp.isKwargs || cv->boxed || cv->dyn) unsup("a const variable passed with @ (the VM raises ConstError)", c->line, c->col);
 			cmask |= 1u << i;
 		}
 		if (refMask) {

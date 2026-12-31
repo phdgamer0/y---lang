@@ -1,0 +1,59 @@
+#mode=strict
+~ a const handed to an `@` parameter: the write in the function raises, in the VM and natively
+let const top: int = 7
+define function bump(n: @int) -> None: { n += 1 }
+define function grow(x: @float) -> None: { x = x * 2.0 }
+define function flip(b: @bool) -> None: { b = not b }
+define function tag(s: @str) -> None: { s = s + "!" }
+define function late(n: @int, const go: bool) -> int: {
+   println("in late")
+   if go: { n = 100 }
+   return n + 1
+}
+define function pass_on(const p: int) -> None: {
+   try: { bump(@p) } catch Error as e do: { println("p:", e.message) }
+   println(p)
+}
+define function total(const xs: @list[int]) -> int: { return length(xs) }
+define function reads(xs: @list[int], n: @int) -> int: { return xs[0] + length(xs) + n }
+define function consts(const p: int, const q: float, const s: str, const l: list[int]) -> None: {
+   try: { bump(@p) } catch Error as e do: { println("p:", e.message) }
+   try: { grow(@q) } catch Error as e do: { println("q:", e.message) }
+   try: { tag(@s) } catch Error as e do: { println("s:", e.message) }
+   println(total(@l), reads(@l, @p))
+   println(p, q, s, l)
+}
+define function loops() -> None: {
+   let l: list[int] = [4, 5]
+   for const i in 1...2 do: {
+      try: { bump(@i) } catch Error as e do: { println("i:", e.message) }
+      println(i, reads(@l, @i))
+   }
+   for const w in ["a", "b"] do: {
+      try: { tag(@w) } catch Error as e do: { println("w:", e.message) }
+      println(w)
+   }
+   for const x in [1.5, 2.5] do: {
+      try: { grow(@x) } catch Error as e do: { println("x:", e.message) }
+      println(x)
+   }
+}
+define function main() -> None: {
+   consts(5, 2.5, "text", [1, 2])
+   loops()
+   let const a: int = 2
+   let const f: float = 1.5
+   let const t: bool = true
+   let v: int = 3
+   try: { bump(@a) } catch Error as e do: { println("a:", e.message) }
+   try: { bump(a) } catch Error as e do: { println("a, no @:", e.message) }
+   try: { grow(@f) } catch Error as e do: { println("f:", e.message) }
+   try: { flip(@t) } catch Error as e do: { println("t:", e.message) }
+   try: { bump(@top) } catch Error as e do: { println("top:", e.message) }
+   println(late(@a, false))
+   try: { println(late(@a, true)) } catch Error as e do: { println("late:", e.message) }
+   bump(@v)
+   println(late(@v, true))
+   pass_on(5)
+   println(a, f, t, top, v)
+}

@@ -1,4 +1,5 @@
 #include "internal.hpp"
+#include "../strict_walk.hpp"
 
 std::string CppTranspiler::getCppType(ValueType type, CopyMode mode, bool isConst, bool isReturn, bool isRef) {
 	if (isReturn) {
@@ -20,6 +21,8 @@ std::string CppTranspiler::getCppType(ValueType type, CopyMode mode, bool isCons
 	}
 
 	if (mode == CopyMode::REF) {
+		if (g_constToRef && !isConst)
+			return "Value&"; // a `long long&` carries no const flag: a write to it would change the caller's const
 		if (type == ValueType::INT)
 			return isConst ? "const long long&" : "long long&";
 		if (type == ValueType::FLOAT)
@@ -706,6 +709,59 @@ struct EscWalk {
 	}
 };
 
+// does the program hand a `let const`, a const parameter or a const loop variable to an `@` parameter? By name: a shared name only costs the native parameter type
+static bool handsConstToRef(const std::vector<Stmt *> &program) {
+	std::set<std::string> consts, refFns, refs; // functions with an `@` parameter; names passed as `@x`
+	std::vector<std::pair<std::string, std::string>> plain; // function, name of a plain argument
+	auto params = [&](const std::string &fn, const std::vector<ParamSpec> &ps) {
+		for (auto &p : ps) {
+			if (p.isConst) consts.insert(p.name);
+			else if (p.mode == CopyMode::REF) refFns.insert(fn);
+		}
+	};
+	std::function<void(const std::vector<Stmt *> &)> body;
+	auto onStmt = [&](Stmt *s) {
+		if (s->type == StmtType::LET && static_cast<LetStmt *>(s)->isConst)
+			consts.insert(static_cast<LetStmt *>(s)->name);
+		else if (s->type == StmtType::FOR_EACH) {
+			auto f = static_cast<ForEachStmt *>(s);
+			for (size_t i = 0; i < f->loopVars.size(); i++)
+				if (i < f->isConst.size() && f->isConst[i]) consts.insert(f->loopVars[i]);
+		} else if (s->type == StmtType::FUNC) {
+			auto f = static_cast<FuncStmt *>(s);
+			params(f->name, f->params);
+			body(f->body);
+		} else if (s->type == StmtType::CLASS)
+			for (auto *b : {&static_cast<ClassStmt *>(s)->publicBody, &static_cast<ClassStmt *>(s)->protectedBody, &static_cast<ClassStmt *>(s)->privateBody})
+				body(*b);
+	};
+	auto onExpr = [&](Expr *e) {
+		if (e->type == ExprType::OWNERSHIP) {
+			auto o = static_cast<OwnershipExpr *>(e);
+			if (o->mode == CopyMode::REF && o->expr && o->expr->type == ExprType::VAR)
+				refs.insert(static_cast<VarExpr *>(o->expr)->name);
+		} else if (e->type == ExprType::LAMBDA) {
+			params("", static_cast<LambdaExpr *>(e)->params);
+			body(static_cast<LambdaExpr *>(e)->body);
+		} else if (e->type == ExprType::CALL) {
+			auto c = static_cast<CallExpr *>(e);
+			for (size_t i = 0; i < c->args.size(); i++)
+				if (c->args[i] && c->args[i]->type == ExprType::VAR) {
+					const std::string &n = static_cast<VarExpr *>(c->args[i])->name;
+					if (i < c->modes.size() && c->modes[i] == CopyMode::REF) refs.insert(n);
+					else plain.push_back({c->name, n});
+				}
+		}
+	};
+	body = [&](const std::vector<Stmt *> &b) { sw::visitStmts(b, onStmt, onExpr); };
+	body(program);
+	for (auto &n : refs)
+		if (consts.count(n)) return true;
+	for (auto &[fn, n] : plain)
+		if (refFns.count(fn) && consts.count(n)) return true;
+	return false;
+}
+
 // per `@` parameter of every top-level function: can the reference escape? (greatest fixed point: all start as "no", an escape only ever turns one to "yes")
 void CppTranspiler::computeRefEscapes(const std::vector<Stmt *> &program) {
 	std::set<std::string> bound;
@@ -745,6 +801,7 @@ void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 	programHasDelete = containsDelete(program);
 	// every per-program static starts empty: `-t` may transpile twice in one process (g_funcKey is keyed by AST pointers a new program can reuse)
 	g_globalNames.clear();
+	g_constToRef = handsConstToRef(program);
 	g_fnNames.clear();
 	g_funcKey.clear();
 	g_curFuncName.clear();

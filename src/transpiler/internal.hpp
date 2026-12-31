@@ -15,6 +15,7 @@ using namespace std;
 
 // file-level state shared by the files (defined where it is used most)
 extern std::set<std::string> g_globalNames;
+extern bool g_constToRef;
 extern std::set<std::string> g_fnNames;
 extern std::string g_curFuncName;
 extern std::vector<std::pair<int, bool>> g_openSwitches;

@@ -135,6 +135,7 @@ std::string letValue(Expr *value, const std::string &code) {
 // `:=` ints may, since the VM rejects that type change anyway (checked ops throw the same ConstError).
 // ---------------------------------------------------------------------------
 // `let x: T`: variable name -> canonical text of its declared type (scope-insensitive: an untyped `let` of the name forgets it)
+bool g_constToRef = false; // the program hands a const to an `@` parameter (handsConstToRef)
 std::set<std::string> g_globalNames; // names the program binds at top level (let, define, import symbols): they may shadow a built-in
 std::set<std::string> g_fnNames;         // every name the function being analyzed binds (param, let, loop variable, catch binding, nested function)
 // `length(x)` calls the built-in (nothing of this program can have rebound the name): the call has an int result or throws

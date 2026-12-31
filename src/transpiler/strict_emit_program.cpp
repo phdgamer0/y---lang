@@ -1652,6 +1652,46 @@ bool Emitter::strPlainWrites(const std::vector<Stmt *> &body, const std::string 
 		return ok;
 	}
 
+// can the function write its `@` parameter `name`, itself or by handing it on? (a method call counts unless it is known to read)
+bool Emitter::writesParam(const FuncStmt *f0, const std::string &name0) {
+		std::vector<std::pair<const FuncStmt *, std::string>> todo{{f0, name0}};
+		std::set<std::pair<const FuncStmt *, std::string>> seen(todo.begin(), todo.end());
+		static const std::set<std::string> reads = {"get", "keys", "values", "items", "contains", "has", "has_key", "index", "find", "index_of", "count", "join", "split", "startswith", "endswith", "starts_with", "ends_with", "is_empty", "size", "first", "last", "slice", "copy", "to_list", "sum", "min", "max"};
+		while (!todo.empty()) {
+			const auto [f, name] = todo.back();
+			todo.pop_back();
+			bool w = false;
+			std::set<Expr *> args; // `@name` as an argument of a known function
+			auto mine = [&, &name = name](Expr *e) {
+				while (e && (e->type == ExprType::INDEX || e->type == ExprType::GET)) e = e->type == ExprType::INDEX ? static_cast<IndexExpr *>(e)->base : static_cast<GetExpr *>(e)->object;
+				return e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == name;
+			};
+			if (capWritten(f->body).count(name)) return true;
+			visitStmts(f->body, [&](Stmt *s) {
+				if (s->type == StmtType::ASSIGN) w = w || mine(static_cast<AssignStmt *>(s)->target);
+				else if (s->type == StmtType::DELETE) w = w || mine(static_cast<DeleteStmt *>(s)->target);
+				else if (s->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(s)->targets) w = w || mine(t);
+			}, [&](Expr *x) {
+				if (x->type == ExprType::INC_DEC) w = w || mine(static_cast<IncDecExpr *>(x)->expr);
+				else if (x->type == ExprType::OWNERSHIP) w = w || (static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && !args.count(x) && mine(static_cast<OwnershipExpr *>(x)->expr));
+				else if (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) {
+					if (x->type == ExprType::METHOD_CALL && mine(static_cast<MethodCallExpr *>(x)->object) && !reads.count(static_cast<MethodCallExpr *>(x)->method)) w = true;
+					const FuncStmt *d = x->res ? x->res->decl : nullptr;
+					const std::vector<Expr *> &as = x->type == ExprType::CALL ? static_cast<CallExpr *>(x)->args : static_cast<MethodCallExpr *>(x)->args;
+					for (size_t i = 0; d && i < as.size() && i < d->params.size(); i++) {
+						Expr *a = as[i];
+						if (a->type == ExprType::OWNERSHIP) a = static_cast<OwnershipExpr *>(a)->expr;
+						if (!mine(a)) continue;
+						args.insert(as[i]);
+						if (d->params[i].mode == CopyMode::REF && !d->params[i].isConst && seen.insert({d, d->params[i].name}).second) todo.push_back({d, d->params[i].name});
+					}
+				}
+			});
+			if (w) return true;
+		}
+		return false;
+	}
+
 std::set<std::string> Emitter::mutatedNames(const std::vector<Stmt *> &body) {
 		std::set<std::string> m;
 		for (auto &n : capWritten(body)) m.insert(n);

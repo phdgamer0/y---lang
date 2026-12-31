@@ -250,6 +250,8 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 						if (auto *nv = lookupNativeVar(v->name)) {
 							if (baseCppType(nv->cppType) == "Value")
 								return transpileExpr(argExpr);
+							if (mode == CopyMode::REF && paramType == "Value&") // a native name here is a const parameter or loop variable: a write in the callee raises
+								return "__y_tmp_lvalue(__y_flagged_const(__y_val(" + transpileExpr(argExpr) + ")))";
 							return "__y_val(" + transpileExpr(argExpr) + ")";
 						} else {
 							if (mode != CopyMode::REF && seqCall)
