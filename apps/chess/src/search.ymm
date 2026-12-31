@@ -29,7 +29,7 @@ define class Entry: {
 
 define function evaluate(const pos: Position) -> int: {
    let score := 0
-   let bishops: list[int] = [0, 0]
+   let bishops: stack_array[int, 2] = [0, 0]
    for const sq in 0..120 do: {
       if (sq && 136) !== 0: { continue }
       let const p := pos.cells[sq]
@@ -58,7 +58,7 @@ define class Searcher: {
    #public:
       define function __construct__() -> object: {
          let self.table: dict[int, Entry] = {}
-         let self.killers: list[int] = [0] * 64
+         let self.killers: stack_array[int, 64] = [0] * 64
          let self.nodes: int = 0
          let self.hits: int = 0
       }
@@ -162,4 +162,4 @@ define class Searcher: {
 }
 
 #private:
-let const VALUES: list[int] = [0, 100, 320, 330, 500, 900, 0, 0]
+let const VALUES: stack_array[int, 8] = [0, 100, 320, 330, 500, 900, 0, 0]

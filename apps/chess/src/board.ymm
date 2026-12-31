@@ -69,13 +69,13 @@ define class Undo: {
 define class Position: {
    #public:
       define function __construct__(const fen: str = START_FEN) -> object: {
-         let self.cells: list[int] = [0] * 128
+         let self.cells: stack_array[int, 128] = [0] * 128
          let self.side: int = WHITE
          let self.castling: int = 0
          let self.ep: int = -1
          let self.half: int = 0
          let self.full: int = 1
-         let self.kings: list[int] = [-1, -1]
+         let self.kings: stack_array[int, 2] = [-1, -1]
          let self.history: list[Undo] = []
          let self.key: int = 0
          self.load(fen)
@@ -320,7 +320,7 @@ define class Position: {
          if (dst >> 4) !== last: { out.append(make_move_int(src, dst, 0, flags)) return }
          for const promo in [Piece.QUEEN, Piece.ROOK, Piece.BISHOP, Piece.KNIGHT] do: { out.append(make_move_int(src, dst, promo, flags)) }
       }
-      define function step_moves(const src: int, const steps: list[int], const captures_only: bool, @out: list[int]) -> None: {
+      define function step_moves(const src: int, const steps: stack_array[int, 8], const captures_only: bool, @out: list[int]) -> None: {
          for const d in steps do: {
             let const dst := src + d
             if (dst && 136) !== 0: { continue }
@@ -369,8 +369,8 @@ define function perft(@pos: Position, const depth: int) -> int: {
 }
 
 #private:
-let const KNIGHT_STEPS: list[int] = [33, 31, 18, 14, -33, -31, -18, -14]
-let const KING_STEPS: list[int] = [1, -1, 16, -16, 15, 17, -15, -17]
+let const KNIGHT_STEPS: stack_array[int, 8] = [33, 31, 18, 14, -33, -31, -18, -14]
+let const KING_STEPS: stack_array[int, 8] = [1, -1, 16, -16, 15, 17, -15, -17]
 
 define function random_keys(const n: int, const seed: int) -> list[int]: {
    let rng := Random.Generator(seed)
@@ -381,8 +381,8 @@ let const CASTLE_KEYS: list[int] = random_keys(16, 2)
 let const EP_KEYS: list[int] = random_keys(8, 3)
 let const SIDE_KEY: int = 1181783497276652981
 
-define function castle_masks() -> list[int]: {
-   let mask: list[int] = [15] * 128
+define function castle_masks() -> stack_array[int, 128]: {
+   let mask: stack_array[int, 128] = [15] * 128
    mask[0] = 15 ^^ WQ
    mask[7] = 15 ^^ WK
    mask[4] = 15 ^^ (WK || WQ)
@@ -391,4 +391,4 @@ define function castle_masks() -> list[int]: {
    mask[116] = 15 ^^ (BK || BQ)
    return mask
 }
-let const CASTLE_MASK: list[int] = castle_masks()
+let const CASTLE_MASK: stack_array[int, 128] = castle_masks()
