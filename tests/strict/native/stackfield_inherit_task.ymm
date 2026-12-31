@@ -1,0 +1,41 @@
+#mode=strict
+define class Base: {
+   #public:
+      define function __construct__(n: int) -> object: {
+         let self.grid: list[int] = [0] * 6
+         let self.name: str = "b"
+         self.grid[0] = n
+      }
+      define function __destruct__() -> None: { println("gone", self.grid[0]) }
+      define function total() -> int: {
+         let t: int = 0
+         for const g in self.grid do: { t += g }
+         return t
+      }
+   #protected:
+   #private:
+}
+define class Kid: inherits Base: {
+   #public:
+      define function __construct__(n: int) -> object: { super().__construct__(n) self.grid[5] = n * 2 }
+      define function more() -> int: { return self.grid[5] + length(self.grid) }
+   #protected:
+   #private:
+}
+define function work(const k: Kid) -> int: { return k.more() + k.total() }
+define function main() -> None: {
+   let k := Kid(4)
+   println(k.more(), k.total())
+   let k2 := $k
+   k2.grid[1] = 50
+   println(k.total(), k2.total())
+   let ks: list[Kid] = [k, k2]
+   ks[0].grid[2] = 7
+   println(k.total())
+   let t := spawn work(k2)
+   println(t.join())
+   for const i in 0..3 do: { let tmp := Kid(i) println(tmp.total()) }
+   let m: list[Kid] = [Kid(1)] * 2
+   m[1].grid[3] = 9
+   println(m[0].total())
+}

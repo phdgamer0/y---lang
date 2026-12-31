@@ -3863,7 +3863,7 @@ void Emitter::stackListLocals(FuncStmt *f) {
 				declared[l->name]++;
 				if (l->isConst || l->asNarrow || !l->value || !l->sty || l->value->type != ExprType::BINARY) break;
 				auto *b = static_cast<BinExpr *>(l->value);
-				if (b->repN < 1 || l->name.find('.') != std::string::npos || l->sty->k != TK::List || isStackArray(l->sty) || l->sty->args.size() != 1) break;
+				if (b->repN < 1 || b->repN > 64 || l->name.find('.') != std::string::npos || l->sty->k != TK::List || isStackArray(l->sty) || l->sty->args.size() != 1) break;
 				TypeP el = l->sty->args[0] ? strictEnumUnder(l->sty->args[0]) : nullptr; // a list of enum members is a list of ints
 				if (!el || bigT(el) || !(el->k == TK::Int || el->k == TK::Float || el->k == TK::Bool)) break;
 				cands[l->name] = l;
@@ -3915,6 +3915,136 @@ void Emitter::stackListLocals(FuncStmt *f) {
 		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
 			if (x->type == ExprType::VAR && ty.count(static_cast<VarExpr *>(x)->name)) x->sty = ty[static_cast<VarExpr *>(x)->name];
 		});
+	}
+
+	// A list field of a class that is always given a list of one fixed length (`[x] * N`, N a constant, or a literal of N numbers), never resized, handed out or shared
+	// (its only mentions are `F[i]`, `length(F)`, `for e in F` and those whole assignments) is a stack_array[T, N] in the object: the same program, one heap block less
+	// and no pointer or size to load. Every mention of the field is retyped in place; the name must belong to one class of the program.
+void Emitter::stackFields(const std::vector<Stmt *> &program) {
+		if (!proofsOn || getenv("YS_NO_STACKFIELD") || !trackedOwners.empty()) return;
+		for (auto &kv : classes) if (kv.second.skipSuper) return;
+		struct Cand { CInfo *cls = nullptr; int decls = 0; bool ok = true; long long n = 0; TypeP el = nullptr; std::vector<LetStmt *> lets; std::vector<Expr *> vals, gets; };
+		std::map<std::string, Cand> cands;
+		std::map<std::string, int> owners;
+		for (auto &kv : classes) {
+			std::set<std::string> once;
+			for (LetStmt *l : allFields(kv.second)) if (once.insert(l->name).second) owners[l->name]++;
+			for (LetStmt *l : kv.second.statics) owners[l->name]++;
+		}
+		for (auto &kv : classes)
+			for (LetStmt *l : allFields(kv.second)) {
+				if (owners[l->name] != 1 || !l->sty || l->sty->k != TK::List || isStackArray(l->sty) || l->sty->args.size() != 1) continue;
+				TypeP el = l->sty->args[0] ? strictEnumUnder(l->sty->args[0]) : nullptr;
+				if (!el || bigT(el) || !(el->k == TK::Int || el->k == TK::Float || el->k == TK::Bool)) continue;
+				Cand &c = cands[l->name.substr(5)];
+				c.cls = &kv.second;
+				c.el = el;
+			}
+		if (cands.empty()) return;
+		auto bad = [&](const std::string &f) { auto it = cands.find(f); if (it != cands.end()) it->second.ok = false; };
+		// the length of a whole value assigned to the field: `[x] * N` or a literal of numbers; 0: not such a value
+		auto fixedLen = [&](Expr *v, const Cand &c) -> long long {
+			if (!v || !v->sty || v->sty->k != TK::List || v->sty->args.size() != 1 || !v->sty->args[0] || strictEnumUnder(v->sty->args[0])->str() != c.el->str()) return 0;
+			if (v->type == ExprType::BINARY) return static_cast<BinExpr *>(v)->repN;
+			if (v->type != ExprType::LIST) return 0;
+			auto &els = static_cast<ListExpr *>(v)->elements;
+			for (Expr *e : els) {
+				Expr *x = e && e->type == ExprType::BINARY && static_cast<BinExpr *>(e)->unary ? static_cast<BinExpr *>(e)->right : e;
+				if (!x || !(x->type == ExprType::NUMBER || x->type == ExprType::BOOL) || !e->sty || bigT(e->sty)) return 0;
+			}
+			return (long long)els.size() <= 1024 ? (long long)els.size() : 0;
+		};
+		std::set<const Expr *> allowed;
+		std::function<void(const std::vector<Stmt *> &)> scan;
+		auto fieldOf = [&](Expr *x) -> Cand * { // the candidate a field read names, or null; a read on a class that is not the owner (or a descendant) spoils it
+			if (!x || x->type != ExprType::GET) return nullptr;
+			auto it = cands.find(static_cast<GetExpr *>(x)->name);
+			if (it == cands.end()) return nullptr;
+			const SType *oc = static_cast<GetExpr *>(x)->object->sty ? classOfType(static_cast<GetExpr *>(x)->object->sty) : nullptr;
+			auto ci = oc ? classes.find(oc->name) : classes.end();
+			if (ci == classes.end() || std::find(ci->second.mro.begin(), ci->second.mro.end(), it->second.cls) == ci->second.mro.end()) { it->second.ok = false; return nullptr; }
+			return &it->second;
+		};
+		auto sf = [&](Stmt *st) {
+			switch (st->type) {
+			case StmtType::LET: {
+				auto *l = static_cast<LetStmt *>(st);
+				if (l->name.compare(0, 5, "self.") != 0) break;
+				auto it = cands.find(l->name.substr(5));
+				if (it == cands.end()) break;
+				Cand &c = it->second;
+				long long n = fixedLen(l->value, c);
+				if (!n || (c.n && c.n != n) || l->isConst || l->asNarrow) { c.ok = false; break; }
+				c.n = n; c.decls++; c.lets.push_back(l); c.vals.push_back(l->value);
+				break;
+			}
+			case StmtType::ASSIGN: {
+				auto *a = static_cast<AssignStmt *>(st);
+				Cand *c = fieldOf(a->target);
+				if (!c) break;
+				long long n = a->op == TokenType::ASSIGN ? fixedLen(a->value, *c) : 0;
+				if (!n || (c->n && c->n != n)) { c->ok = false; break; }
+				c->n = n; c->vals.push_back(a->value); allowed.insert(a->target); c->gets.push_back(a->target);
+				break;
+			}
+			case StmtType::DELETE: { // `delete v[i]` takes the element out of the list
+				Expr *t = static_cast<DeleteStmt *>(st)->target;
+				if (t && t->type == ExprType::INDEX && static_cast<IndexExpr *>(t)->base->type == ExprType::GET) bad(static_cast<GetExpr *>(static_cast<IndexExpr *>(t)->base)->name);
+				break;
+			}
+			case StmtType::FOR_EACH: {
+				auto *fe = static_cast<ForEachStmt *>(st);
+				bool ref = false;
+				for (bool r : fe->isRef) ref = ref || r;
+				if (fe->collections.size() == 1 && !ref && fe->collections[0]->type == ExprType::GET) allowed.insert(fe->collections[0]);
+				break;
+			}
+			case StmtType::FUNC: scan(static_cast<FuncStmt *>(st)->body); for (auto &p : static_cast<FuncStmt *>(st)->params) if (p.defaultValue) visit(p.defaultValue, [](Expr *) {}); break;
+			default: break;
+			}
+		};
+		std::vector<Expr *> mentions;
+		std::function<void(Expr *)> ef = [&](Expr *x) {
+			if (x->type == ExprType::LAMBDA) scan(static_cast<LambdaExpr *>(x)->body);
+			if (x->type == ExprType::GET) mentions.push_back(x);
+			if (x->type == ExprType::INDEX) {
+				auto *ix = static_cast<IndexExpr *>(x);
+				if (ix->base->type == ExprType::GET && ix->index && ix->index->type != ExprType::SLICE && ix->index->type != ExprType::RANGE) allowed.insert(ix->base);
+			}
+			if (x->type == ExprType::CALL) {
+				auto *c = static_cast<CallExpr *>(x);
+				if (!c->callee && c->res && c->res->kind == Resolved::Builtin && c->name == "length" && c->args.size() == 1 && c->args[0]->type == ExprType::GET) allowed.insert(c->args[0]);
+			}
+		};
+		scan = [&](const std::vector<Stmt *> &body) { visitStmts(body, sf, ef); };
+		for (Stmt *st : program) {
+			if (st->type == StmtType::CLASS) {
+				auto *cs = static_cast<ClassStmt *>(st);
+				for (auto *bd : {&cs->publicBody, &cs->privateBody, &cs->protectedBody})
+					for (Stmt *mb : *bd) {
+						if (mb->type == StmtType::FUNC) { scan(static_cast<FuncStmt *>(mb)->body); for (auto &p : static_cast<FuncStmt *>(mb)->params) if (p.defaultValue) visit(p.defaultValue, ef); }
+						else scan({mb});
+					}
+			} else if (st->type == StmtType::FUNC) {
+				scan(static_cast<FuncStmt *>(st)->body);
+				for (auto &p : static_cast<FuncStmt *>(st)->params) if (p.defaultValue) visit(p.defaultValue, ef);
+			} else scan({st});
+		}
+		for (Expr *g : mentions) {
+			Cand *c = fieldOf(g);
+			if (!c) continue;
+			if (!allowed.count(g)) c->ok = false;
+			else if (std::find(c->gets.begin(), c->gets.end(), g) == c->gets.end()) c->gets.push_back(g);
+		}
+		for (auto &kv : cands) {
+			Cand &c = kv.second;
+			if (!c.ok || c.decls == 0 || c.n < 1) continue;
+			TypeP t = tStack(c.el, c.n);
+			for (LetStmt *l : c.lets) l->sty = t;
+			for (LetStmt *l : allFields(*c.cls)) if (l->name == "self." + kv.first) l->sty = t;
+			for (Expr *v : c.vals) v->sty = t;
+			for (Expr *g : c.gets) g->sty = t;
+		}
 	}
 
 	// the name n is used in body only as the object of a field read or a method call, or against None (never stored, passed on or assigned)

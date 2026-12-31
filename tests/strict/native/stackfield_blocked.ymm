@@ -1,0 +1,71 @@
+#mode=strict
+define function peek(const xs: list[int]) -> int: { return xs[0] }
+define function poke(@x: int) -> None: { x += 1 }
+define class A: {
+   #public:
+      define function __construct__() -> object: { let self.fa: list[int] = [1] * 4 let self.fb: list[int] = [1] * 4 let self.fc: list[int] = [1] * 4 }
+      define function grow() -> None: { self.fa.append(5) }
+      define function pass() -> int: { return peek(self.fb) }
+      define function dif() -> None: { self.fc = [2] * 5 }
+   #protected:
+   #private:
+}
+define class B: {
+   #public:
+      define function __construct__(const p: list[int]) -> object: { let self.fd: list[int] = [1] * 3 let self.fe: list[int] = [0] * 3 let self.ff: list[int] = [0] * 3 }
+      define function from_param(const p: list[int]) -> None: { self.fd = [p[0], p[1], p[2]] }
+      define function sl() -> list[int]: { return self.fe[0:2] }
+   #protected:
+   #private:
+}
+define class C: {
+   #public:
+      define function __construct__() -> object: { let self.fg: list[int] = [0] * 3 let self.fh: list[int] = [0] * 3 let self.fi: list[int] = [0] * 3 let self.fj: list[int] = [0] * 3 }
+      define function alias() -> int: { let x := self.fg x[0] = 9 return self.fg[0] }
+      define function ext() -> None: { self.fh += [1] }
+      define function refel() -> None: { self.fj[0] += 1 }
+   #protected:
+   #private:
+}
+define class D1: {
+   #public:
+      define function __construct__() -> object: { let self.shared: list[int] = [0] * 3 }
+      define function a() -> int: { return self.shared[0] }
+   #protected:
+   #private:
+}
+define class D2: {
+   #public:
+      define function __construct__() -> object: { let self.shared: list[int] = [0] * 3 }
+      define function a() -> int: { return self.shared[1] }
+   #protected:
+   #private:
+}
+define class E: {
+   #public:
+      define function __construct__() -> object: { let self.big: list[int] = [0] * 1024 let self.toobig: list[int] = [0] * 1025 let self.ok: list[int] = [3] * 2 }
+      define function t() -> int: { return self.big[1023] + self.toobig[1024] + self.ok[1] + length(self.big) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a := A()
+   a.grow()
+   println(a.pass(), length(a.fa), a.fa[4])
+   a.dif()
+   println(a.fc)
+   let b := B([7, 8, 9, 10])
+   b.from_param([5, 6, 7])
+   println(b.fd, b.sl())
+   println(b.ff)
+   let c := C()
+   println(c.alias(), c.fg)
+   c.ext()
+   c.refel()
+   println(c.fh, c.fi, c.fj)
+   let d1 := D1()
+   let d2 := D2()
+   println(d1.a() + d2.a())
+   let e := E()
+   println(e.t())
+}

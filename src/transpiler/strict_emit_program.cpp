@@ -240,6 +240,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		}
 		dropUnusedMethods(program);
 		collectClasses(program);
+		stackFields(program);
 		sinkInits(program); // (after collectClasses: the kind of a list of objects needs the class names)
 		computeValueClasses(program); // (before any C++ type name is made)
 		computeMessageTuples(program);

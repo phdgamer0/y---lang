@@ -1,0 +1,48 @@
+#mode=strict
+define class Board: {
+   #public:
+      define function __construct__() -> object: {
+         let self.cells: list[int] = [0] * 8
+         let self.kings: list[int] = [-1, -1]
+         let self.w: list[float] = [0.5] * 4
+         let self.flags: list[bool] = [false] * 3
+         let self.tag: int = 7
+      }
+      define function reset() -> None: {
+         self.cells = [0] * 8
+         self.kings = [-1, -1]
+      }
+      define function put(const i: int, v: int) -> None: { self.cells[i] = v }
+      define function get(const i: int) -> int: { return self.cells[i] }
+      define function total() -> int: {
+         let t: int = 0
+         for const c in self.cells do: { t += c }
+         return t + length(self.cells) + self.kings[1]
+      }
+      define function bump(const i: int) -> None: { self.cells[i] += 2 self.w[i % 4] *= 2.0 self.flags[i % 3] = true }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let b := Board()
+   b.put(3, 5)
+   b.put(-1, 9)
+   b.bump(2)
+   println(b.total())
+   println(b.get(-8), b.w[2], b.flags[2], b.kings[0])
+   let c := $b
+   c.put(0, 100)
+   println(b.get(0), c.get(0))
+   try: { b.put(8, 1) } catch IndexError as e do: { println(e.message) }
+   try: { println(b.get(-9)) } catch IndexError as e do: { println(e.message) }
+   b.reset()
+   println(b.total())
+   println(b)
+   let const d := Board()
+   println(d.get(0))
+   let big: int = 4611686018427387904
+   b.put(1, big)
+   try: { b.put(2, big * 4) } catch Error as e do: { println(e.message) }
+   println(b.get(1))
+}

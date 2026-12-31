@@ -1,0 +1,14 @@
+23
+0
+0 100
+1.0 [false, false, true]
+List assignment index out of range
+List index out of range
+7
+[0, 0, 0, 0, 0, 0, 0, 0] [-1, -1]
+<Board instance>
+true false
+Type mismatch for 'v': expected int(), got bigint()
+4611686018427387904
+Program finished successfully in X seconds with code 0
+rc=0
