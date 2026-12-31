@@ -850,7 +850,7 @@ long long needInt(const Value &v0, const char *fn, const char *what_, int l, int
 // a pointer from Ffi.alloc is bounds-checked and refused after Ffi.free; one that came from foreign code is not known and is used as given
 void checkAccess(uintptr_t p, long long off, size_t n, const char *fn, int l, int c) {
 	if (!p) throw NullReferenceError(std::string("Ffi.") + fn + "(): the pointer is NULL", l, c);
-	// the block that p points into, or just past the end of (`Ffi.offset(p, size)`): no other block starts there
+	// the block that p points into, or just past the end of (`Ffi.offset(p, size)`): no other block starts there, Ffi.alloc takes one byte more
 	auto blockOf = [p](const std::map<uintptr_t, size_t> &m) {
 		auto it = m.upper_bound(p);
 		if (it == m.begin()) return m.end();
@@ -980,7 +980,7 @@ void registerFfiRuntime(Interpreter &in) {
 			if (a.size() != 1) throw ArgumentError("Ffi.alloc(size)", l, c);
 			long long n = needInt(a[0], "alloc", "size", l, c);
 			if (n < 0 || n > (1LL << 40)) throw ValueError("Ffi.alloc(): size " + std::to_string(n) + " is not allowed", l, c);
-			void *p = std::calloc((size_t)(n ? n : 1), 1);
+			void *p = std::calloc((size_t)n + 1, 1); // one byte more: the address just past the end belongs to this block (see checkAccess); macOS puts small blocks back to back
 			if (!p) throw MemoryError("Ffi.alloc(): out of memory", l, c);
 			g_allocs[(uintptr_t)p] = (size_t)n;
 			return mkPtr(p);

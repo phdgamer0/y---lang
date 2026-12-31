@@ -1,0 +1,33 @@
+~ an allocator without block headers (macOS) puts blocks back to back: a block of C that starts right behind one of Ffi.alloc is not the end of that one
+~ (it was refused as "freed" or "outside the bytes allocated")
+import Ffi
+extern "ffitest": {
+   define function ft_new_block(size: int32) -> ptr
+   define function ft_free_block(p: ptr) -> None
+}
+define function main() -> None: {
+   let good = 0
+   let texts = {}
+   let mine = []
+   let theirs = []
+   for const size in [16, 32, 48, 64, 96] do: {
+      for const i in 0..400 do: {
+         let mem = Ffi.alloc(size)
+         let const p = ft_new_block(int32(size))
+         if i % 2 === 0: { Ffi.free(mem) }
+         else: { mine.append(mem) }
+         try: {
+            Ffi.write_int32(p, 0, int32(i))
+            if int(Ffi.read_int32(p, 0)) === i: { good += 1 }
+         } catch Error as e do: { texts[e.message] = texts.get(e.message, 0) + 1 }
+         theirs.append(p)
+      }
+   }
+   for const p in mine do: { Ffi.free(p) }
+   for const p in theirs do: { ft_free_block(p) }
+   println(good, texts)
+   let const last = Ffi.alloc(16)
+   try: { println(Ffi.read_int32(Ffi.offset(last, 16), 0)) } catch Error as e do: { println(e.message) }
+   Ffi.free(last)
+   try: { println(Ffi.read_int32(Ffi.offset(last, 16), 0)) } catch Error as e do: { println(e.message) }
+}

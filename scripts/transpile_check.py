@@ -46,6 +46,7 @@ BY_NATURE = {
     "ch14/system_args.ymm": "prints the script path / Os.args: the VM run and the native binary have different ones",
     "ch15/depth3.ymm": "probes the VM's value-stack size (the count moved by one with the new binding code); a native program has no value stack",
     "ch15/perf1.ymm": "prints timings",
+    "ch15/perf2.ymm": "prints timings (on a quiet machine two VM runs can print the same ones)",
     "ch15/depth4.ymm": "probes the VM's value-stack size; a native program has no value stack",
     "ch14/random_range.ymm": "random output",
     "ch13/u1.ymm": "random output",
