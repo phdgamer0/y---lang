@@ -1,0 +1,19 @@
+#mode=strict
+~ a constant stack_array[int, N] at the top level is a table as a constant list is: the numbers' range is known (no big-int sums), reads by index and loops need no check
+let const STEPS: stack_array[int, 4] = [1, -1, 16, -16]
+
+define function reach(const sq: int) -> int: {
+   let n := 0
+   for const d in STEPS do: {
+      let const s := sq + d
+      if (s && 136) === 0: { n += s }
+   }
+   for const i in 0..4 do: { n += STEPS[i] * i }
+   return n
+}
+
+define function main() -> None: {
+   let total := 0
+   for const sq in 0..120 do: { total += reach(sq) }
+   println(total, reach(0), reach(119))
+}

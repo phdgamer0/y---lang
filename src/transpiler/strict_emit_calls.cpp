@@ -2818,6 +2818,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		}
 		if (mutating) unsup(libList(recv.ty) ? "in-place method on a list of file / Path objects (the list is the VM's own, shared by every copy)" : jsonT(recv.ty) || (recv.ty && recv.ty->k == TK::List) ? "in-place method on a list the VM holds (every copy of the variable is the same list)" : "in-place method on a number", m->line, m->col);
 		if (recv.k == K::RG && !(recv.ty && recv.ty->k == TK::Tuple) && !libClassType(recv.ty) && !rangeKnown(m->object)) unsup("method of a range of unknown element type", m->line, m->col);
+		if (recv.k == K::I && !recv.big && m->method == "bit_length" && m->args.empty()) return Em{"ys::bit_length_i((ys::i64)(" + recv.c + "))", K::I}; // the VM's value, no method call by name
 		std::string list;
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
 		std::string rv = tmp();

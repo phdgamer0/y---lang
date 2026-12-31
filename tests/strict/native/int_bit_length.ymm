@@ -1,0 +1,8 @@
+#mode=strict
+~ int.bit_length() is plain C++ natively (no method call by name)
+define function log2i(const v: int) -> int: { return v.bit_length() - 1 }
+define function main() -> None: {
+   let total := 0
+   for const i in 0..1000 do: { total += i.bit_length() }
+   println(total, log2i(1), log2i(2048), (0).bit_length(), (-255).bit_length(), (-256).bit_length(), (4611686018427387904).bit_length())
+}
