@@ -1,0 +1,30 @@
+#mode=strict
+~ a literal list of tuples of numbers that is only read is a constant array; names, changed lists and non-constant items keep the old form
+define function weigh(const n: int) -> float: {
+   let total := 0.0
+   for const tile, weight in [(2, 0.9), (4, 0.1)] do: { total += weight * tile * n }
+   return total
+}
+define function main() -> None: {
+   println(weigh(3), weigh(-5))
+   for const a, b, ok in [(-1, 2.5, true), (7, -0.0, false), (0, 1e300, true)] do: {
+      if not ok: { continue }
+      println(a, b)
+   }
+   for a, b in [(1, 2), (3, 4), (5, 6)] do: {
+      a += 10
+      b *= 2
+      if a > 14: { break }
+      println(a, b)
+   }
+   let k := 5
+   for const x, y in [(1, k), (2, k + 1)] do: { println(x, y) }
+   for const w, n in [("a", 1), ("b", 2)] do: { println(w, n) }
+   let pairs := [(1, 1.5), (2, 2.5)]
+   for const p, q in pairs do: { pairs.append((p + 10, q)) println(p, q) }
+   println(length(pairs))
+   for const i in 0..3 do: {
+      for const u, v in [(i, 0.5), (i * 2, 1.5)] do: { println(u, v) }
+   }
+   println(weigh(4))
+}
