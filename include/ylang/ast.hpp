@@ -214,7 +214,7 @@ struct TypeSpec {
 	}
 	string str() const; // canonical text, parsed back when loading .ymc/.yb
 	bool isMatrix() const { return nativeKind == "stack_array" && !args.empty() && args[0]->nativeKind == "stack_array"; } // D191: a copy of the list copies its rows
-	string storeText() const { return isMatrix() ? "stack_array[" + (args[0]->isMatrix() ? args[0]->storeText() : "stack_array[" + args[0]->args[0]->str() + "]") + "]" : str(); } // the text in .ymc/.yb: a matrix stays one (messages say list[list[T]])
+	string storeText() const; // the text in .ymc/.yb: str(), but a matrix stays one (messages say list[list[T]])
 };
 std::shared_ptr<TypeSpec> parseTypeSpecText(const string &text);
 const char *typeName(ValueType t);

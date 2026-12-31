@@ -3550,6 +3550,13 @@ bool TypeSpec::hasRef() const {
 	return false;
 }
 
+string TypeSpec::storeText() const {
+	if (!isMatrix())
+		return str();
+	const auto &row = *args[0];
+	return "stack_array[" + (row.isMatrix() ? row.storeText() : "stack_array[" + row.args[0]->str() + "]") + "]";
+}
+
 string TypeSpec::str() const {
 	string out;
 	if (isJson)

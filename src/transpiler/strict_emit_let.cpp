@@ -789,10 +789,10 @@ std::string Emitter::rootName(Expr *x) {
 	return x && x->type == ExprType::VAR ? static_cast<VarExpr *>(x)->name : "";
 }
 
-// a value whose parts (inner lists, dicts, objects) are shared when it is copied
+// a value whose parts (inner lists, dicts, objects) are shared when it is copied (the rows of a matrix are copied with it)
 bool Emitter::sharesInner(TypeP t) {
 	if (!t) return false;
-	auto inner = [](TypeP e) { return e && (e->k == TK::List || e->k == TK::Dict || e->k == TK::Set || e->k == TK::Class); };
+	auto inner = [](TypeP e) { return e && ((e->k == TK::List && !isStackArray(e)) || e->k == TK::Dict || e->k == TK::Set || e->k == TK::Class); };
 	if (t->k == TK::List || t->k == TK::Vector) return !t->args.empty() && inner(t->args[0]);
 	if (t->k == TK::Dict) return t->args.size() > 1 && inner(t->args[1]);
 	return false;
