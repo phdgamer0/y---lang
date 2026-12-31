@@ -1,0 +1,15 @@
+#mode=strict
+define class Walker: {
+   #public:
+      define function __construct__() -> object: { let self.n: int = 0 }
+      define function walk(start: int) -> int: {
+         for let i = start if i > 0 then i++ do: { self.n += 1 }
+         return self.n
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let w := Walker()
+   println(w.walk(9223372036854775800))
+}

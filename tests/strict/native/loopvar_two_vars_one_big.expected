@@ -1,0 +1,11 @@
+0 9223372036854775806
+1 9223372036854775807
+error[E0017 TypeError]: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+ --> loopvar_two_vars_one_big.Y:3:63  in main()
+  |
+3 |    for let i = 0, j = 9223372036854775806 if i < 5 then i++, j++ do: { println(i, j) }
+  |                                                               ^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

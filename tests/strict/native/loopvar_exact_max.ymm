@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   for let i = 9223372036854775800 if i < 9223372036854775807 then i++ do: { println(i) }
+   for let i = 9223372036854775805 if i <= 9223372036854775807 then i++ do: { println(i) println("x") }
+}

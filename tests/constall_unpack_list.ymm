@@ -1,0 +1,5 @@
+define function main() -> None: {
+   let const a, b, c = [1, 2, 3]
+   try: { c = 5 } catch ConstError as _e do: { println("c const") }
+   println(a, b, c)
+}

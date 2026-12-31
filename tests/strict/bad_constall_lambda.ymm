@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let f := define lambda function(x: int) -> int: {
+      let const a, b := x, 2
+      b = 3
+      return a * b
+   }
+   println(f(1))
+}

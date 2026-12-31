@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let const a, b := 1, 2
+   let const c: int, d: str = 3, "x"
+   println(a, b, c, d, a + b + c, d + "y")
+}

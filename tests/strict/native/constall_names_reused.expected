@@ -1,0 +1,19 @@
+warning[W0026 shadowed-variable]: 'a' hides the variable of the same name
+ --> constall_names_reused.Y:5:17
+  |
+5 |       let const a, b := 10, 20
+  |                 ^
+  = help: the outer 'a' (line 3) is untouched and comes back when this block ends; assign with `a = ...` to change it, or pick another name
+
+warning[W0026 shadowed-variable]: 'b' hides the variable of the same name
+ --> constall_names_reused.Y:5:20
+  |
+5 |       let const a, b := 10, 20
+  |                    ^
+  = help: the outer 'b' (line 3) is untouched and comes back when this block ends; assign with `b = ...` to change it, or pick another name
+
+warning: constall_names_reused.Y (2 warnings)
+10 20
+1 2
+Program finished successfully in X seconds with code 0
+rc=0

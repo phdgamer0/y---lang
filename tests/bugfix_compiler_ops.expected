@@ -97,6 +97,13 @@ warning[W0044 never-changed]: 'table' is never changed
    = suggestion: make it const: `let const table`
 78 ~    let const table = {"k": twice}
 
+warning[W0039 const-reassignment]: 'p' is const and cannot be assigned
+   --> bugfix_compiler_ops.Y:118:11
+    |
+118 |    try: { p = 5 } catch ConstError do: { println("p is const") }
+    |           ^
+    = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
 warning[W0044 never-changed]: 't' is never changed
    --> bugfix_compiler_ops.Y:126:8
     |
@@ -106,7 +113,7 @@ warning[W0044 never-changed]: 't' is never changed
     = suggestion: make it const: `let const t`
 126 ~    let const t = ([i * 2 for i in 0..2], [i * 3 for i in 0..2])
 
-warning: bugfix_compiler_ops.Y (12 warnings)
+warning: bugfix_compiler_ops.Y (13 warnings)
 0 &= 5 -> 0
 3 &= 5 -> 5
 0 |= 6 -> 6

@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let s := 0.0
+   for let x = 0.0 if x < 1.0 then x += 0.25 do: { s += x }
+   println(s)
+}

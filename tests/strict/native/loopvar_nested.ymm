@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   for let a = 0 if a < 3 then a++ do: {
+      for let i = 9223372036854775806 if i > 0 then i++ do: { println(a, i) }
+   }
+}

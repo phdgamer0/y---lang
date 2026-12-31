@@ -1,0 +1,6 @@
+define function main() -> None: {
+   let const xs, ys = [1], [2]
+   try: { ys.append(3) } catch ConstError as _e do: { println("ys const") }
+   try: { xs.append(3) } catch ConstError as _e do: { println("xs const") }
+   println(xs, ys)
+}

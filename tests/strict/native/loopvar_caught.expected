@@ -1,0 +1,4 @@
+caught Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) 3
+3
+Program finished successfully in X seconds with code 0
+rc=0

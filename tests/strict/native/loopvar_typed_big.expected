@@ -1,0 +1,10 @@
+4
+error[E0017 TypeError]: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+ --> loopvar_typed_big.Y:9:52  in main()
+  |
+9 |    for let i = -9223372036854775807 if i < 0 then i-- do: {
+  |                                                    ^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

@@ -1970,7 +1970,7 @@ void Emitter::sinkInits(const std::vector<Stmt *> &program) {
 		visitStmts(f->body, [&](Stmt *st) {
 			switch (st->type) {
 			case StmtType::LET: { auto *l = static_cast<LetStmt *>(st); declared[l->name]++; if (l->isConst) constNames.insert(l->name); break; }
-			case StmtType::MULTI_LET: for (auto &n : static_cast<MultiLetStmt *>(st)->names) declared[n]++; break;
+			case StmtType::MULTI_LET: { auto *m = static_cast<MultiLetStmt *>(st); for (size_t i = 0; i < m->names.size(); i++) { declared[m->names[i]]++; if (m->isConsts[i]) constNames.insert(m->names[i]); } break; }
 			case StmtType::FOR_EACH: for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) declared[n]++; break;
 			case StmtType::TRY: for (auto &c : static_cast<TryStmt *>(st)->catches) if (!c.binding.empty()) declared[c.binding]++; break;
 			case StmtType::FUNC: case StmtType::CLASS: bail = true; break;

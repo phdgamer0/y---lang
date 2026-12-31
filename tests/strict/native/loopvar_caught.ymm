@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let n := 0
+   try: {
+      for let i = 9223372036854775805 if i > 0 then i++ do: { n += 1 }
+   } catch TypeError as e do: { println("caught", e.message, n) }
+   println(n)
+}

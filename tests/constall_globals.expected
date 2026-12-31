@@ -1,0 +1,36 @@
+warning[W0039 const-reassignment]: 'b' is const and cannot be assigned
+ --> constall_globals.Y:5:11
+  |
+5 |    try: { b = 5 } catch ConstError as _e do: { println("b const") }
+  |           ^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'a' is const and cannot be assigned
+ --> constall_globals.Y:6:11
+  |
+6 |    try: { a = 5 } catch ConstError as _e do: { println("a const") }
+  |           ^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'q' is const and cannot be assigned
+ --> constall_globals.Y:7:11
+  |
+7 |    try: { q = 5 } catch ConstError as _e do: { println("q const") }
+  |           ^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'p' is const and cannot be assigned
+ --> constall_globals.Y:8:11
+  |
+8 |    try: { p += 5 } catch ConstError as _e do: { println("p const") }
+  |           ^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning: constall_globals.Y (4 warnings)
+1 2 3 4
+b const
+a const
+q const
+p const
+Program finished successfully in X seconds with code 0
+rc=0

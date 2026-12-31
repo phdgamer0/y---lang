@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let const xs, ys := [1, 2], [3, 4, 5]
+   let t: int = 0
+   for const x in xs do: { t += x }
+   for const y in ys do: { t += y }
+   println(t, length(xs), ys[2])
+}

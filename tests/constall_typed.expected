@@ -1,0 +1,12 @@
+warning[W0039 const-reassignment]: 'b' is const and cannot be assigned
+ --> constall_typed.Y:3:11
+  |
+3 |    try: { b = "y" } catch ConstError as _e do: { println("b const") }
+  |           ^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning: constall_typed.Y (1 warning)
+b const
+1 x
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,12 @@
+define class Box: {
+   #public:
+      define function __construct__() -> object: { let self.n = 0 }
+      define function calc(x: int) -> int: {
+         let const a, b = x, x + 1
+         try: { b = 0 } catch ConstError as _e do: { println("b const") }
+         return a * b
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: { println(Box().calc(3)) }

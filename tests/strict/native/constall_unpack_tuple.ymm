@@ -1,0 +1,8 @@
+#mode=strict
+define function pair() -> tuple[int, str]: { return (5, "x") }
+define function main() -> None: {
+   let const e, f = pair()
+   println(e, f)
+   let const g, h = (7, 8)
+   println(g + h)
+}

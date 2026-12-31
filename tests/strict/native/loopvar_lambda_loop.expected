@@ -1,0 +1,21 @@
+warning[W0044 never-changed]: 'f' is never changed
+ --> loopvar_lambda_loop.Y:3:8
+  |
+3 |    let f := define lambda function(s: int) -> int: {
+  |        ^ only read
+  = help: a variable that is only read can be `let const f = ...`; a later write is then an error
+  = suggestion: make it const: `let const f`
+3 ~    let const f := define lambda function(s: int) -> int: {
+
+warning: loopvar_lambda_loop.Y (1 warning)
+error[E0017 TypeError]: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+ --> loopvar_lambda_loop.Y:5:36
+  |
+5 |       for let i = s if i > 0 then i++ do: { c += 1 }
+  |                                    ^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+  = called from:
+      main() at loopvar_lambda_loop.Y:8:12
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

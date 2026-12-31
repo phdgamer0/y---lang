@@ -1,0 +1,13 @@
+warning[W0044 never-changed]: 'f' is never changed
+ --> constall_in_lambda.Y:3:8
+  |
+3 |    let f := define lambda function(x: int) -> int: {
+  |        ^ only read
+  = help: a variable that is only read can be `let const f = ...`; a later write is then an error
+  = suggestion: make it const: `let const f`
+3 ~    let const f := define lambda function(x: int) -> int: {
+
+warning: constall_in_lambda.Y (1 warning)
+42
+Program finished successfully in X seconds with code 0
+rc=0

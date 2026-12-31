@@ -91,6 +91,7 @@ define function main() -> None: {
    let e: set[int] = {1, 2}
    let t: tuple[int, str] = (1, "x")
    let lo, hi := 1, 2                        ~ unpack needs := (not `=`); with types: let x: int, y: int = 3, 4
+   let const w, z := 1, 2                    ~ `const` after `let` covers every name (`let a, const b` makes only b const); also `let const a, b = pair`
    let a, b = xs                             ~ each name copies its element, as `let a = xs[0]` does (an object is shared)
    let p: int | None = None                  ~ union; test before use (S0024 otherwise)
    let st := Stack[int]()
@@ -117,7 +118,7 @@ define function main() -> None: {
    let xs: list[int] = [1, 2, 3, 4, 5]
    for const x in xs do: { print(x) }                         ~ for const i, x in enumerate(xs); for const k, v in dict; for const a, b, c in rows (rows of any size)
    for const i in 1..4 do: { print(i) }                       ~ 1..4 is half-open: 1 2 3; also range(a, b, step)
-   for let j = 0 if j < 3 then j++ do: { print(j) }           ~ C-style loop
+   for let j = 0 if j < 3 then j++ do: { print(j) }           ~ C-style loop; an int variable that grows past 64 bits is a TypeError (VM and native alike)
    let n := 0
    while n < 3 do: { n += 1 }
    do: { n += 1 } while n < 5

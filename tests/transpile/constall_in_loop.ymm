@@ -1,0 +1,7 @@
+define function main() -> None: {
+   for let i = 0 if i < 2 then i++ do: {
+      let const a, b = i, i + 1
+      try: { b = 9 } catch ConstError as _e do: { println("b const", i) }
+      println(a, b)
+   }
+}

@@ -1,0 +1,8 @@
+#mode=strict
+let const GA, GB := 1, 2
+let const GP, GQ: int = 3, 4
+define function show() -> None: { println(GA, GB, GP, GQ) }
+define function main() -> None: {
+   show()
+   println(GA + GB + GP + GQ)
+}

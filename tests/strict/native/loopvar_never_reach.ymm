@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let s := 0
+   for let i = 9223372036854775000 if i < 9223372036854775010 then i += 3 do: { s += 1 }
+   println(s)
+   for let i = -9223372036854775000 if i > -9223372036854775010 then i -= 3 do: { s += 1 }
+   println(s)
+}

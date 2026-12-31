@@ -1,0 +1,12 @@
+#mode=strict
+define class Point: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x: int = x }
+      define function get() -> int: { return self.x }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const p, q := Point(1), Point(2)
+   println(p.get(), q.get(), p.x + q.x)
+}

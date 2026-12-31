@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let const s, t := "ab", "cd"
+   println(s + t, length(s), t + "!")
+}

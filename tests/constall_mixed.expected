@@ -1,0 +1,28 @@
+warning[W0039 const-reassignment]: 'n' is const and cannot be assigned
+ --> constall_mixed.Y:4:11
+  |
+4 |    try: { n = 5 } catch ConstError as _e do: { println("n const") }
+  |           ^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'o' is const and cannot be assigned
+ --> constall_mixed.Y:6:11
+  |
+6 |    try: { o = 5 } catch ConstError as _e do: { println("o const") }
+  |           ^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'r' is const and cannot be assigned
+ --> constall_mixed.Y:7:11
+  |
+7 |    try: { r = 5 } catch ConstError as _e do: { println("r const") }
+  |           ^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning: constall_mixed.Y (3 warnings)
+n const
+o const
+r const
+3 2 5 6
+Program finished successfully in X seconds with code 0
+rc=0

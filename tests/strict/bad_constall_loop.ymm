@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   for const i in 0..3 do: {
+      let const a, b := i, 1
+      b = i
+      println(a, b)
+   }
+}

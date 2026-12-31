@@ -1,0 +1,18 @@
+warning[W0044 never-changed]: 'f' is never changed
+ --> bad_constall_lambda.Y:3:8
+  |
+3 |    let f := define lambda function(x: int) -> int: {
+  |        ^ only read
+  = help: a variable that is only read can be `let const f = ...`; a later write is then an error
+  = suggestion: make it const: `let const f`
+3 ~    let const f := define lambda function(x: int) -> int: {
+
+error[S0026 const-write]: cannot assign to 'b': it is const (ConstError at run time)
+ --> bad_constall_lambda.Y:5:7
+  |
+5 |       b = 3
+  |       ^ const
+  = help: drop `const` from the declaration, or keep the value as it is
+
+error: could not compile bad_constall_lambda.Y (1 error, 1 warning)
+rc=1

@@ -1,0 +1,9 @@
+error[S0026 const-write]: cannot assign to 'b': it is const (ConstError at run time)
+ --> bad_constall_loop.Y:5:7
+  |
+5 |       b = i
+  |       ^ const
+  = help: drop `const` from the declaration, or keep the value as it is
+
+error: could not compile bad_constall_loop.Y (1 error)
+rc=1

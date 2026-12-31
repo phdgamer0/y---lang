@@ -1,0 +1,6 @@
+#mode=strict
+define function f(const a: int, b: int) -> int: {
+   let const c, d := a, b
+   return c - d
+}
+define function main() -> None: { println(f(9, 4)) }

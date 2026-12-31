@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   for let i = 9223372036854775806 if i < 9223372036854775807 then i += 5 do: { println(i) }
+   println("end")
+}

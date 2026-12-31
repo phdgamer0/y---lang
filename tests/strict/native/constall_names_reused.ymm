@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let const a, b := 1, 2
+   if a < b: {
+      let const a, b := 10, 20
+      println(a, b)
+   }
+   println(a, b)
+}
