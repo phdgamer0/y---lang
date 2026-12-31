@@ -9,6 +9,7 @@ define function grow(parts: list[str]) -> list[str]: {
    parts[0] += "+"
    return parts
 }
+define function pieces(const a: list[str]) -> list[list[str]]: { return [a[:2], a[1:], a[:0]] }
 define function main() -> None: {
    let a := ["ab", "cde", "ab", "f"]
    let b := [a[0], a[0], a[1]]
@@ -32,8 +33,7 @@ define function main() -> None: {
    ch.close()
    println(s.join())
    println(b)
-   let const parts := [a[:2], a[1:], a[:0]]
-   println(Task.map(parts, size))
+   println(Task.map(pieces(a), size))
 }
 define function size_all(ch: Channel[list[str]]) -> int: {
    let n := 0
