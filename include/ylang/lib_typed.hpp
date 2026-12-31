@@ -136,6 +136,70 @@ std::vector<std::vector<std::string>> RegexFindIterAt(RxSite &s, const std::stri
 std::vector<std::string> RegexFindAllAt(RxSite &s, const std::string &pattern, const std::string &subject, int l, int c);
 void RegexSearchAt(RxSite &s, const std::string &pattern, const std::string &subject, RxM &out, int l, int c);
 
+// A pattern the strict emitter turned into a scanner (src/transpiler/strict_emit_rxscan.cpp): a struct S with S::groups, S::bol (the pattern starts with ^), S::pattern /
+// S::patternLen, S::first(c) (a byte a match can start with) and S::at(s, n, p, ov): the match at p, its offsets in ov (RxUnset for a group that took no part).
+// Such a pattern cannot match the empty text and is read without backtracking, so the answers are those of PCRE2.
+constexpr size_t RxUnset = (size_t)-1;
+// the leftmost match at or after `from`
+template <class S> bool rxFind(const std::string &str, size_t from, size_t *ov) {
+	const unsigned char *s = (const unsigned char *)str.data();
+	const size_t n = str.size();
+	if (S::bol) return from == 0 && S::at(s, n, 0, ov);
+	for (size_t p = from; p < n; p++)
+		if (S::first(s[p]) && S::at(s, n, p, ov)) return true;
+	return false;
+}
+template <class S> std::string rxGroup(const std::string &str, const size_t *ov, size_t g) { return ov[2 * g] == RxUnset ? std::string() : str.substr(ov[2 * g], ov[2 * g + 1] - ov[2 * g]); }
+template <class S> bool rxMatch(const std::string &str) { // the whole text
+	size_t ov[2 * S::groups + 2];
+	return S::at((const unsigned char *)str.data(), str.size(), 0, ov) && ov[1] == str.size();
+}
+template <class S> std::vector<std::string> rxSearch(const std::string &str) {
+	size_t ov[2 * S::groups + 2];
+	std::vector<std::string> r;
+	if (!rxFind<S>(str, 0, ov)) return r;
+	for (size_t g = 0; g <= S::groups; g++) r.push_back(rxGroup<S>(str, ov, g));
+	return r;
+}
+template <class S> void rxSearchM(const std::string &str, RxM &out) { // as RegexSearchAt: the groups stay offsets into a copy of the text
+	out.n = 0;
+	out.spill = false;
+	if (!rxFind<S>(str, 0, out.ov)) return;
+	out.n = S::groups + 1;
+	for (size_t i = 0; i < 2 * out.n; i++) if (out.ov[i] == RxUnset) out.ov[i] = 0; // a group that took no part reads as ""
+	if (str.size() <= RxM::Inline) { memcpy(out.buf, str.data(), str.size()); out.base = out.buf; }
+	else { out.heap = str; out.base = out.heap.data(); }
+}
+template <class S> std::vector<std::string> rxFindAll(const std::string &str) {
+	size_t ov[2 * S::groups + 2];
+	std::vector<std::string> r;
+	for (size_t pos = 0; rxFind<S>(str, pos, ov); pos = ov[1]) r.push_back(str.substr(ov[0], ov[1] - ov[0]));
+	return r;
+}
+template <class S> std::vector<std::vector<std::string>> rxFindIter(const std::string &str) {
+	size_t ov[2 * S::groups + 2];
+	std::vector<std::vector<std::string>> r;
+	for (size_t pos = 0; rxFind<S>(str, pos, ov); pos = ov[1]) {
+		r.emplace_back();
+		for (size_t g = 0; g <= S::groups; g++) r.back().push_back(rxGroup<S>(str, ov, g));
+	}
+	return r;
+}
+template <class S> std::string rxReplace(RxSite &site, const std::string &str, const std::string &repl, int l, int c) {
+	if (repl.find('$') != std::string::npos) return RegexReplaceAt(site, std::string(S::pattern, S::patternLen), str, repl, l, c); // $1, $& ...: the library expands them
+	size_t ov[2 * S::groups + 2];
+	std::string out;
+	size_t last = 0;
+	for (size_t pos = 0; rxFind<S>(str, pos, ov); pos = ov[1]) {
+		out.append(str, last, ov[0] - last);
+		out += repl;
+		last = ov[1];
+	}
+	if (last == 0) return str;
+	out.append(str, last, std::string::npos);
+	return out;
+}
+
 // ---- Random: one generator, seeded from std::random_device (the library has no seed function)
 double RandFloat();
 } // namespace ylt

@@ -1,0 +1,47 @@
+#mode=strict
+import Regex
+
+~ patterns known at compile time are scanned by code in the program instead of PCRE2: every answer must be PCRE2's
+let const LINE: str = "^(\\S+) (\\d+|-) \\[(\\d\\d):(\\d\\d)\\] \"([A-Z]+) (\\S+)\"( [a-z]+)?$"
+let const WORDS: str = "([\\w-]+)=([^,;]*)"
+
+define function show(const text: str) -> str: {
+   return f"[{text}]"
+}
+
+define function line(const s: str) -> str: {
+   let const m := Regex.search(LINE, s)
+   if length(m) === 0: { return "none" }
+   return f"{length(m)}|{m[0]}|{m[1]}|{m[2]}|{m[3]}|{m[4]}|{m[5]}|{m[6]}|{m[7]}"
+}
+
+define function words(const s: str) -> str: {
+   return f"{Regex.find_iter(WORDS, s)} {Regex.find_all(WORDS, s)} {Regex.search(WORDS, s)} {Regex.match(WORDS, s)}"
+}
+
+define function nums(const s: str) -> str: {
+   return Regex.replace("/\\d+", s, "/:n") + " " + Regex.replace("\\d+", s, "<$&>") + " " + Regex.replace("\\d+", s, "$$") + " " + string(Regex.find_all("\\d+", s))
+}
+
+define function ends(const s: str) -> str: {
+   return f"{Regex.match("\\d+$", s)} {Regex.match("\\d+", s)} {Regex.search("(\\d+)$", s)} {Regex.search("^\\d+", s)} {Regex.find_all("^\\d", s)} {Regex.find_all("\\d$", s)} {Regex.replace("^a", s, "X")}"
+}
+
+define function classes(const s: str) -> str: {
+   return f"{length(Regex.find_all("\\s", s))} {length(Regex.find_all("\\w", s))} {length(Regex.find_all("\\S", s))} {length(Regex.find_all(".", s))} {length(Regex.find_all("[^a]", s))} {length(Regex.find_all("\\D", s))} {length(Regex.find_all("\\W", s))}"
+}
+
+define function bad(const p: str) -> str: {
+   try: { return string(Regex.match(p, "a")) } catch RuntimeError as e do: { return e.message }
+}
+
+define function main() -> int: {
+   let const lines: list[str] = ["10.0.0.7 200 [13:55] \"GET /shop/42?x=1\"", "h - [01:02] \"POST /a\" ok", "h - [01:02] \"POST /a\"\n", "h - [01:02] \"POST /a\"\n\n", "h - [01:02] \"POST /a\" 1", "", "\n", "h 5 [1:02] \"G /\"", "h\x0b5 [10:20] \"G /\"", "h 5 [10:20] \"G /\"\x00", "\xffh 5 [10:20] \"G \xfe\""]
+   for const s in lines do: { println(show(line(s))) }
+   for const s in ["a=1,b-c=2;d=", "=1", "x=", "", "a=b\nc=d", " a=1", "\xffa=\xfe"] do: { println(show(words(s))) }
+   for const s in ["/shop/42/x/7", "no digits", "/1/2/3", "/", "/a1", "123", "", "\n/9\n", "a/12\x00/3"] do: { println(show(nums(s))) }
+   for const s in ["123", "123\n", "123\n\n", "a123", "", "\n", "a1\nb2\n", "12 34", "ab"] do: { println(show(ends(s))) }
+   for const s in ["a b\tc\x0b\x0c\r\nd_9-\xe9\x00", "", "\xff\xfe"] do: { println(show(classes(s))) }
+   for const p in ["a{2,1}", "(", "[a", "*a", "a**", "(?<n", "\\"] do: { println(bad(p)) }
+   return 0
+}
