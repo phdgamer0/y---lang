@@ -3890,6 +3890,210 @@ def share_main(a):
     for k, v in sorted(reasons.items(), key=lambda kv: -kv[1]): print(f"   {v:4d} {k}", file=sys.stderr)
 
 
+class GF:
+    """closures and references: lambdas that capture by value, copy, reference and const reference, kept in variables, fields, lists and dicts, which replace or drop
+    themselves and each other while they run and change the bounds, lists and indexes of loops around them; `let r := @x` beside them. Texts are long enough for the heap."""
+    CLS = """define class Box: {
+#public:
+   let self.n: int = 3
+   let self.s: str = "the text of a box, long enough for the heap"
+   let self.xs: list[int] = [1, 2, 3]
+   let self.f: function[(int) -> int] = define lambda function(x: int) -> int: { return x }
+   let self.fs: list[function[(int) -> int]] = []
+   define function __construct__(const n: int) -> object: { self.n = n }
+   define function bump(const d: int) -> int: {
+      self.n = (self.n + d) % 9
+      return self.n
+   }
+   define function reset() -> None: { self.f = define lambda function(x: int) -> int: { return x + 100 } }
+   define function drop() -> None: { self.fs.clear() }
+#protected:
+#private:
+}
+define function junk(const k: int) -> int: {
+   let const ts := ["texts that take the memory which was given back", "a moment ago, " + "z" * (30 + k)]
+   return length(ts[k % 2])
+}
+define function put(slot: @function[(int) -> int], const k: int) -> None: { slot = define lambda function<<k>>(x: int) -> int: { return x * k } }
+define function more(n: @int) -> None: { n = (n + 2) % 9 }"""
+    TYPES = {"n": "I", "m": "I", "s": "S", "t": "S", "xs": "L", "ys": "L", "b": "O", "g": "F", "h": "F", "fs": "FL", "fd": "FD"}
+
+    def __init__(self, rng):
+        self.r = rng
+        self.n = 0
+
+    def nm(self, p):
+        self.n += 1
+        return f"{p}{self.n}"
+
+    def pick(self, env, t):
+        c = [v for v in env if self.TYPES[v] == t]
+        return self.r.choice(c) if c else None
+
+    def ie(self, env, d=1):
+        r = self.r
+        c = [str(r.randint(0, 6))]
+        for v in env:
+            t = self.TYPES[v]
+            c += {"I": [v, v], "S": [f"length({v})"], "L": [f"length({v})", f"{v}[{r.randint(0, 2)}]"], "O": [f"{v}.n", f"length({v}.xs)", f"length({v}.s)"], "FL": [f"length({v})"]}.get(t, [])
+        if "x" in self.loc:
+            c += ["x", "x"]
+        a = r.choice(c)
+        if d and r.random() < 0.5:
+            return f"({a} {r.choice(['+', '-', '*'])} {self.ie(env, 0)})"
+        return a
+
+    def se(self, env):
+        r = self.r
+        c = [f"\"{r.choice('abcdef') * r.randint(20, 40)}\""]
+        for v in env:
+            t = self.TYPES[v]
+            c += {"S": [v, f"{v}[0:25] + string({self.ie(env, 0)})"], "O": [f"{v}.s", f"{v}.s[0:20] + \"!\""]}.get(t, [])
+        return r.choice(c)
+
+    def lam(self, env, depth):
+        r = self.r
+        caps, inner = [], []
+        for v in r.sample(env, min(len(env), r.randint(1, 4))):
+            t = self.TYPES[v]
+            how = r.choice(["@", "@", "@", "", "", "$" if t in "SLO" and len(t) == 1 else ""])
+            caps.append(how + v)
+            inner.append(v)
+        saved, self.loc = self.loc, {"x"}
+        L = []
+        L.append("if x <= 0: { return " + self.ie(inner) + " }")  # (every call passes a smaller x: no endless recursion)
+        for _ in range(r.randint(1, 4)):
+            L += self.stmt(inner, depth + 1, True)
+        L.append(f"return ({self.ie(inner)} + junk(1)) % 50")
+        self.loc = saved
+        text = "\n".join(L)
+        for i, c in enumerate(caps):  # `@x` of a name the body never changes is an error: `@const x`
+            if c[0] == "@" and not re.search(rf"(?<!let )\b{c[1:]}(\.\w+)*(\[[^\]]*\])? = |@{c[1:]}\b|\b{c[1:]}\.((xs|fs)\.)?(append|pop|clear|bump|reset|drop)\(", text):
+                caps[i] = "@const " + c[1:]
+        head = f"define lambda function<<{', '.join(caps)}>>(x: int) -> int: {{"
+        return [head] + ["   " + x for x in L] + ["}"]
+
+    def put(self, pre, lam, post=""):
+        return [pre + lam[0]] + lam[1:-1] + ["}" + post]
+
+    def call(self, env, inlam):
+        r = self.r
+        arg = "x % 7 - 1" if inlam else str(r.randint(0, 2))
+        c = []
+        for v in env:
+            t = self.TYPES[v]
+            c += {"F": [f"{v}({arg})"] * 2, "O": [f"{v}.f({arg})", f"{v}.f({arg})", f"{v}.bump({arg})", f"{v}.fs[0]({arg})"], "FL": [f"{v}[{r.randint(0, 1)}]({arg})"], "FD": [f"{v}[\"{r.choice('ab')}\"]({arg})"]}.get(t, [])
+        if not inlam:
+            c += [f"{q}({arg})" for q in self.calls] * 3
+        return r.choice(c) if c else None
+
+    def stmt(self, env, depth, inlam):
+        r = self.r
+        if not inlam and self.refs and r.random() < 0.15:
+            q = r.choice(self.refs)
+            return [f"{q} = ({q} + {self.ie(env, 0)}) % 9"]
+        k = r.randint(0, 21)
+        n, s, xs, b, g, fs, fd = (self.pick(env, t) for t in ("I", "S", "L", "O", "F", "FL", "FD"))
+        if k <= 1 and n:
+            return [f"{n} = ({self.ie(env)}) % 9"]
+        if k == 2 and s:
+            return [f"{s} = {self.se(env)}"]
+        if k in (3, 4) and xs:
+            return [r.choice([f"{xs}.append({self.ie(env)} % 9)", f"{xs}.pop()", f"{xs} = [{self.ie(env, 0)}, 4, 5, 6]", f"{xs}[{r.randint(0, 3)}] = {self.ie(env, 0)}", f"{xs}.clear()"])]
+        if k in (5, 6) and b:
+            c = [[f"{b}.n = ({self.ie(env)}) % 9"], [f"{b}.s = {self.se(env)}"], [f"{b}.xs.append({self.ie(env, 0)} % 9)"], [f"{b}.xs = [7, 8]"], [f"{b}.reset()"], [f"{b}.drop()"], [f"{b} = Box({self.ie(env, 0)} % 9)"]]
+            if depth < 2:
+                c += [self.put(f"{b}.f = ", self.lam(env, depth)), self.put(f"{b}.fs.append(", self.lam(env, depth), ")"), self.put(f"{b}.fs = [", self.lam(env, depth), "]")]
+            return r.choice(c)
+        if k in (7, 8) and g:
+            return self.put(f"{g} = ", self.lam(env, depth)) if depth < 2 else [f"put(@{g}, {r.randint(2, 5)})"]
+        if k == 9 and fs:
+            c = [[f"{fs}.clear()"], [f"{fs}.pop()"]] + ([self.put(f"{fs}.append(", self.lam(env, depth), ")"), self.put(f"{fs}[0] = ", self.lam(env, depth))] * 2 if depth < 2 else [])
+            return r.choice(c)
+        if k == 10 and fd:
+            return self.put(f"{fd}[\"{r.choice('ab')}\"] = ", self.lam(env, depth)) if depth < 2 and r.random() < 0.7 else [f"{fd}.clear()"]
+        if k == 11 and g:
+            return [f"put(@{g}, {r.randint(2, 5)})"]
+        if k == 12 and n:
+            return [f"more(@{n})"]
+        if k == 13 and n and not inlam:
+            q = self.nm("r")
+            if depth == 0:
+                self.refs.append(q)
+                self.moves.append((n, f"{q} = ({q} + {r.randint(1, 4)}) % 9"))
+            return [f"let {q} := @{n}", f"{q} = ({q} + {r.randint(1, 4)}) % 9"]
+        if k == 17 and depth == 0:  # a closure that is only called where it was made: it holds plain C++ references
+            q = self.nm("q")
+            L = self.put(f"let const {q} := ", self.lam([v for v in env if len(self.TYPES[v]) == 1], 1))
+            self.calls.append(q)
+            self.moves += [(v, f"acc = (acc + {q}({r.randint(1, 2)})) % 9") for v in env if f"@{v}" in L[0]]
+            return L
+        if k in (14, 15, 16) and depth < 2:
+            c, i = self.nm("c"), self.nm("i")
+            body = [f"{c} += 1", f"if {c} > 8: {{ break }}"]
+            for _ in range(r.randint(1, 3)):
+                body += self.stmt(env, depth + 1, inlam)
+            heads = []
+            if n:
+                heads += [f"for const {i} in 0..{n} do: {{", f"for const {i} in 0..{n} do: {{", f"for const {i} in {n}...6 do: {{"]
+            if xs:
+                heads += [f"for const {i} in {xs} do: {{", f"for const {i} in 0..length({xs}) do: {{"]
+                body.insert(2, f"{n or 'acc'} = ({n or 'acc'} + {xs}[{c} - 1]) % 9") if (n or not inlam) and r.random() < 0.4 else None
+            if s:
+                heads.append(f"for const {i} in 0..length({s}) do: {{")
+            if b:
+                heads += [f"for const {i} in 0..{b}.n do: {{", f"for const {i} in {b}.xs do: {{"]
+            if not heads:
+                return []
+            if n or not inlam:
+                body.append(f"{n or 'acc'} = ({n or 'acc'} + {i}) % 9")
+            if not inlam and self.moves and r.random() < 0.6:  # the bound or the list of the loop changes under another name
+                v, move = r.choice(self.moves)
+                t = self.TYPES[v]
+                heads = {"I": [f"for const {i} in 0..{v} do: {{"], "S": [f"for const {i} in 0..length({v}) do: {{"], "L": [f"for const {i} in 0..length({v}) do: {{", f"for const {i} in {v} do: {{"], "O": [f"for const {i} in 0..{v}.n do: {{"]}.get(t, heads)
+                body = body[:2] + ([f"acc = (acc + {v}[{i}]) % 9"] if t == "L" and "0.." in heads[0] and r.random() < 0.5 else []) + [move, f"acc = (acc + {i}) % 9"]
+            return [f"let {c} := 0", r.choice(heads)] + ["   " + x for x in body] + ["}"]
+        if n or not inlam:
+            e = self.call(env, inlam)
+            if e:
+                return [f"{n or 'acc'} = ({n or 'acc'} + {e}) % 9"]
+        return []
+
+    def program(self):
+        r = self.r
+        out = ["#mode=strict", "~ generated: closures and references", self.CLS]
+        names = []
+        for _ in range(r.randint(3, 5)):
+            self.loc, self.refs, self.calls, self.moves = set(), [], [], []
+            fn = self.nm("t")
+            env = r.sample(list(self.TYPES), r.randint(4, 8))
+            decl = {"I": lambda: str(r.randint(1, 6)), "S": lambda: f"\"{r.choice('pqr') * 24}\"", "L": lambda: "[" + ", ".join(str(r.randint(0, 8)) for _ in range(r.randint(2, 5))) + "]", "O": lambda: f"Box({r.randint(1, 6)})"}
+            L = ["let acc := 0"]
+            for v in env:
+                t = self.TYPES[v]
+                if t in decl:
+                    L.append(f"let {v} := {decl[t]()}")
+                else:
+                    one = "define lambda function(x: int) -> int: { return x + 1 }"
+                    L.append({"F": f"let {v}: function[(int) -> int] = {one}", "FL": f"let {v}: list[function[(int) -> int]] = [{one}]", "FD": f"let {v}: dict[str, function[(int) -> int]] = {{\"a\": {one}}}"}[t])
+            shown = ", ".join(["acc"] + [v for v in env if self.TYPES[v] in "ISL" and len(self.TYPES[v]) == 1] + [f"{v}.{f}" for v in env if self.TYPES[v] == "O" for f in ("n", "s", "xs")] + [f"length({v})" for v in env if self.TYPES[v] in ("FL", "FD")])
+            for _ in range(r.randint(5, 9)):
+                body = self.stmt(env, 0, False)
+                if not body:
+                    continue
+                if body[0].startswith(("let r", "let const q")):
+                    L += body
+                else:
+                    L += ["try: {"] + ["   " + x for x in body] + ["} catch Error as e do: { println(e.message) }"]
+                if r.random() < 0.6:
+                    L.append(f"println({shown})")
+            L.append(f"println({shown})")
+            out += [f"define function {fn}() -> None: {{"] + ["   " + x for x in L] + ["}"]
+            names.append(fn)
+        out += ["define function main() -> None: {"] + [f"   {f}()" for f in names] + ["}"]
+        return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -3918,6 +4122,7 @@ def main():
     ap.add_argument("--s25", action="store_true", help="generate stage S25 programs: skip with a computed count, calls in top-level initialisers, string / tuple element assignment, is against types and objects, nested functions, caught errors against classes, return @g[i] of a global list, overflowing int comprehensions")
     ap.add_argument("--fixed", action="store_true", help="generate fixed-width number programs: int8 .. uint64, float32, float64 arithmetic with overflow edges, conversions, shifts, Rust-style methods")
     ap.add_argument("--vectors", action="store_true", help="generate LT3 programs: vectors (literals, copies, operators, methods, loops, caught errors)")
+    ap.add_argument("--closures", action="store_true", help="generate closure programs: lambdas that replace, drop and share each other, captures and references that change loops around them")
     ap.add_argument("--share", action="store_true", help="N5 sharing mode: one container shared through a source and a sink route per program; with --ymm, compare the VM with `-t` where the strict backend says no (the kept programs are the differing ones)")
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--keep", action="store_true", help="with --share: keep the programs whose build equals the VM in OUT/equal (the differing ones stay in OUT with a .diff)")
@@ -3935,8 +4140,8 @@ def main():
         return share_main(a)
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GFx(rng) if a.fixed else GVec(rng) if a.vectors else GH(rng) if a.s25 else GJ(rng) if a.s24 else GK(rng) if a.s23 else GQ(rng) if a.s22 else GL(rng) if a.s21 else GR(rng) if a.s20 else GA(rng) if a.s19 else GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, ("ffx_" if a.fixed else "fvec_" if a.vectors else "fh25_" if a.s25 else "fj24_" if a.s24 else "fk23_" if a.s23 else "fq22_" if a.s22 else "fl" if a.s21 else "fr" if a.s20 else "fa" if a.s19 else "fw" if a.s18 else "fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
+        src = (GF(rng) if a.closures else GFx(rng) if a.fixed else GVec(rng) if a.vectors else GH(rng) if a.s25 else GJ(rng) if a.s24 else GK(rng) if a.s23 else GQ(rng) if a.s22 else GL(rng) if a.s21 else GR(rng) if a.s20 else GA(rng) if a.s19 else GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ("fcl_" if a.closures else "ffx_" if a.fixed else "fvec_" if a.vectors else "fh25_" if a.s25 else "fj24_" if a.s24 else "fk23_" if a.s23 else "fq22_" if a.s22 else "fl" if a.s21 else "fr" if a.s20 else "fa" if a.s19 else "fw" if a.s18 else "fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:
