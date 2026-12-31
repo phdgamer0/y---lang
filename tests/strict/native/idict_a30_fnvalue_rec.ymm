@@ -1,0 +1,10 @@
+#mode=strict
+
+define function f(const n: int, const cb: function[(int) -> int]) -> int: {
+   let d: dict[int, int] = {}
+   d[1] = n
+   if n > 0: { d[2] = cb(n - 1) }
+   return d.get(1, 0) + d.get(2, 0)
+}
+define function h(const n: int) -> int: { return f(n, h) }
+define function main() -> None: { println(h(20)) }

@@ -1,0 +1,18 @@
+warning[W0040 loop-variable-reassigned]: the loop variable 'v' is overwritten
+ --> idict_a01_loopvar_mut.Y:6:24
+  |
+6 |    for k, v in d do: { v = v + 1 k = k + 100 print(k, v, "") }
+  |                        ^
+  = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @v in ...` to change the elements, or use another name
+
+warning[W0040 loop-variable-reassigned]: the loop variable 'k' is overwritten
+ --> idict_a01_loopvar_mut.Y:6:34
+  |
+6 |    for k, v in d do: { v = v + 1 k = k + 100 print(k, v, "") }
+  |                                  ^
+  = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @k in ...` to change the elements, or use another name
+
+warning: idict_a01_loopvar_mut.Y (2 warnings)
+101 11 102 21 10 20 -1 2
+Program finished successfully in X seconds with code 0
+rc=0

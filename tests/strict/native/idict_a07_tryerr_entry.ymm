@@ -1,0 +1,12 @@
+#mode=strict
+
+define function main() -> None: {
+   let d: dict[int, int] = {}
+   let const z := 0
+   d[1] = 5
+   try: { d[2] = 10 // z } catch DivisionByZeroError as e do: { println(e.message) }
+   try: { d[3] = d.get(3, 0) + 7 // z } catch DivisionByZeroError as _e do: { println("c") }
+   try: { d[4] = d.get(4, 9223372036854775807) + 1 } catch TypeError as _e do: { println("big") }
+   for const k, v in d do: { println(k, v) }
+   println(length(d), d.get(2, -1), d.get(3, -1), d.get(4, -1))
+}

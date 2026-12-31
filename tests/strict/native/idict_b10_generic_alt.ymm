@@ -1,0 +1,9 @@
+#mode=strict
+
+define function g[T](const _x: T, const n: int) -> int: {
+   let d: dict[int, int] = {}
+   d[1] = n
+   if n > 0: { d[2] = g(string(n), n - 1) if n % 2 === 0 else g(n, n - 1) }
+   return d.get(1, 0) + d.get(2, 0)
+}
+define function main() -> None: { println(g(5, 40)) println(g("a", 41)) }

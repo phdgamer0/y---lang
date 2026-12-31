@@ -1,0 +1,10 @@
+#mode=strict
+
+define function main() -> None: {
+   let d: dict[int, int] = {}
+   d[1] = 2
+   for const d in 0..3 do: { print(d, "") }
+   println(length(d))
+   for let d = 0 if d < 3 then d++ do: { print(d, "") }
+   println(length(d), d.get(1, 0))
+}

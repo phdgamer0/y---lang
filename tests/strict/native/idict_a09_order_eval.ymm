@@ -1,0 +1,13 @@
+#mode=strict
+
+let tick: int = 0
+define function nxt(const s: str) -> int: { tick += 1 println(s, tick) return tick }
+define function main() -> None: {
+   let d: dict[int, int] = {}
+   d[nxt("k")] = nxt("v")
+   d[nxt("k2")] = d.get(nxt("g"), nxt("dflt")) + nxt("add")
+   println(d.get(1, 0), d.get(4, 0), length(d))
+   let w: dict[int, int] = {}
+   try: { w[nxt("kk")] = 1 // (tick - tick) } catch DivisionByZeroError as _e do: { println("dz") }
+   println(length(w))
+}

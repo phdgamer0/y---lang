@@ -1,0 +1,13 @@
+#mode=strict
+
+define function main() -> None: {
+   let w: dict[int, float] = {}
+   let n := 3
+   w[3] = 1
+   w[n] = n
+   println(w.get(3, 1), w.get(4, n), w.get(4, 2), length(w))
+   let b: dict[int, bool] = {}
+   b[1] = 1 > 0 b[2] = not b.get(1, false)
+   println(b.get(2, true), b.get(3, true), length(b))
+   for const k, v in w do: { println(k, v) }
+}

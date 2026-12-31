@@ -292,6 +292,7 @@ template <class V, int CAP = 48> struct IDict {
 	const P *e() const { return reinterpret_cast<const P *>(raw); }
 	size_t size() const { return big ? big->size() : n; }
 	void spill() { big.reset(new Dict<i64, V>()); for (unsigned i = 0; i < n; i++) big->set(e()[i].first, std::move(e()[i].second)); }
+	V &operator[](i64 k) { return make(k, V()); } // the store `d[k] = v` of an assignment whose key or value calls a function
 	V *find(i64 k) {
 		if (big) return dfind(*big, k);
 		if ((uint64_t)k < 256 && pos[k] != 0xFF) return &e()[pos[k]].second;
