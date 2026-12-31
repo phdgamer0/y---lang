@@ -53,6 +53,8 @@ Native / hand for the heavy case, both sides built with the flags of `ymm -t`, b
 * A faster hit path of the call memo, and hand-inlined arithmetic in the twenty48 heuristic: under 4 %.
 * A view instead of the copy of `partners` in ydb: it changes which elements carry the const mark.
 
+* Frame-free twins of call clusters (functions below a hot function without recursion, one test at the entry: free levels and stack room; the callees of a twin are twins; hooks, destructors, lambdas, spawn and function values keep a function out). Built and sound, but glimmer gains 0.7 % cycles (5783 M to 5729 M, instructions 9477 M to 9422 M), ledger and ydb nothing, bourse and chess have no cluster. The hot small functions of glimmer were already cheap; what costs is the frame of the recursive `Tree::hit` and `Scene::color_`: no frame at all anywhere is 5100 M (-12.8 %). The cost sits in the destructor of `ys::Frame` (a cleanup on every exception edge keeps the count in memory), which a cluster cannot take away from a recursive function.
+
 ## What is in the way
 
 * **twenty48**: a grid is `list[list[int]]`, so every board is five blocks of memory; the hand version uses one fixed array. Needs grids stored as one block, where it can be proved that no row is shared and changed (approved, not started).
