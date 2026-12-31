@@ -90,7 +90,22 @@ bool Emitter::compPure(CompExpr *c) { // no call, lambda, increment or comprehen
 
 	// the number of elements of a comprehension without filter over one list variable or a plain int range; "" when it is not known
 std::string Emitter::compSize(CompExpr *c) {
-		if (c->filter || !c->rest.empty() || !c->iterable) return "";
+		if (!c->iterable) return "";
+		if (c->filter || !c->rest.empty()) { // a filter or inner loops: only constant ranges give an upper bound, kept small
+			double room = 1;
+			auto lit = [](Expr *x, double &v) { if (!x || x->type != ExprType::NUMBER || static_cast<NumberExpr *>(x)->isFloat) return false; v = static_cast<NumberExpr *>(x)->val; return true; };
+			auto trips = [&](Expr *it) {
+				double a, b;
+				if (!it || it->type != ExprType::RANGE) return false;
+				auto *rg = static_cast<RangeExpr *>(it);
+				if (rg->step || !rg->startInclusive || !lit(rg->start, a) || !lit(rg->end, b)) return false;
+				room *= std::max(0.0, b - a + (rg->endInclusive ? 1 : 0));
+				return room <= 1024;
+			};
+			if (!trips(c->iterable)) return "";
+			for (auto &cl : c->rest) if (cl.iterable && !trips(cl.iterable)) return "";
+			return room >= 1 ? std::to_string((long long)room) : "";
+		}
 		Expr *it = c->iterable;
 		std::string n;
 		if (it->type == ExprType::VAR) {

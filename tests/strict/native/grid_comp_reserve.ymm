@@ -1,0 +1,17 @@
+#mode=strict
+~ a filtered comprehension over constant ranges reserves its upper bound; the result is the same as without
+define function main() -> None: {
+   let const a := [(r, c) for r in 0..4 for c in 0..4 if (r + c) % 3 === 0]
+   println(a, length(a))
+   let const none := [r for r in 0..5 if r > 9]
+   println(none, length(none))
+   let const incl := [r * c for r in 1...3 for c in 1...3 if r !== c]
+   println(incl)
+   let const big := [r + c for r in 0..40 for c in 0..40 if (r * c) % 7 === 0]
+   println(length(big), big[-1])
+   let evens := [r for r in 0..6 if r % 2 === 0]
+   evens.append(99)
+   println(evens)
+   let const s := {r % 3 for r in 0..10 if r > 2}
+   println(length(s))
+}
