@@ -1,0 +1,91 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(const at: int) -> object: {
+         let self.at: int = at
+      }
+      define function grow() -> int: {
+         self.at = 4611686018427387905
+         return 0
+      }
+   #protected:
+   #private:
+}
+define function grow2(b: Box) -> int: {
+   b.at = 4611686018427387905
+   return 0
+}
+define function main() -> None: {
+   let ops: list[int] = [10, 20, 30, 40, 50, 60]
+   let f := Box(1)
+   ~ a closure changes the field between the proof and the use
+   let const a1 := ops[f.at * 2]
+   let const cl := define lambda function<<@f>>() -> None: { f.at = 4611686018427387905 }
+   cl()
+   let const a2 := f.at + f.at
+   println(a1, a2)
+   ~ the same through a second name of the object
+   f.at = 1
+   let g := f
+   let const b1 := ops[f.at + 1]
+   g.at = 4611686018427387905
+   let const b2 := f.at * 2 + 1
+   println(b1, b2)
+   ~ a call in a let that is not plain
+   f.at = 2
+   let const c1 := ops[f.at]
+   let const c2 := f.grow() + f.at + f.at
+   println(c1, c2)
+   ~ a local changed through a reference
+   let x := 1
+   let r := @x
+   let const d1 := ops[x * 2]
+   r = 4611686018427387905
+   let const d2 := x + x
+   println(d1, d2)
+   ~ a local changed by a closure, then incremented
+   let y := 1
+   let const cy := define lambda function<<@y>>() -> None: { y = 9223372036854775807 }
+   let const e1 := ops[y + 1]
+   cy()
+   try: {
+      y++
+      println(e1, y)
+   } catch Error as e do: { println("inc:", e.message) }
+   ~ a let of the same name in an inner block does not carry the fact
+   let const z := 1
+   let const i1 := ops[z * 2]
+   if true: {
+      let const z := 4611686018427387905
+      let const i2 := z + z
+      println(i1, i2)
+   }
+   ~ not a list: dict, string and tuple reads prove nothing
+   let const big := 4611686018427387905
+   let d: dict[int, int] = {}
+   d[big] = 7
+   let const j1 := d[big]
+   let const j2 := "abc"[big - 4611686018427387904]
+   try: {
+      let const j3 := big + big
+      println(j1, j2, j3)
+   } catch Error as e do: { println("dict:", e.message) }
+   ~ a loop: every pass starts without facts
+   let k := 0
+   while k < 3 do: {
+      let const l1 := ops[k * 2]
+      let const l2 := k + 9223372036854775800
+      k++
+      println(l1, l2)
+   }
+   ~ a read that does not fail proves the bound; one that fails proves nothing
+   let const m := 4611686018427387905
+   try: {
+      let const m1 := ops[m * 2]
+      println(m1)
+   } catch IndexError as e do: { println("index:", e.message) }
+   try: {
+      let const m2 := m + m
+      println(m2)
+   } catch Error as e do: { println("sum:", e.message) }
+}
