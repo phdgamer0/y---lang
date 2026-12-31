@@ -1,0 +1,60 @@
+warning[W0044 never-changed]: 'i' is never changed
+  --> const_field_c_i14.Y:11:30
+   |
+11 |       define function putrow(i: int, const x: list[int]) -> None: { self.rows[i] = x }
+   |                              ^ only read
+   = help: write `const i` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const i`
+11 ~       define function putrow(const i: int, const x: list[int]) -> None: { self.rows[i] = x }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> const_field_c_i14.Y:29:14
+   |
+29 |    let const e: list[int] = []
+   |              ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+29 ~    let const _e: list[int] = []
+
+warning[W0001 unused-variable]: 's' is never read
+  --> const_field_c_i14.Y:30:14
+   |
+30 |    let const s: str = "xyz"
+   |              ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_s`
+30 ~    let const _s: str = "xyz"
+
+warning[W0001 unused-variable]: 'dd' is never read
+  --> const_field_c_i14.Y:31:14
+   |
+31 |    let const dd: dict[str, list[int]] = {"a": [3]}
+   |              ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_dd`
+31 ~    let const _dd: dict[str, list[int]] = {"a": [3]}
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> const_field_c_i14.Y:34:8
+   |
+34 |    let b := B()
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; a later write is then an error
+   = suggestion: make it const: `let const b`
+34 ~    let const b := B()
+
+warning[W0044 never-changed]: 'a2' is never changed
+  --> const_field_c_i14.Y:35:8
+   |
+35 |    let a2 := A()
+   |        ^^ only read
+   = help: a variable that is only read can be `let const a2 = ...`; a later write is then an error
+   = suggestion: make it const: `let const a2`
+35 ~    let const a2 := A()
+
+warning: const_field_c_i14.Y (6 warnings)
+Cannot call mutating method 'append' on const object
+Cannot call mutating method 'append' on const object
+end [4, 5] abc {"a" : [1]} [[1], [2]] [1, 2] [1, 2] [7, 8] [4, 5]
+Program finished successfully in X seconds with code 0
+rc=0

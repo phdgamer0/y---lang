@@ -789,10 +789,10 @@ std::string Emitter::rootName(Expr *x) {
 	return x && x->type == ExprType::VAR ? static_cast<VarExpr *>(x)->name : "";
 }
 
-// a value whose parts (inner lists, dicts, objects) are shared when it is copied (the rows of a matrix are copied with it)
+// a value whose parts (inner lists, dicts, objects) are shared when it is copied
 bool Emitter::sharesInner(TypeP t) {
-	if (!t) return false;
-	auto inner = [](TypeP e) { return e && ((e->k == TK::List && !isStackArray(e)) || e->k == TK::Dict || e->k == TK::Set || e->k == TK::Class); };
+	if (!t || isStackArray(t)) return false; // (a stack_array and its rows are values: a copy copies them all)
+	auto inner = [](TypeP e) { return e && (e->k == TK::List || e->k == TK::Dict || e->k == TK::Set || e->k == TK::Class); };
 	if (t->k == TK::List || t->k == TK::Vector) return !t->args.empty() && inner(t->args[0]);
 	if (t->k == TK::Dict) return t->args.size() > 1 && inner(t->args[1]);
 	return false;
@@ -943,7 +943,7 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 			}
 		}
 		if (l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF) { aliasLet(l, out, global); return; }
-		if (!global && cur && cur->f && l->value && sharesInner(l->sty) && ((selfCs() && selfPlace(l->value)) || sharedLocals.count({cur->f, rootName(l->value)}))) { // `let g := self.l` shares the inner lists and objects: they are const when self is
+		if (!global && cur && cur->f && l->value && sharesInner(l->sty) && ((selfCs() && selfPlace(l->value)) || fieldHeld(l->value) || sharedLocals.count({cur->f, rootName(l->value)}))) { // `let g := self.l` shares the inner lists and objects: they are const when self is, or when the field holds a const value
 			if (writesInner(cur->f->body, l->name)) unsup("a write to a list, dict or object that a local shares with a field of a const object (the VM raises ConstError)", l->line, l->col);
 			sharedLocals.insert({cur->f, l->name});
 		}

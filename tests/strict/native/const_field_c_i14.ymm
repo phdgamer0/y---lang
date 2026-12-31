@@ -1,0 +1,42 @@
+#mode=strict
+define class A: {
+   #public:
+      define function __construct__() -> object: { let self.f: list[int] = [1, 2]
+         let self.t: str = "abc"
+         let self.d: dict[str, list[int]] = {"a": [1]}
+         let self.rows: list[list[int]] = [[1], [2]] }
+      define function put(const x: list[int]) -> None: { self.f = x }
+      define function putt(const x: str) -> None: { self.t = x }
+      define function putd(const x: dict[str, list[int]]) -> None: { self.d = idd(x) }
+      define function putrow(i: int, const x: list[int]) -> None: { self.rows[i] = x }
+      define function w() -> None: { self.f.append(1) }
+   #protected:
+   #private:
+}
+define class B: {
+   #public:
+      define function __construct__() -> object: { let self.f: list[int] = [1, 2]
+         let self.t: str = "abc" }
+      define function put(x: list[int]) -> None: { self.f = x }
+      define function w() -> None: { self.f.append(1) }
+   #protected:
+   #private:
+}
+define function idd(const x: dict[str, list[int]]) -> dict[str, list[int]]: { return x }
+define function loud(n: int) -> int: { println("loud", n) return n }
+define function main() -> None: {
+   let const k: list[int] = [7, 8]
+   let const e: list[int] = []
+   let const s: str = "xyz"
+   let const dd: dict[str, list[int]] = {"a": [3]}
+   let v: list[int] = [4, 5]
+   let a := A()
+   let b := B()
+   let a2 := A()
+   for const r in [k, v] do: { a.put(r) }
+   try: { a.f.append(1) } catch ConstError as ex do: { println(ex.message) }
+   a.f = [9]
+   for r in [k, v] do: { a.put(r) }
+   try: { a.f.append(1) } catch ConstError as ex do: { println(ex.message) }
+   println("end", a.f, a.t, a.d, a.rows, b.f, a2.f, k, v)
+}

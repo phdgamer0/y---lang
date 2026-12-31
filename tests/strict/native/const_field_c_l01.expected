@@ -1,0 +1,14 @@
+warning[W0044 never-changed]: 'o' is never changed
+  --> const_field_c_l01.Y:30:8
+   |
+30 |    let o := F()
+   |        ^ only read
+   = help: a variable that is only read can be `let const o = ...`; a later write is then an error
+   = suggestion: make it const: `let const o`
+30 ~    let const o := F()
+
+warning: const_field_c_l01.Y (1 warning)
+[1, 2, 1, 2] [7, 8, 9, 1, 2]
+end [0] [7, 8, 9] [[5], [6]] [1, 2]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,15 @@
+warning[W0044 never-changed]: 'v' is never changed
+  --> const_field_c_l02.Y:29:8
+   |
+29 |    let v: list[int] = [1, 2]
+   |        ^ only read
+   = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+   = suggestion: make it const: `let const v`
+29 ~    let const v: list[int] = [1, 2]
+
+warning: const_field_c_l02.Y (1 warning)
+Cannot call mutating method 'append' on const object
+[[5], [6]]
+end [5, 1] [7, 8, 9] [[5], [6]] [1, 2]
+Program finished successfully in X seconds with code 0
+rc=0

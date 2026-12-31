@@ -1,0 +1,12 @@
+warning[W0048 dropped-mutation]: 'x' is a copy: the change made with .append() is lost when 'mut' returns
+  --> const_field_c_m06.Y:13:47
+   |
+13 | define function mut(x: list[int]) -> None: { x.append(1) }
+   |                                               ^ the caller's collection is not changed
+   = help: return it (`return x`) and use the result, take it by reference (`@x`), or keep it in a field
+
+warning: const_field_c_m06.Y (1 warning)
+Cannot call mutating method 'append' on const object
+end [7, 8, 9, 1, 5] [3] [7, 8, 9]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,38 @@
+#mode=strict
+define class P: {
+   #public:
+      define function __construct__() -> object: { let self.x: int = 0
+         let self.l: list[int] = [1] }
+      define function bump() -> None: { self.x += 1 }
+      define function grow() -> None: { self.l.append(2) }
+      define function look() -> int: { return self.x + length(self.l) }
+   #protected:
+   #private:
+}
+define class H: {
+   #public:
+      define function __construct__() -> object: { let self.p: P = P()
+         let self.q: P = P() }
+      define function put(const z: P) -> None: { self.p = z }
+      define function bump() -> None: { self.p.bump() }
+      define function wl() -> None: { self.p.l.append(7) }
+      define function grow() -> None: { self.p.grow() }
+   #protected:
+   #private:
+}
+define function mkp() -> P: { let r := P()
+   return r }
+define function main() -> None: {
+   let const kp: P = P()
+   let free := P()
+   let h := H()
+   let h2 := H()
+   h.put(kp)
+   h.p = P()
+   h.p.x = 5
+   h.bump()
+   h.put(kp)
+   h.p = mkp()
+   h.bump()
+   println("end", h.p.x, h.p.l, h.q.x, h2.p.x, kp.x, kp.l, free.x, free.l)
+}

@@ -815,7 +815,10 @@ void Emitter::computeFieldConst(const std::vector<Stmt *> &program) {
 	std::function<void(const std::vector<Stmt *> &)> scan = [&](const std::vector<Stmt *> &body) {
 		visitStmts(body, [&](Stmt *st) {
 			if (st->type == StmtType::FUNC) scan(static_cast<FuncStmt *>(st)->body);
-			else if (st->type == StmtType::ASSIGN) {
+			else if (st->type == StmtType::LET) { // `let g := o.rows` shares the inner lists: a write into g[i] is a write through the field
+				auto *l = static_cast<LetStmt *>(st);
+				if (l->value && l->name.find('.') == std::string::npos && sharesInner(l->sty) && writesInner(body, l->name)) chainAll(l->value);
+			} else if (st->type == StmtType::ASSIGN) {
 				auto *a = static_cast<AssignStmt *>(st);
 				chain(a->target);
 				if (a->op == TokenType::ASSIGN && a->target->type == ExprType::GET) stores.push_back({static_cast<GetExpr *>(a->target), a->value});
@@ -844,10 +847,27 @@ void Emitter::computeFieldConst(const std::vector<Stmt *> &program) {
 			for (auto *bd : {&cs->publicBody, &cs->privateBody, &cs->protectedBody}) for (Stmt *mb : *bd) if (mb->type == StmtType::FUNC) scan(static_cast<FuncStmt *>(mb)->body);
 		}
 	}
+	std::vector<const FuncStmt *> fns; // the functions and methods: one that hands back a field that may hold a const value hands back something const
+	for (Stmt *st : program) {
+		if (st->type == StmtType::FUNC) fns.push_back(static_cast<FuncStmt *>(st));
+		else if (st->type == StmtType::CLASS)
+			for (auto *bd : {&static_cast<ClassStmt *>(st)->publicBody, &static_cast<ClassStmt *>(st)->privateBody, &static_cast<ClassStmt *>(st)->protectedBody}) for (Stmt *mb : *bd) if (mb->type == StmtType::FUNC) fns.push_back(static_cast<FuncStmt *>(mb));
+	}
+	auto handsBackField = [&](const FuncStmt *f) {
+		bool found = false;
+		visitStmts(f->body, [&](Stmt *st) {
+			if (st->type != StmtType::RETURN || !static_cast<ReturnStmt *>(st)->value) return;
+			for (Expr *x = static_cast<ReturnStmt *>(st)->value; x && (x->type == ExprType::INDEX || x->type == ExprType::GET); x = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : static_cast<GetExpr *>(x)->object)
+				if (x->type == ExprType::GET && fieldConst(static_cast<GetExpr *>(x)->object->sty, static_cast<GetExpr *>(x)->name)) found = true;
+		}, [](Expr *) {});
+		return found;
+	};
 	for (bool changed = true; changed;) {
 		changed = false;
 		for (auto &st : stores)
 			if (holds(st.first->sty) && !fieldConst(st.first->object->sty, st.first->name) && fieldSrc(st.second)) { fieldConstKeys.insert(fieldKey(st.first->object->sty, st.first->name)); changed = true; }
+		for (const FuncStmt *f : fns)
+			if (!fieldHeldFns.count(f->name) && handsBackField(f)) { fieldHeldFns.insert(f->name); changed = true; }
 	}
 	for (auto it = fieldConstKeys.begin(); it != fieldConstKeys.end();) { // a field that no code changes in place cannot show the mark
 		const std::string cls = it->substr(0, it->find('.')), name = it->substr(it->find('.') + 1);
@@ -855,7 +875,7 @@ void Emitter::computeFieldConst(const std::vector<Stmt *> &program) {
 		for (auto &kv : classes) for (LetStmt *l : allFields(kv.second)) if (l->name == "self." + name && (cls == "*" || cls == kv.first) && !mutated && !fieldNeverMutated(kv.first, name)) mutated = true;
 		it = mutated ? std::next(it) : fieldConstKeys.erase(it);
 	}
-	if (fieldConstKeys.empty()) return;
+	if (fieldConstKeys.empty()) { fieldHeldFns = sw::heldTextFns(program, true); return; } // (no field shows a mark: nothing else hands one back)
 	constTags = true;
 	for (auto &st : stores) // a list field that takes such a value is a cell, so that the cell carries the bit
 		if (fieldConst(st.first->object->sty, st.first->name) && st.first->sty && isCellKind(kindOf(st.first->sty)) && kindOf(st.first->sty) != K::S) cellFieldNames.insert(st.first->name);

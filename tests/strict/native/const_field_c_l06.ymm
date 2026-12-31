@@ -1,0 +1,37 @@
+#mode=strict
+define class A: {
+   #public:
+      define function __construct__(const x: list[int]) -> object: { let self.f: list[int] = x }
+      define function w() -> None: { self.f.append(1) }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      define function __construct__(const x: list[int]) -> object: { super().__construct__(x) }
+      define function w2() -> None: { self.f.append(2) }
+   #protected:
+   #private:
+}
+define class F: {
+   #public:
+      define function __construct__() -> object: { let self.f: list[int] = [0] }
+      define function put(x: list[int]) -> None: { self.f = x }
+      define function putc(const x: list[int]) -> None: { self.f = x }
+      define function w() -> None: { self.f.append(1) }
+   #protected:
+   #private:
+}
+define function first(const xs: list[list[int]]) -> list[int]: { return xs[0] }
+define function main() -> None: {
+   let const k: list[int] = [7, 8, 9]
+   let const kr: list[list[int]] = [[5], [6]]
+   let v: list[int] = [1, 2]
+   let o := F()
+   for const r in kr do: { o.putc(r) }
+   try: { o.w() } catch ConstError as ex do: { println(ex.message) }
+   for r in kr do: { o.put(r) }
+   o.w()
+   println(kr)
+   println("end", o.f, k, kr, v)
+}

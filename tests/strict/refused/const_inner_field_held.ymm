@@ -1,0 +1,18 @@
+#mode=strict
+~ A field that holds a const nested list: a local that shares its inner lists, written through, raises ConstError on the VM; the native backend refuses it.
+define class C: {
+   #public:
+      define function __construct__() -> object: { let self.ll: list[list[int]] = [[1, 2], [3]] }
+      define function setll(const x: list[list[int]]) -> None: { self.ll = x }
+      define function lw() -> None: { let g: list[list[int]] = self.ll
+         g[0][1] = 9 }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const kk: list[list[int]] = [[7, 8], [9]]
+   let o := C()
+   o.setll(kk)
+   try: { o.lw() } catch ConstError as e do: { println(e.message) }
+   println(o.ll, kk)
+}
