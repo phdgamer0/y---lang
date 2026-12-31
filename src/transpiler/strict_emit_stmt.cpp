@@ -6,6 +6,21 @@
 namespace ysemit {
 
 void Emitter::stmt(Stmt *s, std::string &out, int d) {
+		const bool keeps = plainFactStmt(s);
+		if (!keeps && !(s->type == StmtType::EXPR && static_cast<ExprStmt *>(s)->expr->type == ExprType::INC_DEC)) ixFacts.clear(); // (an `a++` still uses them)
+		ixPending.clear();
+		struct Done { // a `let` that names a variable of a fact ends it (the same name, another variable)
+			Emitter &em; Stmt *s; bool keeps;
+			~Done() {
+				if (!keeps) em.ixFacts.clear();
+				else {
+					const std::string mark = "$v" + static_cast<LetStmt *>(s)->name + "$";
+					for (auto it = em.ixFacts.begin(); it != em.ixFacts.end();) it = it->first.find(mark) != std::string::npos ? em.ixFacts.erase(it) : std::next(it);
+					for (auto &p : em.ixPending) if (p.first.find(mark) == std::string::npos) { auto it = em.ixFacts.find(p.first); if (it == em.ixFacts.end() || p.second < it->second) em.ixFacts[p.first] = p.second; }
+				}
+				em.ixPending.clear();
+			}
+		} done{*this, s, keeps};
 		{ auto gb = guardBefore.find(s); if (gb != guardBefore.end()) out += ind(d) + gb->second + "\n"; }
 		auto rh = refHookStmts.find(s);
 		if (rh != refHookStmts.end() && s->type != StmtType::LET) for (VarExpr *v : rh->second) { // the hook of `@x` runs before the statement

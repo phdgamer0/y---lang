@@ -316,6 +316,8 @@ std::string Emitter::typeWord(K k, TypeP t) {
 	}
 
 void Emitter::block(const std::vector<Stmt *> &ss, std::string &out, int depth) {
+		ixFacts.clear();
+		struct Facts { Emitter &em; ~Facts() { em.ixFacts.clear(); } } facts{*this};
 		const size_t smBase = smStack.size();
 		bool smDone = false, smTry = false;
 		for (size_t i = 0; i < ss.size(); i++) {

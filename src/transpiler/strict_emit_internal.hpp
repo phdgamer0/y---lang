@@ -1339,6 +1339,15 @@ public:
 	std::string ftSink(const Em &e, const Sink &sk);
 	Em withFT(Em r, const Em &L, const Em &R, char op, const std::string &where);
 	Em ixNative(const Em &e); // an index as a plain int64
+	// Facts of a straight run of plain statements (`let x := xs[a * 2]`, then `let y := xs[a * 2 + 1]`, `a++`): an index that came back from ys::at is below 2^40 in size, so the one
+	// int variable or field it was worked out from is small too, and the next operations on it cannot overflow. Kept only through `let`s of scalars that run no code; any other
+	// statement, and the end of the block, drops them. A fact is |leaf| <= bound, the leaf being the C++ text of a plain read.
+	std::map<std::string, rng::W> ixFacts;
+	std::vector<std::pair<std::string, rng::W>> ixPending;
+	bool plainFactExpr(Expr *e);
+	bool plainFactStmt(Stmt *s);
+	void ixNote(const FT &f, rng::W bound);
+	bool ftIv(const FT &f, rng::W &lo, rng::W &hi);
 	bool ftOk(const Em &e) { return e.k == K::I && e.big && e.ft && e.ftc == e.c; }
 	Em binExpr(BinExpr *b);
 	Em fxBinary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col);
