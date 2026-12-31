@@ -1,0 +1,34 @@
+warning[W0003 shadowed-builtin]: 'set' hides the built-in of the same name
+ --> ref_arg_list_replaced.Y:6:17
+  |
+6 | define function set(@n): { self.l = [5]
+  |                 ^^^
+  = help: rename it; while it exists, calls to the built-in 'set' reach this variable instead
+
+warning[W0044 never-changed]: 'lam' is never changed
+  --> ref_arg_list_replaced.Y:32:8
+   |
+32 |    let lam = define lambda function(@n, g2): { g2.l = [6, 6]
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const lam = ...`; a later write is then an error
+   = suggestion: make it const: `let const lam`
+32 ~    let const lam = define lambda function(@n, g2): { g2.l = [6, 6]
+
+warning: ref_arg_list_replaced.Y (2 warnings)
+read the reference is dead: the element, field, key or variable it pointed to no longer exists
+rep the reference is dead: the element, field, key or variable it pointed to no longer exists
+[9, 9]
+set the reference is dead: the element, field, key or variable it pointed to no longer exists
+[5]
+read the reference is dead: the element, field, key or variable it pointed to no longer exists
+pop the reference is dead: the element, field, key or variable it pointed to no longer exists
+[1, 2]
+read the reference is dead: the element, field, key or variable it pointed to no longer exists
+rep2 the reference is dead: the element, field, key or variable it pointed to no longer exists
+{"a" : [4, 4]}
+read the reference is dead: the element, field, key or variable it pointed to no longer exists
+rep the reference is dead: the element, field, key or variable it pointed to no longer exists
+lam the reference is dead: the element, field, key or variable it pointed to no longer exists
+[6, 6]
+Program finished successfully in X seconds with code 0
+rc=0

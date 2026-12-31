@@ -268,10 +268,10 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 						}
 					} else if (mode == CopyMode::REF && argExpr && argExpr->type == ExprType::INDEX) {
 						auto idx = static_cast<IndexExpr *>(argExpr); // @l[i]: the callee aliases the element
-						return "__y_tmp_lvalue(__y_index_ref(__y_val(" + transpileExpr(idx->base) + "), __y_val(" + transpileExpr(idx->index) + ")))";
+						return "__y_tmp_lvalue([&] { return __y_index_ref(__y_val(" + transpileExpr(idx->base) + "), __y_val(" + transpileExpr(idx->index) + ")); }())"; // a block of its own: a temporary would hold the list for the whole call, and the reference must die when the callee replaces the list
 					} else if (mode == CopyMode::REF && argExpr && argExpr->type == ExprType::GET) {
 						auto g = static_cast<GetExpr *>(argExpr); // @obj.field: the callee aliases the field
-						return "__y_tmp_lvalue(__y_get_prop(" + newOp("OP_REF_PROPERTY", 1, g->name, "", argExpr->line, argExpr->col) + ", __y_val(" + transpileExpr(g->object) + ")))";
+						return "__y_tmp_lvalue([&] { return __y_get_prop(" + newOp("OP_REF_PROPERTY", 1, g->name, "", argExpr->line, argExpr->col) + ", __y_val(" + transpileExpr(g->object) + ")); }())";
 					} else {
 						return "__y_val(" + transpileExpr(argExpr) + ")";
 					}
@@ -594,9 +594,9 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				if (auto v = dynamic_cast<VarExpr *>(call->args[i])) {
 					argsStr += varRef(v->name);
 				} else if (auto idx = dynamic_cast<IndexExpr *>(call->args[i])) {
-					argsStr += "__y_index_ref(__y_val(" + transpileExpr(idx->base) + "), __y_val(" + transpileExpr(idx->index) + "))";
+					argsStr += "[&] { return __y_index_ref(__y_val(" + transpileExpr(idx->base) + "), __y_val(" + transpileExpr(idx->index) + ")); }()";
 				} else if (auto g = dynamic_cast<GetExpr *>(call->args[i])) {
-					argsStr += "__y_get_prop(" + newOp("OP_REF_PROPERTY", 1, g->name, "", e->line, e->col) + ", __y_val(" + transpileExpr(g->object) + "))";
+					argsStr += "[&] { return __y_get_prop(" + newOp("OP_REF_PROPERTY", 1, g->name, "", e->line, e->col) + ", __y_val(" + transpileExpr(g->object) + ")); }()";
 				} else {
 					argsStr += "__y_val(" + transpileExpr(call->args[i]) + ")";
 				}
@@ -934,7 +934,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			if (auto v = dynamic_cast<VarExpr *>(o->expr)) {
 				return varRef(v->name);
 			} else if (auto idx = dynamic_cast<IndexExpr *>(o->expr)) {
-				return "__y_ref_index(__y_val(" + transpileExpr(idx->base) + "), __y_val(" + transpileExpr(idx->index) + "))";
+				return "[&] { return __y_ref_index(__y_val(" + transpileExpr(idx->base) + "), __y_val(" + transpileExpr(idx->index) + ")); }()"; // (as in a call by name: no temporary holds the list)
 			} else if (auto g = dynamic_cast<GetExpr *>(o->expr)) { // @obj.field
 				std::string op = newOp("OP_REF_PROPERTY", 1, g->name, "", e->line, e->col);
 				return "__y_get_prop(" + op + ", __y_val(" + transpileExpr(g->object) + "))";

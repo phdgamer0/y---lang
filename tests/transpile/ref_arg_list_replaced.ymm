@@ -1,0 +1,39 @@
+~ `f(@xs[i])`: when the function replaces the list, the reference is dead (nothing else holds the old list)
+define class G: {
+#public:
+let a = [1]
+define function __construct__(): { let self.l = [1, 2] }
+define function set(@n): { self.l = [5]
+try: { n = 7 println("written") } catch Error as e do: { println("set", e.message) } }
+#protected:
+#private:
+}
+define function rep(@n, g): { g.l = [9, 9]
+try: { println(n) } catch Error as e do: { println("read", e.message) }
+try: { n = 7 println("written") } catch Error as e do: { println("rep", e.message) } }
+define function pop1(@n, @xs): { xs.pop()
+try: { println(n) } catch Error as e do: { println("read", e.message) }
+try: { n = 7 println("written") } catch Error as e do: { println("pop", e.message) } }
+define function main(): {
+   let g = G()
+   rep(@g.l[1], g)
+   println(g.l)
+   g.set(@g.l[0])
+   println(g.l)
+   let xs = [1, 2, 3]
+   pop1(@xs[2], @xs)
+   println(xs)
+   let d = {"a": [1, 2]}
+   rep2(@d["a"][0], @d)
+   println(d)
+   let const fv = rep
+   g.l = [1, 2]
+   fv(@g.l[1], g)
+   let lam = define lambda function(@n, g2): { g2.l = [6, 6]
+try: { println(n) } catch Error as e do: { println("lam", e.message) } }
+   lam(@g.l[1], g)
+   println(g.l)
+}
+define function rep2(@n, @d): { d["a"] = [4, 4]
+try: { println(n) } catch Error as e do: { println("read", e.message) }
+try: { n = 7 println("written") } catch Error as e do: { println("rep2", e.message) } }
