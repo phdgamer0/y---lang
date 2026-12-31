@@ -715,7 +715,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 		bool temps = clash || eff >= 2 || anyBig || (!recv.empty() && recv != "this" && eff >= 1) || gd.on || anyDecl;
 		// a method that takes `ys_cs`: is the receiver a const view? (a receiver checked by wmx is not)
 		const bool viaThis = recv == "this" || recv.compare(0, 13, "dynamic_cast<") == 0 || (recv.empty() && name.find("::") != std::string::npos);
-		const bool cs = takesCs(fi) && (viaThis ? selfCs() : recv.compare(0, 9, "ys::wmx(") != 0 && borrow != 2);
+		const bool cs = takesCs(fi) && (viaThis ? selfCs() : recv.compare(0, 9, "ys::wmx(") != 0 && (borrow != 2 || (csx && gConstSrc.count(csx) && !gConstMay.count(csx)))); // (a raw pointer has no bit: it is const only when the checker says so)
 		const bool csTemp = cs && !viaThis && !temps && recv.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$>.-") != std::string::npos; // the receiver's text runs once
 		if (csTemp) temps = true;
 		if (!temps) for (size_t i = 0; i < np; i++) if (args[i].asIs && bound[i]->type == ExprType::TERNARY && isList(args[i].want) && args[i].e.k == args[i].want) { // `f(a if c else b)` for a list the callee only reads: the list of the branch taken, a new one lives until the call is over

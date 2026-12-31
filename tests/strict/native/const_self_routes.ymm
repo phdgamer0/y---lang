@@ -64,6 +64,10 @@ define function main() -> None: {
       try: { items[i].touch() println("item " + string(i) + " done") } catch Error as e do: { println("item " + string(i), e.message) }
    }
    try: { items[1].maybe(false) println("untaken done") } catch Error as e do: { println("untaken", e.message) }
+   ~ the variable of a `for const` loop over objects is const: its method raises at the write
+   for const x in items do: {
+      try: { x.grow() println("loop done") } catch Error as e do: { println("loop", e.message) }
+   }
    ~ a bound method of a const object, called later
    let t: tuple[Base, int] = (b, 1)
    let bq := t[0]

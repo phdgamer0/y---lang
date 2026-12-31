@@ -46,6 +46,9 @@ quiet reads 1
 item 2 done
 maybe false
 untaken done
+loop Cannot call mutating method 'append' on const object
+loop Cannot call mutating method 'append' on const object
+loop Cannot call mutating method 'append' on const object
 bound Cannot call mutating method 'append' on const object
 1 [[1], [2]]
 base reads 1
