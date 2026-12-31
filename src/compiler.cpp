@@ -1239,8 +1239,19 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		}
 		beginScope();
 		auto f = static_cast<ForStmt *>(s);
-		for (auto init : f->inits)
+		for (auto init : f->inits) {
+			// strict files: the variable of `for let i = 0 ...` is an int that never grows into a bigint, as with `:=` (31 Dec 2026)
+			if (init && init->type == StmtType::LET) {
+				auto l = static_cast<LetStmt *>(init);
+				if (l->strict && l->value && l->sty && l->sty->k == TK::Int)
+					l->isLocked = true;
+			} else if (init && init->type == StmtType::MULTI_LET) {
+				auto m = static_cast<MultiLetStmt *>(init);
+				if (m->strict && !m->unpack && std::find(m->values.begin(), m->values.end(), nullptr) == m->values.end())
+					m->isLocked = true;
+			}
 			compileStmt(init);
+		}
 		int condAddr = (int)chunk->code.size();
 		int exitJump = -1;
 		bool fusedCond = false; // `i < 100` on a local: one instruction, nothing left on the stack
