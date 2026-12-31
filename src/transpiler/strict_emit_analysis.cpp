@@ -815,7 +815,10 @@ void Emitter::computeFieldConst(const std::vector<Stmt *> &program) {
 	std::function<void(const std::vector<Stmt *> &)> scan = [&](const std::vector<Stmt *> &body) {
 		visitStmts(body, [&](Stmt *st) {
 			if (st->type == StmtType::FUNC) scan(static_cast<FuncStmt *>(st)->body);
-			else if (st->type == StmtType::ASSIGN) {
+			else if (st->type == StmtType::LET) { // `let g := o.rows` shares the inner lists: a write into g[i] is a write through the field
+				auto *l = static_cast<LetStmt *>(st);
+				if (l->value && l->name.find('.') == std::string::npos && sharesInner(l->sty) && writesInner(body, l->name)) chainAll(l->value);
+			} else if (st->type == StmtType::ASSIGN) {
 				auto *a = static_cast<AssignStmt *>(st);
 				chain(a->target);
 				if (a->op == TokenType::ASSIGN && a->target->type == ExprType::GET) stores.push_back({static_cast<GetExpr *>(a->target), a->value});
