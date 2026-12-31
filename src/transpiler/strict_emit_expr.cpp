@@ -656,6 +656,7 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 		if (v->name == "None" && e->sty && e->sty->k == TK::None) return Em{"nullptr", K::NL};
 		if (v->name == "self" && cur && cur->cls) { const std::string me = objCpp(cur->cls->name) + "(this)"; return Em{selfCs() ? "ys::ctag_if(ys_cs, " + me + ")" : me, K::O, false, e->sty}; }
 		VarInfo *vi = find(v->name);
+		if (vi && accReads.count(e) && vi->k == K::I && !vi->boxed && !vi->dyn) return Em{"(double)(" + vi->cpp + ")", K::F};
 		if (!vi && e->sty && e->sty->k == TK::Func) return namedFnValue(v->name, e);
 		if (!vi && e->sty && e->sty->k == TK::Float && !classes.count(v->name) && (v->name == "PI" || v->name == "E" || v->name == "PHI" || v->name == "G" || v->name == "G_EARTH" || v->name == "EPSILON_0" || v->name == "PLANCK_H")) { // S25: a Math constant imported by name (`import * from Math`, `import PI from Math`)
 			Em r = fromV("ys::get_mod(\"Math\", " + quote(v->name) + ")", e->sty, e->line, e->col);

@@ -133,6 +133,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 		tryCatches.clear();
 		refNames.clear();
 		computeFacts(f);
+		intAccumulators(f);
 		markGuardedDivs(f);
 		capBox = capBoxScan(f->body);
 		for (auto &n : capRefNames(f->body, true)) refNames.insert(n);

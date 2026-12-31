@@ -1958,6 +1958,7 @@ void Emitter::computeFacts(FuncStmt *f, const std::set<const void *> *assume, rn
 		for (auto *p : nf.inb) rf.inb.insert(p);
 		for (auto *p : nf.halve) rf.halve.insert(p);
 		for (auto &kv : nf.cand) rf.cand[kv.first] = kv.second;
+		for (auto &kv : nf.term) { long long &t = rf.term[kv.first]; t = std::max(t, kv.second); }
 	}
 
 // The test at the entry of f that lets the range analysis drop more checks: its int parameters lie in [0, H - 1], H the highest bit of a mask in a test `(x && M) === 0` (there x is inside

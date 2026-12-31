@@ -828,6 +828,8 @@ public:
 	void stackFields(const std::vector<Stmt *> &program); // a list field that always holds N numbers and is only indexed, measured and looped over becomes a stack_array in the object
 	std::set<std::string> idictLocals(FuncStmt *f); // the locals that can be a ys::IDict
 	bool reachesSelf(const FuncStmt *f); // a call of f can lead to a call of f
+	void intAccumulators(FuncStmt *f); // a float local that only adds int terms in counted loops is an int64 (reads convert)
+	std::set<const Expr *> accReads; // the reads of such locals: `(double)x`
 	void stackListLocals(FuncStmt *f); // a local `[x] * N` list of numbers (N constant, 1..64) that is only indexed, measured and looped over becomes a stack_array
 	void sinkInits(const std::vector<Stmt *> &program); // `let x := y` of a list, then an `if` that assigns x on some path: y is copied on the other paths only
 	bool chDictVar(Expr *base) { if (!base || base->type != ExprType::VAR) return false; VarInfo *v = find(static_cast<VarExpr *>(base)->name); return v && v->chDict; }
