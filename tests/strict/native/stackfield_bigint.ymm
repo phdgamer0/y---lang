@@ -1,0 +1,18 @@
+#mode=strict
+define class Acc: {
+   #public:
+      define function __construct__() -> object: { let self.v: list[int] = [1] * 4 }
+      define function mul(const i: int, const k: int) -> None: { self.v[i] = self.v[i] * k }
+      define function show() -> int: { return self.v[0] + self.v[1] }
+      define function sh() -> str: { return string(self.v[2]) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a := Acc()
+   for const _i in 0..70 do: {
+      try: { a.mul(2, 1000003) } catch Error as e do: { println(e.message) break }
+   }
+   println(a.sh())
+   println(a.show())
+}

@@ -1,0 +1,12 @@
+23
+0 1.0 true -1
+0 100
+List assignment index out of range
+List index out of range
+7
+<Board instance>
+0
+Type mismatch for 'v': expected int(), got bigint()
+4611686018427387904
+Program finished successfully in X seconds with code 0
+rc=0
