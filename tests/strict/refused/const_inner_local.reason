@@ -1,0 +1,1 @@
+strict-native: no: a write to a list, dict or object that a local shares with a field of a const object (the VM raises ConstError)

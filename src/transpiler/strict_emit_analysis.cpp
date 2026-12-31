@@ -965,12 +965,23 @@ bool Emitter::writesSelf(const std::vector<Stmt *> &body, std::set<std::string> 
 		else if (st->type == StmtType::ASSIGN && static_cast<AssignStmt *>(st)->target && static_cast<AssignStmt *>(st)->target->type == ExprType::VAR) rebound.insert(static_cast<VarExpr *>(static_cast<AssignStmt *>(st)->target)->name);
 	}, [](Expr *) {});
 	for (const std::string &n : rebound) alias.erase(n);
+	std::set<std::string> inner; // `let g := self.l` of a list of lists (objects, ...): a copy shares the inner parts, so a write INTO g[i] is a write into self
 	auto selfRooted = [&](Expr *x) {
 		while (x && (x->type == ExprType::INDEX || x->type == ExprType::GET || x->type == ExprType::METHOD_CALL))
 			x = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : x->type == ExprType::GET ? static_cast<GetExpr *>(x)->object : static_cast<MethodCallExpr *>(x)->object;
 		return isSelf(x) || (x && x->type == ExprType::VAR && alias.count(static_cast<VarExpr *>(x)->name));
 	};
-	auto place = [&](Expr *t) { if (t && t->type != ExprType::VAR && selfRooted(t)) any = true; };
+	auto innerRooted = [&](Expr *x) {
+		if (!x || x->type == ExprType::VAR) return false;
+		while (x && (x->type == ExprType::INDEX || x->type == ExprType::GET)) x = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : static_cast<GetExpr *>(x)->object;
+		return x && x->type == ExprType::VAR && inner.count(static_cast<VarExpr *>(x)->name) > 0;
+	};
+	visitStmts(body, [&](Stmt *st) {
+		if (st->type != StmtType::LET) return;
+		auto *l = static_cast<LetStmt *>(st);
+		if (l->name.find('.') == std::string::npos && !rebound.count(l->name) && l->value && l->value->type != ExprType::OWNERSHIP && sharesInner(l->sty) && (l->value->type != ExprType::VAR && (selfRooted(l->value) || innerRooted(l->value)))) inner.insert(l->name);
+	}, [](Expr *) {});
+	auto place = [&](Expr *t) { if (t && t->type != ExprType::VAR && (selfRooted(t) || innerRooted(t))) any = true; };
 	std::function<void(const std::vector<Stmt *> &)> scan = [&](const std::vector<Stmt *> &b) {
 		visitStmts(b, [](Stmt *) {}, [&](Expr *e) {
 			if (e->type != ExprType::CALL && e->type != ExprType::METHOD_CALL) return;
@@ -981,14 +992,14 @@ bool Emitter::writesSelf(const std::vector<Stmt *> &body, std::set<std::string> 
 				const bool at = a->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a)->mode == CopyMode::REF;
 				if (at) { args.insert(a); a = static_cast<OwnershipExpr *>(a)->expr; }
 				const bool byRef = at || (e->type == ExprType::CALL && i < static_cast<CallExpr *>(e)->modes.size() && static_cast<CallExpr *>(e)->modes[i] == CopyMode::REF) || (d && i < d->params.size() && d->params[i].mode == CopyMode::REF);
-				if (byRef && a->type != ExprType::VAR && selfRooted(a) && !(d && i < d->params.size() && !writesParam(d, d->params[i].name))) any = true;
+				if (byRef && a->type != ExprType::VAR && (selfRooted(a) || innerRooted(a)) && !(d && i < d->params.size() && !writesParam(d, d->params[i].name))) any = true;
 			}
 		});
 		visitStmts(b, [&](Stmt *st) {
 			if (st->type == StmtType::ASSIGN) place(static_cast<AssignStmt *>(st)->target);
 			else if (st->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(st)->targets) place(t);
 			else if (st->type == StmtType::DELETE) place(static_cast<DeleteStmt *>(st)->target);
-			else if (st->type == StmtType::FOR_EACH) { auto *f = static_cast<ForEachStmt *>(st); for (size_t i = 0; i < f->isRef.size(); i++) if (f->isRef[i]) for (Expr *c : f->collections) place(c); }
+			else if (st->type == StmtType::FOR_EACH) { auto *f = static_cast<ForEachStmt *>(st); for (size_t i = 0; i < f->isRef.size(); i++) if (f->isRef[i]) for (Expr *c : f->collections) { place(c); if (c->type == ExprType::VAR && inner.count(static_cast<VarExpr *>(c)->name)) any = true; } }
 		}, [&](Expr *e) {
 			if (e->type == ExprType::INC_DEC) place(static_cast<IncDecExpr *>(e)->expr);
 			else if (e->type == ExprType::LAMBDA) scan(static_cast<LambdaExpr *>(e)->body);
@@ -996,7 +1007,7 @@ bool Emitter::writesSelf(const std::vector<Stmt *> &body, std::set<std::string> 
 			else if (e->type == ExprType::METHOD_CALL) {
 				auto *m = static_cast<MethodCallExpr *>(e);
 				if (!m->res) return;
-				if (m->res->kind == Resolved::BuiltinMethod) { if (m->object->type != ExprType::VAR && selfRooted(m->object) && ((!m->res->sig.empty() && m->res->sig[0] == '!') || (m->object->sty && m->object->sty->k == TK::Str && strMutatingMethod(m->method)))) any = true; }
+				if (m->res->kind == Resolved::BuiltinMethod) { if (m->object->type != ExprType::VAR && (selfRooted(m->object) || innerRooted(m->object)) && ((!m->res->sig.empty() && m->res->sig[0] == '!') || (m->object->sty && m->object->sty->k == TK::Str && strMutatingMethod(m->method)))) any = true; }
 				else if (selfRooted(m->object)) callees.insert(m->method);
 			}
 		});
