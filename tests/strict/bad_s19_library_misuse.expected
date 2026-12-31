@@ -11,7 +11,7 @@ error[S0019 bad-call]: wrong number of arguments for file.write(): got 0 on a fi
    |     ^
    = help: the signatures are:
   file.write(data: any) -> None
-  file.write(data: any, flush: bool) -> None
+  file.write(data: any, replace: bool) -> None
 
 error[S0028 overload-resolution]: no signature of Regex.match takes (int, str)
   --> bad_s19_library_misuse.Y:11:17
