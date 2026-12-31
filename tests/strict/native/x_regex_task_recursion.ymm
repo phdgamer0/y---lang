@@ -19,7 +19,7 @@ define function mutual_b(const n: int) -> int: {
 
 define function main() -> None: {
    println(rec(10), rec(1000))
-   for const d in [10, 60, 100] do: {
+   for const d in [10, 40, 80] do: {
       let const t := spawn rec(d)
       println(d, t.join())
    }
