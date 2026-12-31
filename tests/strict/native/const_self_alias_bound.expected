@@ -1,0 +1,5 @@
+bound Cannot call mutating method 'append' on const object
+callback Cannot call mutating method 'append' on const object
+5[]0
+Program finished successfully in X seconds with code 0
+rc=0

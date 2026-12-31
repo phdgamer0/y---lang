@@ -1,0 +1,62 @@
+#mode=strict
+~ a method that writes through a name bound to self (`let me := self`), an element a const holder reaches, and the loops over a const list: the checker does not see these writes
+define class Item: {
+   #public:
+      define function __construct__(k: int) -> object: { let self.k: int = k let self.log: list[int] = [] let self.n: int = 0 }
+      define function hit() -> None: {
+         let me := self
+         me.log.append(me.k)
+      }
+      define function bump() -> None: {
+         let me := self
+         if me.k > 100: { me.log.append(0) }
+      }
+      define function show() -> str: { return f"{self.k}{self.log}{self.n}" }
+   #protected:
+   #private:
+}
+define class Holder: {
+   #public:
+      define function __construct__(i: Item) -> object: { let self.os: list[Item] = [i, i] }
+      define function poke() -> None: { for e in self.os do: { e.hit() } }
+   #protected:
+   #private:
+}
+define function via(const q: Item) -> None: { q.hit() }
+define function t_name() -> None: {
+   let o := Item(3)
+   try: { let const q := o q.hit() println("name done") } catch Error as e do: { println("name", e.message) }
+   println(o.show())
+}
+define function t_not_taken() -> None: {
+   let o := Item(3)
+   try: { let const q := o q.bump() println("not taken done") } catch Error as e do: { println("not taken", e.message) }
+   o.bump()
+   println(o.show())
+}
+define function t_param() -> None: {
+   let o := Item(4)
+   try: { via(o) println("param done") } catch Error as e do: { println("param", e.message) }
+   o.hit()
+   println(o.show())
+}
+define function t_holder() -> None: {
+   let o := Item(7)
+   try: { let const h := Holder(o) h.poke() println("holder done") } catch Error as e do: { println("holder", e.message) }
+   let p := Holder(o)
+   p.poke()
+   println(o.show())
+}
+define function t_loops() -> None: {
+   let xs: list[Item] = [Item(8), Item(9)]
+   try: { let const cs: list[Item] = xs for const i, e in enumerate(cs) do: { println(i) e.hit() } println("enumerate done") } catch Error as e do: { println("enumerate", e.message) }
+   try: { let const cs: list[Item] = xs for const e in cs do: { e.hit() } println("loop done") } catch Error as e do: { println("loop", e.message) }
+   println(xs[0].show(), xs[1].show())
+}
+define function main() -> None: {
+   t_name()
+   t_not_taken()
+   t_param()
+   t_holder()
+   t_loops()
+}

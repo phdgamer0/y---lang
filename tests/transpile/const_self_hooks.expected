@@ -1,0 +1,94 @@
+warning[W0044 never-changed]: 'tt' is never changed
+  --> const_self_hooks.Y:83:11
+   |
+83 |       let tt: tuple[Hk, int] = (o, 1)
+   |           ^^ only read
+   = help: a variable that is only read can be `let const tt = ...`; a later write is then an error
+   = suggestion: make it const: `let const tt`
+83 ~       let const tt: tuple[Hk, int] = (o, 1)
+
+warning[W0044 never-changed]: 'tt' is never changed
+  --> const_self_hooks.Y:92:11
+   |
+92 |       let tt: tuple[Hk, int] = (o, 1)
+   |           ^^ only read
+   = help: a variable that is only read can be `let const tt = ...`; a later write is then an error
+   = suggestion: make it const: `let const tt`
+92 ~       let const tt: tuple[Hk, int] = (o, 1)
+
+warning[W0044 never-changed]: 'tt' is never changed
+   --> const_self_hooks.Y:101:11
+    |
+101 |       let tt: tuple[Hk, int] = (o, 1)
+    |           ^^ only read
+    = help: a variable that is only read can be `let const tt = ...`; a later write is then an error
+    = suggestion: make it const: `let const tt`
+101 ~       let const tt: tuple[Hk, int] = (o, 1)
+
+warning[W0044 never-changed]: 'tt' is never changed
+   --> const_self_hooks.Y:110:11
+    |
+110 |       let tt: tuple[Hk, int] = (o, 1)
+    |           ^^ only read
+    = help: a variable that is only read can be `let const tt = ...`; a later write is then an error
+    = suggestion: make it const: `let const tt`
+110 ~       let const tt: tuple[Hk, int] = (o, 1)
+
+warning[W0044 never-changed]: 'tt' is never changed
+   --> const_self_hooks.Y:119:11
+    |
+119 |       let tt: tuple[Hk, int] = (o, 1)
+    |           ^^ only read
+    = help: a variable that is only read can be `let const tt = ...`; a later write is then an error
+    = suggestion: make it const: `let const tt`
+119 ~       let const tt: tuple[Hk, int] = (o, 1)
+
+warning[W0044 never-changed]: 'tt' is never changed
+   --> const_self_hooks.Y:128:11
+    |
+128 |       let tt: tuple[Hk, int] = (o, 1)
+    |           ^^ only read
+    = help: a variable that is only read can be `let const tt = ...`; a later write is then an error
+    = suggestion: make it const: `let const tt`
+128 ~       let const tt: tuple[Hk, int] = (o, 1)
+
+warning[W0044 never-changed]: 'tt' is never changed
+   --> const_self_hooks.Y:137:11
+    |
+137 |       let tt: tuple[Hk, int] = (o, 1)
+    |           ^^ only read
+    = help: a variable that is only read can be `let const tt = ...`; a later write is then an error
+    = suggestion: make it const: `let const tt`
+137 ~       let const tt: tuple[Hk, int] = (o, 1)
+
+warning: const_self_hooks.Y (7 warnings)
+t0 Cannot change property 'n' of a const object
+0
+t1 Cannot change property 'n' of a const object
+0
+t2 Cannot change property 'n' of a const object
+0
+t3 Cannot change property 'n' of a const object
+0
+t4 Cannot change property 'n' of a const object
+0
+t5 Cannot change property 'n' of a const object
+0
+t6 Cannot change property 'n' of a const object
+0
+u0 Cannot change property 'n' of a const object
+0
+u1 Cannot change property 'n' of a const object
+0
+u2 Cannot change property 'n' of a const object
+0
+u3 Cannot change property 'n' of a const object
+0
+u4 Cannot change property 'n' of a const object
+0
+u5 Cannot change property 'n' of a const object
+0
+u6 Cannot change property 'n' of a const object
+0
+Program finished successfully in X seconds with code 0
+rc=0

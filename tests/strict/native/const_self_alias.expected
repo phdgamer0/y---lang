@@ -1,0 +1,14 @@
+name Cannot call mutating method 'append' on const object
+3[]0
+not taken done
+3[]0
+param Cannot call mutating method 'append' on const object
+4[4]0
+holder Cannot call mutating method 'append' on const object
+7[7, 7]0
+0
+enumerate Cannot call mutating method 'append' on const object
+loop Cannot call mutating method 'append' on const object
+8[]0 9[]0
+Program finished successfully in X seconds with code 0
+rc=0
