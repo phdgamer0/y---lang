@@ -433,6 +433,11 @@ public:
 	std::string markElem(Expr *col, const std::string &elem) { return gConstSrc.count(col) && !gConstMay.count(col) ? "ys::ctag(" + elem + ")" : ctagHeld(col, elem); }
 	Expr *constHolder(Expr *x); // `h` of `h.f`, `h.f[i]`: an object that may be a const view at run time; what is reached through it is as const as it is
 	std::set<std::string> constLeak; // methods that can hand out something reached through `self` to code that may write it: they take `ys_cs`, whether they run on a const object
+	std::set<std::string> constWrite; // the methods that write to `self` (or call one that does) in a class a const object can have: they test ys_cs where they write
+	bool selfRooted(Expr *x);
+	bool selfPlace(Expr *x) { return selfCs() && x && (x->type == ExprType::GET || x->type == ExprType::INDEX) && selfRooted(x); } // a place in `self` of a method that may run on a const object
+	std::set<std::string> selfWriterNames();
+	bool writesSelf(const std::vector<Stmt *> &body, std::set<std::string> &callees);
 	void computeConstLeaks();
 	bool takesCs(const FnInfo &fi) { return fi.cls && !fi.isCtor && fi.f && constLeak.count(fi.f->name); }
 	bool selfCs() { return cur && takesCs(*cur); }
@@ -686,7 +691,8 @@ public:
 		if (e->type == ExprType::BINARY) { auto *b = static_cast<BinExpr *>(e); return (b->op == TokenType::AND || b->op == TokenType::OR) && b->left && !b->bar && (cellShape(b->left, cellOnly) || cellShape(b->right, cellOnly)); }
 		return false;
 	}
-	std::string twinCell(Expr *c) { return twinCell(c, WCtx{}); }
+	WCtx twinCur; // the write that follows, while the branches of a shape (`a() if c else b()`) are emitted
+	std::string twinCell(Expr *c) { return twinCell(c, twinCur); }
 	std::string twinCell(Expr *c, const WCtx &w); // w: the write that follows
 	// the C++ that binds the shared object of `e` (a twin call or a shape with one) to the reference `vc`: a cell version holds the cell, a reference version the field itself
 	std::string twinBind(Expr *e, const std::string &vc);

@@ -776,7 +776,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 		if (tg->type == ExprType::VAR && a->op == TokenType::ASSIGN && a->value && a->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a->value)->mode == CopyMode::REF) { // 8F: `r = @y` / `r = @b.f` of a ys::VRef
 			VarInfo *rv = find(static_cast<VarExpr *>(tg)->name);
 			Expr *in = static_cast<OwnershipExpr *>(a->value)->expr;
-			if (gConstVar.count(in) && cur && cur->f && writesParam(cur->f, static_cast<VarExpr *>(tg)->name)) unsup("a reference variable that is written and pointed at a const (the VM raises ConstError)", a->line, a->col);
+			if ((gConstVar.count(in) || selfPlace(in)) && cur && cur->f && writesParam(cur->f, static_cast<VarExpr *>(tg)->name)) unsup("a reference variable that is written and pointed at a const (the VM raises ConstError)", a->line, a->col);
 			if (rv && rv->vref && (in->type == ExprType::VAR || in->type == ExprType::GET)) {
 				if (in->type == ExprType::VAR) {
 					const std::string &yn = static_cast<VarExpr *>(in)->name;
@@ -897,7 +897,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			v.cpp = t; v.k = K::O; v.ty = obj->sty;
 			VarExpr held("\x01" + t);
 			held.sty = obj->sty; held.line = obj->line; held.col = obj->col;
-			Expr *const h = isSelf(constHolder(obj)) ? nullptr : constHolder(obj); // (a direct write through self is checked where the method is called)
+			Expr *const h = constHolder(obj); // (through self: the method tests ys_cs where it writes)
 			out += I + "{\n" + I + "    " + (calm && !tempRoot(obj) && !h ? "auto &&" : "const auto ") + t + " = " + (h ? ctagHeld(obj, objRef(obj)) : objRef(obj)) + ";\n";
 			scopes.back()[held.name] = v;
 			struct Back { GetExpr *g; Expr *obj; std::map<std::string, VarInfo> &sc; const std::string &n; ~Back() { g->object = obj; sc.erase(n); } } back{g, obj, scopes.back(), held.name};
@@ -1876,7 +1876,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 	}
 	for (size_t i = 0; i < f->isRef.size() && i < f->loopVars.size(); i++) if (f->isRef[i]) { // `for @v in xs` of a const list, vector or dict: a write to v raises in the VM
 		Expr *rc = f->collections[i < f->collections.size() ? i : 0];
-		if (gConstVar.count(rc) && cur && cur->f && (i < f->varStys.size() && kindOf(f->varStys[i]) == K::O ? reassigns(f->body, f->loopVars[i]) : writesParam(cur->f, f->loopVars[i]))) unsup("a written reference to the elements of a const (the VM raises ConstError)", f->line, f->col);
+		if ((gConstVar.count(rc) || selfPlace(rc)) && cur && cur->f && (i < f->varStys.size() && kindOf(f->varStys[i]) == K::O ? reassigns(f->body, f->loopVars[i]) : writesParam(cur->f, f->loopVars[i]))) unsup("a written reference to the elements of a const (the VM raises ConstError)", f->line, f->col);
 	}
 	if (f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->sty && f->collections[0]->sty->k == TK::Vector) { vecLoop(f, out, d); return; }
 	// `for @v in xs`: matched only for ONE local list of int / float / bool that the body never mentions (so it cannot change size or be reassigned), the variable
