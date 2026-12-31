@@ -1058,6 +1058,11 @@ bool lazy_wants_pool() {
 	const int64_t svc = G.svc_ns.load(std::memory_order_relaxed);
 	return svc ? svc >= steal_min_ns() : G.first_start && now - G.first_start >= steal_age_ns();
 }
+// Pool off, at a pick: does the unstarted `f` wait, while the task that just gave its turn away goes on? Once a task has run, until the pool is there (lazy_due sees the moment at a later pick; asked for the
+// time here too, the clock could go on between the two, `f` started on this worker, and two long tasks shared one worker to their end).
+bool lazy_waits(const Task *f, bool normal) { return (normal && G.first_start) || coarse_now() - f->born < steal_age_ns(); }
+// Has the moment come (also when no preemption turn saw it)?
+bool lazy_due() { return W->runq.size() > 1 && W->runq.back()->started && W->runq.back()->yielded && !W->runq.back()->asked && lazy_wants_pool(); }
 void release_held();
 // At a preemption turn: held tasks a steal age old (the first message of their brother takes that long) are for other workers.
 void look_held() {
@@ -1098,7 +1103,7 @@ Task *pick_any() {
 	}
 	size_t n = q->size();
 	if (G.det && n > 1) std::swap((*q)[next_rand() % n], (*q)[0]);
-	if ((g_mt || G.lazy) && n > 1 && !q->front()->started && !q->front()->has_dl && q->back()->started && !q->back()->asked && (!G.lazy || (q->back()->yielded && !tasks_known_tiny() && coarse_now() - q->front()->born < steal_age_ns())) && coarse_now() - q->front()->born < local_age_ns()) {
+	if ((g_mt || G.lazy) && n > 1 && !q->front()->started && !q->front()->has_dl && q->back()->started && !q->back()->asked && (!G.lazy || (q->back()->yielded && !tasks_known_tiny() && lazy_waits(q->front(), q == &W->runq))) && coarse_now() - q->front()->born < local_age_ns()) {
 		// several workers: a task that has not started yet waits a few milliseconds for an idle worker to take it (steal()); this worker goes on with a started one meanwhile.
 		// Without that, the worker that spawned a batch starts all of it itself, one task per preemption turn, and the tasks stay pinned to it.
 		Task *b = q->back(); // the task that just yielded or was woken sits at the back
@@ -1287,7 +1292,7 @@ void loop() {
 		} else if ((++w->iter & 31) == 0 && (!tm_empty() || w->io_waiters)) {
 			poll_now();
 		}
-		if (G.lazy && G.flip_now) { G.flip_now = false; start_pool_threads(); } // two long tasks: the second one is still unstarted here (picking first would run it on this worker)
+		if (G.lazy && (G.flip_now || lazy_due())) { G.flip_now = false; start_pool_threads(); } // two long tasks: the second one is still unstarted here (picking first would run it on this worker)
 		if (!t) t = pick();
 		t->state = RUNNING;
 		t->yielded = t->asked = false;
