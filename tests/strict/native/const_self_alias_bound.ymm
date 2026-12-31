@@ -1,0 +1,23 @@
+#mode=strict
+~ a bound method of a const object whose method writes through a name bound to self
+define class Item: {
+   #public:
+      define function __construct__(k: int) -> object: { let self.k: int = k let self.log: list[int] = [] let self.n: int = 0 }
+      define function hit() -> None: {
+         let me := self
+         me.log.append(me.k)
+      }
+      define function show() -> str: { return f"{self.k}{self.log}{self.n}" }
+   #protected:
+   #private:
+}
+define function apply(const f: function[() -> None]) -> None: { f() }
+define function t_bound() -> None: {
+   let o := Item(5)
+   try: { let const q := o let const f := q.hit f() println("bound done") } catch Error as e do: { println("bound", e.message) }
+   try: { let const q := o apply(q.hit) println("callback done") } catch Error as e do: { println("callback", e.message) }
+   println(o.show())
+}
+define function main() -> None: {
+   t_bound()
+}

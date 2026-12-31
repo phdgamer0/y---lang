@@ -1,0 +1,80 @@
+#mode=strict
+~ a method that writes to self tests the const bit where it writes: whichever way the receiver came to be const, whatever the class hierarchy does with the method
+define class Base: {
+   #public:
+      define function __construct__() -> object: {
+         let self.n: int = 1
+         let self.rows: list[list[int]] = [[1], [2]]
+      }
+      define function touch() -> None: { println("base reads " + string(self.n)) }
+      define function grow() -> None: { self.rows[0].append(9) }
+      define function maybe(const go: bool) -> None: {
+         println("maybe " + string(go))
+         if go: { self.rows[1].append(8) }
+      }
+      define function show() -> None: { println(self.n, self.rows) }
+   #protected:
+   #private:
+}
+define class Kid: inherits Base: {
+   #public:
+      define function touch() -> None: {
+         println("kid writes")
+         self.n += 1
+      }
+      define function grow() -> None: {
+         super().grow()
+         println("kid grew")
+      }
+   #protected:
+   #private:
+}
+define class Quiet: inherits Base: {
+   #public:
+      define function touch() -> None: { println("quiet reads " + string(self.n)) }
+   #protected:
+   #private:
+}
+define function plain(q: Base) -> None: { q.touch() q.grow() q.maybe(false) q.maybe(true) }
+define function readonly(const q: Base) -> None: { q.touch() q.maybe(false) println("readonly done") }
+define function try_all(const label: str, q: Base) -> None: {
+   try: { q.touch() println(label + " touch done") } catch Error as e do: { println(label + " touch", e.message) }
+   try: { q.grow() println(label + " grow done") } catch Error as e do: { println(label + " grow", e.message) }
+   try: { q.maybe(false) println(label + " maybe(false) done") } catch Error as e do: { println(label + " maybe(false)", e.message) }
+   try: { q.maybe(true) println(label + " maybe(true) done") } catch Error as e do: { println(label + " maybe(true)", e.message) }
+   try: { plain(q) println(label + " plain done") } catch Error as e do: { println(label + " plain", e.message) }
+   try: { readonly(q) } catch Error as e do: { println(label + " readonly", e.message) }
+}
+define function main() -> None: {
+   let b := Base()
+   let k := Kid()
+   let q := Quiet()
+   let tb: tuple[Base, Base, Base] = (b, k, q)
+   try_all("base", tb[0])
+   try_all("kid", tb[1])
+   try_all("quiet", tb[2])
+   b.show() k.show() q.show()
+   ~ a name that holds a const object
+   let const cb: Base = Kid()
+   try: { cb.grow() } catch Error as e do: { println("const name", e.message) }
+   cb.show()
+   ~ an element of a const list
+   let const items: list[Base] = [b, Kid(), q]
+   for const i in 0..3 do: {
+      try: { items[i].touch() println("item " + string(i) + " done") } catch Error as e do: { println("item " + string(i), e.message) }
+   }
+   try: { items[1].maybe(false) println("untaken done") } catch Error as e do: { println("untaken", e.message) }
+   ~ the variable of a `for const` loop over objects is const: its method raises at the write
+   for const x in items do: {
+      try: { x.grow() println("loop done") } catch Error as e do: { println("loop", e.message) }
+   }
+   ~ a bound method of a const object, called later
+   let t: tuple[Base, int] = (b, 1)
+   let bq := t[0]
+   let const f := bq.grow
+   try: { f() println("bound done") } catch Error as e do: { println("bound", e.message) }
+   b.show()
+   ~ the same objects, not const: every write goes through
+   plain(b) plain(k) plain(q)
+   b.show() k.show() q.show()
+}

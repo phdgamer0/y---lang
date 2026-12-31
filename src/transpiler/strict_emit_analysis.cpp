@@ -361,9 +361,27 @@ void Emitter::computeTO(const std::vector<Stmt *> &program) {
 				}
 			}
 		};
-		forAll([&](Stmt *st) { if (st->type == StmtType::ASSIGN) bad.insert(static_cast<AssignStmt *>(st)->target); }, [&](Expr *x) {
-			if (x->type == ExprType::INC_DEC) bad.insert(static_cast<IncDecExpr *>(x)->expr);
-			else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) bad.insert(static_cast<OwnershipExpr *>(x)->expr);
+		auto written = [&](Expr *x) { // every object on the way to the written place: `t[0].xs[1] = v` changes the object t[0]
+			while (x) {
+				bad.insert(x);
+				x = x->type == ExprType::GET ? static_cast<GetExpr *>(x)->object : x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : nullptr;
+			}
+		};
+		forAll([&](Stmt *st) {
+			if (st->type == StmtType::ASSIGN) written(static_cast<AssignStmt *>(st)->target);
+			else if (st->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(st)->targets) written(t);
+			else if (st->type == StmtType::DELETE) written(static_cast<DeleteStmt *>(st)->target);
+			else if (st->type == StmtType::FOR_EACH) {
+				auto *f = static_cast<ForEachStmt *>(st);
+				for (size_t i = 0; i < f->isRef.size(); i++) if (f->isRef[i]) for (Expr *c : f->collections) written(c);
+			}
+		}, [&](Expr *x) {
+			if (x->type == ExprType::INC_DEC) written(static_cast<IncDecExpr *>(x)->expr);
+			else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) written(static_cast<OwnershipExpr *>(x)->expr);
+			else if (x->type == ExprType::METHOD_CALL) {
+				auto *m = static_cast<MethodCallExpr *>(x);
+				if (m->object->type != ExprType::VAR && m->res && ((!m->res->sig.empty() && m->res->sig[0] == '!') || (m->object->sty && m->object->sty->k == TK::Str && strMutatingMethod(m->method)))) written(m->object);
+			}
 		});
 		forAll([&](Stmt *) {}, [&](Expr *x) {
 			if (x->type == ExprType::GET && !bad.count(x)) { if (Expr *i = idxOf(static_cast<GetExpr *>(x)->object)) toIdxOk.insert(i); }
@@ -702,6 +720,9 @@ void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 		if (!srcS(x) || !x->sty || x->sty->k != TK::Str) return;
 		if (x->type == ExprType::INDEX) { Expr *b = static_cast<IndexExpr *>(x)->base; if (b->sty && !taggedCont(b->sty)) unsup("a string element of a const list / dict of flat strings stored in a collection (the VM keeps it const)", x->line, x->col); }
 	};
+	std::set<std::string> writerNames; // (the methods the checker does not see write: `let me := self` and a write through me)
+	bool writersDone = false;
+	auto writerOf = [&](const std::string &n) { if (!writersDone) { writerNames = selfWriterNames(); writersDone = true; } return writerNames.count(n) > 0; };
 	auto scanE = [&](Expr *e) {
 		if (e->type == ExprType::LIST) for (auto *el : static_cast<ListExpr *>(e)->elements) flatStr(el);
 		if (e->type == ExprType::DICT) for (auto &kv : static_cast<DictExpr *>(e)->items) flatStr(kv.second);
@@ -722,7 +743,7 @@ void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 			}
 		}
 		if (e->type == ExprType::INDEX && e->sty && e->sty->k == TK::Class && static_cast<IndexExpr *>(e)->base->sty && static_cast<IndexExpr *>(e)->base->sty->k == TK::Tuple && kindOf(static_cast<IndexExpr *>(e)->base->sty) == K::TO && !toIdxOk.count(e)) constTags = true; // an object out of a tuple is a const view (the VM's tuple makes it const)
-		if (e->type == ExprType::GET && e->res && e->res->kind == Resolved::BoundMethod && gConstSrc.count(static_cast<GetExpr *>(e)->object) && (gMutCalls.count(e) || gConstOverrideCls.count(e))) constTags = true; // `let f := e.up` of a const e
+		if (e->type == ExprType::GET && e->res && e->res->kind == Resolved::BoundMethod && gConstSrc.count(static_cast<GetExpr *>(e)->object) && (gMutCalls.count(e) || gConstOverrideCls.count(e) || writerOf(static_cast<GetExpr *>(e)->name))) constTags = true; // `let f := e.up` of a const e
 		if (constTags) return;
 		if (e->type == ExprType::LIST) for (auto *el : static_cast<ListExpr *>(e)->elements) if (srcS(el)) constTags = true;
 		if (e->type == ExprType::DICT) for (auto &kv : static_cast<DictExpr *>(e)->items) if (srcS(kv.second)) constTags = true;
@@ -805,6 +826,7 @@ void Emitter::computeConstLeaks() {
 		for (FuncStmt *f : kv.second.methods) {
 			if (f->name == "__construct__" || f->name == "__destruct__") continue;
 			auto plainValue = [&](TypeP t) { K k = kindOf(t); return k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB; };
+			if (writesSelf(f->body, calls[f->name])) { constLeak.insert(f->name); constWrite.insert(f->name); } // it tests ys_cs where it writes
 			std::set<Expr *> used; // read through, called on, or the target of a store: not handed out itself
 			visitStmts(f->body, [&](Stmt *st) {
 				if (st->type == StmtType::ASSIGN) used.insert(static_cast<AssignStmt *>(st)->target);
@@ -823,9 +845,85 @@ void Emitter::computeConstLeaks() {
 	}
 	for (bool more = true; more;) {
 		more = false;
-		for (auto &kv : calls)
+		for (auto &kv : calls) {
 			if (!constLeak.count(kv.first)) for (const std::string &m : kv.second) if (constLeak.count(m)) { constLeak.insert(kv.first); more = true; break; }
+			if (!constWrite.count(kv.first)) for (const std::string &m : kv.second) if (constWrite.count(m)) { constWrite.insert(kv.first); more = true; break; }
+		}
 	}
+}
+
+// the names of the methods (of any class) that write to `self`, or call one that does, in a form the VM refuses on a const object
+std::set<std::string> Emitter::selfWriterNames() {
+	std::set<std::string> w;
+	std::map<std::string, std::set<std::string>> calls;
+	for (auto &kv : classes)
+		for (FuncStmt *f : kv.second.methods) {
+			if (f->name == "__construct__" || f->name == "__destruct__") continue;
+			if (writesSelf(f->body, calls[f->name])) w.insert(f->name);
+		}
+	for (bool more = true; more;) {
+		more = false;
+		for (auto &kv : calls) if (!w.count(kv.first)) for (const std::string &m : kv.second) if (w.count(m)) { w.insert(kv.first); more = true; break; }
+	}
+	return w;
+}
+
+// the place `x` is reached through `self`: `self.a`, `self.a[i].b`, `self.get()[0]`
+bool Emitter::selfRooted(Expr *x) {
+	while (x && (x->type == ExprType::INDEX || x->type == ExprType::GET || x->type == ExprType::METHOD_CALL))
+		x = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : x->type == ExprType::GET ? static_cast<GetExpr *>(x)->object : static_cast<MethodCallExpr *>(x)->object;
+	return isSelf(x);
+}
+
+// does the body (closures in it too) write to something reached through `self`, in any form the VM refuses on a const object? `callees`: the methods it calls on `self` or on a part of it
+bool Emitter::writesSelf(const std::vector<Stmt *> &body, std::set<std::string> &callees) {
+	bool any = false;
+	std::set<Expr *> args; // the arguments of calls: `@self.x` there is a write when the callee may write the parameter
+	std::set<std::string> alias; // `let me := self` and `me` is never bound again: a place in `me` is a place in `self`
+	std::set<std::string> rebound;
+	visitStmts(body, [&](Stmt *st) {
+		if (st->type == StmtType::LET && isSelf(static_cast<LetStmt *>(st)->value) && static_cast<LetStmt *>(st)->name.find('.') == std::string::npos) alias.insert(static_cast<LetStmt *>(st)->name);
+		else if (st->type == StmtType::ASSIGN && static_cast<AssignStmt *>(st)->target && static_cast<AssignStmt *>(st)->target->type == ExprType::VAR) rebound.insert(static_cast<VarExpr *>(static_cast<AssignStmt *>(st)->target)->name);
+	}, [](Expr *) {});
+	for (const std::string &n : rebound) alias.erase(n);
+	auto selfRooted = [&](Expr *x) {
+		while (x && (x->type == ExprType::INDEX || x->type == ExprType::GET || x->type == ExprType::METHOD_CALL))
+			x = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : x->type == ExprType::GET ? static_cast<GetExpr *>(x)->object : static_cast<MethodCallExpr *>(x)->object;
+		return isSelf(x) || (x && x->type == ExprType::VAR && alias.count(static_cast<VarExpr *>(x)->name));
+	};
+	auto place = [&](Expr *t) { if (t && t->type != ExprType::VAR && selfRooted(t)) any = true; };
+	std::function<void(const std::vector<Stmt *> &)> scan = [&](const std::vector<Stmt *> &b) {
+		visitStmts(b, [](Stmt *) {}, [&](Expr *e) {
+			if (e->type != ExprType::CALL && e->type != ExprType::METHOD_CALL) return;
+			const FuncStmt *d = e->res ? e->res->decl : nullptr;
+			const std::vector<Expr *> &as = e->type == ExprType::CALL ? static_cast<CallExpr *>(e)->args : static_cast<MethodCallExpr *>(e)->args;
+			for (size_t i = 0; i < as.size(); i++) {
+				Expr *a = as[i];
+				const bool at = a->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a)->mode == CopyMode::REF;
+				if (at) { args.insert(a); a = static_cast<OwnershipExpr *>(a)->expr; }
+				const bool byRef = at || (e->type == ExprType::CALL && i < static_cast<CallExpr *>(e)->modes.size() && static_cast<CallExpr *>(e)->modes[i] == CopyMode::REF) || (d && i < d->params.size() && d->params[i].mode == CopyMode::REF);
+				if (byRef && a->type != ExprType::VAR && selfRooted(a) && !(d && i < d->params.size() && !writesParam(d, d->params[i].name))) any = true;
+			}
+		});
+		visitStmts(b, [&](Stmt *st) {
+			if (st->type == StmtType::ASSIGN) place(static_cast<AssignStmt *>(st)->target);
+			else if (st->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(st)->targets) place(t);
+			else if (st->type == StmtType::DELETE) place(static_cast<DeleteStmt *>(st)->target);
+			else if (st->type == StmtType::FOR_EACH) { auto *f = static_cast<ForEachStmt *>(st); for (size_t i = 0; i < f->isRef.size(); i++) if (f->isRef[i]) for (Expr *c : f->collections) place(c); }
+		}, [&](Expr *e) {
+			if (e->type == ExprType::INC_DEC) place(static_cast<IncDecExpr *>(e)->expr);
+			else if (e->type == ExprType::LAMBDA) scan(static_cast<LambdaExpr *>(e)->body);
+			else if (e->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(e)->mode == CopyMode::REF && !args.count(e)) place(static_cast<OwnershipExpr *>(e)->expr);
+			else if (e->type == ExprType::METHOD_CALL) {
+				auto *m = static_cast<MethodCallExpr *>(e);
+				if (!m->res) return;
+				if (m->res->kind == Resolved::BuiltinMethod) { if (m->object->type != ExprType::VAR && selfRooted(m->object) && ((!m->res->sig.empty() && m->res->sig[0] == '!') || (m->object->sty && m->object->sty->k == TK::Str && strMutatingMethod(m->method)))) any = true; }
+				else if (selfRooted(m->object)) callees.insert(m->method);
+			}
+		});
+	};
+	scan(body);
+	return any;
 }
 
 // ruling of 30 Dec 2026: an object of a const list is const in the function given to map, filter, each, sorted_by, ... as it is in a `for` loop
@@ -904,6 +1002,10 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 			if (st->type != StmtType::FOR_EACH) return;
 			auto *f = static_cast<ForEachStmt *>(st);
 			if (objList(f) && gConstSrc.count(f->collections[0]) && !loopReads(f)) constTags = true;
+			else if (loopCarries(f) && !loopReads(f)) for (Expr *c : f->collections) { // `for i, x in enumerate(cs)`, `for k, v in d`, zip: the source may sit inside enumerate()
+				auto *ce = c->type == ExprType::CALL ? static_cast<CallExpr *>(c) : nullptr;
+				if (gConstSrc.count(c) || (ce && ce->name == "enumerate" && !ce->callee && ce->args.size() == 1 && gConstSrc.count(ce->args[0]))) constTags = true;
+			}
 		};
 		eachBody(program, look, [&](Expr *e) {
 			if (e->type == ExprType::METHOD_CALL && gConstSrc.count(static_cast<MethodCallExpr *>(e)->object) && writingCallback(static_cast<MethodCallExpr *>(e))) constTags = true;
@@ -928,6 +1030,8 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 		for (auto &kv : gConstCaps) for (const ConstCap &c : kv.second) addType(c.type);
 	} else { // `h.m()` on a const name: the marks are needed when m hands out a part of `self` and the program writes through objects of such a class
 		std::vector<MethodCallExpr *> on;
+		const std::set<std::string> writers = selfWriterNames();
+		std::vector<TypeP> handed; // the classes of the receivers whose method hands out the thing that is written
 		std::vector<TypeP> written; // the classes written through something that is not `self`
 		auto notSelf = [&](Expr *x) {
 			TypeP t = nullptr;
@@ -937,15 +1041,22 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 			}
 			if (t && !isSelf(x)) written.push_back(t);
 		};
+		std::function<void(Expr *)> viaCall = [&](Expr *x) { // `q.get()[0] = 5`, `q.row(0).append(9)`: written through what a method of a const object hands out
+			while (x && (x->type == ExprType::INDEX || x->type == ExprType::GET)) x = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : static_cast<GetExpr *>(x)->object;
+			if (x && x->type == ExprType::TERNARY) { viaCall(static_cast<TernaryExpr *>(x)->trueBranch); viaCall(static_cast<TernaryExpr *>(x)->falseBranch); return; }
+			auto *c = x && x->type == ExprType::METHOD_CALL ? static_cast<MethodCallExpr *>(x) : nullptr;
+			if (c && gConstSrc.count(c->object) && objKind(c->object->sty)) { written.push_back(c->object->sty); handed.push_back(c->object->sty); }
+		};
 		eachBody(program, [&](Stmt *st) {
-			if (st->type == StmtType::ASSIGN) notSelf(static_cast<AssignStmt *>(st)->target);
-			else if (st->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(st)->targets) notSelf(t);
+			if (st->type == StmtType::ASSIGN) { notSelf(static_cast<AssignStmt *>(st)->target); viaCall(static_cast<AssignStmt *>(st)->target); }
+			else if (st->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(st)->targets) { notSelf(t); viaCall(t); }
 		}, [&](Expr *e) {
-			if (e->type == ExprType::INC_DEC) notSelf(static_cast<IncDecExpr *>(e)->expr);
+			if (e->type == ExprType::INC_DEC) { notSelf(static_cast<IncDecExpr *>(e)->expr); viaCall(static_cast<IncDecExpr *>(e)->expr); }
 			if (e->type != ExprType::METHOD_CALL) return;
 			auto *m = static_cast<MethodCallExpr *>(e);
-			if (gConstSrc.count(m->object) && objKind(m->object->sty)) on.push_back(m);
-			if ((gMutCalls.count(m) || gConstOverrideCls.count(m)) && objKind(m->object->sty) && !isSelf(m->object)) written.push_back(m->object->sty);
+			if (m->res && m->object->type != ExprType::VAR && ((!m->res->sig.empty() && m->res->sig[0] == '!') || (m->object->sty && m->object->sty->k == TK::Str && strMutatingMethod(m->method)))) viaCall(m->object);
+			if (gConstSrc.count(m->object) && objKind(m->object->sty)) { on.push_back(m); if (writers.count(m->method)) written.push_back(m->object->sty); } // a method that writes `self` runs on a const object: it tests the bit
+			if ((gMutCalls.count(m) || gConstOverrideCls.count(m) || writers.count(m->method)) && objKind(m->object->sty) && !isSelf(m->object)) written.push_back(m->object->sty); // (`for e in self.os do: { e.hit() }` on a const holder: e is const there)
 		});
 		if (!on.empty() && !written.empty()) {
 			constTags = true;
@@ -954,11 +1065,66 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 			constCls.clear();
 			constAnyCls = false;
 			for (auto *m : on) if (constLeak.count(m->method)) addType(m->object->sty);
+			for (TypeP t : handed) addType(t);
 			constTags = std::any_of(written.begin(), written.end(), [&](TypeP t) { return mayBeConst(t); });
 			constLeak.clear();
 			if (!constTags) { constCls.clear(); constAnyCls = false; }
 		}
 	}
+	{ // a hook that an operator or a built-in calls (`__at__`, `__to_string__`, `__less__`, ...) and that writes to self: the call has no place to pass the const bit
+		static const std::set<std::string> viaStatement = {"__put__", "__delete__", "__copy__", "__clone__", "__increment__", "__decrement__"}; // (the statement that runs them tests the receiver)
+		for (auto &kv : classes) {
+			bool related = false;
+			for (const Expr *e : gConstSrc) related = related || (e->sty && e->sty->k == TK::Class && (e->sty->name == kv.first || std::any_of(kv.second.mro.begin(), kv.second.mro.end(), [&](const CInfo *b) { return b->name == e->sty->name; }) || (classes.count(e->sty->name) && std::any_of(classes[e->sty->name].mro.begin(), classes[e->sty->name].mro.end(), [&](const CInfo *b) { return b->name == kv.first; }))));
+			if (!related && constTags) { // (as mayBeConst: a class that a const object can be)
+				related = constAnyCls;
+				for (const std::string &c : constCls) for (const CInfo *b : classes[c].mro) related = related || b->name == kv.first;
+			}
+			if (!related) continue;
+			for (FuncStmt *f : kv.second.methods) {
+				const std::string &n = f->name;
+				if (n.size() < 5 || n.compare(0, 2, "__") != 0 || n == "__construct__" || n == "__destruct__" || viaStatement.count(n) || (n.size() > 6 && n.compare(n.size() - 5, 5, "_eq__") == 0)) continue;
+				std::set<std::string> unused;
+				if (writesSelf(f->body, unused)) unsup("a method called by an operator or a built-in (" + n + ") that writes to self, in a class that can be const (the call has no place to pass the const bit)", f->line, f->col);
+			}
+		}
+	}
+	std::function<bool(const std::string &, const std::string &, std::set<std::string> &)> classWritesIn = [&](const std::string &cn, const std::string &m, std::set<std::string> &seen) { // a method `m` of class cn, of a class it inherits from or of one inheriting from it, that writes to self (or calls one that does)
+		if (!seen.insert(cn + "." + m).second) return false;
+		for (auto &kv : classes) {
+			bool rel = kv.first == cn || (classes.count(cn) && std::any_of(classes[cn].mro.begin(), classes[cn].mro.end(), [&](const CInfo *b) { return b->name == kv.first; })) || std::any_of(kv.second.mro.begin(), kv.second.mro.end(), [&](const CInfo *b) { return b->name == cn; });
+			if (!rel) continue;
+			for (FuncStmt *f : kv.second.methods) {
+				if (f->name != m) continue;
+				std::set<std::string> callees;
+				if (writesSelf(f->body, callees)) return true;
+				for (const std::string &cm : callees) if (classWritesIn(kv.first, cm, seen)) return true;
+			}
+		}
+		return false;
+	};
+	auto classWrites = [&](const std::string &cn, const std::string &m) { std::set<std::string> seen; return classWritesIn(cn, m, seen); };
+	std::function<bool(const FuncStmt *, const std::string &, int)> paramWritten = [&](const FuncStmt *d, const std::string &pn, int depth) { // the function writes through its parameter (a store, a builtin mutator, a method that writes self, or the parameter handed on to one that does)
+		bool w = false;
+		auto rooted = [&](Expr *x) { while (x && (x->type == ExprType::INDEX || x->type == ExprType::GET)) x = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : static_cast<GetExpr *>(x)->object; return x && x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == pn; };
+		auto place = [&](Expr *t) { if (t && t->type != ExprType::VAR && rooted(t)) w = true; };
+		visitStmts(d->body, [&](Stmt *st) {
+			if (st->type == StmtType::ASSIGN) place(static_cast<AssignStmt *>(st)->target);
+			else if (st->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(st)->targets) place(t);
+			else if (st->type == StmtType::DELETE) place(static_cast<DeleteStmt *>(st)->target);
+		}, [&](Expr *x) {
+			if (x->type == ExprType::INC_DEC) place(static_cast<IncDecExpr *>(x)->expr);
+			else if (x->type == ExprType::METHOD_CALL) {
+				auto *m = static_cast<MethodCallExpr *>(x);
+				if (m->res && m->res->kind == Resolved::BuiltinMethod) { if (m->object->type != ExprType::VAR && rooted(m->object) && !m->res->sig.empty() && m->res->sig[0] == '!') w = true; }
+				else if (m->object->type == ExprType::VAR && rooted(m->object) && m->object->sty && m->object->sty->k == TK::Class && (gConstOverrideCls.count(x) || gMutCalls.count(x) || classWrites(m->object->sty->name, m->method))) w = true;
+			} else if (x->type == ExprType::CALL && depth < 4 && x->res && x->res->decl) {
+				const std::vector<Expr *> &as = static_cast<CallExpr *>(x)->args;
+				for (size_t i = 0; i < as.size() && i < x->res->decl->params.size(); i++) if (as[i]->type == ExprType::VAR && rooted(as[i]) && paramWritten(x->res->decl, x->res->decl->params[i].name, depth + 1)) w = true;
+			}
+		});
+		return w;
+	};
 	auto constPart = [&](Expr *x) { // the expression names, or is made of, a const source
 		bool any = false;
 		visit(x, [&](Expr *e) { if (gConstSrc.count(e) && e->sty && (holdsObj(e->sty))) any = true; });
@@ -966,6 +1132,7 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 	};
 	auto unpacked = [&](Expr *v, bool objs, bool c, int line, int col) {
 		if (v->type == ExprType::TUPLE) c = false; // `let a, b = (xs[0], h.b)`: the literal's elements carry their const bits, and each name takes one
+		if (v->type == ExprType::VAR && v->sty && v->sty->k == TK::Tuple && kindOf(v->sty) == K::TO) return; // the names of a tuple's elements are plain handles on the VM too (only `t[0]` is const)
 		if (objs && (c || constPart(v))) unsup("objects unpacked out of a const container, or one that holds const objects (the VM keeps them const)", line, col);
 	};
 	auto scanS = [&](Stmt *st) {
@@ -991,9 +1158,24 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 		}
 	};
 	auto scanE = [&](Expr *e) {
+		if (e->type == ExprType::COMPREHENSION) { // `[hit(x) for x in cs]` over a const list: the variable has no mark here, and the VM's is const
+			auto *c = static_cast<CompExpr *>(e);
+			if (!c->varStys.empty() && holdsObj(c->varStys[0]) && (constPart(c->iterable) || mayBeConst(c->varStys[0]))) {
+				auto isVar = [&](Expr *a, const std::string &n) { while (a && a->type == ExprType::OWNERSHIP) a = static_cast<OwnershipExpr *>(a)->expr; return a && a->type == ExprType::VAR && static_cast<VarExpr *>(a)->name == n; };
+				bool writes = false;
+				for (Expr *part : {c->expression, c->valueExpr, c->filter}) if (part) visit(part, [&](Expr *x) {
+					if (x->type == ExprType::METHOD_CALL && isVar(static_cast<MethodCallExpr *>(x)->object, c->varName) && (gConstOverrideCls.count(x) || gMutCalls.count(x) || (c->varStys[0]->k == TK::Class && classWrites(c->varStys[0]->name, static_cast<MethodCallExpr *>(x)->method)))) writes = true;
+					if (x->type == ExprType::CALL && x->res && x->res->decl) {
+						const std::vector<Expr *> &as = static_cast<CallExpr *>(x)->args;
+						for (size_t i = 0; i < as.size() && i < x->res->decl->params.size(); i++) if (isVar(as[i], c->varName) && paramWritten(x->res->decl, x->res->decl->params[i].name, 0)) writes = true;
+					}
+				});
+				if (writes) unsup("a comprehension over objects out of a const container whose variable is written through (the VM keeps the objects const)", e->line, e->col);
+			}
+		}
 		if (e->type == ExprType::TUPLE)
 			for (Expr *el : static_cast<TupleExpr *>(e)->elements)
-				if (gConstSrc.count(el) && objKind(el->sty)) unsup("a const object put in a tuple (the VM keeps it const when the tuple is unpacked)", el->line, el->col);
+				if (gConstSrc.count(el) && objKind(el->sty) && !(el->type == ExprType::INDEX && static_cast<IndexExpr *>(el)->base->sty && static_cast<IndexExpr *>(el)->base->sty->k == TK::Tuple)) unsup("a const object put in a tuple (the VM keeps it const when the tuple is unpacked)", el->line, el->col); // (an object read out of a tuple already is a view: its handle carries the bit into the new one)
 	};
 	eachBody(program, scanS, scanE);
 }
@@ -2395,14 +2577,37 @@ bool Emitter::twinShared(Expr *rv) {
 	}
 
 	// the C++ call of the cell twin of `c`'s function or method (a ys::Cp<T>): the same argument binding as the value call, another name
-std::string Emitter::twinCell(Expr *e) {
+std::string Emitter::twinCell(Expr *e, const WCtx &w) {
 		FnInfo &fi = fns[e->res->decl];
 		if (e->type == ExprType::METHOD_CALL) {
 			auto *m = static_cast<MethodCallExpr *>(e);
 			for (auto *a : m->args) if (a->type == ExprType::SPREAD || (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON)) unsup("a method call whose result the VM shares, with a spread or named argument", m->line, m->col);
 			for (size_t i = 0; i < m->args.size() && i < fi.f->params.size(); i++) if (fi.f->params[i].mode == CopyMode::REF) unsup("a method call whose result the VM shares, with a reference parameter", m->line, m->col);
 			if (!classOfType(m->object->sty) || mayBeNull(m->object)) unsup("a method call whose result the VM shares, on this receiver", m->line, m->col);
-			return bindCall(fi, m->args, m->line, m->col, objRef(m->object), fi.cpp + (fi.cellTwin ? "__cell" : "__ref"), fi.ret).c;
+			std::string recv = objRef(m->object), const_;
+			if (constTags && w.on) { // a part of `self` that a const object hands out is const
+				bool own = false, other = false;
+				visitStmts(fi.f->body, [&](Stmt *st) {
+					if (st->type != StmtType::RETURN) return;
+					Expr *r = static_cast<ReturnStmt *>(st)->value;
+					while (r && (r->type == ExprType::GET || r->type == ExprType::INDEX)) r = r->type == ExprType::GET ? static_cast<GetExpr *>(r)->object : static_cast<IndexExpr *>(r)->base;
+					(r && isSelf(r) ? own : other) = true;
+				}, [](Expr *) {});
+				if (own && other) unsup("a change of what a method hands out: a part of `self` or another value (the VM raises only for a part of a const object)", w.line, w.col);
+				if (own && simpleObj(m->object)) const_ = constOf(m->object, recv);
+				else if (own) { // (the receiver is computed: the test comes before the call)
+					const WCtx wsv = wctx;
+					wctx = w;
+					recv = guardObj(m->object, 'g', m->method, m->line, m->col);
+					wctx = wsv;
+				}
+			}
+			std::string call = bindCall(fi, m->args, m->line, m->col, recv, fi.cpp + (fi.cellTwin ? "__cell" : "__ref"), fi.ret).c;
+			if (!const_.empty()) { // the VM raises at the write, once the method has run
+				const std::string msg = w.index ? "Cannot modify a const value" : "Cannot call mutating method '" + w.method + "' on const object";
+				call = "ys::wchk(" + call + ", " + const_ + ", " + quote(msg) + ", " + std::to_string(w.line) + ", " + std::to_string(w.col) + ")";
+			}
+			return call;
 		}
 		auto *c = static_cast<CallExpr *>(e);
 		if (c->callee || rebound.count(fi.f->name)) unsup("a generic call whose result the VM shares, through a function value", c->line, c->col);
@@ -2413,14 +2618,20 @@ std::string Emitter::twinCell(Expr *e) {
 	}
 
 std::string Emitter::twinBind(Expr *e, const std::string &vc) {
+		const WCtx w = twinW;
+		twinW = WCtx{};
 		if (Expr *tc = twinCallOf(e, false)) {
-			std::string call = twinCell(tc);
+			std::string call = twinCell(tc, w);
 			if (fns[tc->res->decl].refTwin) return "auto &" + vc + " = " + call + "; ";
 			std::string cn = tmp();
 			return "auto " + cn + " = " + call + "; auto &" + vc + " = *" + cn + "; ";
 		}
 		std::string cn = tmp();
-		return "auto " + cn + " = " + handle(e, e->sty) + "; auto &" + vc + " = *" + cn + "; ";
+		const WCtx sv = twinCur;
+		twinCur = w;
+		const std::string h = handle(e, e->sty);
+		twinCur = sv;
+		return "auto " + cn + " = " + h + "; auto &" + vc + " = *" + cn + "; ";
 	}
 
 void Emitter::computeRisky(const std::vector<Stmt *> &program) {

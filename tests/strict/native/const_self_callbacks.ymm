@@ -1,0 +1,21 @@
+#mode=strict
+define class Bag: {
+   #public:
+      define function __construct__() -> object: { let self.items: list[int] = [1, 2, 3] }
+      define function __at__(const i: int) -> int: { return self.items[i] }
+      define function __plus_eq__(const v: int) -> Bag: { self.items.append(v) return self }
+      define function put(const v: int) -> None: { self.items.append(v) }
+      define function show() -> None: { println(self.items) }
+   #protected:
+   #private:
+}
+define function apply(const f: function[(int) -> None], const v: int) -> None: { f(v) }
+define function main() -> None: {
+   let b := Bag()
+   let t: tuple[Bag, int] = (b, 1)
+   try: { t[0] += 4 println("pluseq done") } catch Error as e do: { println("pluseq", e.message) }
+   let bq := t[0]
+   try: { apply(bq.put, 5) println("callback done") } catch Error as e do: { println("callback", e.message) }
+   try: { let const g := bq.put g(6) println("bound done") } catch Error as e do: { println("bound", e.message) }
+   b.show()
+}

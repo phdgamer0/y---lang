@@ -543,7 +543,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				}
 				if (x->type == ExprType::INDEX || x->type == ExprType::GET) { // S23: `@l[i]` of a local list of ints / floats, `@o.f` of an object field: a C++ reference that lives for the call
 					auto *fg = x->type == ExprType::GET ? static_cast<GetExpr *>(x) : nullptr;
-					if ((gConstVar.count(x) || (fg && gConstMay.count(fg->object))) && !p.isConst && writesParam(fi.f, p.name)) unsup("an element or field of a const passed with @ (the VM raises ConstError)", line, col);
+					if ((gConstVar.count(x) || (fg && gConstMay.count(fg->object)) || inTuple(x) || selfPlace(x)) && !p.isConst && writesParam(fi.f, p.name)) unsup("an element or field of a const passed with @ (the VM raises ConstError)", line, col);
 					const bool slotF = fg && (ar.want == K::O || ar.want == K::LI || ar.want == K::LF || ar.want == K::LB || ar.want == K::LO || ar.want == K::G || ar.want == K::D || ar.want == K::SE) && simpleObj(fg->object); // `step(@self.player)`, `fill(@self.items)`: a C++ reference to the member (a handle, a vector): the callee may put another value into it
 					if ((!scalarP && !slotF) || bigT(p.sty)) unsup("reference argument that is not a variable", line, col);
 					if (x->type == ExprType::INDEX) {
@@ -715,7 +715,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 		bool temps = clash || eff >= 2 || anyBig || (!recv.empty() && recv != "this" && eff >= 1) || gd.on || anyDecl;
 		// a method that takes `ys_cs`: is the receiver a const view? (a receiver checked by wmx is not)
 		const bool viaThis = recv == "this" || recv.compare(0, 13, "dynamic_cast<") == 0 || (recv.empty() && name.find("::") != std::string::npos);
-		const bool cs = takesCs(fi) && (viaThis ? selfCs() : recv.compare(0, 9, "ys::wmx(") != 0 && borrow != 2);
+		const bool cs = takesCs(fi) && (viaThis ? selfCs() : recv.compare(0, 9, "ys::wmx(") != 0 && (borrow != 2 || (csx && gConstSrc.count(csx) && !gConstMay.count(csx)))); // (a raw pointer has no bit: it is const only when the checker says so)
 		const bool csTemp = cs && !viaThis && !temps && recv.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$>.-") != std::string::npos; // the receiver's text runs once
 		if (csTemp) temps = true;
 		if (!temps) for (size_t i = 0; i < np; i++) if (args[i].asIs && bound[i]->type == ExprType::TERNARY && isList(args[i].want) && args[i].e.k == args[i].want) { // `f(a if c else b)` for a list the callee only reads: the list of the branch taken, a new one lives until the call is over
@@ -2241,7 +2241,10 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		r.c = "\001 " + owner.pre + r.c + "; })";
 		return r;
 	}
-	if ((twinCallOf(m->object, false) || cellShape(m->object)) && m->res && m->res->kind == Resolved::BuiltinMethod) return withTwinRecv(m->object, [&] { return methodCall(m); }); // generics v5 (5a): `first(xs).append(3)` changes the element
+	if ((twinCallOf(m->object, false) || cellShape(m->object)) && m->res && m->res->kind == Resolved::BuiltinMethod) {
+		if (!m->res->sig.empty() && m->res->sig[0] == '!') twinW = WCtx{true, m->method, m->line, m->col, false};
+		return withTwinRecv(m->object, [&] { return methodCall(m); });
+	} // generics v5 (5a): `first(xs).append(3)` changes the element
 	if (m->res && m->res->kind == Resolved::BuiltinMethod && !m->args.empty()) {
 		Em held;
 		std::string bind;
@@ -2423,10 +2426,11 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			else recvBorrow = rv && rv->k == K::O && !rv->global && !rv->boxed && !rv->capBoxed && !rv->isAlias && !rv->eref && !rv->dyn && !refNames.count(rn) ? 1 : 0;
 		}
 		{
-			if (constTags && (gMutCalls.count(m) || gConstOverrideCls.count(m))) recvBorrow = 0;
+			const bool tests = takesCs(fi) && constWrite.count(m->method); // the method tests the const bit where it writes: no test at the call
+			if (constTags && !tests && (gMutCalls.count(m) || gConstOverrideCls.count(m))) recvBorrow = 0;
 			std::string rc = objRef(m->object);
-			if (constTags && gMutCalls.count(m) && rc != "this") { const MutInfo &mi = gMutCalls[m]; rc = "ys::wmx(" + (isSelf(constHolder(m->object)) ? rc : ctagHeld(m->object, rc)) + ", " + quote(mi.msg) + ", " + std::to_string(mi.line) + ", " + std::to_string(mi.col) + ")"; } // D190
-			else if (constTags && gConstOverrideCls.count(m) && rc != "this") {
+			if (constTags && !tests && gMutCalls.count(m) && rc != "this") { const MutInfo &mi = gMutCalls[m]; rc = "ys::wmx(" + (isSelf(constHolder(m->object)) ? rc : ctagHeld(m->object, rc)) + ", " + quote(mi.msg) + ", " + std::to_string(mi.line) + ", " + std::to_string(mi.col) + ")"; } // D190
+			else if (constTags && !tests && gConstOverrideCls.count(m) && rc != "this") {
 				std::string cs;
 				for (auto &kv : gConstOverrideCls[m]) { if (!classes.count(kv.first)) unsup("a method called on a const object that a subclass overrides with one that changes the object (the VM raises ConstError then)", m->line, m->col); cs += "if (t == typeid(" + CN(kv.first) + ")) ys::raise(\"ConstError\", " + quote(kv.second.msg) + ", " + std::to_string(kv.second.line) + ", " + std::to_string(kv.second.col) + "); "; }
 				const bool sure = gConstOverrideSure.count(m) > 0;

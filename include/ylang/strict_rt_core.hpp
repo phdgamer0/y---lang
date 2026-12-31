@@ -204,6 +204,24 @@ template <class T> inline op<T> wo(op<T> &&p, const char *prop, int line, int co
 template <class T> inline op<T> wm(op<T> &&p, const char *method, int line, int col) { wm(static_cast<const op<T> &>(p), method, line, col); return std::move(p); }
 template <class T> inline op<T> wmx(op<T> &&p, const char *msg, int line, int col) { wmx(static_cast<const op<T> &>(p), msg, line, col); return std::move(p); }
 template <class T> inline T *wmx(T *p, const char *, int, int) { return p; }
+// a method that takes `ys_cs` (it runs on a const object when the bit is set): a write to `self` raises where it is, in the VM's words
+template <class T> inline T *wo(bool cs, T *p, const char *prop, int line, int col) {
+	if (__builtin_expect(cs, 0)) raise("ConstError", std::string("Cannot change property '") + prop + "' of a const object", line, col);
+	return p;
+}
+template <class T> inline T *wm(bool cs, T *p, const char *method, int line, int col) {
+	if (__builtin_expect(cs, 0)) raise("ConstError", std::string("Cannot call mutating method '") + method + "' on const object", line, col);
+	return p;
+}
+template <class T> inline T *wcv(bool cs, T *p, int line, int col) {
+	if (__builtin_expect(cs, 0)) raise("ConstError", "Cannot modify a const value", line, col);
+	return p;
+}
+// what a method handed out of a const object (the result `r`, the call is over): a write to it raises where the write is
+template <class R> inline R &&wchk(R &&r, bool cs, const char *msg, int line, int col) {
+	if (__builtin_expect(cs, 0)) raise("ConstError", msg, line, col);
+	return std::forward<R>(r);
+}
 // a raw pointer is an object that lives on the stack or is borrowed: never a const view
 template <class T> inline T *wo(T *p, const char *, int, int) { return p; }
 template <class T> inline T *wm(T *p, const char *, int, int) { return p; }

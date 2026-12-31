@@ -1,0 +1,37 @@
+in argn
+argn Cannot assign to const reference
+in argc
+argc Cannot call mutating method 'append' on const object
+in argi
+argi Cannot assign to const reference
+in refn
+refn Cannot assign to const reference
+in refc
+refc Cannot call mutating method 'append' on const object
+in forr
+forr Cannot assign to const reference
+in swap
+swap cannot swap constants
+in reads
+2
+reads done
+1 [1, 2]
+in argn
+77 [1, 2]
+in argc
+1 [1, 2, 77]
+in argi
+1 [77, 2]
+in refn
+5 [1, 2]
+in refc
+1 [1, 2, 5]
+in forr
+1 [9, 9]
+in swap
+1 [2, 1]
+in reads
+2
+1 [1, 2]
+Program finished successfully in X seconds with code 0
+rc=0

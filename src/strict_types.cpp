@@ -1846,6 +1846,8 @@ bool StrictTc::constSource(Expr *e) {
 	}
 	if (e->type == ExprType::TERNARY)
 		return constSource(static_cast<TernaryExpr *>(e)->trueBranch) || constSource(static_cast<TernaryExpr *>(e)->falseBranch);
+	if (e->type == ExprType::INDEX && static_cast<IndexExpr *>(e)->base->sty && static_cast<IndexExpr *>(e)->base->sty->k == TK::Tuple)
+		return true; // a tuple is const, and so is an object read out of it
 	if (e->type == ExprType::INDEX || e->type == ExprType::GET) {
 		Expr *r = rootOf(e);
 		VarInfo *vi = r && r->type == ExprType::VAR ? lookup(static_cast<VarExpr *>(r)->name) : nullptr;
