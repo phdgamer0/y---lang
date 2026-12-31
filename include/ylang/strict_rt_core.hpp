@@ -920,6 +920,7 @@ template <class T> inline std::vector<T> list_cut(const std::vector<T> &v, bool 
 }
 inline int str_cmp(const std::string &a, const std::string &b) { return a.compare(b); }
 bool str_has(const std::string &needle, const std::string &s);
+template <size_t... N> inline bool str_in(const std::string &s, const char (&...lit)[N]) { return ((s.size() == N - 1 && std::memcmp(s.data(), lit, N - 1) == 0) || ...); } // `s is in ["a", "b"]`
 inline bool truthy(const std::string &s) { return !s.empty(); }
 inline bool truthy(i64 v) { return v != 0; }
 inline bool truthy(double v) { return v != 0.0; }

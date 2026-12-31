@@ -660,7 +660,9 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				// the variable through another name: a global, a boxed / aliased / referenced variable, an `@x` among the arguments, or an argument with effects that mentions it
 				const std::string &vn = static_cast<VarExpr *>(x)->name;
 				const VarInfo *cv = find(vn);
-				bool safe = localArg(x, ar.want) || (cv && cv->global && !cv->table.empty()); // (a constant table never changes)
+				const bool cell = cv && cv->boxed && !cv->global && !cv->isAlias && !cv->dyn && !cv->eref && !cv->capBoxed && !cv->viaRef && !cv->refElem && !cv->constRef && cv->k == ar.want && !refCaptured(vn);
+				bool safe = localArg(x, ar.want) || (cv && cv->global && !cv->table.empty()) // (a constant table never changes)
+					|| (cell && ar.wantTy && !gSpawnTicks && !mayOverwrite(fd, fi.cls != nullptr, x, ar.wantTy, true)); // (the variable holds the cell; a list that shares it is changed only by a write of this type)
 				for (size_t q = 0; q < np && safe; q++) {
 					if (!bound[q]) continue;
 					bool atMe = false, mentions = false;

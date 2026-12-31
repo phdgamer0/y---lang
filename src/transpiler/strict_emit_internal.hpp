@@ -362,6 +362,15 @@ public:
 		}
 		~BoxScope() { if (on) e.boxedNames = std::move(saved); }
 	};
+	std::set<const Expr *> boxedUses; // the very mentions computeBoxed marked
+	// a loop variable whose own loop shares it with no list (another loop or variable of the same name does) needs no cell of its own: `for r in members do: { a.feed(r) }`
+	struct LoopBox {
+		Emitter &e; std::vector<std::string> gone;
+		LoopBox(Emitter &em, const ForEachStmt *f);
+		~LoopBox() { e.boxedNames.insert(gone.begin(), gone.end()); }
+		LoopBox(const LoopBox &) = delete;
+		LoopBox &operator=(const LoopBox &) = delete;
+	};
 	std::string cppK(K k, TypeP t) { return k == K::TR ? tupResCpp(t) : isStackArray(t) || isSpan(t) || isBitset(t) || isOrdered(t) ? cppT(t) : k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::TO || k == K::SE || k == K::FN || k == K::NM || k == K::U || k == K::RG || k == K::VC || k == K::TL || k == K::ER || k == K::CL || k == K::FX || k == K::LX || k == K::HD) ? cppT(t) : cppOf(k); }
 	std::set<std::string> redeclNames; // S23: names of references and of what they refer to: a `let` of the same name again in the same scope is a new variable (the reference keeps the old one)
 	VarInfo &declare(const std::string &n, K k, bool locked, int line, int col, TypeP ty = nullptr);
@@ -781,7 +790,7 @@ public:
 	bool sameTree(const FuncStmt *a, const FuncStmt *b); // two methods of one name that can stand for each other in a call: the class of one is the class of the other or below it
 	bool snapKind(const Em &L, TypeP lt, std::string &ty); // the left operand can be bound to a temporary (a plain value kind): its C++ type
 	int laterWrites(Expr *reader, Expr *writer); // evaluating `writer` after `reader` was read: 0 changes nothing the reader read, 1 it stores a new value (the VM kept the old object: copy first), 2 it changes the object in place (the VM sees it)
-	bool mayOverwrite(const FuncStmt *f, bool method, Expr *arg, TypeP t); // the call can change or free the value `arg` (of type t) names while it runs
+	bool mayOverwrite(const FuncStmt *f, bool method, Expr *arg, TypeP t, bool held = false); // the call can change or free the value `arg` (of type t) names while it runs
 	bool replacesField(const std::vector<Stmt *> &body, const std::string &field); // the statements, or what they call, assign a field of that name
 	bool liveList(Expr *col, const std::vector<Stmt *> &body, const std::string &I, std::string &out, Em &c); // D227: a loop over a field or a row reads the very list, as the VM does
 	// A list, dict or set the VM holds while calls in the rest of the expression (or the loop body) give its variable, field or row a new value: `xs[f()]`, `xs.append(f())`,

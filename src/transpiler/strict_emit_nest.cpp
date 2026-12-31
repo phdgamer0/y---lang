@@ -1204,6 +1204,7 @@ struct NestGuard { // the state of one region, reset also when emission throws
 };
 
 void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
+	const LoopBox lb(*this, f);
 	std::string pre;
 	const std::vector<std::string> views = setViews(f, pre);
 	struct Drop { Emitter *e; const std::vector<std::string> &v; ~Drop() { for (auto &p : v) e->lookupViews.erase(p); } } drop{this, views};

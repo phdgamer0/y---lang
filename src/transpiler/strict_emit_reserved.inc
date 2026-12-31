@@ -1009,6 +1009,7 @@
 "str_cmp",
 "str_cut",
 "str_has",
+"str_in",
 "str_mul",
 "str_opt",
 "str_pslice",

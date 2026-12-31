@@ -3012,6 +3012,13 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		else if (L.k == K::O && (R.k == K::LI || R.k == K::LF || R.k == K::LB || R.k == K::S)) // LT7: an object (its __missing__ is a plain name) is never in a list of numbers or a string (probed)
 			return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return "((void)(" + a + "), (void)(" + c + "), " + (neg ? "true" : "false") + ")"; }), K::B};
 		else unsup("`is in` on these types", line, col);
+		if (fn == "ys::dhas" && L.k == K::S && rexpr && rexpr->type == ExprType::LIST && !getenv("YS_NO_PROOFS")) { // `op is in ["+", "-"]`: compared one by one, no list
+			std::string lits;
+			auto &els = static_cast<ListExpr *>(rexpr)->elements;
+			bool plain = !els.empty() && els.size() <= 8;
+			for (Expr *x : els) { plain = plain && x->type == ExprType::STRING && static_cast<StringExpr *>(x)->val.size() < 64; if (plain) lits += ", " + quote(static_cast<StringExpr *>(x)->val); }
+			if (plain) return Em{(neg ? "(!" : "(") + ("ys::str_in(" + L.c + lits) + "))", K::B};
+		}
 		// D149: a list / set literal of plain constants is a temporary nobody can observe: built once into a function-local static (no heap allocation per test)
 		if (rexpr && (rexpr->type == ExprType::LIST || rexpr->type == ExprType::SET) && R.k != K::D && R.k != K::S && !R.c.empty() && R.c[0] != '\001' && !getenv("YS_NO_PROOFS")) {
 			bool plain = plainConstLit(rexpr);

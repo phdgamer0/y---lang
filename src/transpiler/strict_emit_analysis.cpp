@@ -1290,9 +1290,22 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 	eachBody(program, scanS, scanE);
 }
 
+Emitter::LoopBox::LoopBox(Emitter &em, const ForEachStmt *f) : e(em) {
+	if (e.compBodies.count(f)) return; // (the element of a comprehension is not in the loop's body)
+	for (auto &n : f->loopVars) {
+		if (!e.boxedNames.count(n)) continue;
+		bool used = false;
+		auto named = [&](Expr *x) { return x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == n; };
+		visitStmts(f->body, [&](Stmt *s) {
+			if (s->type == StmtType::RETURN && static_cast<ReturnStmt *>(s)->value) visit(static_cast<ReturnStmt *>(s)->value, [&](Expr *x) { used = used || named(x); }); // (twinShared: a returned name may be a cell)
+		}, [&](Expr *x) { used = used || x->type == ExprType::LAMBDA || (named(x) && e.boxedUses.count(x)); });
+		if (!used) { e.boxedNames.erase(n); gone.push_back(n); }
+	}
+}
+
 void Emitter::computeBoxed(const std::vector<Stmt *> &program) {
 		auto mark = [&](Expr *x) {
-			if (x && x->type == ExprType::VAR && x->sty && isCellKind(kindOf(x->sty))) { boxedNames.insert(static_cast<VarExpr *>(x)->name); if (boxTarget) boxTarget->insert(static_cast<VarExpr *>(x)->name); }
+			if (x && x->type == ExprType::VAR && x->sty && isCellKind(kindOf(x->sty))) { boxedUses.insert(x); boxedNames.insert(static_cast<VarExpr *>(x)->name); if (boxTarget) boxTarget->insert(static_cast<VarExpr *>(x)->name); }
 		};
 		// N5 (D202): `[a or b.inner()]`, `[x if c else y]`: a variable that is an operand of a choice put in a list is the list's very element when it is chosen
 		std::function<void(Expr *)> markDeep = [&](Expr *x) {
@@ -3222,10 +3235,10 @@ bool Emitter::fieldLenStable(const FuncStmt *f, const std::string &name) {
 		return ok;
 	}
 
-bool Emitter::mayOverwrite(const FuncStmt *f, bool method, Expr *arg, TypeP t) {
+bool Emitter::mayOverwrite(const FuncStmt *f, bool method, Expr *arg, TypeP t, bool held) {
 		const Writes &w = writesOf(f, method);
 		if (w.all) return true;
-		if (w.obj) { // an object can be freed: the value must not live in one the call does not keep alive (`self.v` and `b.v` of a plain local b are kept)
+		if (w.obj && !held) { // an object can be freed: the value must not live in one the call does not keep alive (`self.v` and `b.v` of a plain local b are kept)
 			Expr *o = arg;
 			while (o->type == ExprType::INDEX) o = static_cast<IndexExpr *>(o)->base;
 			if (o->type == ExprType::GET) o = static_cast<GetExpr *>(o)->object;

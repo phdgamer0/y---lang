@@ -1,0 +1,105 @@
+#mode=strict
+~ a loop variable that one loop puts in a list and another loop of the same function only reads: the second loop needs no cell of its own (docs: strict_emit, LoopBox);
+~ a variable held in a cell is handed to a call without a copy only when the call writes no value of its type
+let store: list[list[int]] = []
+let words: list[str] = []
+
+define class Acc: {
+   #public:
+      define function __construct__() -> object: { let self.total: int = 0 let self.rows: list[list[int]] = [] }
+      define function feed(const r: list[int]) -> None: { self.total += sum(r) }
+      define function spoil(const r: list[int]) -> int: {
+         self.rows[0].append(100)
+         return length(r)
+      }
+   #protected:
+   #private:
+}
+
+define function total(const r: list[int]) -> int: { return sum(r) }
+define function grow(const r: list[int]) -> int: {
+   store[0].append(7)
+   return length(r)
+}
+define function drop(const r: list[int]) -> int: {
+   store = []
+   return sum(r)
+}
+define function shout(const w: str) -> str: { return w.uppered() }
+define function change_word(const w: str) -> str: {
+   words[0] = "changed"
+   return w
+}
+
+define function same_name(const rows: list[list[int]]) -> None: {
+   let kept: list[list[int]] = []
+   for const r in rows do: {
+      if total(r) > 3: { kept.append(r) }
+   }
+   let a := Acc()
+   for const r in rows do: { a.feed(r) }
+   for const r in kept do: { a.feed(r) }
+   println(kept, a.total)
+   ~ the element changes while the loop looks at it
+   let xs: list[list[int]] = [[1], [2]]
+   for const r in xs do: {
+      xs[0].append(5)
+      println(r, total(r))
+   }
+   for r in xs do: {
+      r.append(9)
+      println(r, xs)
+   }
+   ~ a comprehension and an inner loop of the same name
+   for const r in xs do: {
+      let const twice := [r for _i in 0..2]
+      println(twice)
+   }
+   for const r in xs do: {
+      for const r in [[0]] do: { kept.append(r) }
+      println(total(r))
+   }
+   println(kept)
+}
+
+define function first_big(const rows: list[list[int]]) -> list[int]: {
+   let seen: list[list[int]] = []
+   for const r in rows do: { seen.append(r) }
+   for const r in rows do: { if total(r) > 3: { return r } }
+   return seen[0]
+}
+
+define function cells() -> None: {
+   for r in [[1, 2], [3]] do: {
+      store.append(r)
+      println(total(r), grow(r), r, store)
+   }
+   for r in [[4], [5, 6]] do: {
+      store.append(r)
+      println(drop(r), r, store)
+   }
+   let a := Acc()
+   for r in [[1], [2]] do: {
+      a.rows.append(r)
+      println(a.spoil(r), r, a.rows)
+   }
+   for w in ["one", "two"] do: {
+      words.append(w)
+      println(shout(w), change_word(w), w, words)
+   }
+}
+
+define function ops(const s: str) -> str: {
+   if s is in ["+", "-", "||", ""]: { return "op" }
+   if s is not in ["a\"b", "tab\t", "ä", "x\0y"]: { return "other" }
+   return "odd"
+}
+
+define function main() -> None: {
+   same_name([[1, 2], [3, 4], [5]])
+   let f := first_big([[1], [4, 5], [6]])
+   f.append(1)
+   println(f)
+   cells()
+   println([ops(s) for s in ["+", "||", "|", "", "a\"b", "tab\t", "ä", "x", "x\0y", "x\0z"]])
+}
