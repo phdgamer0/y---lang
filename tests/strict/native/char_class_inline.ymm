@@ -1,0 +1,18 @@
+#mode=strict
+~ character classes and case maps: ASCII only, bytes above 127 and the empty text stay as they are
+define function show(const s: str) -> None: {
+   let u := s
+   u.upper()
+   let l := s
+   l.lower()
+   println(repr(u), repr(l))
+   println(repr(s), s.isalpha(), s.isalnum(), s.isdigit(), s.isspace(), repr(s.uppered()), repr(s.lowered()))
+}
+define function main() -> None: {
+   for const s in ["", "abcXYZ", "abc123", "0123", " \t\n\r\x0b\x0c", "a b", "@[`{", "/09:", "é", "straße", "ÀÉ", "x\x00y", "\x7f"] do: { show(s) }
+   let t := "mIxEd Ça"
+   t.upper()
+   println(t)
+   t.lower()
+   println(t)
+}
