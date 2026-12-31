@@ -1,0 +1,79 @@
+warning[W0044 never-changed]: 'g_int' is never changed
+ --> int_accumulator_names.Y:3:5
+  |
+3 | let g_int: int = 5
+  |     ^^^^^ only read
+  = help: a variable that is only read can be `let const g_int = ...`; a later write is then an error
+  = suggestion: make it const: `let const g_int`
+3 ~ let const g_int: int = 5
+
+warning[W0044 never-changed]: 'g_float' is never changed
+ --> int_accumulator_names.Y:4:5
+  |
+4 | let g_float: float = 2.5
+  |     ^^^^^^^ only read
+  = help: a variable that is only read can be `let const g_float = ...`; a later write is then an error
+  = suggestion: make it const: `let const g_float`
+4 ~ let const g_float: float = 2.5
+
+warning[W0044 never-changed]: 'xs' is never changed
+  --> int_accumulator_names.Y:32:8
+   |
+32 |    let xs := [a + 1 for a in 0..3]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const xs = ...`; a later write is then an error
+   = suggestion: make it const: `let const xs`
+32 ~    let const xs := [a + 1 for a in 0..3]
+
+warning[W0044 never-changed]: 'xs' is never changed
+  --> int_accumulator_names.Y:39:8
+   |
+39 |    let xs := [k + a for k in 0..2 for a in 0..2]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const xs = ...`; a later write is then an error
+   = suggestion: make it const: `let const xs`
+39 ~    let const xs := [k + a for k in 0..2 for a in 0..2]
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> int_accumulator_names.Y:46:8
+   |
+46 |    let d := {a: a * 2 for a in 0..3}
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
+   = suggestion: make it const: `let const d`
+46 ~    let const d := {a: a * 2 for a in 0..3}
+
+warning[W0044 never-changed]: 's' is never changed
+  --> int_accumulator_names.Y:47:8
+   |
+47 |    let s := {a + 1 for a in 0..3}
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; a later write is then an error
+   = suggestion: make it const: `let const s`
+47 ~    let const s := {a + 1 for a in 0..3}
+
+warning[W0044 never-changed]: 'xs' is never changed
+  --> int_accumulator_names.Y:55:8
+   |
+55 |    let xs := [a + k for k in 0..3]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const xs = ...`; a later write is then an error
+   = suggestion: make it const: `let const xs`
+55 ~    let const xs := [a + k for k in 0..3]
+
+warning: int_accumulator_names.Y (7 warnings)
+5
+6
+12.0
+12.0 5
+3.5
+6.0 2.5
+5
+6
+6.0
+[1, 2, 3] 8.0
+[0, 1, 1, 2] 8.0
+{0 : 0, 1 : 2, 2 : 4} {1, 2, 3} 8.0
+[8.0, 9.0, 10.0] 8.0
+Program finished successfully in X seconds with code 0
+rc=0

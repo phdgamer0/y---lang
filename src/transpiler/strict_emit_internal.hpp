@@ -202,6 +202,7 @@ struct VarInfo {
 	bool lockedDecl = false; // `let x: int := v`: typed AND locked: a failed store words its error as for a locked variable (S15 n21)
 	bool typedBig = false; // declared `bigint` (with dyn): a plain store, no locked-variable rule
 	std::string fkeep, fplace; // `let r := @obj.f` of an object field: the handle that keeps obj alive, and the field's member name (a closure holding the handle sees the same slot)
+	bool acc = false;	 // the float local that intAccumulators made an int64: a read of this very variable is `(double)x`
 	bool dyn = false;	 // an inferred int whose initialiser can leave 64 bits: held as a ys::I, assigned with the VM's locked-variable rule
 	std::string table; // D240: a global `let const` list of numbers: the C++ name of the fixed array with the same elements,
 	rng::Table tab;    // and what is known about them
@@ -830,6 +831,7 @@ public:
 	bool reachesSelf(const FuncStmt *f); // a call of f can lead to a call of f
 	void intAccumulators(FuncStmt *f); // a float local that only adds int terms in counted loops is an int64 (reads convert)
 	std::set<const Expr *> accReads; // the reads of such locals: `(double)x`
+	std::set<const LetStmt *> accLets; // their lets (letStmt marks the variable it declares)
 	void stackListLocals(FuncStmt *f); // a local `[x] * N` list of numbers (N constant, 1..64) that is only indexed, measured and looped over becomes a stack_array
 	void sinkInits(const std::vector<Stmt *> &program); // `let x := y` of a list, then an `if` that assigns x on some path: y is copied on the other paths only
 	bool chDictVar(Expr *base) { if (!base || base->type != ExprType::VAR) return false; VarInfo *v = find(static_cast<VarExpr *>(base)->name); return v && v->chDict; }

@@ -3998,7 +3998,20 @@ void Emitter::intAccumulators(FuncStmt *f) {
 			case StmtType::FUNC: case StmtType::CLASS: bail = true; break;
 			default: break;
 			}
-		}, [&](Expr *x) { if (x->type == ExprType::LAMBDA) bail = true; });
+		}, [&](Expr *x) {
+			if (x->type == ExprType::LAMBDA) bail = true;
+			else if (x->type == ExprType::COMPREHENSION) { // its variables are names of the function too
+				auto *c = static_cast<CompExpr *>(x);
+				std::vector<std::string> vs{c->varName};
+				for (auto &cl : c->rest) vs.push_back(cl.var);
+				for (auto &v : vs) for (size_t i = 0; i < v.size();) {
+					size_t j = i;
+					while (j < v.size() && (std::isalnum((unsigned char)v[j]) || v[j] == '_')) j++;
+					if (j > i) declared[v.substr(i, j - i)]++;
+					i = j + 1;
+				}
+			}
+		});
 		if (bail || cands.empty()) return;
 		std::set<std::string> live;
 		for (auto &kv : cands) if (declared[kv.first] == 1) live.insert(kv.first);
@@ -4068,6 +4081,7 @@ void Emitter::intAccumulators(FuncStmt *f) {
 		if (live.empty()) return;
 		for (auto &n : live) {
 			LetStmt *l = cands[n];
+			accLets.insert(l);
 			l->sty = tInt();
 			auto *num = static_cast<NumberExpr *>(l->value);
 			num->isFloat = false; num->val = 0; num->raw = "0"; num->sty = tInt();
