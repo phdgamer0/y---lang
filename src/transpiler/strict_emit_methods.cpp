@@ -79,8 +79,8 @@ bool Emitter::strMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bo
 	TypeP rty = nullptr;
 	auto flagTest = [&](const char *fn) { c.tmpl = std::string("ys::sm::") + fn + "($R)"; c.recv = recv.c; rk = K::B; };
 
-	static const std::map<std::string, const char *> tests = {{"isalpha", "s_isalpha"}, {"is_alpha", "s_isalpha"}, {"isalnum", "s_isalnum"}, {"is_alnum", "s_isalnum"}, {"isdigit", "s_isdigit"}, {"is_digit", "s_isdigit"},
-		{"isspace", "s_isspace"}, {"is_space", "s_isspace"}, {"isupper", "s_isupper"}, {"is_upper", "s_isupper"}, {"islower", "s_islower"}, {"is_lower", "s_islower"}, {"isdecimal", "s_isdecimal"},
+	static const std::map<std::string, const char *> tests = {{"isalpha", "s_isalpha_i"}, {"is_alpha", "s_isalpha_i"}, {"isalnum", "s_isalnum_i"}, {"is_alnum", "s_isalnum_i"}, {"isdigit", "s_isdigit_i"}, {"is_digit", "s_isdigit_i"},
+		{"isspace", "s_isspace_i"}, {"is_space", "s_isspace_i"}, {"isupper", "s_isupper"}, {"is_upper", "s_isupper"}, {"islower", "s_islower"}, {"is_lower", "s_islower"}, {"isdecimal", "s_isdecimal"},
 		{"isnumeric", "s_isnumeric"}, {"is_numeric", "s_isnumeric"}};
 	auto listStr = [&] { return m->sty && m->sty->k == TK::List && m->sty->args.size() == 1 && m->sty->args[0]->k == TK::Str && kindOf(m->sty) == K::G; };
 	auto it = tests.find(mn);
@@ -144,7 +144,7 @@ bool Emitter::strMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bo
 		if (n == 1 && isBool(0) && mn != "title" && mn != "swapcase") copy = !boolVal(0);
 		else if (n != 0) return false;
 		c.recv = copy ? recv.c : rlv;
-		c.tmpl = std::string("ys::sm::s_") + mn + (copy ? "_c" : "") + "($R)";
+		c.tmpl = std::string("ys::sm::s_") + mn + (copy ? "_c" : (mn == "upper" || mn == "lower") ? "_i" : "") + "($R)";
 		inplace = !copy;
 	} else if (mn == "strip" || mn == "lstrip" || mn == "rstrip") {
 		bool copy = false, hasChars = false;

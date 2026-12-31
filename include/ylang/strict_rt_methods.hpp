@@ -53,6 +53,12 @@ bool s_isalpha(const std::string &s);
 bool s_isalnum(const std::string &s);
 bool s_isdigit(const std::string &s);
 bool s_isspace(const std::string &s);
+// the same four tests and the case maps inline, for the "C" locale (the program never calls setlocale): the emitter uses these names
+template <class P> inline bool s_all_i(const std::string &s, P p) { if (s.empty()) return false; for (unsigned char c : s) if (!p(c)) return false; return true; }
+inline bool s_isalpha_i(const std::string &s) { return s_all_i(s, [](unsigned char c) { return (c | 32) >= 'a' && (c | 32) <= 'z'; }); }
+inline bool s_isalnum_i(const std::string &s) { return s_all_i(s, [](unsigned char c) { return ((c | 32) >= 'a' && (c | 32) <= 'z') || (c >= '0' && c <= '9'); }); }
+inline bool s_isdigit_i(const std::string &s) { return s_all_i(s, [](unsigned char c) { return c >= '0' && c <= '9'; }); }
+inline bool s_isspace_i(const std::string &s) { return s_all_i(s, [](unsigned char c) { return c == ' ' || (c >= '\t' && c <= '\r'); }); }
 bool s_isupper(const std::string &s);
 bool s_islower(const std::string &s);
 bool s_isdecimal(const std::string &s); // the VM's isdecimal (sign, digits, one dot)
@@ -118,6 +124,8 @@ std::string s_join_ints(const std::vector<i64> &v, const std::string &sep);
 // ---- in place (the receiver changes and is returned) and their `modify_original = false` copies
 std::string &s_upper(std::string &s);
 std::string &s_lower(std::string &s);
+inline std::string &s_upper_i(std::string &s) { for (char &c : s) if (c >= 'a' && c <= 'z') c = (char)(c - 32); return s; }
+inline std::string &s_lower_i(std::string &s) { for (char &c : s) if (c >= 'A' && c <= 'Z') c = (char)(c + 32); return s; }
 std::string &s_capitalize(std::string &s);
 std::string &s_casefold(std::string &s);
 std::string &s_title(std::string &s);

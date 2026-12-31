@@ -1,0 +1,25 @@
+#mode=strict
+~ character classes and case maps: ASCII only, bytes above 127 and the empty text stay as they are
+define function show(const s: str) -> None: {
+   let u := s
+   u.upper()
+   let l := s
+   l.lower()
+   println(repr(u), repr(l))
+   println(repr(s), s.isalpha(), s.isalnum(), s.isdigit(), s.isspace(), repr(s.uppered()), repr(s.lowered()))
+}
+define function bytes_of(const s: str) -> None: {
+   let out := ""
+   for const i in 0..length(s) do: { out += f"{s[i].is_alpha()}{s[i].is_alnum()}{s[i].is_digit()}{s[i].is_space()} " }
+   println(out, s[-1].is_digit(), (s[0] + "x").is_alpha(), (s[0] + "1").is_alpha())
+   try: { println(s[length(s)].is_digit()) } catch Error as e do: { println(e.message) }
+}
+define function main() -> None: {
+   bytes_of("a1 é-")
+   for const s in ["", "abcXYZ", "abc123", "0123", " \t\n\r\x0b\x0c", "a b", "@[`{", "/09:", "é", "straße", "ÀÉ", "x\x00y", "\x7f"] do: { show(s) }
+   let t := "mIxEd Ça"
+   t.upper()
+   println(t)
+   t.lower()
+   println(t)
+}
