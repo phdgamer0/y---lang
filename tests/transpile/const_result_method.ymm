@@ -1,0 +1,44 @@
+#mode=strict
+~ a text that a method of a const object hands out is const for the caller; of a plain object a field is a copy, an element the very text
+define class X: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.s: str = "ab"
+         let self.ss: list[str] = ["q"] }
+      define function s_of() -> str: { return self.s }
+      define function s_me() -> str: {
+         let me := self
+         return me.s
+      }
+      define function s_t(const c: bool) -> str: { return self.s if c else "zz" }
+      define function s_el() -> str: { return self.ss[0] }
+   #protected:
+   #private:
+}
+define function wc(const q: X) -> None: {
+   try: { println(q.s_of().upper()) } catch Error as e do: { println(e.message) }
+   try: { println(q.s_me().append("z")) } catch Error as e do: { println(e.message) }
+   try: { println(q.s_t(true).upper()) } catch Error as e do: { println(e.message) }
+   try: { println(q.s_t(false).upper()) } catch Error as e do: { println(e.message) }
+   try: { println(q.s_el().upper()) } catch Error as e do: { println(e.message) }
+}
+define function wp(q: X) -> None: {
+   try: { println(q.s_of().upper()) } catch Error as e do: { println(e.message) }
+   try: { println(q.s_me().append("z")) } catch Error as e do: { println(e.message) }
+   try: { println(q.s_t(true).upper()) } catch Error as e do: { println(e.message) }
+   try: { println(q.s_t(false).upper()) } catch Error as e do: { println(e.message) }
+   try: { println(q.s_el().upper()) } catch Error as e do: { println(e.message) }
+}
+define function main() -> None: {
+   let o := X(1)
+   wc(o)
+   println(o.s, o.ss)
+   wp(o)
+   println(o.s, o.ss)
+   let const k := X(2)
+   try: { println(k.s_of().upper()) } catch Error as e do: { println(e.message) }
+   try: { println(k.s_me().append("z")) } catch Error as e do: { println(e.message) }
+   try: { println(k.s_t(true).upper()) } catch Error as e do: { println(e.message) }
+   try: { println(k.s_t(false).upper()) } catch Error as e do: { println(e.message) }
+   try: { println(k.s_el().upper()) } catch Error as e do: { println(e.message) }
+   println(k.s, k.ss)
+}

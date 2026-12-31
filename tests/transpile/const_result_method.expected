@@ -1,0 +1,20 @@
+Cannot call mutating method 'upper' on const object
+Cannot call mutating method 'append' on const object
+Cannot call mutating method 'upper' on const object
+ZZ
+Cannot call mutating method 'upper' on const object
+ab ["q"]
+AB
+abz
+AB
+ZZ
+Q
+ab ["Q"]
+Cannot call mutating method 'upper' on const object
+Cannot call mutating method 'append' on const object
+Cannot call mutating method 'upper' on const object
+ZZ
+Cannot call mutating method 'upper' on const object
+ab ["q"]
+Program finished successfully in X seconds with code 0
+rc=0
