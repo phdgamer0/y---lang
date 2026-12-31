@@ -925,6 +925,7 @@ public:
 	bool objParamOwn(const FuncStmt *f, size_t i);
 	bool objParamBorrowed(const FuncStmt *f, const FnInfo &fi, size_t i);
 	bool loopElemStable(ForEachStmt *f, Expr *col);
+	bool loopLeaves(ForEachStmt *f, Expr *col, bool &refOk); // the loop leaves the function after any change of the list: it walks the list itself
 	std::set<const Expr *> divSafe; // the divisors `x / w` that markGuardedDivs proved not zero
 	void markGuardedDivs(FuncStmt *f);
 	std::map<std::string, std::string> lookupViews; // C++ text of a set place -> the look-up view of it that the loops being emitted hold (setViews)
@@ -1019,6 +1020,11 @@ public:
 	bool cellMode = false; // generics v5 (5a): emitting the `__cell` twin of an instance (it returns the element cell)
 	bool shapeAny = false; // handle() of a `?:` / `and` / `or` whose branches are shared elements (not only twin calls): set while a cell twin returns one
 	bool refMode = false; // generics v5.1: emitting the `__ref` twin of a method (it returns the field of `this` by reference)
+	bool toMode = false; // speed/text 5: emitting the `__to` twin of a function that returns a text: it puts the result into a ys::Wr (the writer of a join) and returns nothing
+	std::vector<FnInfo *> toWanted; // the twins a join asked for, emitted after all functions
+	std::set<FnInfo *> toSeen;
+	bool toEligible(const FnInfo &fi);
+	std::string wrTwin(Expr *x, const std::string &text, const std::string &w);
 	bool slotMode = false; // S24: emitting the `__slot` variant of a function that returns an element reference
 	void emitFunc(FnInfo &fi) {
 		if (fi.retElem >= 0 && !slotMode) { emitFunc0(fi); slotMode = true; emitFunc0(fi); slotMode = false; return; }
@@ -1270,6 +1276,7 @@ public:
 	std::string makeText(const Text &t);
 	bool formatted(CallExpr *c, const Em &v, Piece &p); // `{x:>8}` as one piece (false: the general way)
 	static std::string pieceList(const Text &t);
+	std::string wrAppend(const std::string &w, const std::string &text); // `w += text` for the writer of a join
 	std::string strAppend(const std::string &place, const std::string &text, bool own = false); // `place += text`; own: a local the emitter made
 	// the text `head(...)` whose last `)` closes the first: what is inside. Any other text: ""
 	static std::string inCall(const std::string &c, const std::string &head) {

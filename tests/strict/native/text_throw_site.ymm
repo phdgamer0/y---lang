@@ -1,0 +1,33 @@
+#mode=strict
+~ throw of an error object: caught in a caller, rethrown (the position stays), and uncaught with a live destructor (it runs before the error is shown)
+define class Bad: inherits Error: {
+   #public:
+      define function __construct__(m: str) -> object: { super().__construct__(m) }
+   #protected:
+   #private:
+}
+define class Guard: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: { println("guard", self.n, "gone") }
+   #protected:
+   #private:
+}
+define function flag(n: int) -> int: {
+   if n % 3 === 0: { throw Bad("bad " + string(n)) }
+   return n
+}
+define function main() -> None: {
+   let t: int = 0
+   for i in 0..7 do: {
+      try: { t += flag(i) } catch Bad as e do: { println("caught", e.message, e.line, e.col) }
+   }
+   println("t", t)
+   let keep: Bad = Bad("kept")
+   for k in 0..2 do: {
+      try: { throw keep } catch Bad as e do: { println("again", e.message, e.line, e.col) }
+   }
+   let _g: Guard = Guard(1)
+   println("last")
+   throw Bad("uncaught")
+}

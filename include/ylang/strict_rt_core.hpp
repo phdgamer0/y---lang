@@ -783,6 +783,54 @@ struct Tx {
 };
 std::string text(std::initializer_list<Tx> t);				  // the pieces one after the other, with one allocation
 void text_add(std::string &d, std::initializer_list<Tx> t);	  // `d += text(t)`; a piece may lie in d
+// A text that a loop builds from small pieces, in a std::string nobody else can name (the join of a comprehension): the pointer, the length and the room stay in registers
+// (a std::string keeps them in memory and writes its end mark at every append). The string is as long as its room until finish() cuts it.
+struct WrAt { char *p; size_t n, cap; };
+__attribute__((noinline)) inline WrAt wr_grow(std::string &s, size_t n, size_t need) {
+	s.resize(n);
+	s.resize((n + need) * 2);
+	return {s.data(), n, s.size()};
+}
+__attribute__((noinline)) inline WrAt wr_add1(std::string &s, size_t n, const Tx &x) {
+	s.resize(n);
+	text_add(s, {x});
+	const size_t m = s.size();
+	s.resize(m + 64);
+	return {s.data(), m, s.size()};
+}
+struct Wr {
+	std::string &s;
+	char *p;
+	size_t n = 0, cap;
+	Wr(std::string &str, size_t room) : s(str) { s.resize(room < 32 ? 32 : room > 65536 ? 65536 : room); p = s.data(); cap = s.size(); } // (room: the most the loop can add, but a filter may drop nearly all of it)
+	__attribute__((always_inline)) void put(const char *q, size_t k) {
+		if (__builtin_expect(n + k > cap, 0)) { WrAt r = wr_grow(s, n, k); p = r.p; cap = r.cap; }
+		if (k == 1) p[n] = q[0]; // (a call of memcpy costs more than the byte: most pieces are one character)
+		else std::memcpy(p + n, q, k);
+		n += k;
+	}
+	__attribute__((always_inline)) void put(const std::string &t) { put(t.data(), t.size()); }
+	// the pieces of a made text: a string without a width and an int 0 .. 999 (right aligned in a width up to 8, or none) are written here, any other piece by the library
+	__attribute__((always_inline)) void add(std::initializer_list<Tx> t) {
+		for (const Tx &x : t) {
+			if (x.p ? x.w == 0 : (uint64_t)x.v < 1000 && (x.w == 0 || (x.a == '>' && x.z && x.w <= 8))) {
+				if (x.p) { put(x.p, x.n); continue; }
+				const size_t dg = x.v < 10 ? 1 : x.v < 100 ? 2 : 3, pad = x.w > dg ? x.w - dg : 0;
+				if (__builtin_expect(n + pad + dg > cap, 0)) { WrAt r = wr_grow(s, n, pad + dg); p = r.p; cap = r.cap; }
+				for (size_t i = 0; i < pad; i++) p[n + i] = x.z;
+				n += pad;
+				if (dg == 3) p[n++] = (char)('0' + x.v / 100);
+				if (dg >= 2) p[n++] = (char)('0' + x.v / 10 % 10);
+				p[n++] = (char)('0' + x.v % 10);
+				continue;
+			}
+			WrAt r = wr_add1(s, n, x);
+			p = r.p; n = r.n; cap = r.cap;
+		}
+	}
+	std::string &&finish() { s.resize(n); return std::move(s); }
+};
+inline void wr_ret(Wr &w, const std::string &t) { w.put(t); } // `return text` of a function that writes into a join (`<name>__to`)
 std::string fmt_fix(double x, int prec);					  // `{x:.3f}`
 std::string str_slice(const std::string &s, I start, I end, bool inclusive, I step, int line, int col); // s[start..end..step] as the VM's range index
 bool slice_bounds(I a, I b, bool inclusive, I c, size_t n, int64_t &lo, int64_t &hi, int64_t &step, int line, int col);

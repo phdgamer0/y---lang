@@ -100,6 +100,7 @@ bool Emitter::loopElemStable(ForEachStmt *f, Expr *col) {
 	bool bad = false;
 	auto look = [&](Expr *x) {
 		if (x->type == ExprType::LAMBDA || x->type == ExprType::OWNERSHIP || x->type == ExprType::INC_DEC) bad = true;
+		else if (x->sty && hookWrites(x->sty)) bad = true; // a hook runs where the text shows no call (`t === u`, `println(t)`) and may store into the list
 		else if (x->type == ExprType::METHOD_CALL && x->res && x->res->kind == Resolved::BuiltinMethod && !readOnly.count(static_cast<MethodCallExpr *>(x)->method) && mentions(static_cast<MethodCallExpr *>(x)->object->sty)) bad = true;
 	};
 	auto part = compParts.find(f);
@@ -119,6 +120,112 @@ bool Emitter::loopElemStable(ForEachStmt *f, Expr *col) {
 	if (e.all) return false;
 	for (auto *set : {&e.t, &e.ip, &e.refT}) for (const std::string &x : *set) if (x.find(et) != std::string::npos) return false;
 	return !rebinds(e, col, false);
+}
+
+// speed/text 3: `for i, t in enumerate(xs)` over objects walks a copy of xs (the VM's list of pairs). When every statement of the body that can change xs or an element
+// (loopElemStable, looked at one statement at a time) is followed on every path by a return or a throw, the loop never turns to the list again after the change: xs
+// itself can be walked and the copy is not made. `refOk`: the loop variable is also not read in or after such a statement, so it can name the slot (a const reference).
+// Both need that no object of the element type, or of a class derived from it, owns an object with a destructor: that object would die at the change, not at the end of the round.
+bool Emitter::loopLeaves(ForEachStmt *f, Expr *col, bool &refOk) {
+	refOk = false;
+	if (gSpawnTicks || usesLibs || compBodies.count(f) || compParts.count(f) || f->varStys.empty() || !f->varStys.back() || f->varStys.size() != f->loopVars.size()) return false;
+	const std::string &var = f->loopVars.back();
+	if (handleRebound(f->body, var)) return false;
+	const SType *ec = classOfType(f->varStys.back());
+	if (!ec || !classes.count(ec->name)) return false;
+	if (!holderClasses.empty()) {
+		if (holderClasses.count(ec->name)) return false;
+		for (CInfo *c : classOrder) if (isAncestor(&classes[ec->name], c) && holderClasses.count(c->name)) return false;
+	}
+	bool plain = true; // no closure, nested function or try: nothing that can run later than its place in the text says, no jump to the next round
+	visitStmts(f->body, [&](Stmt *st) {
+		switch (st->type) {
+		case StmtType::FUNC: case StmtType::CLASS: case StmtType::IMPORT: case StmtType::TRY: case StmtType::BREAK: case StmtType::CONTINUE: case StmtType::SKIP: plain = false; break;
+		default: break;
+		}
+	}, [&](Expr *x) { if (x->type == ExprType::LAMBDA) plain = false; });
+	if (!plain) return false;
+	auto uses = [&](const std::vector<Stmt *> &ss) {
+		bool u = false;
+		visitStmts(ss, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == var) u = true; });
+		return u;
+	};
+	auto quiet = [&](const std::vector<Stmt *> &ss) {
+		std::vector<Stmt *> own(ss);
+		own.swap(f->body);
+		const bool ok = loopElemStable(f, col);
+		own.swap(f->body);
+		return ok;
+	};
+	auto quietExpr = [&](Expr *x) {
+		ExprStmt es(x);
+		return quiet({&es});
+	};
+	// every path of ss ends in a return or a throw (a jump to the next round was excluded above)
+	std::function<bool(const std::vector<Stmt *> &)> ends = [&](const std::vector<Stmt *> &ss) {
+		for (Stmt *st : ss) {
+			if (st->type == StmtType::RETURN || st->type == StmtType::THROW) return true;
+			if (st->type != StmtType::IF) continue;
+			auto *i = static_cast<IfStmt *>(st);
+			if (i->elseBody.empty() || !ends(i->body) || !ends(i->elseBody)) continue;
+			bool all = true;
+			for (auto &e : i->elifs) if (!ends(e.second)) all = false;
+			if (all) return true;
+		}
+		return false;
+	};
+	bool ref = true;
+	std::function<bool(const std::vector<Stmt *> &)> walk = [&](const std::vector<Stmt *> &ss) {
+		for (size_t k = 0; k < ss.size(); k++) {
+			Stmt *st = ss[k];
+			if (st->type == StmtType::RETURN || st->type == StmtType::THROW) { if (!quiet({st}) && uses({st})) ref = false; return true; }
+			if (quiet({st})) continue;
+			if (st->type == StmtType::IF) {
+				auto *i = static_cast<IfStmt *>(st);
+				if (!quietExpr(i->condition) || !walk(i->body) || !walk(i->elseBody)) return false;
+				for (auto &e : i->elifs) if (!quietExpr(e.first) || !walk(e.second)) return false;
+				continue;
+			}
+			const std::vector<Stmt *> rest(ss.begin() + k, ss.end());
+			if (uses(rest)) ref = false;
+			return ends(std::vector<Stmt *>(ss.begin() + k + 1, ss.end()));
+		}
+		return true;
+	};
+	if (!walk(f->body)) return false;
+	refOk = ref;
+	return true;
+}
+
+// speed/text 5: a function or method that gives back a text, with nothing that can run after its value is built (no try, no closure, no destructor), has a twin
+// `<name>__to(ys::Wr &, ...)` that puts the text where a join of a comprehension builds its own text. The body is the same: only a return differs.
+bool Emitter::toEligible(const FnInfo &fi) {
+	FuncStmt *f = fi.f;
+	if (!f || fi.ret != K::S || !fi.retTy || fi.retTy->k != TK::Str || fi.isCtor || fi.isVirtual || fi.wide || fi.cellTwin || fi.refTwin || fi.retRef || fi.retGlob || fi.retFld || fi.retFldElem || fi.retElem >= 0) return false;
+	if (f->isCached || !f->ffiKey.empty() || f->hasCaptures || !f->captures.empty() || !f->defaultRetArgs.empty() || f->returnsRef || !dtorClasses.empty() || usesLibs || getenv("YS_NO_TWIN")) return false;
+	if (fi.cls && (gValCls.count(fi.cls->name) || fi.cls->fam)) return false;
+	bool plain = true;
+	visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::TRY || st->type == StmtType::FUNC || st->type == StmtType::CLASS) plain = false; }, [&](Expr *x) { if (x->type == ExprType::LAMBDA) plain = false; });
+	return plain;
+}
+
+// `x` is a call of a function that has such a twin: the text of the call with the twin's name and the writer `w` in front of the arguments, else ""
+std::string Emitter::wrTwin(Expr *x, const std::string &text, const std::string &w) {
+	if ((x->type != ExprType::CALL && x->type != ExprType::METHOD_CALL) || !x->res || !x->res->decl || (x->res->kind != Resolved::Method && x->res->kind != Resolved::UserFunction && x->res->kind != Resolved::ImportedFunction)) return "";
+	auto it = fns.find(x->res->decl);
+	if (it == fns.end() || !toEligible(it->second) || text.empty() || text.back() != ')') return "";
+	FnInfo &fi = it->second;
+	size_t q = std::string::npos;
+	int depth = 0;
+	for (size_t i = text.size(); i-- > 0;) {
+		if (text[i] == ')') depth++;
+		else if (text[i] == '(' && --depth == 0) { q = i; break; }
+	}
+	if (q == std::string::npos || q < fi.cpp.size() || text.compare(q - fi.cpp.size(), fi.cpp.size(), fi.cpp) != 0) return "";
+	const std::string head = text.substr(0, q - fi.cpp.size());
+	if (fi.cls ? !(head.size() > 1 && (head.compare(head.size() - 2, 2, "->") == 0 || head.back() == '.')) : !head.empty()) return "";
+	if (toSeen.insert(&fi).second) toWanted.push_back(&fi);
+	return head + fi.cpp + "__to(" + w + (text[q + 1] == ')' ? "" : ", ") + text.substr(q + 1);
 }
 
 } // namespace ysemit

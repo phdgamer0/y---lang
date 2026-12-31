@@ -1,0 +1,24 @@
+#mode=strict
+~ `x is K` where K is not the class of x, nor a base of it (two classes without a subclass): false
+define class K0: {
+   #public:
+      let self.fj: int = 3
+      define function __construct__(const k: int = 1) -> object: { self.fj = k * 2 }
+      define function geti() -> int: { return self.fj }
+   #protected:
+   #private:
+}
+define class K1: {
+   #public:
+      let self.fb: bool = true
+      define function __construct__(const k: int = 1) -> object: { }
+      define function geti() -> int: { return 0 }
+      define function __display__() -> str: { return "<K1>" }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const o0 := K0(2)
+   let const o1 := K1(5)
+   println(o1 is K1, o1 is K0, o0 is K0, o0 is K1, typeof(o1), o1)
+}

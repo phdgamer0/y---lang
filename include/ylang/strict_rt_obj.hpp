@@ -185,6 +185,9 @@ struct ErrObj : Obj {
 	std::string ys_lstr() const override { auto l = ys_lineage(); return (l.empty() ? std::string("Error") : l[0]) + ": " + message; } // in a list an error never uses __display__
 };
 [[noreturn]] void throw_obj(const op<ErrObj> &o, int line, int col); // `throw obj`: the VM's throwErrorValue
+Error obj_to_throw(const op<ErrObj> &o, int line, int col); // what throw_obj throws, after the check for None and the sweep of an uncaught error
+// the same as throw_obj, but the `throw` is in the caller's frame: the unwinder has one frame less to search and clean up (cold: a hot caller keeps its register use, bourse +2.2% instructions without it)
+[[noreturn]] __attribute__((always_inline, cold)) inline void throw_obj_inl(const op<ErrObj> &o, int line, int col) { throw obj_to_throw(o, line, col); }
 void warn_obj(const op<ErrObj> &o, int line, int col); // `throw w` of an instance of a Warning class: a handler of an active try takes it, else it is shown and execution goes on
 inline std::string fmt_err(const ErrObj &e, const char *cls) { return e.message.empty() ? std::string(cls) : std::string(cls) + ": " + e.message; } // an empty message prints the class alone (S15 n20)
 // LT3: where the `$` that is copying objects stands: a __clone__ that returns nothing raises its TypeError there
@@ -452,7 +455,7 @@ template <class T> inline T *nn_get(const held<T> &p, const char *name, int line
 template <class T> inline T *nn_call(const held<T> &p, const char *name, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_call(name, line, col); return p.operator->(); }
 template <class T> inline std::string typeof_o(const held<T> &p) { return p ? "instance" : "None"; }
 template <class T, class U> inline bool obj_is(const held<U> &p) { return (bool)p; } // (its class has no subclass)
-template <class T, class U> inline bool is_a(const held<U> &p) { return (bool)p; }
+template <class T, class U> inline bool is_a(const held<U> &p) { return (bool)p && std::is_base_of_v<T, U>; } // (its class has no subclass: only itself and its bases)
 template <class T, class U> inline held<U> downcast(const held<U> &p) { return p; }
 template <class T> inline held<T> ctag(const held<T> &p) { return p; }
 template <class T> inline held<T> ctag_if(bool, const held<T> &p) { return p; }

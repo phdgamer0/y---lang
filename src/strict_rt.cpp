@@ -113,10 +113,13 @@ static Error obj_error(const op<ErrObj> &o, int line, int col) {
 	r.obj = o;
 	return r;
 }
-[[noreturn]] void throw_obj(const op<ErrObj> &o, int line, int col) {
+Error obj_to_throw(const op<ErrObj> &o, int line, int col) {
 	if (!o) raise("TypeError", "only errors can be thrown, got None", line, col);
-	ythrow(obj_error(o, line, col));
+	Error r = obj_error(o, line, col);
+	sweep_if_uncaught(r);
+	return r;
 }
+[[noreturn]] void throw_obj(const op<ErrObj> &o, int line, int col) { throw obj_to_throw(o, line, col); }
 void warn_obj(const op<ErrObj> &o, int line, int col) {
 	if (!o) raise("TypeError", "only errors can be thrown, got None", line, col);
 	Error r = obj_error(o, line, col);
@@ -1203,6 +1206,15 @@ V call_func(const char *name, std::initializer_list<V> args, int line, int col) 
 		raise("InternalError", std::string("strict native: '") + name + "' is not a built-in function");
 	});
 	return V();
+}
+std::string input_line(const std::string &prompt, int line, int col) {
+	if (g_concActive || bridge::g_on) return as_s(call_func("input", {V::of(prompt)}, line, col)); // tasks wait for the line without blocking the others
+	std::cout << prompt;
+	std::cout.flush();
+	if (std::cin.fail()) std::cin.clear();
+	std::string l;
+	if (!std::getline(std::cin, l)) raise("EOFError", "input ended: no more lines to read", line, col);
+	return l;
 }
 // a new namespace of the built-in module `top` (its functions are made here: a few microseconds)
 static Value bind_builtin(const std::string &top) {

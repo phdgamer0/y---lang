@@ -94,6 +94,7 @@ std::vector<B8> as_lb(const V &v);
 // the VM's methods and functions, by name
 V call_method(V &recv, const char *name, std::initializer_list<V> args, int line, int col);
 V call_func(const char *name, std::initializer_list<V> args, int line, int col);
+std::string input_line(const std::string &prompt, int line, int col); // `input()` / `input(prompt)`: the built-in without the call_func detour while no task runs
 // N9 (report D206): int(str), float(str), f-string format specs, round: the VM's own rules on plain values, no bridge lock (src/strict_rt.cpp)
 I bi_int_str(const std::string &s, int line, int col);
 double bi_float_str(const std::string &s, int line, int col);

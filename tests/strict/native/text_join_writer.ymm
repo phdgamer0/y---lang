@@ -1,0 +1,32 @@
+#mode=strict
+~ the join of a comprehension is built in a writer that keeps pointer, length and room in registers: growth, filters, empty pieces, NUL bytes, f-string pieces, an error in the middle
+define function risky(const n: int) -> str: { return string(100 // n) }
+define function main() -> None: {
+   let words: list[str] = ["a", "bb", "", "ccc"]
+   println([w for w in words].join(","))
+   println(length([w for w in words].join(", ")))
+   let none: list[str] = []
+   println("[" + [w for w in none].join("-") + "]")
+   println([w + w for w in words if length(w) > 1].join("+"))
+   let const long: str = [string(i % 10) for i in 0..400].join("")
+   println(length(long), long[390..400])
+   let const big: str = [f"{i:>4}|{i}" for i in 0..300].join(";")
+   println(length(big), big[0..30], big[length(big) - 12..length(big)])
+   let nul: str = [chr(0) + string(i) for i in 0..3].join(chr(0))
+   println(length(nul), [ord(c) for c in nul])
+   try: { println([risky(n) for n in [5, 2, 0, 1]].join(" ")) } catch DivisionByZeroError as e do: { println("caught", e.message) }
+   println([risky(n) for n in [5, 2, 1]].join(" "))
+   println([[string(x * y) for x in 1..4].join(" ") for y in 1..4].join(" / "))
+   let nums: list[int] = [-5, 0, 7, 10, 99, 100, 999, 1000, 12345]
+   println([f"{n:>3}" for n in nums].join("|"))
+   println([f"{n:>5}|{n}" for n in nums].join(";"))
+   println([f"{n:*>4}" for n in nums].join(","))
+   println([f"{n:<4}" for n in nums].join(","))
+   println([f"{n:^6}" for n in nums].join(","))
+   println([f"{n:04}" for n in nums].join(","))
+   println([f"{n:>9}" for n in nums].join(","))
+   println([f"{w:>4}" for w in words].join(","))
+   println([string(n % 10) for n in 0..25].join(""))
+   let s: str = "ab"
+   println([s + string(i) for i in 0..3].join(s))
+}

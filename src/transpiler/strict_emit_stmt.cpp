@@ -253,6 +253,23 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			else cellE = "ys::mkc<" + cppK(cur->ret, cur->retTy) + ">(" + convE(rv, cur->ret, sk, cur->retTy) + ")";
 			emitJump('r', I, out, cellE, s->line, s->col);
 		}
+		else if (toMode) { // the text goes into the writer of the join; a return in the middle of the function leaves it as before
+			std::function<void(Expr *, const std::string &)> give = [&](Expr *e, const std::string &II) { // `a if c else b` gives one side: no text is made for the other
+				if (e->type == ExprType::TERNARY) {
+					auto *t = static_cast<TernaryExpr *>(e);
+					out += II + "if (" + condOf(t->condition) + ") {\n";
+					give(t->trueBranch, II + "    ");
+					out += II + "}\n";
+					give(t->falseBranch, II);
+					return;
+				}
+				const std::string v = convE(e, cur->ret, sk, cur->retTy);
+				std::string q;
+				size_t n;
+				emitJump('r', II, out, asStrLit(v, q, n) ? "ys_wr_.put(" + q + ", " + std::to_string(n) + ")" : "ys::wr_ret(ys_wr_, " + v + ")", s->line, s->col);
+			};
+			give(r->value, I);
+		}
 		else {
 			if (Expr *tc = (cur->cellTwin || cur->refTwin) ? twinCallOf(r->value, false) : nullptr) twinOk.insert(tc); // the value version of a twin: a copy is what its callers of the value version take
 			emitJump('r', I, out, (cur->ret == K::O || cur->ret == K::U) ? ctagIf(r->value, convE(r->value, cur->ret, sk, cur->retTy)) : ctagCont(r->value, convE(r->value, cur->ret, sk, cur->retTy)), s->line, s->col);
@@ -588,7 +605,7 @@ void Emitter::throwStmt(ThrowStmt *t, std::string &out, int d) {
 			}
 			if (t->message && t->message->sty && classOfType(t->message->sty) && isErrC(&classes[classOfType(t->message->sty)->name])) {
 				Em o = ex(t->message);
-				out += I + (softWarn ? "ys::warn_obj(" : "ys::throw_obj(") + o.c + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
+				out += I + (softWarn ? "ys::warn_obj(" : "ys::throw_obj_inl(") + o.c + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
 				return;
 			}
 			if (t->message && t->message->sty && t->message->sty->k == TK::Class && kindOf(t->message->sty) == K::ER && (t->message->type == ExprType::VAR || t->message->type == ExprType::GET || (t->message->type == ExprType::CALL && static_cast<CallExpr *>(t->message)->res && static_cast<CallExpr *>(t->message)->res->kind == Resolved::Constructor))) {
@@ -605,7 +622,7 @@ void Emitter::throwStmt(ThrowStmt *t, std::string &out, int d) {
 			std::vector<Expr *> args;
 			if (t->message) args.push_back(t->message);
 			Em o = newObject(ci, cts.empty() ? nullptr : cts[0], args, t->line, t->col);
-			out += I + "ys::throw_obj(" + o.c + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
+			out += I + "ys::throw_obj_inl(" + o.c + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
 			return;
 		}
 		if (!isBuiltinErr(t->errorType)) unsup("throw of " + t->errorType, t->line, t->col);
@@ -2027,8 +2044,10 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			std::string cc = tmp();
 			const std::string ii = tmp("pos");
 			out += I + "{\n";
+			bool leaveRef = false;
 			const bool still = sk == K::LO ? loopElemStable(f, src) : sk != K::S && proofsOn && partsStay(f, et, src->sty); // nothing the rounds run can change the list or an element
-			if (still && (src->type == ExprType::VAR || loopList(f, src, I + "    ", out, c))) cc = c.c;
+			const bool leaves = sk == K::LO && !still && loopLeaves(f, src, leaveRef); // the loop is left at once after any change
+			if ((still || leaves) && (src->type == ExprType::VAR || loopList(f, src, I + "    ", out, c))) cc = c.c;
 			else out += I + "    " + (sk == K::S ? "const std::string" : cppK(c.k, c.ty)) + " " + cc + " = " + c.c + ";\n";
 			out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + cc + ".size(); ++" + ii + ") {\n";
 			push();
@@ -2037,7 +2056,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 			out += I + "        long long " + vi.cpp + " = (long long)" + ii + (from != 0 ? " + " + std::to_string((long long)from) : "") + ";\n";
 			VarInfo &vx = declare(f->loopVars[1], kindOf(et), false, f->line, f->col, nums || sk == K::S ? nullptr : et);
 			const std::string at = cc + "[" + ii + "]";
-			if (sk == K::LO) out += I + "        " + (still && !loopMarks(f, et) ? "const " + cppT(et) + " &" : cppT(et) + " ") + vx.cpp + " = " + (loopMarks(f, et) ? markElem(src, at) : at) + ";\n";
+			if (sk == K::LO) out += I + "        " + ((still || leaveRef) && !loopMarks(f, et) ? "const " + cppT(et) + " &" : cppT(et) + " ") + vx.cpp + " = " + (loopMarks(f, et) ? markElem(src, at) : at) + ";\n";
 			else if (nums || sk == K::S) {
 				if (vx.boxed) unsup("loop variable that is put in a list", f->line, f->col);
 				out += I + "        " + (sk == K::S ? "std::string " + vx.cpp + "(1, " + at + ")" : cppT(et) + " " + vx.cpp + " = " + (sk == K::LB ? "(bool)" : "") + at) + ";\n";

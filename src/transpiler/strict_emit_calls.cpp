@@ -87,7 +87,8 @@ Em Emitter::compExpr(CompExpr *c) {
 			} else if (jn) {
 				Sink sk{"ys::S_ELEM", "", c->line, c->col};
 				std::string v = convE(c->expression, K::S, sk);
-				o += ind(d) + "{ if (!" + r + "_f) " + strAppend(r, "std::string(" + jsep + ")") + "; " + r + "_f = false; " + strAppend(r, v, true) + "; }\n"; // (v runs after the separator is added: only an error can tell, and then the string is dropped)
+				const std::string tw = wrTwin(c->expression, v, r + "_w");
+				o += ind(d) + "{ if (!" + r + "_f) " + r + "_w.put(" + jsep + "); " + r + "_f = false; " + (tw.empty() ? wrAppend(r + "_w", v) : tw) + "; }\n"; // (v runs after the separator is added: only an error can tell, and then the string is dropped)
 			} else if (rk == K::G) {
 				o += ind(d) + fill + ".put(" + handle(c->expression, c->sty->args[0]) + ");\n";
 			} else if (rk == K::LX) {
@@ -158,8 +159,9 @@ Em Emitter::compExpr(CompExpr *c) {
 		return Em{out + "ys::comp_li(std::move(" + r + "), " + quote(compSinkPre) + ", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) + "); })", rk, false, c->sty};
 	}
 	if (jn) {
-		if (const std::string n = compSize(c); !n.empty()) out.insert(out.find('\n') + 1, "    " + r + ".reserve(" + n + " * " + std::to_string(std::stoul(jsep.substr(jsep.rfind(' ') + 1)) + 1) + ");\n"); // (every element adds the separator and, mostly, a character or more)
-		out += r + "; })";
+		const std::string n = compSize(c); // (every element adds the separator and, mostly, a character or more)
+		out.insert(out.find('\n') + 1, "    ys::Wr " + r + "_w(" + r + ", " + (n.empty() ? "0" : n + " * " + std::to_string(std::stoul(jsep.substr(jsep.rfind(' ') + 1)) + 1)) + ");\n");
+		out += r + "_w.finish(); })";
 		joinUsed = true;
 		return Em{out, K::S, false, nullptr};
 	}
@@ -2009,6 +2011,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			Em r;
 			if (builtinListFn(c, r)) return r;
 		}
+		if (n == "input" && c->args.size() <= 1 && (c->args.empty() || (c->args[0]->sty && c->args[0]->sty->k == TK::Str))) return Em{"ys::input_line(" + (c->args.empty() ? std::string("std::string()") : ex(c->args[0]).c) + ", " + where + ")", K::S}; // the prompt is evaluated once, as before
 		std::string list;
 		for (size_t i = 0; i < c->args.size(); i++) {
 			const bool sumComp = n == "sum" && c->args.size() == 1 && c->args[0]->type == ExprType::COMPREHENSION;
