@@ -100,7 +100,7 @@ std::string Emitter::compSize(CompExpr *c) {
 				auto *rg = static_cast<RangeExpr *>(it);
 				if (rg->step || !rg->startInclusive || !lit(rg->start, a) || !lit(rg->end, b)) return false;
 				room *= std::max(0.0, b - a + (rg->endInclusive ? 1 : 0));
-				return room <= 1024;
+				return room <= 64; // (more, and a filter that keeps two of a thousand numbers held 8 KB for them)
 			};
 			if (!trips(c->iterable)) return "";
 			for (auto &cl : c->rest) if (cl.iterable && !trips(cl.iterable)) return "";
