@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-abe242be.js";
+            window.path_to_searchindex_js = "searchindex-1916f5e3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -273,17 +273,7 @@ define function main(): {
 diff sumsq.yb sumsq_add.yb
 ymm sumsq_add.yb
 </code></pre>
-<pre><code class="language-text">warning[W0044 never-changed]: 'n' is never changed
- --&gt; sumsq.ymm:1:24
-  |
-1 | define function square(n) -&gt; int(): {
-  |                        ^ only read
-  = help: write `const n` in the parameter list; a write in the body then raises an error at once
-  = suggestion: make it const: `const n`
-1 ~ define function square(const n) -&gt; int(): {
-
-warning: sumsq.ymm (1 warning)
-Successfully compiled to sumsq.yb
+<pre><code class="language-text">Successfully compiled to sumsq.yb
 42a43
 &gt;     6 : STR "patched"
 66c67,71

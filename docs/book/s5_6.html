@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-abe242be.js";
+            window.path_to_searchindex_js = "searchindex-1916f5e3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -615,16 +615,6 @@ error[E0017 TypeError]: Cannot put string() into list()[int()]
   = note: TypeError (code -3030000): a value has the wrong type for the operation
 
 Program crashed: error code -3030000, process exit status 1
-</code></pre>
-<p>A whole number written through a reference into a <code>list[float]</code> is widened to a float, as in a direct assignment:</p>
-<pre><code class="language-ymm">define function main(): {
-   let xs: list[float] = [1.5, 2.5]
-   let r = @xs[0]
-   r = 2
-   println(xs, typeof(xs[0]))
-}
-</code></pre>
-<pre><code class="language-text">[2.0, 2.5] float
 </code></pre>
 <p>The check goes by the declared type of whatever the reference points at: a variable declared <code>: float</code>, a field declared <code>: float</code>, an element of a typed list, or a parameter written <code>@p: float</code> (the <code>@</code> and the type together count as a declaration, so the caller’s variable need not have one). A whole number stored there becomes a float, and a value that does not fit is a <code>TypeError</code> that changes nothing. The message names the parameter’s own type when it has one, and the variable’s declared type otherwise. A variable with no declared type keeps the old rule: it takes any value, unless a <code>:=</code> lock holds it.</p>
 <pre><code class="language-ymm">define function set_to(@p: float, v): { p = v }

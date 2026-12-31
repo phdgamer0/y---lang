@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-abe242be.js";
+            window.path_to_searchindex_js = "searchindex-1916f5e3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -554,53 +554,7 @@ define function main(): {
 105 105
 </code></pre>
 <p><code>tally.bump()</code> increments the <code>count</code> of <code>tally.ymm</code>: its first call returns 1, and <code>twice</code> brings it to 3. The program’s own <code>bump</code> adds 5 to the program’s own <code>count</code>, which started at 100. The two variables are not the same variable, even though they have the same name and the module’s functions are written in terms of that name. The program defined its own <code>bump</code> without any clash, because the module’s <code>bump</code> lives behind the name <code>counter</code>.</p>
-<p>You can also import single names. The imported function still runs against its home module’s globals:</p>
-<pre><code class="language-ymm">import bump, twice from "tally.ymm"
-
-let const count = 100
-
-define function main(): {
-   println(bump(), twice())
-   println(count)
-}
-</code></pre>
-<pre><code class="language-text">1 3
-100
-</code></pre>
-<p>The program’s <code>count</code> is still 100 after the module’s counter has gone from 0 to 3. This is late binding (section 2.5) with a boundary around it: a name used in a function is looked up among the globals of the module the function was written in. It is also the reason a module cannot be broken by a program that happens to choose the same global names.</p>
-<p>Importing is idempotent. A module is loaded once, and a second <code>import</code> of the same file refers to the module that is already there, so its globals are not created twice:</p>
-<pre><code class="language-ymm">import "tally.ymm"
-import "tally.ymm"
-
-define function main(): {
-   tally.bump()
-   println(tally.bump())
-}
-</code></pre>
-<pre><code class="language-text">2
-</code></pre>
-<p>Both imports name the same <code>tally</code>, and the two calls to <code>bump</code> count 1 and 2. A module is parsed strictly, in the same way as the main program, and an error inside it names the module’s own file:</p>
-<p>Here is a module <code>broken.ymm</code> whose only function has an unfinished line, and a program <code>usebroken.ymm</code> that imports it:</p>
-<pre><code class="language-ymm">define function half(x): {
-   return x /
-}
-</code></pre>
-<pre><code class="language-ymm">import "broken.ymm"
-
-define function main(): {
-   println(broken.half(4))
-}
-</code></pre>
-<pre><code class="language-text">error[E0008 SyntaxError]: Expected expression after '/'
- --&gt; broken.ymm:2:14
-  |
-2 |    return x /
-  |              ^
-  = note: SyntaxError (code -2000100): the program breaks a grammar rule
-
-Program crashed: error code -2000100, process exit status 1
-</code></pre>
-<p>The location is <code>broken.ymm:2:14</code>, not the importing file: the parser reached the end of the line with an expression that stopped after <code>/</code>. The program never started.</p>
+<p>A single name imported from the module (<code>import bump from "tally.ymm"</code>) still runs against its home module’s globals, and the program’s own <code>count</code> is not touched. This is late binding (section 2.5) with a boundary around it: a name used in a function is looked up among the globals of the module the function was written in. Section 13.3.4 shows these rules in full. A module is loaded once however often it is imported (section 13.3.7), and it is parsed in the same way as the main program, so an error inside it names the module’s own file (section 13.3.8).</p>
 <h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
 <p>Exercise 2-4. Take <code>top_stmt.ymm</code> and move the <code>println</code> into <code>main</code>. Then add a second top-level statement of your own choice (an <code>if</code>, a <code>for</code>, an assignment to an existing variable). What does the error message say for each?</p>
 <p>Exercise 2-5. Write a program with a global <code>let total = 0</code> and two functions that each add to it. Call both from <code>main</code> and print the total. Then rewrite the program so no global is used, passing the total as a parameter and returning the new value. Finally move one of the two functions into a module of its own, import it, and observe that it now adds to the module’s <code>total</code>, not yours.</p>

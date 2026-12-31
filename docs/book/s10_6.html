@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-abe242be.js";
+            window.path_to_searchindex_js = "searchindex-1916f5e3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -194,64 +194,8 @@
 </div>
 <p>Each must return a value that the program can use as a truth value; return <code>true</code> or <code>false</code>.</p>
 <h3 id="1062-a-look-at--before-overloading-it"><a class="header" href="#1062-a-look-at--before-overloading-it">10.6.2 A look at <code>==</code> before overloading it</a></h3>
-<p>You need one fact from Chapter 3 before you write <code>__equals__</code>. The operator <code>==</code> in y– is the <strong>loose</strong> comparison, and it compares <em>truthiness</em>: two values are <code>==</code> if they are both truthy or both falsy. That is why <code>1 == 2</code> is <code>true</code> and <code>"a" == "b"</code> is <code>true</code>. Every object counts as truthy for <code>==</code>: it does not ask <code>__to_bool__</code>. The strict operator <code>===</code> compares type and value. This program prints a few results:</p>
-<pre><code class="language-ymm">define function main(): {
-   println(1 == 2, 100 == 250, 3 == 3, "a" == "b", 1.5 == 2.5, 100 === 250)
-   let const x = 100
-   let const y = 250
-   println(x == y, x != y, x === y)
-}
-</code></pre>
-<pre><code class="language-text">warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
- --&gt; eqbug2.ymm:2:14
-  |
-2 |    println(1 == 2, 100 == 250, 3 == 3, "a" == "b", 1.5 == 2.5, 100 === 250)
-  |              ^^
-  = help: `x == 2` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
-  = suggestion: compare the values with `===`
-2 ~    println(1 === 2, 100 == 250, 3 == 3, "a" == "b", 1.5 == 2.5, 100 === 250)
-
-warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
- --&gt; eqbug2.ymm:2:24
-  |
-2 |    println(1 == 2, 100 == 250, 3 == 3, "a" == "b", 1.5 == 2.5, 100 === 250)
-  |                        ^^
-  = help: `x == 250` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
-  = suggestion: compare the values with `===`
-2 ~    println(1 == 2, 100 === 250, 3 == 3, "a" == "b", 1.5 == 2.5, 100 === 250)
-
-warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
- --&gt; eqbug2.ymm:2:34
-  |
-2 |    println(1 == 2, 100 == 250, 3 == 3, "a" == "b", 1.5 == 2.5, 100 === 250)
-  |                                  ^^
-  = help: `x == 3` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
-  = suggestion: compare the values with `===`
-2 ~    println(1 == 2, 100 == 250, 3 === 3, "a" == "b", 1.5 == 2.5, 100 === 250)
-
-warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
- --&gt; eqbug2.ymm:2:44
-  |
-2 |    println(1 == 2, 100 == 250, 3 == 3, "a" == "b", 1.5 == 2.5, 100 === 250)
-  |                                            ^^
-  = help: `x == "b"` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
-  = suggestion: compare the values with `===`
-2 ~    println(1 == 2, 100 == 250, 3 == 3, "a" === "b", 1.5 == 2.5, 100 === 250)
-
-warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
- --&gt; eqbug2.ymm:2:56
-  |
-2 |    println(1 == 2, 100 == 250, 3 == 3, "a" == "b", 1.5 == 2.5, 100 === 250)
-  |                                                        ^^
-  = help: `x == 2.5` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
-  = suggestion: compare the values with `===`
-2 ~    println(1 == 2, 100 == 250, 3 == 3, "a" == "b", 1.5 === 2.5, 100 === 250)
-
-warning: eqbug2.ymm (5 warnings)
-true true true true true false
-true false false
-</code></pre>
-<p>The compiler knows this trap. Each <code>==</code> with a literal on one side gets a <code>truthiness-comparison</code> warning (code W0018), with the suggestion to use <code>===</code> and the corrected line under it. <code>ymm fix eqbug2.ymm</code> would apply the suggestions and rewrite the file; <code>ymm fix --dry-run eqbug2.ymm</code> only shows them, and <code>ymm explain truthiness-comparison</code> prints a longer page. So inside a comparison dunder, and in nearly all of your own code, use <code>===</code> and <code>!==</code> to compare values. A comparison of two variables or fields, such as <code>x == y</code> above or <code>self.x == o.x</code>, gets no warning. Using <code>==</code> inside <code>__equals__</code> gives wrong answers that look plausible, as Section 10.6.5 shows.</p>
+<p>You need one fact from Chapter 3 before you write <code>__equals__</code>. The operator <code>==</code> in y– is the <strong>loose</strong> comparison, and it compares <em>truthiness</em>: two values are <code>==</code> if they are both truthy or both falsy. That is why <code>1 == 2</code> is <code>true</code> and <code>"a" == "b"</code> is <code>true</code>. Every object counts as truthy for <code>==</code>: it does not ask <code>__to_bool__</code>. The strict operator <code>===</code> compares type and value (section 3.7 teaches both in full).</p>
+<p>The compiler knows this trap. Each <code>==</code> with a literal on one side gets a <code>truthiness-comparison</code> warning (code W0018), with the suggestion to use <code>===</code> (section 3.7.3). So inside a comparison dunder, and in nearly all of your own code, use <code>===</code> and <code>!==</code> to compare values. A comparison of two variables or fields, such as <code>x == y</code> or <code>self.x == o.x</code>, gets no warning. Using <code>==</code> inside <code>__equals__</code> gives wrong answers that look plausible, as Section 10.6.5 shows.</p>
 <h3 id="1063-overloading-all-eight"><a class="header" href="#1063-overloading-all-eight">10.6.3 Overloading all eight</a></h3>
 <pre><code class="language-ymm">define class Money: {
    #public:

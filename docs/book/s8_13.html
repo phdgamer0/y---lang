@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-abe242be.js";
+            window.path_to_searchindex_js = "searchindex-1916f5e3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -219,19 +219,7 @@ arg: three words
 <pre><code class="language-text">hello bob
 </code></pre>
 <h3 id="8134-other-forms-of-main"><a class="header" href="#8134-other-forms-of-main">8.13.4 Other forms of <code>main</code></a></h3>
-<p>A <code>main</code> with a star parameter gets the command line as a <strong>tuple</strong> whose first item is the script path, exactly as you typed it, followed by the words, as in the C convention for <code>argv[0]</code>:</p>
-<pre><code class="language-ymm">define function main(*args): {
-   println(args)
-   println(length(args))
-}
-</code></pre>
-<pre><code class="language-text">("mainargs.ymm",)
-1
-</code></pre>
-<p>Run as <code>ymm mainargs.ymm one two "three words"</code>:</p>
-<pre><code class="language-text">("mainargs.ymm", "one", "two", "three words")
-4
-</code></pre>
+<p>A <code>main</code> with a star parameter gets the command line as a <strong>tuple</strong> whose first item is the script path, exactly as you typed it, followed by the words, as in the C convention for <code>argv[0]</code>. Run as <code>ymm mainargs.ymm one two "three words"</code>, <code>main(*args)</code> receives <code>("mainargs.ymm", "one", "two", "three words")</code> (Section 2.2.3 shows a run).</p>
 <p>The difference between the two forms is easy to miss: <code>main(args)</code> gives a list without the script path, <code>main(*args)</code> gives a tuple with it. Choose <code>main(args)</code> unless you need the script’s name.</p>
 <p>Other parameter lists work as functions work anywhere, but the words are never spread over several parameters. Every <code>main</code> whose first parameter has no star receives exactly one value, the list of the words, in its first parameter. Later parameters take their defaults, so a later parameter without a default is a <code>MissingArgumentError</code> (Section 2.2.3):</p>
 <pre><code class="language-ymm">define function main(const args, const name = "world", const greeting = "hello"): {

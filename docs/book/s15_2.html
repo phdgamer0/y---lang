@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-abe242be.js";
+            window.path_to_searchindex_js = "searchindex-1916f5e3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -315,77 +315,7 @@ locked: Cannot change type of locked variable (an int() stays an int(); no growi
 <li>Back-pointers are safe. A tree whose children point to their parent, or two objects that refer to each other, is an ordinary cycle that the VM’s collector frees once nothing outside can reach it. In a native program it is freed only when the program ends: make the back-pointer <code>weak</code> there.</li>
 </ul>
 <h4 id="destructors"><a class="header" href="#destructors">Destructors</a></h4>
-<p>A class can define <code>__destruct__</code>. Chapter 10 (section 10.3) teaches it in full, with programs. The VM calls it at four moments (a native program has no collector, so for it the second moment does not exist: a cycle is destroyed at the end of the program, the third moment):</p>
-<ol>
-<li>when the last reference to the instance goes away (counting drops it to zero);</li>
-<li>when the collector frees a cycle that contains it;</li>
-<li>at the end of the program, for every instance that is still alive, newest first (an instance held in a field of another one right after its holder);</li>
-<li>at once, when you write <code>delete x</code> for a variable that holds it. The object is destroyed for every name that holds it.</li>
-</ol>
-<p>An error thrown by a destructor is printed as a warning, and a <code>catch Warning</code> around the <code>delete</code> takes it (section 10.3).</p>
-<p>Destructors are safe inside a cycle, too. In the next program <code>link</code> makes two nodes that point at each other and returns. Counting cannot free them. The program prints nothing between “link returned” and “end of main”, and the nodes are closed when the program ends, newest first:</p>
-<pre><code class="language-ymm">define class Node: {
-    #public:
-        define function __construct__(name): {
-            let self.name = name
-            let self.other = None
-            println("make", name)
-        }
-        define function __destruct__(): { println("free", self.name) }
-    #private:
-    #protected:
-}
-
-define function link(): {
-    let a = Node("a")
-    let b = Node("b")
-    a.other = b
-    b.other = a
-}
-
-define function main(): {
-    link()
-    println("link returned")
-    println("end of main")
-}
-</code></pre>
-<pre><code class="language-bash">ymm cycle1.ymm
-</code></pre>
-<pre><code class="language-text">make a
-make b
-link returned
-end of main
-free b
-free a
-</code></pre>
-<p>On the VM, a program that makes many cycles does not wait for the end. This one creates 100,000 cyclic pairs, 200,000 instances, each with a destructor that counts. The collector runs while the loop is still going, runs the destructors of the dead pairs, and frees them, so memory stays flat:</p>
-<pre><code class="language-ymm">let freed = 0
-
-define class Node: {
-    #public:
-        define function __construct__(): { let self.other = None }
-        define function __destruct__(): { freed += 1 }
-    #private:
-    #protected:
-}
-
-define function link(): {
-    let a = Node()
-    let b = Node()
-    a.other = b
-    b.other = a
-}
-
-define function main(): {
-    for let i = 0 if i &lt; 100000 then i++ do: { link() }
-    println("destructors run before the loop ended:", freed &gt; 0)
-}
-</code></pre>
-<pre><code class="language-bash">ymm cycle2.ymm
-</code></pre>
-<pre><code class="language-text">destructors run before the loop ended: true
-</code></pre>
-<p>The destructors that the collector ran are visible in <code>freed</code>. Natively (<code>ymm -t</code>) the same program prints <code>destructors run before the loop ended: false</code>: there is no collector, so the 200,000 instances stay alive until the program ends, and their destructors run then. The exact moment of a collection is not part of the language, so a program must not depend on it; the only guarantees are the four moments above. Use <code>delete</code> when cleanup code has to run at a known point, and <code>try</code>/<code>finally</code> (Chapter 11) when cleanup must happen even if an error leaves the block. <code>finally</code> is the better tool for files and locks, because it does not depend on who else still holds the object.</p>
+<p>A class can define <code>__destruct__</code>. Chapter 10 (section 10.3) teaches it in full, with programs: the four moments at which the VM calls it (the last reference goes away, the collector frees a cycle, the program ends, <code>delete</code>), and what a cycle does on the VM and in a native build (section 10.3.4). The exact moment of a collection is not part of the language, so a program must not depend on it. Use <code>delete</code> when cleanup code has to run at a known point, and <code>try</code>/<code>finally</code> (Chapter 11) when cleanup must happen even if an error leaves the block. <code>finally</code> is the better tool for files and locks, because it does not depend on who else still holds the object.</p>
 <h3 id="1527-references-to-locals-and-why-they-die"><a class="header" href="#1527-references-to-locals-and-why-they-die">15.2.7 References to locals and why they die</a></h3>
 <p>Chapter 5 said that a reference to a local variable dies when the local does, and that a dead reference raises a <code>ReferenceError</code>. The VM implements this with a small structure called the stack life table. When you take <code>@x</code> of a local, the VM records, for that stack slot, a generation number, and the reference remembers it. When a function returns, the VM clears the generation numbers of all its slots. A later read through the reference compares the numbers, sees that they differ, and raises a <code>ReferenceError</code> instead of reading whatever now lives in that slot. A dead reference stays dead: the generation numbers only go up, so even when a later call puts a different variable in the same slot, the old reference still raises a <code>ReferenceError</code>. If no reference to a local was ever taken in the program, the table is never touched and the bookkeeping costs nothing.</p>
 <p>References to an element of a list, a dict or a vector work differently. Such a reference does not keep the collection alive: when the collection is freed, replaced or emptied, or the element is removed, the reference is dead and raises a <code>ReferenceError</code> (section 5.7). Only a reference to a field of an object holds the object.</p>

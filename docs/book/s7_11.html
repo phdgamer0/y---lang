@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-abe242be.js";
+            window.path_to_searchindex_js = "searchindex-1916f5e3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -225,17 +225,7 @@
 <pre><code class="language-text">[9, 25, 81]
 {"1x1" : 1, "1x2" : 2, "1x3" : 3, "2x2" : 4, "2x3" : 6, "3x3" : 9}
 </code></pre>
-<p>A comprehension can also walk a dict with two variables, as a <code>for k, v in d</code> loop does:</p>
-<pre><code class="language-ymm">define function main(): {
-    let d = {"a": 1, "b": 2}
-    println([k + string(v) for k, v in d])
-    println([v * 2 for k, v in d if v &gt; 1])
-}
-</code></pre>
-<pre><code class="language-text">["a1", "b2"]
-[4]
-</code></pre>
-<p>The entries of a dict come out in the order they were inserted, as section 7.7.4 explained. Use a comprehension when the loop body is one expression and one condition. When you need <code>break</code>, <code>continue</code>, a second statement, or an update of a variable outside the loop, write the loops out.</p>
+<p>A comprehension can also walk a dict with two variables, as a <code>for k, v in d</code> loop does (section 6.11.1). The entries of a dict come out in the order they were inserted, as section 7.7.4 explained. Use a comprehension when the loop body is one expression and one condition. When you need <code>break</code>, <code>continue</code>, a second statement, or an update of a variable outside the loop, write the loops out.</p>
 <h3 id="7112-updating-a-dict-in-place"><a class="header" href="#7112-updating-a-dict-in-place">7.11.2 Updating a dict in place</a></h3>
 <p>Section 7.7.4 showed that <code>for k, @v in d</code> binds <code>v</code> to the stored value. That makes in-place updates of every entry a short loop. The keys never change during the walk, so you can also decide per entry what to do:</p>
 <pre><code class="language-ymm">define function main(): {

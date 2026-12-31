@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-abe242be.js";
+            window.path_to_searchindex_js = "searchindex-1916f5e3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -310,17 +310,7 @@ Successfully compiled to glob.yb
 <pre><code class="language-bash">ymm t_typed.ymm
 ymm -c -h t_typed.ymm
 </code></pre>
-<pre><code class="language-text">warning[W0044 never-changed]: 'mode' is never changed
- --&gt; t_typed.ymm:3:9
-  |
-3 |     let mode := 5
-  |         ^^^^ only read
-  = help: a variable that is only read can be `let const mode = ...`; a later write is then an error
-  = suggestion: make it const: `let const mode`
-3 ~     let const mode := 5
-
-warning: t_typed.ymm (1 warning)
-30 5 9
+<pre><code class="language-text">30 5 9
 error[E0017 TypeError]: Type mismatch for 'age': expected int(), got string()
  --&gt; t_typed.ymm:6:9  in main()
   |
@@ -329,16 +319,6 @@ error[E0017 TypeError]: Type mismatch for 'age': expected int(), got string()
   = note: TypeError (code -3030000): a value has the wrong type for the operation
 
 Program crashed: error code -3030000, process exit status 1
-warning[W0044 never-changed]: 'mode' is never changed
- --&gt; t_typed.ymm:3:9
-  |
-3 |     let mode := 5
-  |         ^^^^ only read
-  = help: a variable that is only read can be `let const mode = ...`; a later write is then an error
-  = suggestion: make it const: `let const mode`
-3 ~     let const mode := 5
-
-warning: t_typed.ymm (1 warning)
 Successfully compiled to t_typed.yb
 </code></pre>
 <pre><code class="language-text">.function 0
@@ -440,35 +420,7 @@ Successfully compiled to t_arith.yb
 </code></pre>
 <pre><code class="language-bash">ymm t_logic.ymm
 </code></pre>
-<pre><code class="language-text">warning[W0044 never-changed]: 'a' is never changed
- --&gt; t_logic.ymm:2:9
-  |
-2 |     let a = 3
-  |         ^ only read
-  = help: a variable that is only read can be `let const a = ...`; a later write is then an error
-  = suggestion: make it const: `let const a`
-2 ~     let const a = 3
-
-warning[W0044 never-changed]: 'b' is never changed
- --&gt; t_logic.ymm:3:9
-  |
-3 |     let b = 4
-  |         ^ only read
-  = help: a variable that is only read can be `let const b = ...`; a later write is then an error
-  = suggestion: make it const: `let const b`
-3 ~     let const b = 4
-
-warning[W0044 never-changed]: 'l' is never changed
- --&gt; t_logic.ymm:4:9
-  |
-4 |     let l = [3, 5]
-  |         ^ only read
-  = help: a variable that is only read can be `let const l = ...`; a later write is then an error
-  = suggestion: make it const: `let const l`
-4 ~     let const l = [3, 5]
-
-warning: t_logic.ymm (3 warnings)
-true false true false
+<pre><code class="language-text">true false true false
 true true
 true false
 4
@@ -610,27 +562,7 @@ Successfully compiled to ifelse.yb
 <pre><code class="language-bash">ymm t_switch.ymm
 ymm -c -h t_switch.ymm
 </code></pre>
-<pre><code class="language-text">warning[W0044 never-changed]: 's' is never changed
- --&gt; t_switch.ymm:2:9
-  |
-2 |     let s = 2
-  |         ^ only read
-  = help: a variable that is only read can be `let const s = ...`; a later write is then an error
-  = suggestion: make it const: `let const s`
-2 ~     let const s = 2
-
-warning: t_switch.ymm (1 warning)
-two
-warning[W0044 never-changed]: 's' is never changed
- --&gt; t_switch.ymm:2:9
-  |
-2 |     let s = 2
-  |         ^ only read
-  = help: a variable that is only read can be `let const s = ...`; a later write is then an error
-  = suggestion: make it const: `let const s`
-2 ~     let const s = 2
-
-warning: t_switch.ymm (1 warning)
+<pre><code class="language-text">two
 Successfully compiled to t_switch.yb
 </code></pre>
 <pre><code class="language-text">0000  CONSTANT 0 @2:13
@@ -696,32 +628,12 @@ Successfully compiled to t_switch.yb
 <pre><code class="language-bash">ymm t_loops.ymm
 ymm -c -h t_loops.ymm
 </code></pre>
-<pre><code class="language-text">warning[W0044 never-changed]: 'i' is never changed
-  --&gt; t_loops.ymm:10:9
-   |
-10 |     for i in 1...2 do: {
-   |         ^ only read
-   = help: write `for const i in ...`
-   = suggestion: make it const: `for const`
-10 ~     for const i in 1...2 do: {
-
-warning: t_loops.ymm (1 warning)
-0
+<pre><code class="language-text">0
 1
 2
 0
 1
 2
-warning[W0044 never-changed]: 'i' is never changed
-  --&gt; t_loops.ymm:10:9
-   |
-10 |     for i in 1...2 do: {
-   |         ^ only read
-   = help: write `for const i in ...`
-   = suggestion: make it const: `for const`
-10 ~     for const i in 1...2 do: {
-
-warning: t_loops.ymm (1 warning)
 Successfully compiled to t_loops.yb
 </code></pre>
 <pre><code class="language-text">0000  CONSTANT 0 @2:17
@@ -839,17 +751,7 @@ Successfully compiled to t_multi.yb
 </code></pre>
 <pre><code class="language-bash">ymm t_skipn.ymm
 </code></pre>
-<pre><code class="language-text">warning[W0044 never-changed]: 'i' is never changed
- --&gt; t_skipn.ymm:2:9
-  |
-2 |     for i in [1, 2, 3, 4, 5] do: {
-  |         ^ only read
-  = help: write `for const i in ...`
-  = suggestion: make it const: `for const`
-2 ~     for const i in [1, 2, 3, 4, 5] do: {
-
-warning: t_skipn.ymm (1 warning)
-1
+<pre><code class="language-text">1
 3
 5
 true true
@@ -979,82 +881,8 @@ Successfully compiled to t_args.yb
 <pre><code class="language-bash">ymm t_coll.ymm
 ymm -c -h t_coll.ymm
 </code></pre>
-<pre><code class="language-text">warning[W0044 never-changed]: 'v' is never changed
- --&gt; t_coll.ymm:2:9
-  |
-2 |     let v = &lt;1, 2, 3&gt;
-  |         ^ only read
-  = help: a variable that is only read can be `let const v = ...`; a later write is then an error
-  = suggestion: make it const: `let const v`
-2 ~     let const v = &lt;1, 2, 3&gt;
-
-warning[W0044 never-changed]: 't' is never changed
- --&gt; t_coll.ymm:5:9
-  |
-5 |     let t = l[0]
-  |         ^ only read
-  = help: a variable that is only read can be `let const t = ...`; a later write is then an error
-  = suggestion: make it const: `let const t`
-5 ~     let const t = l[0]
-
-warning[W0044 never-changed]: 's' is never changed
- --&gt; t_coll.ymm:9:9
-  |
-9 |     let s = {x * 2 for x in [1, 2]}
-  |         ^ only read
-  = help: a variable that is only read can be `let const s = ...`; a later write is then an error
-  = suggestion: make it const: `let const s`
-9 ~     let const s = {x * 2 for x in [1, 2]}
-
-warning[W0044 never-changed]: 'm' is never changed
-  --&gt; t_coll.ymm:10:9
-   |
-10 |     let m = {k: k + 1 for k in [1, 2]}
-   |         ^ only read
-   = help: a variable that is only read can be `let const m = ...`; a later write is then an error
-   = suggestion: make it const: `let const m`
-10 ~     let const m = {k: k + 1 for k in [1, 2]}
-
-warning: t_coll.ymm (4 warnings)
-&lt;1, 2, 3&gt; [10, 99, 30] 10 {"a" : 1, "b" : 2} [99, 30] a
+<pre><code class="language-text">&lt;1, 2, 3&gt; [10, 99, 30] 10 {"a" : 1, "b" : 2} [99, 30] a
 {2, 4} {1 : 2, 2 : 3}
-warning[W0044 never-changed]: 'v' is never changed
- --&gt; t_coll.ymm:2:9
-  |
-2 |     let v = &lt;1, 2, 3&gt;
-  |         ^ only read
-  = help: a variable that is only read can be `let const v = ...`; a later write is then an error
-  = suggestion: make it const: `let const v`
-2 ~     let const v = &lt;1, 2, 3&gt;
-
-warning[W0044 never-changed]: 't' is never changed
- --&gt; t_coll.ymm:5:9
-  |
-5 |     let t = l[0]
-  |         ^ only read
-  = help: a variable that is only read can be `let const t = ...`; a later write is then an error
-  = suggestion: make it const: `let const t`
-5 ~     let const t = l[0]
-
-warning[W0044 never-changed]: 's' is never changed
- --&gt; t_coll.ymm:9:9
-  |
-9 |     let s = {x * 2 for x in [1, 2]}
-  |         ^ only read
-  = help: a variable that is only read can be `let const s = ...`; a later write is then an error
-  = suggestion: make it const: `let const s`
-9 ~     let const s = {x * 2 for x in [1, 2]}
-
-warning[W0044 never-changed]: 'm' is never changed
-  --&gt; t_coll.ymm:10:9
-   |
-10 |     let m = {k: k + 1 for k in [1, 2]}
-   |         ^ only read
-   = help: a variable that is only read can be `let const m = ...`; a later write is then an error
-   = suggestion: make it const: `let const m`
-10 ~     let const m = {k: k + 1 for k in [1, 2]}
-
-warning: t_coll.ymm (4 warnings)
 Successfully compiled to t_coll.yb
 </code></pre>
 <pre><code class="language-text">0000  CONSTANT 0 @2:14

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-abe242be.js";
+            window.path_to_searchindex_js = "searchindex-1916f5e3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -186,45 +186,7 @@
 <pre><code class="language-bash">ymm expr.ymm
 ymm -c -h expr.ymm
 </code></pre>
-<pre><code class="language-text">warning[W0044 never-changed]: 'a' is never changed
- --&gt; expr.ymm:2:9
-  |
-2 |     let a = 2
-  |         ^ only read
-  = help: a variable that is only read can be `let const a = ...`; a later write is then an error
-  = suggestion: make it const: `let const a`
-2 ~     let const a = 2
-
-warning[W0044 never-changed]: 'b' is never changed
- --&gt; expr.ymm:3:9
-  |
-3 |     let b = 3
-  |         ^ only read
-  = help: a variable that is only read can be `let const b = ...`; a later write is then an error
-  = suggestion: make it const: `let const b`
-3 ~     let const b = 3
-
-warning: expr.ymm (2 warnings)
-14
-warning[W0044 never-changed]: 'a' is never changed
- --&gt; expr.ymm:2:9
-  |
-2 |     let a = 2
-  |         ^ only read
-  = help: a variable that is only read can be `let const a = ...`; a later write is then an error
-  = suggestion: make it const: `let const a`
-2 ~     let const a = 2
-
-warning[W0044 never-changed]: 'b' is never changed
- --&gt; expr.ymm:3:9
-  |
-3 |     let b = 3
-  |         ^ only read
-  = help: a variable that is only read can be `let const b = ...`; a later write is then an error
-  = suggestion: make it const: `let const b`
-3 ~     let const b = 3
-
-warning: expr.ymm (2 warnings)
+<pre><code class="language-text">14
 Successfully compiled to expr.yb
 </code></pre>
 <pre><code class="language-text">0000  CONSTANT 0 @2:13
@@ -286,64 +248,8 @@ Successfully compiled to expr.yb
 <pre><code class="language-bash">ymm block.ymm
 ymm -c -h block.ymm
 </code></pre>
-<pre><code class="language-text">warning[W0044 never-changed]: 'a' is never changed
- --&gt; block.ymm:2:9
-  |
-2 |     let a = 1
-  |         ^ only read
-  = help: a variable that is only read can be `let const a = ...`; a later write is then an error
-  = suggestion: make it const: `let const a`
-2 ~     let const a = 1
-
-warning[W0044 never-changed]: 'b' is never changed
- --&gt; block.ymm:4:13
-  |
-4 |         let b = 2
-  |             ^ only read
-  = help: a variable that is only read can be `let const b = ...`; a later write is then an error
-  = suggestion: make it const: `let const b`
-4 ~         let const b = 2
-
-warning[W0044 never-changed]: 'c' is never changed
- --&gt; block.ymm:7:9
-  |
-7 |     let c = 3
-  |         ^ only read
-  = help: a variable that is only read can be `let const c = ...`; a later write is then an error
-  = suggestion: make it const: `let const c`
-7 ~     let const c = 3
-
-warning: block.ymm (3 warnings)
-2
+<pre><code class="language-text">2
 3
-warning[W0044 never-changed]: 'a' is never changed
- --&gt; block.ymm:2:9
-  |
-2 |     let a = 1
-  |         ^ only read
-  = help: a variable that is only read can be `let const a = ...`; a later write is then an error
-  = suggestion: make it const: `let const a`
-2 ~     let const a = 1
-
-warning[W0044 never-changed]: 'b' is never changed
- --&gt; block.ymm:4:13
-  |
-4 |         let b = 2
-  |             ^ only read
-  = help: a variable that is only read can be `let const b = ...`; a later write is then an error
-  = suggestion: make it const: `let const b`
-4 ~         let const b = 2
-
-warning[W0044 never-changed]: 'c' is never changed
- --&gt; block.ymm:7:9
-  |
-7 |     let c = 3
-  |         ^ only read
-  = help: a variable that is only read can be `let const c = ...`; a later write is then an error
-  = suggestion: make it const: `let const c`
-7 ~     let const c = 3
-
-warning: block.ymm (3 warnings)
 Successfully compiled to block.yb
 </code></pre>
 <pre><code class="language-text">0000  CONSTANT 0 @2:13

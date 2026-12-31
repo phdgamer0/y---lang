@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-abe242be.js";
+            window.path_to_searchindex_js = "searchindex-1916f5e3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -1268,7 +1268,7 @@ OrderedMap({"pear": 3})
 <p>Run on the VM and built with <code>-t</code> (<code>strict-native: yes</code>), the file printed the same eight lines. The first loop printed the three entries in key order. The second loop deleted <code>fig</code> when it reached <code>apple</code>, which the snapshot allows, and the map printed after it lacks <code>fig</code>; <code>delete m["plum"]</code> raised the <code>KeyError</code> that <code>remove</code> raises, and the last <code>delete</code> left one entry.</p>
 <p><strong>When not to use it.</strong> A <code>dict</code> keeps insertion order and is a hash table. If you do not need the keys sorted or need no range queries, use the dict: it is 6 to 16 times faster than <code>ordered_map</code> (numbers in 15.4.9.7).</p>
 <h4 id="15495-the-errors-s0063-to-s0072"><a class="header" href="#15495-the-errors-s0063-to-s0072">15.4.9.5 The errors <code>S0063</code> to <code>S0072</code></a></h4>
-<p>Ten checks belong to the four types. Each message below is what the checker printed for the small program named in the last column (the programs are in <code>examples/ch15</code>):</p>
+<p>Ten checks belong to the four types. Each message is what the checker printed for the small program named in the last column (the programs are in <code>examples/ch15</code>; most are printed below):</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -1288,7 +1288,7 @@ OrderedMap({"pear": 3})
 </tbody>
 </table>
 </div>
-<p><code>S0072</code> and <code>S0071</code> were shown above. These are the others, in the order of the table (the <code>W0044</code> warnings are avoided with <code>let const</code>):</p>
+<p><code>S0072</code> and <code>S0071</code> were shown above, and so were <code>S0065</code> and <code>S0067</code>, for a matrix (section 15.4.9.1): a constant index outside the array (<code>a[3]</code> on a <code>stack_array[int, 3]</code>) and a size over the limit (<code>stack_array[float, 100000]</code> is 800000 bytes) give the same messages with the type of the array. These are the others, in the order of the table (the <code>W0044</code> warnings are avoided with <code>let const</code>):</p>
 <pre><code class="language-ymm">#mode=strict
 define function main() -&gt; None: {
    let const a: stack_array[int, 0] = [1]
@@ -1321,20 +1321,6 @@ error: could not compile nat_bad_elem.ymm (1 error)
 </code></pre>
 <pre><code class="language-ymm">#mode=strict
 define function main() -&gt; None: {
-   let const a: stack_array[int, 3] = [1, 2, 3]
-   println(a[3])
-}
-</code></pre>
-<pre><code class="language-text">error[S0065 native-index]: the index 3 is outside stack_array[int, 3] (0 .. 2): it would always raise IndexError
- --&gt; nat_bad_index.ymm:4:14
-  |
-4 |    println(a[3])
-  |              ^ out of range
-
-error: could not compile nat_bad_index.ymm (1 error)
-</code></pre>
-<pre><code class="language-ymm">#mode=strict
-define function main() -&gt; None: {
    let a: stack_array[int, 3] = [1, 2, 3]
    a.append(4)
    println(a)
@@ -1348,20 +1334,6 @@ define function main() -&gt; None: {
   = help: use list[T] for a container that grows, or `a.to_list()` for a copy as a list
 
 error: could not compile nat_bad_oper.ymm (1 error)
-</code></pre>
-<pre><code class="language-ymm">#mode=strict
-define function main() -&gt; None: {
-   let const a: stack_array[float, 100000] = [0.0] * 100000
-   println(length(a))
-}
-</code></pre>
-<pre><code class="language-text">error[S0067 native-too-big]: stack_array[float, 100000] is 800000 bytes: a local variable may hold at most 65536 (a global or a field up to 16 MiB; or use list[T])
- --&gt; nat_bad_big.ymm:3:14
-  |
-3 |    let const a: stack_array[float, 100000] = [0.0] * 100000
-  |              ^ too big for the stack
-
-error: could not compile nat_bad_big.ymm (1 error)
 </code></pre>
 <pre><code class="language-ymm">#mode=strict
 define function main() -&gt; None: {

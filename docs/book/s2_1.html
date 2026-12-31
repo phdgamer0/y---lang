@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-abe242be.js";
+            window.path_to_searchindex_js = "searchindex-1916f5e3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -223,20 +223,7 @@ plain: [1, 2]
 with @: [1, 2, 99]
 </code></pre>
 <p><code>ymm</code> even warns that the change made in <code>change</code> is lost (the lint <code>dropped-mutation</code>, <code>W0048</code>).</p>
-<p>Both programs write their results with <code>println</code>. y– has two functions for that, and the difference is the end of the line. <code>println(...)</code> writes its arguments, separated by single spaces, and then ends the line. <code>print(...)</code> writes its arguments in the same way and stays on the line, so the next output continues right after it. Use <code>println</code> by default. Use <code>print</code> only when staying on the line is the point: a prompt, a progress indicator, a line that you build in pieces.</p>
-<pre><code class="language-ymm">define function main(): {
-   print("a", "b")
-   print("c")
-   println()
-   println("done:", 1, [2, 3])
-   print("no newline at the end")
-}
-</code></pre>
-<pre><code class="language-text">a bc
-done: 1 [2, 3]
-no newline at the end
-</code></pre>
-<p>The first <code>print</code> wrote <code>a b</code> (two arguments, one space between them) and the second wrote <code>c</code> directly behind it. <code>println()</code> with no arguments ended that line. The last <code>print</code> left the cursor at the end of its text, which is why the final line has no newline after it. The two functions take the same arguments; section 2.3 and later chapters use <code>println</code> for every example that prints a result.</p>
+<p>Both programs write their results with <code>println</code>, which ends the line; its sibling <code>print</code> stays on the line (section 1.3.1).</p>
 <p>The first call, <code>change(a)</code>, hands the function a copy, so <code>a</code> still holds <code>[1, 2]</code>. The second call reaches <code>change_ref</code>, whose parameter is written <code>@xs</code>. That <code>@</code> is the program text admitting that this function may modify what you pass. If you read only the definition of <code>change_ref</code> you already know it can alter its argument. You do not need to read its body.</p>
 <p>The same idea applies to constness. A variable declared with <code>let const</code> cannot be assigned again; a variable declared with <code>let x := 1</code> is “type-locked”, which means it can change value but never type. These are properties of the declaration, visible in the line that creates the variable, and they are enforced at run time by the machine, not by convention.</p>
 <h3 id="212-fail-fast"><a class="header" href="#212-fail-fast">2.1.2 Fail fast</a></h3>

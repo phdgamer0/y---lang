@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-abe242be.js";
+            window.path_to_searchindex_js = "searchindex-1916f5e3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -422,69 +422,7 @@ define function main(): {
 
 error: could not compile late4.ymm (1 error)
 </code></pre>
-<p>Nothing ran, not even the first <code>println(a())</code>: the <code>nested-function-clash</code> check works on the text. The <code>help</code> line says why: a call of <code>speak</code> would not tell whether it means the nested function or the global one. Give the nested function another name. A different parameter list is a different function (an overload, Chapter 8): <code>area(w)</code> and <code>area(w, h)</code> can both exist at the top level, and the machine picks one by the number and types of the arguments you pass:</p>
-<pre><code class="language-ymm">define function area(const w): {
-   return w * w
-}
-
-define function area(const w, const h): {
-   return w * h
-}
-
-define function main(): {
-   println(area(3), area(2, 3))
-}
-</code></pre>
-<pre><code class="language-text">9 6
-</code></pre>
-<p>Defining the same function twice at the top level, with the same parameters, is the same error. Here is <code>area(w, h)</code> defined twice with different bodies:</p>
-<pre><code class="language-ymm">define function area(const w, const h): {
-   return w * h
-}
-
-define function area(const w, const h): {
-   return w + h
-}
-
-define function main(): {
-   println(area(2, 3))
-}
-</code></pre>
-<pre><code class="language-text">error[duplicate-definition]: 'area' is defined twice with the same parameters
- --&gt; dupfn.ymm:5:17
-  |
-5 | define function area(const w, const h): {
-  |                 ^^^^
-  = help: the earlier definition is on line 1; remove one, or give the two different parameters (an overload)
-
-error: could not compile dupfn.ymm (1 error)
-</code></pre>
-<p>The linter rejected the file from the text, before <code>main</code> ran, in the same way as in the <code>main</code> example in section 2.2.3.</p>
-<p>Overloads that differ only in parameter types are chosen at run time, by the types of the actual arguments. When two overloads fit a call equally well, the machine does not pick one for you:</p>
-<pre><code class="language-ymm">define function f(a, b: int): {
-   return [a, b, "second is int"]
-}
-define function f(a: int, b): {
-   return [a, b, "first is int"]
-}
-define function main(): {
-   println(f(1, "x"))
-   println(f("x", 2))
-   println(f(1, 2))
-}
-</code></pre>
-<pre><code class="language-text">[1, "x", "first is int"]
-["x", 2, "second is int"]
-error[E0017 TypeError]: Ambiguous call: more than one overload of 'f' fits these arguments equally well
-  --&gt; ambig.ymm:10:12  in main()
-   |
-10 |    println(f(1, 2))
-   |            ^
-   = note: TypeError (code -3030000): a value has the wrong type for the operation
-
-Program crashed: error code -3030000, process exit status 1
-</code></pre>
-<p>The first call fits only the overload whose first parameter is an <code>int</code>, the second fits only the other. <code>f(1, 2)</code> fits both equally, and the call is a <code>TypeError</code> that says so. Make one of the overloads more specific, or call with arguments that decide the matter.</p>
+<p>Nothing ran, not even the first <code>println(a())</code>: the <code>nested-function-clash</code> check works on the text. The <code>help</code> line says why: a call of <code>speak</code> would not tell whether it means the nested function or the global one. Give the nested function another name. A different parameter list is a different function (an overload, section 8.8): <code>area(w)</code> and <code>area(w, h)</code> can both exist at the top level, and the machine picks one by the number and types of the arguments you pass. Two top-level definitions with the same parameters are a <code>duplicate-definition</code> error (section 8.2.2), found from the text before <code>main</code> runs, and a call that fits two overloads equally well is a <code>TypeError</code> (section 8.8.3).</p>
 <h3 id="256-what-late-binding-costs-and-what-the-compiler-does-about-it"><a class="header" href="#256-what-late-binding-costs-and-what-the-compiler-does-about-it">2.5.6 What late binding costs, and what the compiler does about it</a></h3>
 <p>Looking a name up at run time costs more than reading a numbered slot. The implementation is careful about it: every <code>GET_VAR</code> instruction carries a small cache that remembers which variable its name resolved to last time, and the cache is valid as long as the set of global names has not changed. A loop that calls the same function a million times does not pay for a million full lookups. Still, the structure is a fact worth knowing: <strong>locals are cheaper than globals</strong>. If a hot loop reads a global value on every iteration, copying the value into a local before the loop (<code>let n = limit</code>) is a legitimate and easy speed-up. Chapter 15 measures this.</p>
 <h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>

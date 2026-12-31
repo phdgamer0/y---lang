@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-abe242be.js";
+            window.path_to_searchindex_js = "searchindex-1916f5e3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -198,26 +198,6 @@
 <h3 id="6122-what-is-checked-and-when"><a class="header" href="#6122-what-is-checked-and-when">6.12.2 What is checked, and when</a></h3>
 <p>Section 4.5.4 teaches the same checks with more examples; this section gives the short version.</p>
 <p>The element types are checked when a value is first bound to the typed name, and on <strong>every later write</strong> to that list: <code>append</code>, <code>insert</code>, <code>extend</code>, indexing assignment, <code>update</code> and so on. A bad write throws a <code>TypeError</code> and changes nothing.</p>
-<pre><code class="language-ymm">define function main(): {
-   let xs: list[int] = [1, 2]
-   xs.append(3)
-   println(xs)
-   try: { xs.append("x") } catch TypeError as e do: { println(e.message) }
-   try: { xs[0] = "y" } catch TypeError as e do: { println(e.message) }
-   try: { xs.insert(0, 1.5) } catch TypeError as e do: { println(e.message) }
-   xs.extend([7, 8])
-   try: { xs.extend([9, "bad"]) } catch TypeError as e do: { println(e.message) }
-   println(xs)
-}
-</code></pre>
-<pre><code class="language-text">[1, 2, 3]
-Cannot put string() into list()[int()]
-Cannot put string() into list()[int()]
-Cannot put float() into list()[int()]
-Cannot put string() into list()[int()]
-[1, 2, 3, 7, 8]
-</code></pre>
-<p>The failed <code>extend</code> is atomic: the <code>9</code> that came before the bad element was not added. The final <code>println</code> shows <code>[1, 2, 3, 7, 8]</code>.</p>
 <p>An initial value that does not fit fails at the declaration, and so does a reassignment that does not fit:</p>
 <pre><code class="language-ymm">define function main(): {
    let xs: list()[int()] = [1, 2]
@@ -234,58 +214,9 @@ Type mismatch for 'bad': expected list()[string()], got list()[int()]
 [1, 2]
 </code></pre>
 <h3 id="6123-dictionaries-sets-and-tuples"><a class="header" href="#6123-dictionaries-sets-and-tuples">6.12.3 Dictionaries, sets and tuples</a></h3>
-<pre><code class="language-ymm">define function main(): {
-   let scores: dict[str, int] = {"ann": 90}
-   scores["bob"] = 85
-   try: { scores["cy"] = "A" } catch TypeError as e do: { println(e.message) }
-   try: { scores[3] = 3 } catch TypeError as e do: { println(e.message) }
-   try: { scores.update({"z": "no"}) } catch TypeError as e do: { println(e.message) }
-   println(length(scores))
-   let seen: set[int] = {1, 2}
-   try: { seen.add("q") } catch TypeError as e do: { println(e.message) }
-   let const pair_t: tuple[int, str] = (1, "a")
-   println(pair_t)
-   try: {
-      let const wrong: tuple[int, str] = ("a", 1)
-      println(wrong)
-   } catch TypeError as e do: { println(e.message) }
-}
-</code></pre>
-<pre><code class="language-text">Cannot put string() into dict()[string(), int()] as a value
-Cannot put int() into dict()[string(), int()] as a key
-Cannot put string() into dict()[string(), int()] as a value
-2
-Cannot put string() into set()[int()]
-(1, "a")
-Type mismatch for 'wrong': expected tuple()[int(), string()], got tuple()[string(), int()]
-</code></pre>
+<p>A dictionary rejects a bad key and a bad value, <code>update</code> included, and its message ends in “as a key” or “as a value”. A set rejects a bad element, and a tuple is checked position by position, so <code>("a", 1)</code> does not fit <code>tuple[int, str]</code> (section 4.5.4).</p>
 <h3 id="6124-nested-and-union-types"><a class="header" href="#6124-nested-and-union-types">6.12.4 Nested and union types</a></h3>
 <p>The check goes down through the nesting. A list of lists of integers rejects a bad inner element and a bad inner list alike. A union accepts any of its member types.</p>
-<pre><code class="language-ymm">define function main(): {
-   let grid: list[list[int]] = [[1], [2]]
-   grid[1].append(5)
-   try: { grid[0].append("x") } catch TypeError as e do: { println(e.message) }
-   try: { grid.append(["x"]) } catch TypeError as e do: { println(e.message) }
-   println(grid)
-   let mixed: list[int, str] = [1, "a"]
-   mixed.append("b")
-   mixed.append(2)
-   try: { mixed.append(1.5) } catch TypeError as e do: { println(e.message) }
-   println(mixed)
-   let table: dict[str, list[int]] = {"a": [1]}
-   table["a"].append(2)
-   try: { table["b"] = ["x"] } catch TypeError as e do: { println(e.message) }
-   println(table)
-}
-</code></pre>
-<pre><code class="language-text">Cannot put string() into list()[int()]
-Cannot put list()[string()] into list()[list()[int()]]
-[[1], [2, 5]]
-Cannot put float() into list()[int(), string()]
-[1, "a", "b", 2]
-Cannot put list()[string()] into dict()[string(), list()[int()]] as a value
-{"a" : [1, 2]}
-</code></pre>
 <h3 id="6125-typed-parameters-and-return-types"><a class="header" href="#6125-typed-parameters-and-return-types">6.12.5 Typed parameters and return types</a></h3>
 <p>Collection types work in function signatures, where they act as a contract that is checked on the call and on the return.</p>
 <pre><code class="language-ymm">define function total(const xs: list[int]) -&gt; int: {

@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-abe242be.js";
+            window.path_to_searchindex_js = "searchindex-1916f5e3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -953,7 +953,6 @@ define function main() -&gt; None: {
 <pre><code class="language-text">2 true true
 </code></pre>
 <p>Passing the wrong kind of value is a type error like any other: <code>name_of("a.txt")</code> for a parameter <code>p: Path</code> stops with <code>S0017 type-mismatch: cannot call 'name_of': argument 1 ('p') is str but the parameter is Path</code>. A class of your own named <code>Path</code> or <code>Permission</code> takes the name in your program. The names are the single words <code>Path</code> and <code>Permission</code>; a dotted <code>FileStream.Path</code> is not a type name.</p>
-<p><code>bytes</code> is a type too (<code>let data: bytes = ...</code>), its elements are <code>uint8</code>, and a native build of a strict file (<code>ymm -t</code>) supports stores, slices, the in-place methods and <code>for</code>. It refuses <code>for @x in b</code>, <code>@b[i]</code>, and a <code>bytes</code> inside a list, a dict or a tuple or in <code>bytes | None</code>.</p>
 <h3 id="14911-buffered-writes-modebuffered"><a class="header" href="#14911-buffered-writes-modebuffered">14.9.11 Buffered writes: <code>Mode.BUFFERED</code></a></h3>
 <p>By default every <code>write()</code> is sent to the file at once, so a second reader (another handle, <code>Os.FileSize</code>, <code>Hash.sha256_file</code>) sees the data immediately. That costs a system call for every line. <code>FileStream.Mode.BUFFERED</code> is a flag that leaves the text in the stream’s buffer until <code>flush()</code>, a read through the same handle, <code>close()</code> or the end of the handle, so many small writes become much cheaper. Other readers see the data only after the flush. <code>write_bytes</code> never flushed per call and is unchanged.</p>
 <pre><code class="language-ymm">import FileStream

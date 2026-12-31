@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-abe242be.js";
+            window.path_to_searchindex_js = "searchindex-1916f5e3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -3444,24 +3444,7 @@ ann
 bob
 6 45
 </code></pre>
-<p>Each warning names the variable and carries a <code>suggestion</code> with the fixed line. <code>ymm fix</code> applies them (section 12.2.5). The warnings are in the order of the compiler’s walk, parameters first. After the fixes, the program is the following one, and the linter has nothing to say:</p>
-<pre><code class="language-ymm">define function area(const w, const h): {
-   return w * h
-}
-
-define function main(): {
-   let const limit = 10
-   let total = 0
-   for const i in 1..limit do: { total += i }
-   let names = ["ann", "bob"]
-   for const name in names do: { println(name) }
-   println(area(2, 3), total)
-}
-</code></pre>
-<pre><code class="language-text">ann
-bob
-6 45
-</code></pre>
+<p>Each warning names the variable and carries a <code>suggestion</code> with the fixed line. <code>ymm fix</code> applies them (section 12.2.5). The warnings are in the order of the compiler’s walk, parameters first. After the fixes, which add <code>const</code> at each reported name, the program prints the same three lines, and the linter has nothing to say.</p>
 <p>The names the lint leaves alone are: names that start with an underscore, a <code>let</code> without a value, <code>@</code> and <code>$</code> parameters, variadic parameters, and variables that are never read (that is <code>unused-variable</code>). The lint counts a variable as changed when the program assigns it, assigns to an element or a field of it, increments it, takes <code>@x</code> of it, loops over it, passes it to a function or method of your own (which could change it), stores it in another variable, a list or a field, or returns it. A method that is not known to leave its receiver alone counts as a change too: the string methods <code>upper</code>, <code>lower</code>, <code>strip</code> and <code>replace</code>, for example, change their receiver in y–, so a string that you call them on is not reported.</p>
 <p>The check works without types, so it can be wrong. To stay on the safe side, calling a variable (<code>c()</code>) counts as a change whenever a class in the file defines <code>__call__</code>, because the call may change the object; the counter of Section 8.12.4 is not reported for that reason. When a warning is a false alarm, leave the declaration as it is; the warning is only advice. A name that starts with <code>_</code> is never reported, but use that only for names that are meant to be unused. Many programs in this book declare their variables <code>let const</code> for this reason.</p>
 <p>Exercise 12-47. Take a program of Chapter 7 that has no <code>const</code> in it and run it. Apply <code>ymm fix --dry-run</code> and read what it would change. Then find a variable that the lint reports and that you do not want to make const, and explain why.</p>

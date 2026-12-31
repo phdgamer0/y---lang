@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-abe242be.js";
+            window.path_to_searchindex_js = "searchindex-1916f5e3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -283,6 +283,7 @@ warning[W0044 never-changed]: 'n' is never changed
 warning: typed_fn.ymm (2 warnings)
 Successfully compiled to typed_fn.yb
 </code></pre>
+<p>Many programs in this chapter have a variable or a parameter that nothing changes, so the compiler gives each of them the same <code>never-changed</code> warning. The output blocks below leave these warnings out and show the rest.</p>
 <pre><code class="language-text">.function 0
   .name "typed"
   .params 2
@@ -430,45 +431,7 @@ define function main(): {
 <pre><code class="language-bash">ymm deflt.ymm
 ymm -c -h deflt.ymm
 </code></pre>
-<pre><code class="language-text">warning[W0044 never-changed]: 'xs' is never changed
- --&gt; deflt.ymm:1:22
-  |
-1 | define function find(xs, target) -&gt; int(-1): {
-  |                      ^^ only read
-  = help: write `const xs` in the parameter list; a write in the body then raises an error at once
-  = suggestion: make it const: `const xs`
-1 ~ define function find(const xs, target) -&gt; int(-1): {
-
-warning[W0044 never-changed]: 'target' is never changed
- --&gt; deflt.ymm:1:26
-  |
-1 | define function find(xs, target) -&gt; int(-1): {
-  |                          ^^^^^^ only read
-  = help: write `const target` in the parameter list; a write in the body then raises an error at once
-  = suggestion: make it const: `const target`
-1 ~ define function find(xs, const target) -&gt; int(-1): {
-
-warning: deflt.ymm (2 warnings)
-1 -1
-warning[W0044 never-changed]: 'xs' is never changed
- --&gt; deflt.ymm:1:22
-  |
-1 | define function find(xs, target) -&gt; int(-1): {
-  |                      ^^ only read
-  = help: write `const xs` in the parameter list; a write in the body then raises an error at once
-  = suggestion: make it const: `const xs`
-1 ~ define function find(const xs, target) -&gt; int(-1): {
-
-warning[W0044 never-changed]: 'target' is never changed
- --&gt; deflt.ymm:1:26
-  |
-1 | define function find(xs, target) -&gt; int(-1): {
-  |                          ^^^^^^ only read
-  = help: write `const target` in the parameter list; a write in the body then raises an error at once
-  = suggestion: make it const: `const target`
-1 ~ define function find(xs, const target) -&gt; int(-1): {
-
-warning: deflt.ymm (2 warnings)
+<pre><code class="language-text">1 -1
 Successfully compiled to deflt.yb
 </code></pre>
 <pre><code class="language-text">.function 0

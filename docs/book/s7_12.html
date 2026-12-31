@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-abe242be.js";
+            window.path_to_searchindex_js = "searchindex-1916f5e3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -174,369 +174,45 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="712-lints-for-control-flow"><a class="header" href="#712-lints-for-control-flow">7.12 Lints for control flow</a></h2>
-<p>The linter runs before the program does and reports suspicious control flow as warnings. A warning never stops the program (Chapter 12, Diagnostics and Lints, covers all lints and how to silence them). Five of them are shown first, and a second group of lints that watch conditions follows in section 7.12.1. Every warning has a header with a code and a name, <code>warning[W0018 truthiness-comparison]</code>, a location, an underline, a <code>= help:</code> line that explains the problem, and often a <code>= suggestion:</code> line with the corrected source line behind a <code>~</code> gutter.</p>
-<p><strong>constant-condition.</strong> An <code>if</code> or a loop whose condition never changes:</p>
-<pre><code class="language-ymm">define function main(): {
-    if true: println("always")
-    while false do: println("never")
-}
-</code></pre>
-<pre><code class="language-text">warning[W0009 constant-condition]: this if condition is always true
- --&gt; lint_constant.ymm:2:8
-  |
-2 |     if true: println("always")
-  |        ^^^^
-  = help: the condition does nothing; remove it and keep the body
-
-warning[W0009 constant-condition]: this while condition is always false
- --&gt; lint_constant.ymm:3:11
-  |
-3 |     while false do: println("never")
-  |           ^^^^^
-  = help: the body never runs; remove it or fix the condition
-
-warning: lint_constant.ymm (2 warnings)
-always
-</code></pre>
-<p><strong>self-comparison.</strong> A value compared with itself, which is a typo for something else:</p>
-<pre><code class="language-ymm">define function main(): {
-    let const n = 3
-    if n === n: println("same")
-}
-</code></pre>
-<pre><code class="language-text">warning[W0005 self-comparison]: 'n' is compared with itself
- --&gt; lint_self.ymm:3:10
-  |
-3 |     if n === n: println("same")
-  |          ^^^
-  = help: the result never depends on the value; compare it with something else
-
-warning: lint_self.ymm (1 warning)
-same
-</code></pre>
-<p><strong>unreachable-code.</strong> A statement after <code>return</code>, <code>break</code> or <code>continue</code> in the same block:</p>
-<pre><code class="language-ymm">define function f(): {
-    return 1
-    println("after return")
-}
-define function main(): {
-    println(f())
-    for const i in range(2) do: {
-        break
-        println("after break", i)
-    }
-}
-</code></pre>
-<pre><code class="language-text">warning[W0008 unreachable-code]: this code never runs
- --&gt; lint_unreachable.ymm:3:5
-  |
-3 |     println("after return")
-  |     ^^^^^^^
-  = help: the 'return' on line 2 always leaves the block first
-
-warning[W0008 unreachable-code]: this code never runs
- --&gt; lint_unreachable.ymm:9:9
-  |
-9 |         println("after break", i)
-  |         ^^^^^^^
-  = help: the 'break' on line 8 always leaves the block first
-
-warning: lint_unreachable.ymm (2 warnings)
-1
-</code></pre>
-<p>The lint also sees through an <code>if</code>/<code>else</code> whose every branch leaves the block. Code after it never runs, and the message names the <code>if</code>:</p>
-<pre><code class="language-ymm">define function sign(const n): {
-    if n &lt; 0: {
-        return "neg"
-    } else: {
-        return "other"
-    }
-    println("never")
-}
-define function main(): {
-    println(sign(1))
-    for const i in range(3) do: {
-        if i === 1: {
-            continue
-        } else: {
-            break
-        }
-        println("dead")
-    }
-}
-</code></pre>
-<pre><code class="language-text">warning[W0008 unreachable-code]: this code never runs
- --&gt; lint_unreachable_if.ymm:7:5
-  |
-7 |     println("never")
-  |     ^^^^^^^
-  = help: every branch of the if/else on line 2 returns, throws, breaks or continues
-
-warning[W0008 unreachable-code]: this code never runs
-  --&gt; lint_unreachable_if.ymm:17:9
-   |
-17 |         println("dead")
-   |         ^^^^^^^
-   = help: every branch of the if/else on line 12 returns, throws, breaks or continues
-
-warning: lint_unreachable_if.ymm (2 warnings)
-other
-</code></pre>
-<p>An <code>if</code> without an <code>else</code> does not trigger it, because the condition may be false and the code after it can run. A bare <code>return</code> (one with no value) also ends its block for the purposes of this lint.</p>
-<p><strong>unused-variable.</strong> A variable declared with <code>let</code> inside a loop body and never read is reported. The loop variable of a <code>for ... in</code> loop is not reported, so a loop that only counts passes needs no special name:</p>
-<pre><code class="language-ymm">define function main(): {
-    let count = 0
-    for const i in range(3) do: {
-        let scratch = i * 2
-        count += 1
-    }
-    println(count)
-}
-</code></pre>
-<pre><code class="language-text">warning[W0001 unused-variable]: 'scratch' is never read
- --&gt; lint_unused_loop.ymm:4:13
-  |
-4 |         let scratch = i * 2
-  |             ^^^^^^^
-  = help: remove it, or start its name with '_' if it is unused on purpose
-  = suggestion: mark it as unused on purpose: `_scratch`
-4 ~         let _scratch = i * 2
-
-warning: lint_unused_loop.ymm (1 warning)
-3
-</code></pre>
-<p><strong>switch-without-exit.</strong> A <code>case</code> or <code>default</code> body that never leaves the switch and never changes the value that is being switched on, so the switch would repeat that body forever (section 7.9.4 shows the warning in full). The lint looks for <code>break</code>, <code>return</code>, <code>continue</code> and <code>throw</code>, for an assignment, <code>++</code>/<code>--</code>, <code>delete</code> or in-place method call on a variable that the switch value uses, and for calls that are given such a variable; if the switch value is a call, single bodies are not judged and the whole switch is reported when no body leaves it. Here the first body only prints and the second changes <code>n</code>, so only the first is reported. The value is 3, so the default block runs and the program ends:</p>
-<pre><code class="language-ymm">define function main(): {
-    let n = 3
-    switch n: {
-        case 1 then do: { println("one") }
-        case 2 do: {
-            n = 1
-            println("two")
-        }
-        default do: { break }
-    }
-}
-</code></pre>
-<pre><code class="language-text">warning[W0010 switch-without-exit]: this case body never leaves the switch or changes its value, so it repeats forever
- --&gt; lint_switch_exit.ymm:4:14
-  |
-4 |         case 1 then do: { println("one") }
-  |              ^
-  = help: a switch matches again after each body: end it with `break` or `return`, or change the variable being switched on
-
-warning: lint_switch_exit.ymm (1 warning)
-</code></pre>
+<p>The linter runs before the program does and reports suspicious control flow as warnings. A warning never stops the program (Chapter 12, Diagnostics and Lints, covers all lints and how to silence them). Every warning has a header with a code and a name, <code>warning[W0018 truthiness-comparison]</code>, a location, an underline, a <code>= help:</code> line that explains the problem, and often a <code>= suggestion:</code> line with the corrected source line behind a <code>~</code> gutter (section 12.2). Five lints watch the flow of a block; section 7.12.1 lists the ones that watch conditions and branches. Each one has a section in Chapter 12 with a program, its full output and the exact rules.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Lint</th><th>What it catches</th><th>Section</th></tr>
+</thead>
+<tbody>
+<tr><td><code>constant-condition</code></td><td>an <code>if</code> or a loop whose condition never changes: <code>if true:</code>, <code>while false do:</code></td><td>12.4.8</td></tr>
+<tr><td><code>self-comparison</code></td><td>a value compared with itself, as in <code>n === n</code></td><td>12.4.7</td></tr>
+<tr><td><code>unreachable-code</code></td><td>a statement after <code>return</code>, <code>break</code> or <code>continue</code>, or after an <code>if</code>/<code>else</code> whose every branch leaves the block</td><td>12.4.3</td></tr>
+<tr><td><code>unused-variable</code></td><td>a variable declared with <code>let</code> and never read; the loop variable of a <code>for ... in</code> loop is not reported</td><td>12.4.1</td></tr>
+<tr><td><code>switch-without-exit</code></td><td>a <code>case</code> or <code>default</code> body that neither leaves the switch nor changes the switched value, so it repeats forever (section 7.9.4 shows the warning in full)</td><td>12.4.12</td></tr>
+</tbody>
+</table>
+</div>
 <h3 id="7121-lints-for-conditions-and-branches"><a class="header" href="#7121-lints-for-conditions-and-branches">7.12.1 Lints for conditions and branches</a></h3>
 <p>The lints below look at the conditions of <code>if</code>, <code>elif</code>, <code>while</code> and the conditional expression, and at the shape of the branches. Each one is a mistake that the language accepts and that runs, usually with the wrong result.</p>
-<p><strong>truthiness-comparison.</strong> <code>==</code> or <code>!=</code> with a literal operand compares truthiness (section 7.1.2). The warning suggests <code>===</code> or <code>!==</code>:</p>
-<pre><code class="language-ymm">define function main(): {
-    let const x = 3
-    if x == 5: println("five")
-    println("done")
-}
-</code></pre>
-<pre><code class="language-text">warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
- --&gt; lint_truthy.ymm:3:10
-  |
-3 |     if x == 5: println("five")
-  |          ^^
-  = help: `x == 5` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
-  = suggestion: compare the values with `===`
-3 ~     if x === 5: println("five")
-
-warning: lint_truthy.ymm (1 warning)
-five
-done
-</code></pre>
-<p>The program runs, and <code>five</code> is printed, because 3 and 5 are both truthy.</p>
-<p><strong>bitwise-on-conditions.</strong> <code>&amp;&amp;</code> and <code>||</code> are the bitwise operators in y–, not the logical ones. A comparison on each side means that the logical <code>&amp;</code> (or <code>and</code>) was meant:</p>
-<pre><code class="language-ymm">define function main(): {
-    let const a = 3
-    let const b = 1
-    if a &gt; 1 &amp;&amp; b &lt; 2: println("both")
-}
-</code></pre>
-<pre><code class="language-text">warning[W0019 bitwise-on-conditions]: `&amp;&amp;` is the bitwise operator
- --&gt; lint_bitwise.ymm:4:14
-  |
-4 |     if a &gt; 1 &amp;&amp; b &lt; 2: println("both")
-  |              ^^
-  = help: in y-- `&amp;&amp;` works on the bits of integers and does not short-circuit; the logical operator is `&amp;` (or `and`)
-  = suggestion: use the logical operator `&amp;`
-4 ~     if a &gt; 1 &amp; b &lt; 2: println("both")
-
-warning: lint_bitwise.ymm (1 warning)
-both
-</code></pre>
-<p><strong>chained-comparison.</strong> <code>a &lt; b &lt; c</code> is <code>(a &lt; b) &lt; c</code>, which compares a <code>bool</code> with <code>c</code>. The warning suggests <code>a &lt; b &amp; b &lt; c</code>:</p>
-<pre><code class="language-ymm">define function main(): {
-    let const n = 5
-    if 1 &lt; n &lt; 10: println("inside")
-}
-</code></pre>
-<pre><code class="language-text">warning[W0020 chained-comparison]: a chained comparison does not test a range
- --&gt; lint_chained.ymm:3:14
-  |
-3 |     if 1 &lt; n &lt; 10: println("inside")
-  |              ^
-  = help: `a &lt; b &lt; c` is `(a &lt; b) &lt; c`: the true/false result of the first comparison is compared with c; write `a &lt; b &amp; b &lt; c`
-
-warning: lint_chained.ymm (1 warning)
-inside
-</code></pre>
-<p><strong>duplicate-condition.</strong> An <code>elif</code> that repeats an earlier condition of the same chain never runs:</p>
-<pre><code class="language-ymm">define function main(): {
-    let const n = 5
-    if n &gt; 3: println("big") elif n &gt; 3: println("also big")
-}
-</code></pre>
-<pre><code class="language-text">warning[W0028 duplicate-condition]: this elif repeats an earlier condition of the chain
- --&gt; lint_dupcond.ymm:3:37
-  |
-3 |     if n &gt; 3: println("big") elif n &gt; 3: println("also big")
-  |                                     ^
-  = help: the first branch with this condition always wins, so this one never runs; fix the condition or remove the branch
-
-warning: lint_dupcond.ymm (1 warning)
-big
-</code></pre>
-<p><strong>identical-branches.</strong> Both results of a conditional expression are the same, so the condition has no effect:</p>
-<pre><code class="language-ymm">define function main(): {
-    let const n = 5
-    let const label = "big" if n &gt; 3 else "big"
-    println(label)
-}
-</code></pre>
-<pre><code class="language-text">warning[W0041 identical-branches]: both results of this conditional expression are the same
- --&gt; lint_identical.ymm:3:29
-  |
-3 |     let const label = "big" if n &gt; 3 else "big"
-  |                             ^^
-  = help: the condition changes nothing; write the value alone, or fix one of the two results
-
-warning: lint_identical.ymm (1 warning)
-big
-</code></pre>
-<p><strong>empty-block.</strong> An <code>if</code> or a loop with an empty body does nothing:</p>
-<pre><code class="language-ymm">define function main(): {
-    let const n = 5
-    if n &gt; 3: { }
-    while n &gt; 100 do: { }
-}
-</code></pre>
-<pre><code class="language-text">warning[W0027 empty-block]: this if has an empty body
- --&gt; lint_empty.ymm:3:5
-  |
-3 |     if n &gt; 3: { }
-  |     ^^
-  = help: it does nothing; write the body, or remove the statement
-
-warning[W0027 empty-block]: this while has an empty body
- --&gt; lint_empty.ymm:4:5
-  |
-4 |     while n &gt; 100 do: { }
-  |     ^^^^^
-  = help: it does nothing; write the body, or remove the statement
-
-warning: lint_empty.ymm (2 warnings)
-</code></pre>
-<p><strong>infinite-loop.</strong> A <code>while true</code> loop whose body has no <code>break</code>, <code>return</code> or <code>throw</code>. The same loop with a <code>break</code> is accepted:</p>
-<pre><code class="language-ymm">define function main(): {
-    let n = 0
-    while true do: {
-        n += 1
-    }
-}
-</code></pre>
-<pre><code class="language-text">warning[W0035 infinite-loop]: this loop never ends
- --&gt; lint_infinite.ymm:3:5
-  |
-3 |     while true do: {
-  |     ^^^^^
-  = help: the condition is always true and the body has no break, return or throw; add a way out
-
-warning: lint_infinite.ymm (1 warning)
-</code></pre>
-<p><strong>shadowed-variable.</strong> A <code>let</code> in an inner block that hides a variable of an outer block. The outer variable is untouched, so the last line prints 10:</p>
-<pre><code class="language-ymm">define function main(): {
-    let const total = 10
-    for i in range(3) do: {
-        let const total = i
-        println(total)
-    }
-    println(total)
-}
-</code></pre>
-<pre><code class="language-text">warning[W0026 shadowed-variable]: 'total' hides the variable of the same name
- --&gt; lint_shadow.ymm:4:19
-  |
-4 |         let const total = i
-  |                   ^^^^^
-  = help: the outer 'total' (line 2) is untouched and comes back when this block ends; assign with `total = ...` to change it, or pick another name
-
-warning: lint_shadow.ymm (1 warning)
-0
-1
-2
-10
-</code></pre>
-<p><strong>inconsistent-return.</strong> Some <code>return</code> statements give a value and a bare <code>return</code> does not, so the caller sometimes gets <code>None</code>. Write <code>return None</code> when that is intended:</p>
-<pre><code class="language-ymm">define function sign(const n): {
-    if n &gt; 0: { return 1 }
-    if n &lt; 0: { return -1 }
-    return
-}
-define function main(): {
-    println(sign(5), sign(0))
-}
-</code></pre>
-<pre><code class="language-text">warning[W0033 inconsistent-return]: this `return` gives no value, but other returns of the function do
- --&gt; lint_incon.ymm:4:5
-  |
-4 |     return
-  |     ^^^^^^
-  = help: a bare return gives None to the caller; return a value on every path, or on none
-
-warning: lint_incon.ymm (1 warning)
-1 None
-</code></pre>
-<p><strong>constant-assert.</strong> An <code>assert</code> on a literal that is always true cannot fail:</p>
-<pre><code class="language-ymm">define function main(): {
-    assert true
-    println("ok")
-}
-</code></pre>
-<pre><code class="language-text">warning[W0032 constant-assert]: this assert can never fail
- --&gt; lint_assert.ymm:2:5
-  |
-2 |     assert true
-  |     ^^^^^^
-  = help: the condition is a literal that is always true; assert something the program computes
-
-warning: lint_assert.ymm (1 warning)
-ok
-</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Lint</th><th>What it catches</th><th>Section</th></tr>
+</thead>
+<tbody>
+<tr><td><code>truthiness-comparison</code></td><td><code>==</code> or <code>!=</code> with a literal operand compares truthiness (section 7.1.2); use <code>===</code> or <code>!==</code></td><td>12.4.17</td></tr>
+<tr><td><code>bitwise-on-conditions</code></td><td><code>a &gt; 1 &amp;&amp; b &lt; 2</code>: <code>&amp;&amp;</code> and `</td><td></td></tr>
+<tr><td><code>chained-comparison</code></td><td><code>1 &lt; n &lt; 10</code> is <code>(1 &lt; n) &lt; 10</code>; write <code>1 &lt; n &amp; n &lt; 10</code></td><td>12.4.17</td></tr>
+<tr><td><code>duplicate-condition</code></td><td>an <code>elif</code> that repeats an earlier condition of the chain and never runs</td><td>12.4.17</td></tr>
+<tr><td><code>identical-branches</code></td><td><code>"big" if n &gt; 3 else "big"</code>: both results are the same</td><td>12.4.20</td></tr>
+<tr><td><code>empty-block</code></td><td>an <code>if</code> or a loop with an empty body</td><td>12.4.20</td></tr>
+<tr><td><code>infinite-loop</code></td><td>a <code>while true</code> loop whose body has no <code>break</code>, <code>return</code> or <code>throw</code></td><td>12.4.21</td></tr>
+<tr><td><code>shadowed-variable</code></td><td>a <code>let</code> in an inner block that hides a variable of an outer block</td><td>12.4.19</td></tr>
+<tr><td><code>inconsistent-return</code></td><td>some <code>return</code> statements give a value and a bare <code>return</code> does not</td><td>12.4.21</td></tr>
+<tr><td><code>constant-assert</code></td><td>an <code>assert</code> on a literal that is always true</td><td>12.4.20</td></tr>
+</tbody>
+</table>
+</div>
 <p>Three more lints appeared earlier in this chapter: <code>duplicate-case</code> (section 7.9.6), <code>loop-variable-reassigned</code> (sections 7.7.2 and 7.7.4) and <code>negative-step-range</code> (section 7.7.1; <code>5..0</code> and <code>3...1</code> are empty).</p>
 <h3 id="7122-letting-ymm-fix-them-and-explaining-them"><a class="header" href="#7122-letting-ymm-fix-them-and-explaining-them">7.12.2 Letting ymm fix them, and explaining them</a></h3>
-<p>When a warning knows the correction it prints a <code>= suggestion:</code> line. The command <code>ymm fix file.ymm</code> applies every suggestion in the file and rewrites it. Add <code>--dry-run</code> to see the changes without touching the file. This program has two truthiness comparisons:</p>
-<pre><code class="language-ymm">define function main(): {
-    let const x = 3
-    if x == 5: println("five")
-    if x != 4: println("not four")
-}
-</code></pre>
-<pre><code class="language-bash">ymm fix --dry-run fix_demo.ymm
-</code></pre>
-<pre><code class="language-text">fix_demo.ymm:3: truthiness-comparison: compare the values with `===`
-  -     if x == 5: println("five")
-  +     if x === 5: println("five")
-fix_demo.ymm:4: truthiness-comparison: compare the values with `!==`
-  -     if x != 4: println("not four")
-  +     if x !== 4: println("not four")
-fix_demo.ymm: 2 fixes available (dry run: the file is unchanged)
-</code></pre>
-<p>Without <code>--dry-run</code> the command rewrites the file and prints <code>fix_demo.ymm: applied 2 fixes</code>. Read the suggestions before you accept them: a fix changes what the program does, here from truthiness tests to value tests.</p>
+<p>When a warning knows the correction it prints a <code>= suggestion:</code> line. The command <code>ymm fix file.ymm</code> applies every suggestion in the file and rewrites it. Add <code>--dry-run</code> to see the changes without touching the file (section 12.2.5 shows a run). Read the suggestions before you accept them: a fix changes what the program does, for example from truthiness tests to value tests.</p>
 <p>For a longer description of any diagnostic, <code>ymm explain</code> takes a code, a lint name or an error name. <code>ymm explain truthiness-comparison</code>, <code>ymm explain W0018</code> and <code>ymm explain E0008</code> each print a page with a short statement, an example, the message <code>ymm</code> shows, how to fix it, and when the warning is a false alarm. <code>ymm explain</code> alone lists every code. Chapter 12, Diagnostics and Lints, covers the full set.</p>
 <h3 id="7123-exercises"><a class="header" href="#7123-exercises">7.12.3 Exercises</a></h3>
 <p>Exercise 7-49. Write a program that triggers <code>unreachable-code</code> with <code>continue</code> instead of <code>break</code>, and read the message. Then change the loop variable’s name to <code>_</code> and see whether any warning changes.</p>

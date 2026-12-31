@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-abe242be.js";
+            window.path_to_searchindex_js = "searchindex-1916f5e3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ab841a6.js"></script>
@@ -282,47 +282,8 @@ define function main(): {
 Program crashed: error code -3060000, process exit status 1
 </code></pre>
 <h3 id="5104-what-const-does-not-block"><a class="header" href="#5104-what-const-does-not-block">5.10.4 What const does not block</a></h3>
-<p><code>const</code> is a property of a name (or of a particular reference), not a property of the value forever. When you copy a const list, the copy is a new variable and its top level may be changed:</p>
-<pre><code class="language-ymm">define function main(): {
-   let const l = [1, 2]
-   let m = l
-   m.append(3)
-   println(l, m)
-
-   let r = @l
-   r.append(4)
-}
-</code></pre>
-<pre><code class="language-text">[1, 2] [1, 2, 3]
-error[E0027 ConstError]: Cannot call mutating method 'append' on const object
- --&gt; const_copy_free.ymm:8:5  in main()
-  |
-8 |    r.append(4)
-  |     ^
-  = note: ConstError (code -3060000): a const value was changed
-
-Program crashed: error code -3060000, process exit status 1
-</code></pre>
-<p>The original stayed const, the copy <code>m</code> did not; and a reference <code>r</code> to a const list is const too. The copy’s <em>top level</em> is yours, but a copy is shallow, so the inner containers are still the const ones of the original:</p>
-<pre><code class="language-ymm">define function main(): {
-   let const l = [[1], [2]]
-   let m = l
-   m.append([3])
-   println(m)
-   try: { m[0].append(9) } catch ConstError as e do: { println(e.message) }
-   println(isConst(m), isConst(m[0]))
-
-   let n = $l
-   n[0].append(9)
-   println(n, l)
-}
-</code></pre>
-<pre><code class="language-text">[[1], [2], [3]]
-Cannot call mutating method 'append' on const object
-false true
-[[1, 9], [2]] [[1], [2]]
-</code></pre>
-<p>A deep copy is mutable all the way down (section 4.8.3 teaches copies of const lists in full). So the rule is: const follows the name and follows references to the name, and a plain copy frees only its own top level. To get something you can change throughout, copy with <code>$</code>. A const variable also cannot be deleted:</p>
+<p><code>const</code> is a property of a name (or of a particular reference), not a property of the value forever. When you copy a const list, the copy is a new variable and its top level may be changed. A reference to a const list is const too, and a plain copy is shallow, so its inner containers are still the const ones of the original (section 4.8.3 teaches copies of const lists in full).</p>
+<p>So the rule is: const follows the name and follows references to the name, and a plain copy frees only its own top level. To get something you can change throughout, copy with <code>$</code>. A const variable also cannot be deleted:</p>
 <pre><code class="language-ymm">define function main(): {
    let const k = 1
    try: { delete k } catch ConstError as e do: { println(e.message) }
