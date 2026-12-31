@@ -543,7 +543,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				}
 				if (x->type == ExprType::INDEX || x->type == ExprType::GET) { // S23: `@l[i]` of a local list of ints / floats, `@o.f` of an object field: a C++ reference that lives for the call
 					auto *fg = x->type == ExprType::GET ? static_cast<GetExpr *>(x) : nullptr;
-					if ((gConstVar.count(x) || (fg && gConstMay.count(fg->object)) || inTuple(x) || selfPlace(x)) && !p.isConst && writesParam(fi.f, p.name)) unsup("an element or field of a const passed with @ (the VM raises ConstError)", line, col);
+					if ((gConstVar.count(x) || (fg && gConstMay.count(fg->object)) || inTuple(x) || selfPlace(x) || fieldHeld(x)) && !p.isConst && writesParam(fi.f, p.name)) unsup("an element or field of a const passed with @ (the VM raises ConstError)", line, col);
 					const bool slotF = fg && (ar.want == K::O || ar.want == K::LI || ar.want == K::LF || ar.want == K::LB || ar.want == K::LO || ar.want == K::G || ar.want == K::D || ar.want == K::SE) && simpleObj(fg->object); // `step(@self.player)`, `fill(@self.items)`: a C++ reference to the member (a handle, a vector): the callee may put another value into it
 					if ((!scalarP && !slotF) || bigT(p.sty)) unsup("reference argument that is not a variable", line, col);
 					if (x->type == ExprType::INDEX) {

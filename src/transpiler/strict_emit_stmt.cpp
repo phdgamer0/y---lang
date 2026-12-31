@@ -1019,7 +1019,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				else { Em cur2{"ys::num_I(" + place + ")", K::I, true, tg->sty}; Em res = compound(a, cur2); out += I + (stored.empty() ? place : stored) + " = ys::Num(" + conv(res, fk, sk, a->line, a->col, tg->sty) + ");\n"; }
 				return;
 			}
-			if (cellStore) out += I + place + " = " + (constStore ? "ys::ctag(" + handle(a->value, a->value->sty) + ")" : handle(a->value, a->value->sty)) + ";\n";
+			if (cellStore) out += I + place + " = " + handleStore(a->value, constStore) + ";\n";
 			else if (a->op == TokenType::ASSIGN) {
 				const std::string val = fk == K::O || fk == K::U ? ctagIf(a->value, convE(a->value, fk, sk, tg->sty)) : ctagCont(a->value, convE(a->value, fk, sk, tg->sty));
 				out += I + (cellField(g->name, tg->sty) ? place + " = " + val : rebindTo(place, fk, val)) + ";\n"; // (a store into a cell field leaves a held cell alone)
@@ -1895,7 +1895,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 	}
 	for (size_t i = 0; i < f->isRef.size() && i < f->loopVars.size(); i++) if (f->isRef[i]) { // `for @v in xs` of a const list, vector or dict: a write to v raises in the VM
 		Expr *rc = f->collections[i < f->collections.size() ? i : 0];
-		if ((gConstVar.count(rc) || selfPlace(rc)) && cur && cur->f && (i < f->varStys.size() && kindOf(f->varStys[i]) == K::O ? reassigns(f->body, f->loopVars[i]) : writesParam(cur->f, f->loopVars[i]))) unsup("a written reference to the elements of a const (the VM raises ConstError)", f->line, f->col);
+		if ((gConstVar.count(rc) || selfPlace(rc) || fieldHeld(rc)) && cur && cur->f && (i < f->varStys.size() && kindOf(f->varStys[i]) == K::O ? reassigns(f->body, f->loopVars[i]) : writesParam(cur->f, f->loopVars[i]))) unsup("a written reference to the elements of a const (the VM raises ConstError)", f->line, f->col);
 	}
 	if (f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->sty && f->collections[0]->sty->k == TK::Vector) { vecLoop(f, out, d); return; }
 	// `for @v in xs`: matched only for ONE local list of int / float / bool that the body never mentions (so it cannot change size or be reassigned), the variable

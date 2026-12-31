@@ -426,7 +426,9 @@ public:
 	void computeFieldConst(const std::vector<Stmt *> &program); // the fields (by name) that may hold a const list, dict, set or text: a write through one raises ConstError, the cell of a list field carries the bit
 	std::set<std::string> fieldConstNames;
 	std::set<std::string> fieldHeldFns; // the functions and methods that may hand back something const (sw::heldTextFns)
+	bool fieldHeld(Expr *x) { if (fieldConstNames.empty()) return false; for (; x && (x->type == ExprType::INDEX || x->type == ExprType::GET); x = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : static_cast<GetExpr *>(x)->object) if (x->type == ExprType::GET && fieldConst(static_cast<GetExpr *>(x)->name)) return true; return false; } // a place inside a field that may hold a const value
 	bool fieldSrc(Expr *v); // a value that carries the const mark into a field
+	std::string handleStore(Expr *v, bool marked) { if (marked && (v->type == ExprType::CALL || v->type == ExprType::METHOD_CALL)) return "ys::ctag(ys::mkc<" + cppT(v->sty) + ">(" + ex(v).c + "))"; /* what a function hands back is a new list, the VM marks it const */ std::string h = handle(v, v->sty); return marked && h.compare(0, 9, "ys::ctag(") != 0 ? "ys::ctag(" + h + ")" : h; } // the cell a list field takes (with the const bit when the value is const)
 	bool fieldConst(const std::string &name) { return !fieldConstNames.empty() && fieldConstNames.count(name) > 0; }
 	std::set<std::string> constCls; // the classes a const object can have at run time (its own, the subclasses, those its fields hold)
 	bool constAnyCls = false;		  // a const value of an open type
