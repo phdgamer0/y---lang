@@ -2,6 +2,7 @@
 #ifndef YLANG_STRICT_WALK_HPP
 #define YLANG_STRICT_WALK_HPP
 #include "ylang/ast.hpp"
+#include <algorithm>
 #include <functional>
 #include <set>
 #include <string>
@@ -123,6 +124,8 @@ inline std::set<std::string> heldTextFns(const std::vector<Stmt *> &program, boo
 				for (Stmt *m : *body)
 					if (m && m->type == StmtType::FUNC) all.push_back(static_cast<FuncStmt *>(m));
 	}
+	for (size_t i = 0; i < all.size(); i++) // nested functions
+		visitStmts(all[i]->body, [&](Stmt *st) { if (st->type == StmtType::FUNC && std::find(all.begin(), all.end(), st) == all.end()) all.push_back(static_cast<FuncStmt *>(st)); }, [](Expr *) {});
 	auto takes = [&](bool isConst, bool isRef) { return isConst || (isRef && !constOnly); };
 	for (bool changed = true; changed;) {
 		changed = false;

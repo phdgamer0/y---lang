@@ -1,0 +1,706 @@
+~ functions that hand back a text: cached, default value, converted, through finally, recursive, nested, by index and slice, from a tuple
+define cached function ca(const x: str) -> str: { return x }
+define cached function ce(xs: list) -> str: { return xs[0] }
+define function dflt(const x: str = "dd") -> str: { return x }
+define function conv(const n: int) -> str: { return n }
+define function convt(const n: int, xs: list, const c: bool) -> str: { return n if c else xs[0] }
+define function fin(const x: str) -> str: {
+   try: { return x } finally do: { println("fin") }
+   return "n"
+}
+define function fine(xs: list) -> str: {
+   try: { return xs[0] } finally do: { xs.append("after") }
+   return "n"
+}
+define function rec(const x: str, const n: int) -> str: {
+   if n === 0: { return x }
+   return rec(x, n - 1)
+}
+define function reb(xs: list) -> str: {
+   let k = 0
+   while k < 3 do: {
+      if k === 1: { return xs[k] }
+      k += 1
+   }
+   return "none"
+}
+define function swp(xs: list, const n: int) -> str: {
+   switch n: {
+      case 0 then do: { return xs[0]
+         break }
+      default do: { return "d"
+         break }
+   }
+   return "e"
+}
+define function nst(const x: str) -> str: {
+   define function inner(const y: str) -> str: { return y }
+   return inner(x)
+}
+define function lam(const x: str) -> str: {
+   let f = define lambda function<<x>>() -> str: { return x }
+   return f()
+}
+define function rp(@x: str, const c: bool) -> str: { return x if c else "q" }
+define function sl(const x: str) -> str: { return x[0:1] }
+define function ix(const x: str) -> str: { return x[0] }
+define function tup(const t: tuple) -> str: { return t[0] }
+define function two(xs: list) -> str: { return xs[0] + xs[1] }
+define function non(xs: list, const c: bool) -> str: {
+   if c: { return xs[0] }
+   return None
+}
+define function lkd(xs: list) -> str: {
+   let y: str := xs[0]
+   return y
+}
+define function t_ca(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = ca("a")
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      ca("a").append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [ca("a"), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(ca("a") + "!", ca("a") === "a", length(ca("a")))
+}
+define function t_ca2(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = ca("a")
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      ca("a").append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [ca("a"), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(ca("a") + "!", ca("a") === "a", length(ca("a")))
+}
+define function t_ce(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = ce(l)
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      ce(l).append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [ce(l), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(ce(l) + "!", ce(l) === "a", length(ce(l)))
+}
+define function t_dflt(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = dflt()
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      dflt().append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [dflt(), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(dflt() + "!", dflt() === "a", length(dflt()))
+}
+define function t_dflt2(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = dflt("x")
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      dflt("x").append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [dflt("x"), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(dflt("x") + "!", dflt("x") === "a", length(dflt("x")))
+}
+define function t_conv(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = conv(5)
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      conv(5).append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [conv(5), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(conv(5) + "!", conv(5) === "a", length(conv(5)))
+}
+define function t_convt(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = convt(5, l, true)
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      convt(5, l, true).append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [convt(5, l, true), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(convt(5, l, true) + "!", convt(5, l, true) === "a", length(convt(5, l, true)))
+}
+define function t_convf(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = convt(5, l, false)
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      convt(5, l, false).append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [convt(5, l, false), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(convt(5, l, false) + "!", convt(5, l, false) === "a", length(convt(5, l, false)))
+}
+define function t_fin(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = fin("a")
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      fin("a").append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [fin("a"), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(fin("a") + "!", fin("a") === "a", length(fin("a")))
+}
+define function t_fine(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = fine(l)
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      fine(l).append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [fine(l), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(fine(l) + "!", fine(l) === "a", length(fine(l)))
+}
+define function t_rec(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = rec("a", 3)
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      rec("a", 3).append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [rec("a", 3), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(rec("a", 3) + "!", rec("a", 3) === "a", length(rec("a", 3)))
+}
+define function t_reb(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = reb(l)
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      reb(l).append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [reb(l), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(reb(l) + "!", reb(l) === "a", length(reb(l)))
+}
+define function t_swp0(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = swp(l, 0)
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      swp(l, 0).append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [swp(l, 0), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(swp(l, 0) + "!", swp(l, 0) === "a", length(swp(l, 0)))
+}
+define function t_swp1(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = swp(l, 1)
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      swp(l, 1).append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [swp(l, 1), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(swp(l, 1) + "!", swp(l, 1) === "a", length(swp(l, 1)))
+}
+define function t_nst(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = nst("a")
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      nst("a").append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [nst("a"), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(nst("a") + "!", nst("a") === "a", length(nst("a")))
+}
+define function t_lam(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = lam("a")
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      lam("a").append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [lam("a"), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(lam("a") + "!", lam("a") === "a", length(lam("a")))
+}
+define function t_rpt(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = rp(@v, true)
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      rp(@v, true).append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [rp(@v, true), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(rp(@v, true) + "!", rp(@v, true) === "a", length(rp(@v, true)))
+}
+define function t_rpf(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = rp(@v, false)
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      rp(@v, false).append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [rp(@v, false), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(rp(@v, false) + "!", rp(@v, false) === "a", length(rp(@v, false)))
+}
+define function t_sl(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = sl("abc")
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      sl("abc").append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [sl("abc"), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(sl("abc") + "!", sl("abc") === "a", length(sl("abc")))
+}
+define function t_ix(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = ix("abc")
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      ix("abc").append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [ix("abc"), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(ix("abc") + "!", ix("abc") === "a", length(ix("abc")))
+}
+define function t_tup(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = tup(("t", 1))
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      tup(("t", 1)).append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [tup(("t", 1)), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(tup(("t", 1)) + "!", tup(("t", 1)) === "a", length(tup(("t", 1))))
+}
+define function t_two(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = two(l)
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      two(l).append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [two(l), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(two(l) + "!", two(l) === "a", length(two(l)))
+}
+define function t_non(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = non(l, true)
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      non(l, true).append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [non(l, true), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(non(l, true) + "!", non(l, true) === "a", length(non(l, true)))
+}
+define function t_nonf(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = non(l, false)
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      non(l, false).append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [non(l, false), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(non(l, false) + "!", non(l, false) === "a", length(non(l, false)))
+}
+define function t_lkd(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = lkd(l)
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      lkd(l).append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [lkd(l), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(lkd(l) + "!", lkd(l) === "a", length(lkd(l)))
+}
+define function t_fv(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = g(l)
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      g(l).append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [g(l), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(g(l) + "!", g(l) === "a", length(g(l)))
+}
+define function t_fv2(): {
+   let l = ["e0", "e1"]
+   let v = "vv"
+   let g = reb
+   let h = dflt
+   try: {
+      let t = h("w")
+      println(typeof(t), t)
+      t.append("1")
+      println(t, l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      h("w").append("2")
+      println(l, v)
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let z = [h("w"), "k"]
+      z[0].append("3")
+      println(z, l, v)
+   } catch Error as e do: { println(e.message) }
+   println(h("w") + "!", h("w") === "a", length(h("w")))
+}
+define function main(): {
+   println("-- ca")
+   t_ca()
+   println("-- ca2")
+   t_ca2()
+   println("-- ce")
+   t_ce()
+   println("-- dflt")
+   t_dflt()
+   println("-- dflt2")
+   t_dflt2()
+   println("-- conv")
+   t_conv()
+   println("-- convt")
+   t_convt()
+   println("-- convf")
+   t_convf()
+   println("-- fin")
+   t_fin()
+   println("-- fine")
+   t_fine()
+   println("-- rec")
+   t_rec()
+   println("-- reb")
+   t_reb()
+   println("-- swp0")
+   t_swp0()
+   println("-- swp1")
+   t_swp1()
+   println("-- nst")
+   t_nst()
+   println("-- lam")
+   t_lam()
+   println("-- rpt")
+   t_rpt()
+   println("-- rpf")
+   t_rpf()
+   println("-- sl")
+   t_sl()
+   println("-- ix")
+   t_ix()
+   println("-- tup")
+   t_tup()
+   println("-- two")
+   t_two()
+   println("-- non")
+   t_non()
+   println("-- nonf")
+   t_nonf()
+   println("-- lkd")
+   t_lkd()
+   println("-- fv")
+   t_fv()
+   println("-- fv2")
+   t_fv2()
+}

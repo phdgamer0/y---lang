@@ -802,7 +802,8 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			auto *rv = lookupNativeVar(rn);
 			if ((rv ? rv->isConst : lookupConst(rn) != nullptr))
 				objStr = "__y_const(" + objStr + ")";
-		}
+		} else if (mc->object->type == ExprType::INDEX || mc->object->type == ExprType::TERNARY) // a piece of a const text
+			objStr = constTextCode(mc->object, objStr);
 		std::vector<std::string> argCodes;
 		bool hasSpread = false;
 		for (size_t i = 0; i < mc->args.size(); i++) {

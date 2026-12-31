@@ -1,0 +1,1049 @@
+warning[W0008 unreachable-code]: this code never runs
+  --> text_handed_back_shapes.Y:30:10
+   |
+30 |          break }
+   |          ^^^^^
+   = help: the 'return' on line 29 always leaves the block first
+
+warning[W0008 unreachable-code]: this code never runs
+  --> text_handed_back_shapes.Y:32:10
+   |
+32 |          break }
+   |          ^^^^^
+   = help: the 'return' on line 31 always leaves the block first
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> text_handed_back_shapes.Y:41:8
+   |
+41 |    let f = define lambda function<<x>>() -> str: { return x }
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; a later write is then an error
+   = suggestion: make it const: `let const f`
+41 ~    let const f = define lambda function<<x>>() -> str: { return x }
+
+warning[W0044 never-changed]: 'xs' is never changed
+  --> text_handed_back_shapes.Y:48:21
+   |
+48 | define function two(xs: list) -> str: { return xs[0] + xs[1] }
+   |                     ^^ only read
+   = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const xs`
+48 ~ define function two(const xs: list) -> str: { return xs[0] + xs[1] }
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> text_handed_back_shapes.Y:58:8
+   |
+58 |    let l = ["e0", "e1"]
+   |        ^ only read
+   = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+   = suggestion: make it const: `let const l`
+58 ~    let const l = ["e0", "e1"]
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> text_handed_back_shapes.Y:59:8
+   |
+59 |    let v = "vv"
+   |        ^ only read
+   = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+   = suggestion: make it const: `let const v`
+59 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+  --> text_handed_back_shapes.Y:60:8
+   |
+60 |    let g = reb
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_g`
+60 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+  --> text_handed_back_shapes.Y:61:8
+   |
+61 |    let h = dflt
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_h`
+61 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> text_handed_back_shapes.Y:80:8
+   |
+80 |    let l = ["e0", "e1"]
+   |        ^ only read
+   = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+   = suggestion: make it const: `let const l`
+80 ~    let const l = ["e0", "e1"]
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> text_handed_back_shapes.Y:81:8
+   |
+81 |    let v = "vv"
+   |        ^ only read
+   = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+   = suggestion: make it const: `let const v`
+81 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+  --> text_handed_back_shapes.Y:82:8
+   |
+82 |    let g = reb
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_g`
+82 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+  --> text_handed_back_shapes.Y:83:8
+   |
+83 |    let h = dflt
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_h`
+83 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:103:8
+    |
+103 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+103 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:104:8
+    |
+104 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+104 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:105:8
+    |
+105 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+105 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'l' is never changed
+   --> text_handed_back_shapes.Y:124:8
+    |
+124 |    let l = ["e0", "e1"]
+    |        ^ only read
+    = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+    = suggestion: make it const: `let const l`
+124 ~    let const l = ["e0", "e1"]
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:125:8
+    |
+125 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+125 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:126:8
+    |
+126 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+126 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:127:8
+    |
+127 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+127 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'l' is never changed
+   --> text_handed_back_shapes.Y:146:8
+    |
+146 |    let l = ["e0", "e1"]
+    |        ^ only read
+    = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+    = suggestion: make it const: `let const l`
+146 ~    let const l = ["e0", "e1"]
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:147:8
+    |
+147 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+147 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:148:8
+    |
+148 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+148 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:149:8
+    |
+149 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+149 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'l' is never changed
+   --> text_handed_back_shapes.Y:168:8
+    |
+168 |    let l = ["e0", "e1"]
+    |        ^ only read
+    = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+    = suggestion: make it const: `let const l`
+168 ~    let const l = ["e0", "e1"]
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:169:8
+    |
+169 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+169 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:170:8
+    |
+170 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+170 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:171:8
+    |
+171 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+171 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:191:8
+    |
+191 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+191 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:192:8
+    |
+192 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+192 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:193:8
+    |
+193 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+193 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:213:8
+    |
+213 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+213 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:214:8
+    |
+214 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+214 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:215:8
+    |
+215 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+215 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'l' is never changed
+   --> text_handed_back_shapes.Y:234:8
+    |
+234 |    let l = ["e0", "e1"]
+    |        ^ only read
+    = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+    = suggestion: make it const: `let const l`
+234 ~    let const l = ["e0", "e1"]
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:235:8
+    |
+235 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+235 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:236:8
+    |
+236 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+236 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:237:8
+    |
+237 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+237 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:257:8
+    |
+257 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+257 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:258:8
+    |
+258 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+258 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:259:8
+    |
+259 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+259 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'l' is never changed
+   --> text_handed_back_shapes.Y:278:8
+    |
+278 |    let l = ["e0", "e1"]
+    |        ^ only read
+    = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+    = suggestion: make it const: `let const l`
+278 ~    let const l = ["e0", "e1"]
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:279:8
+    |
+279 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+279 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:280:8
+    |
+280 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+280 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:281:8
+    |
+281 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+281 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:301:8
+    |
+301 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+301 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:302:8
+    |
+302 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+302 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:303:8
+    |
+303 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+303 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:323:8
+    |
+323 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+323 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:324:8
+    |
+324 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+324 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:325:8
+    |
+325 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+325 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:345:8
+    |
+345 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+345 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:346:8
+    |
+346 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+346 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:347:8
+    |
+347 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+347 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'l' is never changed
+   --> text_handed_back_shapes.Y:366:8
+    |
+366 |    let l = ["e0", "e1"]
+    |        ^ only read
+    = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+    = suggestion: make it const: `let const l`
+366 ~    let const l = ["e0", "e1"]
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:367:8
+    |
+367 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+367 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:368:8
+    |
+368 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+368 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:369:8
+    |
+369 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+369 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'l' is never changed
+   --> text_handed_back_shapes.Y:388:8
+    |
+388 |    let l = ["e0", "e1"]
+    |        ^ only read
+    = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+    = suggestion: make it const: `let const l`
+388 ~    let const l = ["e0", "e1"]
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:389:8
+    |
+389 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+389 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:390:8
+    |
+390 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+390 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:391:8
+    |
+391 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+391 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'l' is never changed
+   --> text_handed_back_shapes.Y:410:8
+    |
+410 |    let l = ["e0", "e1"]
+    |        ^ only read
+    = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+    = suggestion: make it const: `let const l`
+410 ~    let const l = ["e0", "e1"]
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:412:8
+    |
+412 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+412 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:413:8
+    |
+413 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+413 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'l' is never changed
+   --> text_handed_back_shapes.Y:432:8
+    |
+432 |    let l = ["e0", "e1"]
+    |        ^ only read
+    = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+    = suggestion: make it const: `let const l`
+432 ~    let const l = ["e0", "e1"]
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:434:8
+    |
+434 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+434 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:435:8
+    |
+435 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+435 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'l' is never changed
+   --> text_handed_back_shapes.Y:454:8
+    |
+454 |    let l = ["e0", "e1"]
+    |        ^ only read
+    = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+    = suggestion: make it const: `let const l`
+454 ~    let const l = ["e0", "e1"]
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:455:8
+    |
+455 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+455 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:456:8
+    |
+456 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+456 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:457:8
+    |
+457 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+457 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'l' is never changed
+   --> text_handed_back_shapes.Y:476:8
+    |
+476 |    let l = ["e0", "e1"]
+    |        ^ only read
+    = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+    = suggestion: make it const: `let const l`
+476 ~    let const l = ["e0", "e1"]
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:477:8
+    |
+477 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+477 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:478:8
+    |
+478 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+478 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:479:8
+    |
+479 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+479 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'l' is never changed
+   --> text_handed_back_shapes.Y:498:8
+    |
+498 |    let l = ["e0", "e1"]
+    |        ^ only read
+    = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+    = suggestion: make it const: `let const l`
+498 ~    let const l = ["e0", "e1"]
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:499:8
+    |
+499 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+499 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:500:8
+    |
+500 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+500 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:501:8
+    |
+501 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+501 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:521:8
+    |
+521 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+521 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:522:8
+    |
+522 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+522 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:523:8
+    |
+523 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+523 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:543:8
+    |
+543 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+543 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:544:8
+    |
+544 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+544 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:545:8
+    |
+545 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+545 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:565:8
+    |
+565 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+565 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:566:8
+    |
+566 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+566 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:567:8
+    |
+567 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+567 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:587:8
+    |
+587 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+587 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:588:8
+    |
+588 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+588 ~    let _g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:589:8
+    |
+589 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+589 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:609:8
+    |
+609 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+609 ~    let const v = "vv"
+
+warning[W0044 never-changed]: 'g' is never changed
+   --> text_handed_back_shapes.Y:610:8
+    |
+610 |    let g = reb
+    |        ^ only read
+    = help: a variable that is only read can be `let const g = ...`; a later write is then an error
+    = suggestion: make it const: `let const g`
+610 ~    let const g = reb
+
+warning[W0001 unused-variable]: 'h' is never read
+   --> text_handed_back_shapes.Y:611:8
+    |
+611 |    let h = dflt
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_h`
+611 ~    let _h = dflt
+
+warning[W0044 never-changed]: 'l' is never changed
+   --> text_handed_back_shapes.Y:630:8
+    |
+630 |    let l = ["e0", "e1"]
+    |        ^ only read
+    = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+    = suggestion: make it const: `let const l`
+630 ~    let const l = ["e0", "e1"]
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shapes.Y:631:8
+    |
+631 |    let v = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+631 ~    let const v = "vv"
+
+warning[W0001 unused-variable]: 'g' is never read
+   --> text_handed_back_shapes.Y:632:8
+    |
+632 |    let g = reb
+    |        ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_g`
+632 ~    let _g = reb
+
+warning[W0044 never-changed]: 'h' is never changed
+   --> text_handed_back_shapes.Y:633:8
+    |
+633 |    let h = dflt
+    |        ^ only read
+    = help: a variable that is only read can be `let const h = ...`; a later write is then an error
+    = suggestion: make it const: `let const h`
+633 ~    let const h = dflt
+
+warning: text_handed_back_shapes.Y (98 warnings)
+-- ca
+string a
+a1 ["e0", "e1"] vv
+Cannot call mutating method 'append' on const object
+Cannot call mutating method 'append' on const object
+a! true 1
+-- ca2
+string a
+a1 ["e0", "e1"] vv
+Cannot call mutating method 'append' on const object
+Cannot call mutating method 'append' on const object
+a! true 1
+-- ce
+string e0
+e01 ["e0", "e1"] vv
+["e02", "e1"] vv
+["e023", "k"] ["e023", "e1"] vv
+e023! false 4
+-- dflt
+string dd
+dd1 ["e0", "e1"] vv
+Cannot call mutating method 'append' on const object
+Cannot call mutating method 'append' on const object
+dd! false 2
+-- dflt2
+string x
+x1 ["e0", "e1"] vv
+Cannot call mutating method 'append' on const object
+Cannot call mutating method 'append' on const object
+x! false 1
+-- conv
+string 5
+51 ["e0", "e1"] vv
+["e0", "e1"] vv
+["53", "k"] ["e0", "e1"] vv
+5! false 1
+-- convt
+string 5
+51 ["e0", "e1"] vv
+["e0", "e1"] vv
+["53", "k"] ["e0", "e1"] vv
+5! false 1
+-- convf
+string e0
+e01 ["e0", "e1"] vv
+["e02", "e1"] vv
+["e023", "k"] ["e023", "e1"] vv
+e023! false 4
+-- fin
+fin
+string a
+a1 ["e0", "e1"] vv
+fin
+Cannot call mutating method 'append' on const object
+fin
+Cannot call mutating method 'append' on const object
+fin
+fin
+fin
+a! true 1
+-- fine
+string e0
+e01 ["e0", "e1"] vv
+["e02", "e1"] vv
+["e023", "k"] ["e023", "e1"] vv
+e023! false 4
+-- rec
+string a
+a1 ["e0", "e1"] vv
+Cannot call mutating method 'append' on const object
+Cannot call mutating method 'append' on const object
+a! true 1
+-- reb
+string e1
+e11 ["e0", "e1"] vv
+["e0", "e12"] vv
+["e123", "k"] ["e0", "e123"] vv
+e123! false 4
+-- swp0
+string e0
+e01 ["e0", "e1"] vv
+["e02", "e1"] vv
+["e023", "k"] ["e023", "e1"] vv
+e023! false 4
+-- swp1
+string d
+d1 ["e0", "e1"] vv
+["e0", "e1"] vv
+["d3", "k"] ["e0", "e1"] vv
+d! false 1
+-- nst
+string a
+a1 ["e0", "e1"] vv
+Cannot call mutating method 'append' on const object
+Cannot call mutating method 'append' on const object
+a! true 1
+-- lam
+string a
+a1 ["e0", "e1"] vv
+["e0", "e1"] vv
+["a3", "k"] ["e0", "e1"] vv
+a! true 1
+-- rpt
+string vv
+vv1 ["e0", "e1"] vv
+["e0", "e1"] vv2
+["vv23", "k"] ["e0", "e1"] vv23
+vv23! false 4
+-- rpf
+string q
+q1 ["e0", "e1"] vv
+["e0", "e1"] vv
+["q3", "k"] ["e0", "e1"] vv
+q! false 1
+-- sl
+string a
+a1 ["e0", "e1"] vv
+Cannot call mutating method 'append' on const object
+Cannot call mutating method 'append' on const object
+a! true 1
+-- ix
+string a
+a1 ["e0", "e1"] vv
+Cannot call mutating method 'append' on const object
+Cannot call mutating method 'append' on const object
+a! true 1
+-- tup
+string t
+t1 ["e0", "e1"] vv
+Cannot call mutating method 'append' on const object
+Cannot call mutating method 'append' on const object
+t! false 1
+-- two
+string e0e1
+e0e11 ["e0", "e1"] vv
+["e0", "e1"] vv
+["e0e13", "k"] ["e0", "e1"] vv
+e0e1! false 4
+-- non
+string e0
+e01 ["e0", "e1"] vv
+["e02", "e1"] vv
+["e023", "k"] ["e023", "e1"] vv
+e023! false 4
+-- nonf
+string 
+1 ["e0", "e1"] vv
+["e0", "e1"] vv
+["3", "k"] ["e0", "e1"] vv
+! false 0
+-- lkd
+string e0
+e01 ["e0", "e1"] vv
+["e0", "e1"] vv
+["e03", "k"] ["e0", "e1"] vv
+e0! false 2
+-- fv
+string e1
+e11 ["e0", "e1"] vv
+["e0", "e12"] vv
+["e123", "k"] ["e0", "e123"] vv
+e123! false 4
+-- fv2
+string w
+w1 ["e0", "e1"] vv
+Cannot call mutating method 'append' on const object
+Cannot call mutating method 'append' on const object
+w! false 1
+Program finished successfully in X seconds with code 0
+rc=0

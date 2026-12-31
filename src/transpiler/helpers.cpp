@@ -621,9 +621,12 @@ std::string CppTranspiler::constTextCode(Expr *e, const std::string &code) {
 			return code;
 		return "(" + transpileCond(t->condition) + " ? " + (a.empty() ? "__y_val(" + transpileExpr(t->trueBranch) + ")" : a) + " : " + (b.empty() ? "__y_val(" + transpileExpr(t->falseBranch) + ")" : b) + ")";
 	}
-	if (!e || e->type != ExprType::VAR)
+	Expr *root = e;
+	while (root && root->type == ExprType::INDEX) // `return s[0:3]` of a const text is const too
+		root = static_cast<IndexExpr *>(root)->base;
+	if (!root || root->type != ExprType::VAR)
 		return code;
-	const std::string &name = static_cast<VarExpr *>(e)->name;
+	const std::string &name = static_cast<VarExpr *>(root)->name;
 	auto *nv = lookupNativeVar(name);
 	if (nv ? !nv->isConst || baseCppType(nv->cppType) != "std::string" : !lookupConst(name))
 		return code;

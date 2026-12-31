@@ -1,0 +1,17 @@
+Cannot call mutating method 'upper' on const object
+Cannot call mutating method 'append' on const object
+Cannot call mutating method 'upper' on const object
+Cannot call mutating method 'upper' on const object
+Cannot call mutating method 'upper' on const object
+Cannot call mutating method 'upper' on const object
+Cannot call mutating method 'upper' on const object
+Cannot call mutating method 'upper' on const object
+DE
+Cannot call mutating method 'upper' on const object
+Cannot call mutating method 'upper' on const object
+PLA plain
+PLAIN PLAIN PLAIN
+Cannot call mutating method 'trim' on const object
+abx 2 true A
+Program finished successfully in X seconds with code 0
+rc=0
