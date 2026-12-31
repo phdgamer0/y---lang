@@ -1,0 +1,29 @@
+warning[W0039 const-reassignment]: 'g' is const and cannot be assigned
+ --> const_global_ref.Y:9:11
+  |
+9 |    try: { g = 9 println("g written", x) } catch Error as e1 do: { println("g", e1.message) }
+  |           ^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'h' is const and cannot be assigned
+  --> const_global_ref.Y:10:11
+   |
+10 |    try: { h = 9 println("h written", xs) } catch Error as e1 do: { println("h", e1.message) }
+   |           ^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'h' is const and cannot be assigned
+  --> const_global_ref.Y:12:11
+   |
+12 |    try: { h = @y println("h moved") } catch Error as e1 do: { println("h", e1.message) }
+   |           ^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning: const_global_ref.Y (3 warnings)
+g Cannot assign to const reference 'g'
+h Cannot assign to const reference 'h'
+e Cannot assign to const reference 'e'
+h Cannot assign to const reference 'h'
+8 8 [1, 2]
+Program finished successfully in X seconds with code 0
+rc=0

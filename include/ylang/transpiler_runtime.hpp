@@ -409,9 +409,10 @@ inline void __y_assign_param(Value &var, Value v) {
 }
 // binds a parameter in the Env: the flags of the argument join those of the parameter
 inline void __y_bind(const std::shared_ptr<Env> &env, const char *name, const Value &v, bool locked, bool isConst) { env->set(name, v, locked || v.isLocked, isConst || (v.isConst && (v.type == ValueType::INSTANCE || (name[0] == 's' && !__builtin_strcmp(name, "self"))))); } // a const argument is not const in the callee, but a const receiver stays const
-inline bool __y_ref_const(const Value &v) { // a const reference, or one to a place that holds a const object (a const scalar behind a plain reference is seen by the store, with its own text)
+// 2, not true: the parameter is const because of its argument, not by its declaration, so it can be pointed elsewhere
+inline int __y_ref_const(const Value &v) { // a const reference, or one to a place that holds a const object (a const scalar behind a plain reference is seen by the store, with its own text)
     const Value *t = v.type == ValueType::REFERENCE ? v.get_ptr_safe() : nullptr;
-    return v.isConst || (t && t->isConst && t->type == ValueType::INSTANCE);
+    return v.isConst || (t && t->isConst && t->type == ValueType::INSTANCE) ? 2 : 0;
 }
 inline Value __y_flagged(Value v, bool isConst, bool isLocked) { v.isConst |= isConst; v.isLocked |= isLocked; return v; }
 inline void __y_plain(Value &v) {
@@ -603,16 +604,17 @@ inline Value __y_get_site(__YSite &s, const std::shared_ptr<Env>& env, const cha
     val.isLocked = v.isLocked;
     return val;
 }
+inline void __y_rebind_env(const std::shared_ptr<Env> &env, const std::string &name, const Value &ref);
 inline void __y_assign(const std::shared_ptr<Env>& env, const std::string& name, Value v) {
     Var &var = __y_lookup(env, name);
     if (!var.alias && v.type != ValueType::REFERENCE && transpiled_vm.globals && (var.isConst || var.value.type == ValueType::CLASS)) { // a global const names itself in the VM's message
         auto g = transpiled_vm.globals->vars.find(name);
         if (g != transpiled_vm.globals->vars.end() && &g->second == &var) {
             if (var.value.type == ValueType::CLASS && !var.isConst) throw NameError("Cannot reassign class '" + name + "'", 0, 0); // VM: its instances point at it
-            throw ConstError("Cannot assign to const variable '" + name + "'", 0, 0);
+            throw ConstError(std::string("Cannot assign to const ") + (var.value.type == ValueType::REFERENCE ? "reference '" : "variable '") + name + "'", 0, 0);
         }
     }
-    if (v.type == ValueType::REFERENCE) { env->set(name, v, var.isLocked, var.isConst); var.alias = nullptr; return; } // no raw alias: a reference must be able to die
+    if (v.type == ValueType::REFERENCE) return __y_rebind_env(env, name, v);
     __y_store_val(var.value, var.isConst, var.isLocked, v, var.alias);
 }
 inline bool __y_ref_hook(const Value &v, Value &out); // an object's __ref__ (see "Classes and objects")
@@ -652,7 +654,7 @@ inline Value __y_make_ref(const std::shared_ptr<Env>& env, const std::string& na
     if (var.alias && !(var.value.type == ValueType::REFERENCE && var.value.ref && var.value.ref->type == ValueType::REFERENCE)) r = Value::Reference(var.alias, nullptr);
     else if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) r = var.value;
     else r = Value::FromExisting(std::make_shared<__YVarRef>(env, name), ValueType::REFERENCE);
-    if (var.isConst) r.isConst = true; // a reference to a const variable is const
+    if (var.isConst) constPlace(r, true); // a reference to a const variable is const
     return r;
 }
 // `@a` of a variable with a declared type
@@ -681,14 +683,19 @@ inline Value __y_const_ref(Value v) {
     return __y_make_ref_keep(env, "x");
 }
 // a `@x` parameter bound to a reference: a reference into a typed list / dict keeps its element check (and can die), the others alias the target
-inline void __y_bind_refparam(const std::shared_ptr<Env> &env, const char *name, const Value &ref, bool locked, bool isConst) {
+inline void __y_bind_refparam(const std::shared_ptr<Env> &env, const char *name, const Value &ref, bool locked, int isConst) {
     if (ref.ref && ref.ref->type == ValueType::REFERENCE) { // a reference object keeps knowing when its target dies: the parameter never holds a raw pointer a callee could pass on (`@y`)
-        Var v; v.value = ref; v.isLocked = locked; v.isConst = isConst; v.seq = env->seqOf(name);
+        Var v; v.value = ref; v.value.frozen = isConst == 2; v.isLocked = locked; v.isConst = isConst; v.seq = env->seqOf(name);
         if (dynamic_cast<__YVarRef *>(ref.ref.get())) v.alias = ref.get_ptr_safe(); // the variable lives through the call: reads take the pointer, `@y` hands on the reference object
         env->vars[name] = v;
     } else {
         env->setAlias(name, ref.get_ptr_safe(), locked, isConst);
     }
+}
+// a `@x` parameter whose argument is a plain place
+inline void __y_bind_alias(const std::shared_ptr<Env> &env, const char *name, const Value &place, bool locked, int isConst) {
+    env->setAlias(name, const_cast<Value *>(&place), locked, isConst);
+    env->vars[name].value.frozen = isConst == 2;
 }
 // isConst(x) / isLocked(x) of a variable that lives in the Env
 inline Value __y_var_flag(const std::shared_ptr<Env>& env, const std::string& name, bool constFlag) {
@@ -707,7 +714,7 @@ inline void __y_let(const std::shared_ptr<Env>& env, const char *name, const Val
 inline void __y_rebind(Value &slot, const Value &ref) {
     checkRefLoop(ref, &slot, 0, 0);
     bool l = slot.isLocked;
-    pointAgain(slot, ref);
+    pointAgain(slot, ref, 0, 0);
     slot.isLocked = l;
 }
 inline void __y_rebind_env(const std::shared_ptr<Env> &env, const std::string &name, const Value &ref) {
@@ -715,12 +722,13 @@ inline void __y_rebind_env(const std::shared_ptr<Env> &env, const std::string &n
     checkRefLoop(ref, &var.value, 0, 0);
     Env *owner = env.get(); // the variable lives in an enclosing scope: rebind it there, not in this block
     while (owner && !owner->vars.count(name)) owner = owner->parent.get();
-    Value slot = var.value; // (its flags say whether the variable or the place it refers to is const)
+    Value slot = var.alias && var.value.type != ValueType::REFERENCE ? Value::Reference(var.alias, nullptr) : var.value; // (its flags say whether the variable or the place it refers to is const)
+    slot.frozen = var.value.frozen;
     slot.isConst = var.isConst;
-    pointAgain(slot, ref);
+    pointAgain(slot, ref, 0, 0);
     const bool c = slot.isConst, fromPlace = slot.frozen;
     owner->set(name, ref, var.isLocked, c);
-    var.alias = nullptr;
+    var.alias = nullptr; // no raw alias: a reference must be able to die
     var.value.frozen = fromPlace;
 }
 inline Value __y_const(Value v) { v.isConst = true; return v; } // the value a `let const` holds
@@ -857,7 +865,7 @@ inline Value __y_ref_index(Value base, const Value &index) {
     } else {
         throw OwnershipError("Cannot take reference of this type (" + typeSpecName(base.type) + " elements cannot be referenced)", 0, 0);
     }
-    r.isConst = base.isConst;
+    constPlace(r, base.isConst);
     return r;
 }
 
@@ -912,7 +920,7 @@ struct __YLoop {
                 ks.push_back(pair.first);
                 if (refs & 2u) {
                     Value r = Value::FromExisting(std::make_shared<DictRefObject>(d, pair.first), ValueType::REFERENCE);
-                    r.isConst = x.isConst;
+                    constPlace(r, x.isConst);
                     vs.push_back(r);
                 } else {
                     vs.push_back(pair.second);
@@ -977,7 +985,7 @@ struct __YLoop {
             if (s.type == ValueType::LIST) {
                 auto *l = static_cast<ListObject *>(s.ref.get());
                 if (i >= (long long)l->elements.size()) return false;
-                if (ref) v.push_back(__y_flagged(Value::FromExisting(std::make_shared<ListRefObject>(std::static_pointer_cast<ListObject>(s.ref), (int)i), ValueType::REFERENCE), s.isConst || s.frozen, false)); // the elements of a const list are const
+                if (ref) { v.push_back(Value::FromExisting(std::make_shared<ListRefObject>(std::static_pointer_cast<ListObject>(s.ref), (int)i), ValueType::REFERENCE)); constPlace(v.back(), s.isConst || s.frozen); } // the elements of a const list are const
                 else v.push_back(l->elements[i]);
             } else if (s.type == ValueType::TUPLE) {
                 auto *t = static_cast<TupleObject *>(s.ref.get());
@@ -996,7 +1004,7 @@ struct __YLoop {
             } else if (s.type == ValueType::VECTOR) {
                 auto *vec = static_cast<VectorObject *>(s.ref.get());
                 if (i >= (long long)vec->elements.size()) return false;
-                if (ref) v.push_back(__y_flagged(Value::FromExisting(std::make_shared<VectorRefObject>(s.ref, (int)i), ValueType::REFERENCE), s.isConst || s.frozen, false));
+                if (ref) { v.push_back(Value::FromExisting(std::make_shared<VectorRefObject>(s.ref, (int)i), ValueType::REFERENCE)); constPlace(v.back(), s.isConst || s.frozen); }
                 else v.push_back(vec->elements[i]);
             } else if (s.type == ValueType::RANGE) {
                 auto *r = static_cast<RangeObject *>(s.ref.get());
@@ -1625,7 +1633,7 @@ inline Value __y_index_ref(Value base, const Value &index0) {
         if (d->items.find(index) == d->items.end()) throw KeyError("Cannot take a reference to a missing dictionary key", 0, 0);
         r = Value::FromExisting(std::make_shared<DictRefObject>(d, index), ValueType::REFERENCE);
     } else throw OwnershipError("Cannot take reference of this type (" + typeSpecName(base.type) + " elements cannot be referenced)", 0, 0);
-    r.isConst = base.isConst;
+    constPlace(r, base.isConst);
     return r;
 }
 // `base[index] = val`, the checks and errors of OP_SET_INDEX (the base may be a reference or a const variable's value)
@@ -3213,7 +3221,9 @@ inline std::vector<std::pair<Value, Value>> __y_pair_items(const Value &x0) {
 inline std::string __y_const_msg(const std::shared_ptr<Env> &env, const char *name, const char *plain) {
     for (Env *e = env.get(); e; e = e->parent.get()) {
         auto it = e->vars.find(name);
-        if (it != e->vars.end()) return it->second.value.type == ValueType::REFERENCE ? "Cannot assign to const reference" : plain;
+        if (it != e->vars.end() && (it->second.alias || it->second.value.type == ValueType::REFERENCE))
+            return std::string("Cannot assign to const reference") + (strchr(plain, '\'') ? strchr(plain, '\'') - 1 : ""); // (a global names itself)
+        if (it != e->vars.end()) return plain;
     }
     return plain;
 }

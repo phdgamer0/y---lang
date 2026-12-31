@@ -3,7 +3,7 @@
 Made by `scripts/rule_table.py --md docs/rule-table.md`: every rule in every place, with the expected result written down from the rule.
 A field reads `passed/run`; `-` = the place does not exist in that mode, `n refused` = `ymm -t` refuses the program and says why.
 
-Totals: dyn vm 2785/2785, dyn native 2730/2734, strict vm 2584/2584, strict native 2568/2568.
+Totals: dyn vm 3521/3521, dyn native 3470/3470, strict vm 3336/3336, strict native 3320/3320.
 
 
 ## declared type
@@ -129,7 +129,7 @@ Totals: dyn vm 2785/2785, dyn native 2730/2734, strict vm 2584/2584, strict nati
 | method, through another method | 2/2 | 2/2 | 2/2 | 2/2 |
 | method, inherited | 2/2 | 2/2 | 2/2 | 2/2 |
 | method result | 2/2 | 2/2 | 2/2 | 2/2 |
-| method result, list | 2/2 | **0/2** | 2/2 | 2/2 |
+| method result, list | 2/2 | 2/2 | 2/2 | 2/2 |
 
 ## copy or share
 
@@ -279,7 +279,7 @@ Totals: dyn vm 2785/2785, dyn native 2730/2734, strict vm 2584/2584, strict nati
 | place | dyn vm | dyn native | strict vm | strict native |
 |---|---:|---:|---:|---:|
 | read | 35/35 | 35/35 | 35/35 | 35/35 |
-| const | 35/35 | **33/35** | 35/35 | 35/35 |
+| const | 35/35 | 35/35 | 35/35 | 35/35 |
 | $ | 35/35 | 35/35 | 35/35 | 35/35 |
 | type name | 35/35 | 35/35 | 35/35 | 35/35 |
 | named argument | 35/35 | 35/35 | 35/35 | 35/35 |
@@ -309,9 +309,43 @@ Totals: dyn vm 2785/2785, dyn native 2730/2734, strict vm 2584/2584, strict nati
 | f-string and str() | 35/35 | 35/35 | 35/35 | 35/35 |
 | error message | 35/35 | 35/35 | 35/35 | 35/35 |
 
-## Open failures
+## unpacking copies
 
-* `dyn native` const object, deep / method result, list / write: no error, printed 5
-* `dyn native` const object, deep / method result, list / control: not const: printed 5, must be 8
-* `dyn native` union parameter / const / float | str, int literal: printed integer 3, must be float 3.0
-* `dyn native` union parameter / const / float | str, int variable: printed integer 3, must be float 3.0
+| place | dyn vm | dyn native | strict vm | strict native |
+|---|---:|---:|---:|---:|
+| let | 6/6 | 6/6 | 6/6 | 6/6 |
+| assignment | 6/6 | 6/6 | 6/6 | 6/6 |
+
+## list of ints
+
+| place | dyn vm | dyn native | strict vm | strict native |
+|---|---:|---:|---:|---:|
+| compound | - | - | 4/4 | 4/4 |
+| plain | - | - | 4/4 | 4/4 |
+| append | - | - | 4/4 | 4/4 |
+| times | - | - | 4/4 | 4/4 |
+
+## const list in callbacks
+
+| place | dyn vm | dyn native | strict vm | strict native |
+|---|---:|---:|---:|---:|
+| map | 4/4 | 4/4 | 4/4 | 4/4 |
+| filter | 4/4 | 4/4 | 4/4 | 4/4 |
+| each | 4/4 | 4/4 | 4/4 | 4/4 |
+
+## const by reference
+
+| place | dyn vm | dyn native | strict vm | strict native |
+|---|---:|---:|---:|---:|
+| let | 60/60 | 60/60 | 60/60 | 60/60 |
+| global | 60/60 | 60/60 | 60/60 | 60/60 |
+| parameter | 60/60 | 60/60 | 60/60 | 60/60 |
+| loop variable | 60/60 | 60/60 | 60/60 | 60/60 |
+| second loop variable | 60/60 | 60/60 | 60/60 | 60/60 |
+| element | 60/60 | 60/60 | 60/60 | 60/60 |
+| element of a parameter | 60/60 | 60/60 | 60/60 | 60/60 |
+| dict value of a parameter | 60/60 | 60/60 | 60/60 | 60/60 |
+| element of an element | 60/60 | 60/60 | 60/60 | 60/60 |
+| field of a parameter | 56/56 | 56/56 | 56/56 | 56/56 |
+| const field | 56/56 | 56/56 | 56/56 | 56/56 |
+| element of a field | 60/60 | 60/60 | 60/60 | 60/60 |

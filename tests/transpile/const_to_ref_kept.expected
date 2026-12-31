@@ -54,7 +54,7 @@ named: Cannot assign to const reference
 x: Cannot assign to const reference
 6
 5
-r: Cannot assign to const variable via reference
+r: Cannot assign to const reference
 l: Cannot call mutating method 'append' on const object
 l0: Cannot modify a const value
 l=: Cannot assign to const reference

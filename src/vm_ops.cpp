@@ -916,9 +916,11 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 					if (a.type == ValueType::INSTANCE && !(i == 0 && (function->owner || p.name == "self")))
 						bindCopyHook(a, line, col); // a plain argument runs __copy__ (ruling 3); the receiver is not copied
 				}
-				if (p.isConst)
+				if (p.isConst) {
 					a.isConst = true;
-				else if (a.type != ValueType::REFERENCE && a.type != ValueType::INSTANCE && !(function->owner && i == 0) && !function->keepArgFlags)
+					if (a.type == ValueType::REFERENCE)
+						a.frozen = false;
+				} else if (a.type != ValueType::REFERENCE && a.type != ValueType::INSTANCE && !(function->owner && i == 0) && !function->keepArgFlags)
 					a.isConst = false; // see inlineCall: const does not travel by value
 				if (p.type != ValueType::NOTYPE)
 					a.isLocked = true;
@@ -1152,9 +1154,11 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 				specConst = true;
 			}
 		}
-		if (p.isConst)
+		if (p.isConst) {
 			argVal.isConst = true;
-		else if (!specConst && argVal.type != ValueType::REFERENCE && argVal.type != ValueType::INSTANCE && !(function->owner && i == 0) && !function->keepArgFlags)
+			if (argVal.type == ValueType::REFERENCE)
+				argVal.frozen = false; // const by itself: it cannot be pointed elsewhere
+		} else if (!specConst && argVal.type != ValueType::REFERENCE && argVal.type != ValueType::INSTANCE && !(function->owner && i == 0) && !function->keepArgFlags)
 			argVal.isConst = false; // see inlineCall: const does not travel by value
 		if (p.type != ValueType::NOTYPE)
 			argVal.isLocked = true;
@@ -2979,12 +2983,13 @@ void DictRefObject::checkStore(const Value &v, int l, int c) {
 		checkDictWrite(Value::FromExisting(d, ValueType::DICT), key, v, l, c);
 }
 // storing a reference into the very place it refers to (`x = @x`) would make a loop that every reader then follows forever
-// `r = @y`: r refers to y's place from here on. A const place makes r const, but only until r is pointed elsewhere (`frozen` tells that apart from `let const r`)
-void pointAgain(Value &slot, const Value &ref) {
-	const bool declared = slot.isConst && !slot.frozen, constPlace = ref.isConst || ref.frozen;
+// `r = @y`: r refers to y's place from here on. A const place makes r const, but only until r is pointed elsewhere (`frozen` tells that apart from `let const r`, which stays where it is)
+void pointAgain(Value &slot, const Value &ref, int line, int col) {
+	const bool isRef = slot.type == ValueType::REFERENCE;
+	if (slot.isConst && !(isRef && slot.frozen))
+		throw ConstError(isRef ? "Cannot assign to const reference" : "Cannot assign to const variable", line, col);
 	slot = ref;
-	slot.isConst = declared || constPlace;
-	slot.frozen = !declared && constPlace;
+	slot.frozen = ref.isConst;
 }
 
 void checkRefLoop(const Value &nv, const Value *dst, int line, int col) {

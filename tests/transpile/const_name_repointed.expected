@@ -1,0 +1,55 @@
+warning[W0044 never-changed]: 'f' is never changed
+  --> const_name_repointed.Y:25:8
+   |
+25 |    let f = define lambda function<<@k>>(): { k = @y println("k moved", k) }
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; a later write is then an error
+   = suggestion: make it const: `let const f`
+25 ~    let const f = define lambda function<<@k>>(): { k = @y println("k moved", k) }
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> const_name_repointed.Y:27:8
+   |
+27 |    let g = define lambda function<<@const k>>(): { println("g", k) }
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
+   = suggestion: make it const: `let const g`
+27 ~    let const g = define lambda function<<@const k>>(): { println("g", k) }
+
+warning[W0040 loop-variable-reassigned]: the loop variable 'w' is overwritten
+  --> const_name_repointed.Y:37:36
+   |
+37 |    for const w in [1] do: { try: { w = @y println("w moved") } catch Error as e do: { println("w", e.message) } }
+   |                                    ^
+   = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @w in ...` to change the elements, or use another name
+
+warning[W0001 unused-variable]: 'a' is never read
+  --> const_name_repointed.Y:38:14
+   |
+38 |    let const a, _b = 1, 2
+   |              ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning: const_name_repointed.Y (4 warnings)
+q moved 2
+q written 7
+q moved 2
+q written 7
+q moved 2
+q written 7
+pt Cannot assign to const reference
+pt Cannot assign to const reference
+t 2
+u Cannot assign to const reference
+u 8
+k moved 2
+g 5
+s 6 [1, 2]
+v 4 4 [1, 2]
+v 4 4 [1, 2]
+dv a 4 4 {"a" : 1}
+w Cannot assign to const variable
+a Cannot assign to const variable
+5 [1, 2] {"a" : 1} 5 1 2
+Program finished successfully in X seconds with code 0
+rc=0

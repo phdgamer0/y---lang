@@ -1,0 +1,23 @@
+~ global const references, and re-pointing every kind of const name
+let x = 1
+let y = 2
+let const g = @x
+let const h = 5
+define function f(@const p, @q, const z): {
+   try: { p = @y println("p moved", p) } catch Error as e do: { println("p", e.message) }
+   try: { q = @y println("q moved", q) } catch Error as e do: { println("q", e.message) }
+   try: { z = @y println("z moved", z) } catch Error as e do: { println("z", e.message) }
+}
+define function main(): {
+   try: { g = @y println("g moved", g) } catch Error as e do: { println("g", e.message) }
+   try: { h = @y println("h moved", h) } catch Error as e do: { println("h", e.message) }
+   let const k = 5
+   try: { k = @y println("k moved", k) } catch Error as e do: { println("k", e.message) }
+   let const l = @x
+   try: { l = @y println("l moved", l) } catch Error as e do: { println("l", e.message) }
+   let const xs = [1]
+   try: { xs = @y println("xs moved", xs) } catch Error as e do: { println("xs", e.message) }
+   f(@x, @x, 3)
+   for const v in [1, 2] do: { try: { v = @y println("v moved", v) } catch Error as e do: { println("v", e.message) } }
+   println(x, y, g, h, k, l, xs)
+}

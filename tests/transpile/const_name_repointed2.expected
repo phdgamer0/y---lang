@@ -1,0 +1,63 @@
+warning[W0039 const-reassignment]: 'z' is const and cannot be assigned
+ --> const_name_repointed2.Y:9:11
+  |
+9 |    try: { z = @y println("z moved", z) } catch Error as e do: { println("z", e.message) }
+  |           ^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'g' is const and cannot be assigned
+  --> const_name_repointed2.Y:12:11
+   |
+12 |    try: { g = @y println("g moved", g) } catch Error as e do: { println("g", e.message) }
+   |           ^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'h' is const and cannot be assigned
+  --> const_name_repointed2.Y:13:11
+   |
+13 |    try: { h = @y println("h moved", h) } catch Error as e do: { println("h", e.message) }
+   |           ^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'k' is const and cannot be assigned
+  --> const_name_repointed2.Y:15:11
+   |
+15 |    try: { k = @y println("k moved", k) } catch Error as e do: { println("k", e.message) }
+   |           ^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'l' is const and cannot be assigned
+  --> const_name_repointed2.Y:17:11
+   |
+17 |    try: { l = @y println("l moved", l) } catch Error as e do: { println("l", e.message) }
+   |           ^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'xs' is const and cannot be assigned
+  --> const_name_repointed2.Y:19:11
+   |
+19 |    try: { xs = @y println("xs moved", xs) } catch Error as e do: { println("xs", e.message) }
+   |           ^^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0040 loop-variable-reassigned]: the loop variable 'v' is overwritten
+  --> const_name_repointed2.Y:21:39
+   |
+21 |    for const v in [1, 2] do: { try: { v = @y println("v moved", v) } catch Error as e do: { println("v", e.message) } }
+   |                                       ^
+   = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @v in ...` to change the elements, or use another name
+
+warning: const_name_repointed2.Y (7 warnings)
+g Cannot assign to const reference 'g'
+h Cannot assign to const variable 'h'
+k Cannot assign to const variable
+l Cannot assign to const reference
+xs Cannot assign to const variable
+p Cannot assign to const reference
+q moved 2
+z Cannot assign to const variable
+v Cannot assign to const variable
+v Cannot assign to const variable
+1 2 1 5 5 1 [1]
+Program finished successfully in X seconds with code 0
+rc=0

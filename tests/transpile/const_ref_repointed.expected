@@ -22,10 +22,9 @@ warning[W0039 const-reassignment]: 'r' is const and cannot be assigned
    = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
 warning: const_ref_repointed.Y (3 warnings)
-let const r pointed again 2
 A Cannot assign to const reference
 q pointed at y 2
-B Cannot assign to const reference
+written 9 3
 C Cannot assign to const reference
 D ok 1 11 3
 E ok 1 1 12

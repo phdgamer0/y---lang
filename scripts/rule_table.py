@@ -594,6 +594,9 @@ def rule_const_ref():
                     fill = lambda t: re.sub(r"\b(?:WRITE|T|I|V|P)\b|\bC(?=x|xs|g#|d:|h:)|(?<=let )C(?=self)", lambda m: {"T": T, "I": I, "V": V, "P": p, "C": const}[m[0]], t.replace("WRITE", stmt))
                     yield cell("const by reference", place, f"{T}, {way}" + ("" if const else " (control)"), "\n".join(x for x in (fill(wdecl), fill(decl)) if x), fill(body), None if const else shown, ("ConstError",) if const else None)
         for place, (decl, body, p) in CONST_PLACE.items():
+            if re.fullmatch(r"x|g#", p):  # a const name stays where it is
+                fill = lambda t: re.sub(r"\b(?:T|I|V|P)\b|\bC(?=x|g#)", lambda m: {"T": T, "I": I, "V": V, "P": p, "C": "const "}[m[0]], t.replace("WRITE", "let z: T = V\nP = @z"))
+                yield cell("const by reference", place, f"{T}, pointed elsewhere", fill(decl), fill(body), None, ("ConstError",))
             if "[" not in p or T not in ("int", "str"):
                 continue
             xs = p[:p.rindex("[")]  # the elements by a loop

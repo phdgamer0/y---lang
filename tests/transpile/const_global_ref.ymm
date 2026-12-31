@@ -1,0 +1,16 @@
+~ a global `let const g = @x` cannot be written through or pointed elsewhere
+let x = 1
+let y = 2
+let const g = @x
+let const xs = [1, 2]
+let const h = @xs[0]
+let e = @xs[0]
+define function main(): {
+   try: { g = 9 println("g written", x) } catch Error as e1 do: { println("g", e1.message) }
+   try: { h = 9 println("h written", xs) } catch Error as e1 do: { println("h", e1.message) }
+   try: { e = 9 println("e written", xs) } catch Error as e1 do: { println("e", e1.message) }
+   try: { h = @y println("h moved") } catch Error as e1 do: { println("h", e1.message) }
+   e = @y
+   e = 8
+   println(e, y, xs)
+}

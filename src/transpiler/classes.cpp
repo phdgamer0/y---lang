@@ -143,7 +143,7 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 				funcDef += "    if (" + cppParam(p) + ".type == ValueType::REFERENCE && " + cppParam(p) + ".get_ptr_safe()) {\n";
 				funcDef += "        __y_bind_refparam(current_env, \"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? std::string("true") : "__y_ref_const(" + cppParam(p) + ")") + ");\n";
 				funcDef += "    } else {\n";
-				funcDef += "        current_env->setAlias(\"" + p.name + "\", const_cast<Value*>(&" + cppParam(p) + "), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? std::string("true") : "__y_ref_const(" + cppParam(p) + ")") + ");\n";
+				funcDef += "        __y_bind_alias(current_env, \"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? std::string("true") : "__y_ref_const(" + cppParam(p) + ")") + ");\n";
 				funcDef += "    }\n";
 			} else {
 				funcDef += "    __y_bind(current_env, \"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
@@ -190,7 +190,7 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 			bodyText += line;
 		pos = end;
 	}
-	if ((funcDef.find("current_env->set") == std::string::npos && funcDef.find("__y_bind(current_env") == std::string::npos) && bodyText.find("current_env") == std::string::npos) {
+	if ((funcDef.find("current_env->set") == std::string::npos && funcDef.find("__y_bind") == std::string::npos) && bodyText.find("current_env") == std::string::npos) {
 		funcDef.erase(funcDef.find("    auto current_env"));
 		funcDef += bodyText;
 	} else {

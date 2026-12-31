@@ -371,7 +371,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		if (scopeDepth == 0 && let->value &&
 			 let->value->type == ExprType::OWNERSHIP) {
 			auto o = static_cast<OwnershipExpr *>(let->value);
-			if (o->mode == CopyMode::REF && (dynamic_cast<IndexExpr *>(o->expr) || dynamic_cast<VarExpr *>(o->expr))) {
+			if (o->mode == CopyMode::REF && !let->isConst && (dynamic_cast<IndexExpr *>(o->expr) || dynamic_cast<VarExpr *>(o->expr))) { // (DEFINE_REF has no const flag: `let const g = @x` is a plain definition)
 				auto idx = dynamic_cast<IndexExpr *>(o->expr);
 				if (idx) { // DEFINE_REF pops the base and the index, so they go first
 					compile(idx->base);
@@ -1081,7 +1081,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		} else {
 			for (int i = (int)m->names.size() - 1; i >= 0; i--) {
 				Expr *valExpr = m->values[i];
-				if (valExpr && valExpr->type == ExprType::OWNERSHIP &&
+				if (valExpr && !m->isConsts[i] && valExpr->type == ExprType::OWNERSHIP &&
 					 static_cast<OwnershipExpr *>(valExpr)->mode ==
 						 CopyMode::REF &&
 					 (dynamic_cast<IndexExpr *>(static_cast<OwnershipExpr *>(valExpr)->expr) || dynamic_cast<VarExpr *>(static_cast<OwnershipExpr *>(valExpr)->expr))) {

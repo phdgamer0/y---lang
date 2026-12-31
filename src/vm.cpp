@@ -622,8 +622,11 @@ void VM::run(Chunk &chunk) {
 				if (a.type == ValueType::INSTANCE && !(i == 0 && (fn->owner || p.name == "self")))
 					bindCopyHook(a); // a plain argument runs __copy__ (ruling 3); the receiver is not copied
 			}
-			if (p.isConst)
+			if (p.isConst) {
 				a.isConst = true;
+				if (a.type == ValueType::REFERENCE)
+					a.frozen = false;
+			}
 			else if (a.type != ValueType::REFERENCE && a.type != ValueType::INSTANCE && !(fn->owner && i == 0) && !fn->keepArgFlags)
 				a.isConst = false; // (a const receiver stays const) a const argument is not const in the callee unless the parameter says `const` (ruling 3)
 			if (p.type != ValueType::NOTYPE) {
@@ -1034,7 +1037,7 @@ void VM::run(Chunk &chunk) {
 		if (newVal.type == ValueType::REFERENCE) {
 			checkRefLoop(newVal, &slotVal, line, col);
 			bool wasLocked = slotVal.isLocked;
-			pointAgain(slotVal, newVal);
+			pointAgain(slotVal, newVal, line, col);
 			slotVal.isLocked = wasLocked;
 		} else if (slotVal.type == ValueType::REFERENCE) {
 			if (slotVal.isConst)
@@ -1738,7 +1741,7 @@ void VM::run(Chunk &chunk) {
 							throw TypeError("Cannot take reference of property on non-object", line, col);
 						}
 						if (refConst && !stack.empty())
-							stack.back().isConst = true;
+							constPlace(stack.back(), true);
 					}
 					DISPATCH();
 				}
@@ -2480,6 +2483,8 @@ void VM::run(Chunk &chunk) {
 							if (!(flags & 0x03)) DISPATCH();
 						}
 						top.isConst = (flags & 0x01);
+						if (top.type == ValueType::REFERENCE)
+							top.frozen = false; // `let const r = @x`: const by itself
 						top.isLocked = (flags & 0x02);
 					}
 					DISPATCH();
@@ -2626,6 +2631,7 @@ void VM::run(Chunk &chunk) {
 						if (!invokeRefHook(ptr, line, col)) {
 							if (ptr->type == ValueType::REFERENCE) {
 								stack.push_back(*ptr); // already a reference: pass it on
+								constPlace(stack.back(), ptr->isConst);
 							} else {
 								StackLife &life = *stackLife;
 								if (idx >= life.gen.size())
@@ -2634,7 +2640,7 @@ void VM::run(Chunk &chunk) {
 									life.gen[idx] = ++life.next;
 								life.any = true;
 								Value r = Value::FromExisting(std::make_shared<StackRefObject>(stackLife, idx, life.gen[idx]), ValueType::REFERENCE);
-								r.isConst = ptr->isConst;
+								constPlace(r, ptr->isConst);
 								stack.push_back(r);
 							}
 						}
@@ -2651,7 +2657,7 @@ void VM::run(Chunk &chunk) {
 						Value *ptr = v.alias ? v.alias : &v.value;
 						if (!invokeRefHook(ptr, line, col)) {
 							stack.push_back(Value::FromExisting(std::make_shared<VarRefObject>(globals, name), ValueType::REFERENCE));
-							stack.back().isConst = v.isConst || ptr->isConst; // like a reference to a local
+							constPlace(stack.back(), v.isConst || ptr->isConst); // like a reference to a local
 						}
 					}
 					DISPATCH();
@@ -2674,7 +2680,7 @@ void VM::run(Chunk &chunk) {
 								// `@xs[i]` of an object with __ref__: the hook's result is bound (ruling 3, 2026-12-14)
 							} else {
 								stack.push_back(Value::FromExisting(std::make_shared<ListRefObject>(std::static_pointer_cast<ListObject>(base.ref), idx), ValueType::REFERENCE));
-								stack.back().isConst = base.isConst;
+								constPlace(stack.back(), base.isConst);
 							}
 						} else if (base.type == ValueType::VECTOR) {
 							auto *vec = static_cast<VectorObject *>(base.ref.get());
@@ -2684,7 +2690,7 @@ void VM::run(Chunk &chunk) {
 							if (idx < 0 || idx >= (long long)vec->elements.size())
 								throw IndexError("Vector index out of range", line, col);
 							stack.push_back(Value::FromExisting(std::make_shared<VectorRefObject>(owner, (int)idx), ValueType::REFERENCE));
-							stack.back().isConst = base.isConst;
+							constPlace(stack.back(), base.isConst);
 						} else if (base.type == ValueType::DICT) {
 							auto dictObj = std::static_pointer_cast<DictObject>(base.ref);
 							if (dictObj->items.find(index) == dictObj->items.end())
@@ -2693,7 +2699,7 @@ void VM::run(Chunk &chunk) {
 								// `@d[k]` of an object with __ref__: the hook's result is bound (ruling 3)
 							} else {
 								stack.push_back(Value::FromExisting(std::make_shared<DictRefObject>(dictObj, index), ValueType::REFERENCE));
-								stack.back().isConst = base.isConst;
+								constPlace(stack.back(), base.isConst);
 							}
 						} else {
 							throw OwnershipError("Cannot take reference of this type (" + typeSpecName(base.type) + " elements cannot be referenced)", line, col);
@@ -4187,7 +4193,7 @@ void VM::run(Chunk &chunk) {
 						for (const auto &pair : dictPtr->items) {
 							keys->elements.push_back(pair.first);
 							Value r = Value::FromExisting(std::make_shared<DictRefObject>(dictPtr, pair.first), ValueType::REFERENCE);
-							r.isConst = constDict;
+							constPlace(r, constDict);
 							vals->elements.push_back(r);
 						}
 						stack.push_back(Value::List(keys->elements));
@@ -4209,11 +4215,13 @@ void VM::run(Chunk &chunk) {
 						Var &v = globals->lookup(name);
 						if (v.value.type == ValueType::CLASS && !v.alias && !v.isConst) // its instances point at it
 							throw NameError("Cannot reassign class '" + name + "'", line, col);
+						if (val.type == ValueType::REFERENCE && v.isConst) // `let const g = @x`, then `g = @y`
+							throw ConstError((v.alias || v.value.type == ValueType::REFERENCE ? "Cannot assign to const reference '" : "Cannot assign to const variable '") + name + "'", line, col);
 						checkRefLoop(val, &v.value, line, col);
 						if (val.type == ValueType::REFERENCE && val.ref && val.ref->type == ValueType::REFERENCE) {
 							v.alias = nullptr; // keep the reference object: it knows when its target dies
 							bool l = v.value.isLocked;
-							pointAgain(v.value, val);
+							pointAgain(v.value, val, line, col);
 							v.value.isLocked = l;
 						} else if (val.type == ValueType::REFERENCE) {
 							v.alias = val.ptr;
@@ -4300,6 +4308,7 @@ void VM::run(Chunk &chunk) {
 								// RefObject instead of raw pointer: survives list reallocation
 								Var aliasVar;
 								aliasVar.value = Value::FromExisting(std::make_shared<ListRefObject>(std::static_pointer_cast<ListObject>(base.ref), (int)i), ValueType::REFERENCE);
+								constPlace(aliasVar.value, base.isConst);
 								globals->vars[newVarName] = aliasVar;
 							} else if (base.type == ValueType::DICT) { // the same references OP_REF_INDEX makes
 								auto dictObj = std::static_pointer_cast<DictObject>(base.ref);
@@ -4307,7 +4316,7 @@ void VM::run(Chunk &chunk) {
 									throw KeyError("Cannot take a reference to a missing dictionary key", line, col);
 								Var aliasVar;
 								aliasVar.value = Value::FromExisting(std::make_shared<DictRefObject>(dictObj, index), ValueType::REFERENCE);
-								aliasVar.value.isConst = base.isConst;
+								constPlace(aliasVar.value, base.isConst);
 								globals->vars[newVarName] = aliasVar;
 							} else if (base.type == ValueType::VECTOR) {
 								auto *vec = static_cast<VectorObject *>(base.ref.get());
@@ -4318,7 +4327,7 @@ void VM::run(Chunk &chunk) {
 									throw IndexError("Vector index out of range", line, col);
 								Var aliasVar;
 								aliasVar.value = Value::FromExisting(std::make_shared<VectorRefObject>(base.ref, (int)i), ValueType::REFERENCE);
-								aliasVar.value.isConst = base.isConst;
+								constPlace(aliasVar.value, base.isConst);
 								globals->vars[newVarName] = aliasVar;
 							} else {
 								throw OwnershipError("Cannot take reference of this type (" + typeSpecName(base.type) + " elements cannot be referenced)", line, col);
@@ -4451,8 +4460,11 @@ void VM::run(Chunk &chunk) {
 										}
 									} else if (keepConst && v.type == ValueType::INSTANCE)
 										v.frozen = true;
-									if (constMask & 1)
+									if (constMask & 1) {
 										v.isConst = true;
+										if (v.type == ValueType::REFERENCE)
+											v.frozen = false;
+									}
 									stack.back().iVal++; // (the loop counter is on top; a __copy__ above may have moved the stack, so indexVal can dangle)
 									stack.push_back(std::move(v));
 								}
@@ -4487,7 +4499,7 @@ void VM::run(Chunk &chunk) {
 									nextValues.push_back(hookedRef); // `for @x in xs` of objects with __ref__: the hook's result is the loop variable (ruling 3, 2026-12-14)
 								else if (refMask & (1u << i)) { // index-based: survives the list growing, raises ReferenceError once the element is gone
 									nextValues.push_back(Value::FromExisting(std::make_shared<ListRefObject>(std::static_pointer_cast<ListObject>(stream.ref), (int)stepCount), ValueType::REFERENCE));
-									nextValues.back().isConst = streamConst & (1u << i); // the elements of a const list are const, like `@xs[0]`
+									constPlace(nextValues.back(), streamConst & (1u << i)); // the elements of a const list are const, like `@xs[0]`
 								} else
 									nextValues.push_back(list->elements[stepCount]);
 							} else if (stream.type == ValueType::TUPLE) {
@@ -4530,7 +4542,7 @@ void VM::run(Chunk &chunk) {
 								}
 								if (refMask & (1u << i)) {
 									nextValues.push_back(Value::FromExisting(std::make_shared<VectorRefObject>(owner, (int)stepCount), ValueType::REFERENCE));
-									nextValues.back().isConst = streamConst & (1u << i);
+									constPlace(nextValues.back(), streamConst & (1u << i));
 								} else
 									nextValues.push_back(vec->elements[stepCount]);
 							} else if (stream.type == ValueType::RANGE) {
@@ -4597,8 +4609,11 @@ void VM::run(Chunk &chunk) {
 								if (keepConst && v.type == ValueType::INSTANCE)
 									v.frozen = true;
 							keepConstDone:;
-								if (constMask & (1u << i))
+								if (constMask & (1u << i)) {
 									v.isConst = true;
+									if (v.type == ValueType::REFERENCE)
+										v.frozen = false;
+								}
 								stack.push_back(v);
 							}
 							stack[stack.size() - 1 - count].iVal++;

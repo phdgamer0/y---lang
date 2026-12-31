@@ -428,7 +428,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			}
 			if (auto *nv = lookupNativeVar(v->name)) {
 				if (nv->isConst) {
-					output += "    throw ConstError(\"Cannot assign to const variable\", 0, 0);\n";
+					output += std::string("    throw ConstError(\"Cannot assign to const ") + (nv->isRef ? "reference" : "variable") + "\", 0, 0);\n";
 					break;
 				}
 				std::string cpp = nv->cppName.empty() ? v->name : nv->cppName;
@@ -1324,7 +1324,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 					funcDef += "    if (" + cppParam(p) + ".type == ValueType::REFERENCE && " + cppParam(p) + ".get_ptr_safe()) {\n";
 					funcDef += "        __y_bind_refparam(current_env, \"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? std::string("true") : "__y_ref_const(" + cppParam(p) + ")") + ");\n";
 					funcDef += "    } else {\n";
-					funcDef += "        current_env->setAlias(\"" + p.name + "\", const_cast<Value*>(&" + cppParam(p) + "), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? std::string("true") : "__y_ref_const(" + cppParam(p) + ")") + ");\n";
+					funcDef += "        __y_bind_alias(current_env, \"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? std::string("true") : "__y_ref_const(" + cppParam(p) + ")") + ");\n";
 					funcDef += "    }\n";
 				} else {
 					funcDef += "    __y_bind(current_env, \"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
@@ -1452,13 +1452,13 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				body += line;
 			pos = end;
 		}
-		if ((funcDef.find("current_env->set") == std::string::npos && funcDef.find("__y_bind(current_env") == std::string::npos)) {
+		if ((funcDef.find("current_env->set") == std::string::npos && funcDef.find("__y_bind") == std::string::npos)) {
 			// the only use of the Env is to start name lookups (built-in callees, globals) in an Env that stays empty: start them in the globals
 			static const std::string siteStart = "__y_get_site(__y_site<__COUNTER__>(), current_env, ";
 			for (size_t at = body.find(siteStart); at != std::string::npos; at = body.find(siteStart, at))
 				body.replace(at, siteStart.size(), "__y_get_site(__y_site<__COUNTER__>(), y_transpile_globals, "), at += 1;
 		}
-		if ((funcDef.find("current_env->set") == std::string::npos && funcDef.find("__y_bind(current_env") == std::string::npos) && body.find("current_env") == std::string::npos) {
+		if ((funcDef.find("current_env->set") == std::string::npos && funcDef.find("__y_bind") == std::string::npos) && body.find("current_env") == std::string::npos) {
 			funcDef.erase(funcDef.find("    auto current_env"));
 			funcDef += body;
 		} else {
