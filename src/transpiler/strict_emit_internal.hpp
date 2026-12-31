@@ -664,7 +664,7 @@ public:
 	std::set<std::string> unsafeKeep;
 	// names of functions / methods whose result is, somewhere, kept as the value of a variable, a list element, a receiver ...: a result that is
 	// the very string or list of a list (`return xs[0]`) would then be shared there by the VM. A result that is only passed on, printed or combined is a copy.
-	std::unique_ptr<std::set<std::string>> constResults; // functions and methods that may hand back something const (sw::heldTextFns)
+	std::unique_ptr<std::set<std::string>> constResults, constSelfResults; // functions and methods that may hand back something const; those of a const object (sw::heldTextFns)
 	void constResult(Expr *x);
 	std::set<std::string> riskyResults;
 	// N1 (D196): names of list / dict fields held as a `ys::FCell` (a method hands the field out as a shared cell); the decision is by name and kind, so a class

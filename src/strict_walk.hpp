@@ -109,8 +109,9 @@ inline void visitStmt(Stmt *s, const std::function<void(Stmt *)> &sf, const std:
 		}
 	}
 // the functions and methods (by name) that may hand back a text with a const mark: a const name, something reached through one, the result of another such function (the caller may not
-// change it in place: ConstError). With `constOnly` false also those that hand back an element or a name behind `@`: the caller changes the very text.
-inline std::set<std::string> heldTextFns(const std::vector<Stmt *> &program, bool constOnly) {
+// change it in place: ConstError). With `constOnly` false also those that hand back an element or a name behind `@`: the caller changes the very text. With `constSelf` those too that
+// hand back a part of self: what a method called on a const object gives is const.
+inline std::set<std::string> heldTextFns(const std::vector<Stmt *> &program, bool constOnly, bool constSelf = false) {
 	std::vector<const FuncStmt *> all;
 	std::set<std::string> globals, out;
 	for (Stmt *s : program) {
@@ -129,10 +130,13 @@ inline std::set<std::string> heldTextFns(const std::vector<Stmt *> &program, boo
 			if (out.count(f->name)) continue;
 			std::set<std::string> held = globals;
 			for (auto &p : f->params) if (takes(p.isConst, p.mode == CopyMode::REF)) held.insert(p.name);
+			if (constSelf) held.insert("self");
 			std::vector<Expr *> results;
 			visitStmts(f->body, [&](Stmt *st) {
-				if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->isConst) held.insert(static_cast<LetStmt *>(st)->name);
-				else if (st->type == StmtType::FOR_EACH) {
+				if (st->type == StmtType::LET) {
+					auto *l = static_cast<LetStmt *>(st);
+					if (l->isConst || (constSelf && l->value && l->value->type == ExprType::VAR && static_cast<VarExpr *>(l->value)->name == "self")) held.insert(l->name); // `let me := self`
+				} else if (st->type == StmtType::FOR_EACH) {
 					auto *fe = static_cast<ForEachStmt *>(st);
 					for (size_t i = 0; i < fe->loopVars.size(); i++) if (takes(i < fe->isConst.size() && fe->isConst[i], i < fe->isRef.size() && fe->isRef[i])) held.insert(fe->loopVars[i]);
 				} else if (st->type == StmtType::RETURN && static_cast<ReturnStmt *>(st)->value) results.push_back(static_cast<ReturnStmt *>(st)->value);

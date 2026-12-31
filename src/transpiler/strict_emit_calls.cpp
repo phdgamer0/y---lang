@@ -2234,14 +2234,17 @@ Em Emitter::nsCall(MethodCallExpr *m) {
 	return callExpr(&c);
 }
 
-// x (or the list, dict or text it is an element of) is changed in place: refused when it is the result of a function that may hand back something const (ConstError on the VM)
+// x is changed in place: refused when it is the result of a function that may hand back something const (ConstError on the VM) and no mark tells so at run time
 void Emitter::constResult(Expr *x) {
-	while (x && x->type == ExprType::INDEX) x = static_cast<IndexExpr *>(x)->base;
 	if (!x || (x->type != ExprType::CALL && x->type != ExprType::METHOD_CALL) || !x->res || !x->res->decl || !x->sty) return;
 	const TK k = x->sty->k; // (an object carries its const mark in its handle)
-	if (k != TK::Str && k != TK::List && k != TK::Dict && k != TK::Set) return;
-	if (!constResults) constResults = std::make_unique<std::set<std::string>>(sw::heldTextFns(*progPtr, true));
-	if (constResults->count(x->res->decl->name)) unsup("the result of a function that may hand back something const, changed in place (the VM raises ConstError)", x->line, x->col);
+	const bool cont = k == TK::List || k == TK::Dict || k == TK::Set;
+	if ((k != TK::Str && !cont) || (cont && x->res->decl->returnsConst)) return; // `-> const list[int]`: see methodCall
+	Expr *of = x->type == ExprType::METHOD_CALL ? static_cast<MethodCallExpr *>(x)->object : nullptr;
+	const bool constObj = k == TK::Str && of && (gConstSrc.count(of) || gConstMay.count(of) || mayBeConst(of->sty)); // a text of an object that is, or may be, const (a list: the method takes ys_cs)
+	auto &names = constObj ? constSelfResults : constResults;
+	if (!names) names = std::make_unique<std::set<std::string>>(sw::heldTextFns(*progPtr, true, constObj));
+	if (names->count(x->res->decl->name)) unsup("the result of a function that may hand back something const, changed in place (the VM raises ConstError)", x->line, x->col);
 }
 
 Em Emitter::methodCall(MethodCallExpr *m) {
