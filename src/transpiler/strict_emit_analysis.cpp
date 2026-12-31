@@ -3846,6 +3846,130 @@ std::set<std::string> Emitter::chDictLocals(FuncStmt *f) {
 		return res;
 	}
 
+	// Can a call of f reach f again? Every call whose callee is not known by name (a function value, a hook that runs without a call in the text) counts as yes.
+bool Emitter::reachesSelf(const FuncStmt *f) {
+		directWrites(nullptr); // fills wMethods
+		for (auto &kv : wMethods) if (isHookName(kv.first)) return true;
+		std::vector<const std::vector<Stmt *> *> todo = {&f->body};
+		std::set<const void *> seen;
+		bool hit = false;
+		auto add = [&](const FuncStmt *g) { if (!g || g == f) hit = true; else todo.push_back(&g->body); };
+		std::function<void(Expr *)> expr = [&](Expr *x) {
+			if (hit || (x->type != ExprType::CALL && x->type != ExprType::METHOD_CALL)) return;
+			const Resolved *r = x->res;
+			if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->callee) { hit = true; return; }
+			if (!r) { if (x->type == ExprType::METHOD_CALL || static_cast<CallExpr *>(x)->name != "super") hit = true; return; }
+			const std::vector<Expr *> &as = x->type == ExprType::CALL ? static_cast<CallExpr *>(x)->args : static_cast<MethodCallExpr *>(x)->args;
+			switch (r->kind) {
+			case Resolved::Builtin: case Resolved::BuiltinMethod: case Resolved::EnumMember:
+				for (Expr *a : as) if (!a->sty || a->sty->k == TK::Func) hit = true; // `xs.map(g)` calls g
+				break;
+			case Resolved::ModuleFunction:
+				for (Expr *a : as) if (!a->sty || a->sty->k == TK::Func) hit = true;
+				if (r->decl) add(r->decl);
+				break;
+			case Resolved::Constructor: {
+				auto ci = classes.find(r->owner);
+				if (ci == classes.end()) { if (r->decl) add(r->decl); break; }
+				for (CInfo *c : ci->second.mro) {
+					for (LetStmt *l : allFields(*c)) if (l->value) visit(l->value, expr);
+					for (const FuncStmt *g : c->ctors) add(g);
+				}
+				break;
+			}
+			case Resolved::FunctionValue: case Resolved::BoundMethod: case Resolved::UnboundMethod: hit = true; break;
+			default: // a method: every one of that name in the same family
+				if (r->kind == Resolved::SuperCall && !r->decl && r->name == "__construct__") break;
+				add(r->decl);
+				if (r->decl) if (auto m = wMethods.find(r->decl->name); m != wMethods.end()) for (const FuncStmt *g : m->second) if (sameTree(g, r->decl)) add(g);
+			}
+		};
+		while (!todo.empty() && !hit) {
+			const std::vector<Stmt *> *b = todo.back();
+			todo.pop_back();
+			if (!seen.insert(b).second) continue;
+			visitStmts(*b, [&](Stmt *s) {
+				if (s->type == StmtType::FUNC) todo.push_back(&static_cast<FuncStmt *>(s)->body);
+				else if (s->type == StmtType::CLASS || s->type == StmtType::IMPORT) hit = true;
+			}, expr);
+		}
+		return hit;
+	}
+
+	// The local `dict[int, V]` (V an int, float or bool) of function f that can be a ys::IDict (strict_rt_dict.hpp): made by `{}`, declared once, and every mention is `d[k] = v`
+	// (plain assignment), `d.get(k, dflt)`, `length(d)` or `for [const] k, v in d` whose body does not write d. d is then never passed, returned, captured, deleted from or seen
+	// by a reference, so the loop's view of its entries and the slot of an assignment cannot be moved by a later write. The frame grows by a kilobyte: not in a function that can call itself.
+std::set<std::string> Emitter::idictLocals(FuncStmt *f) {
+		std::set<std::string> res;
+		if (!proofsOn || getenv("YS_NO_IDICT") || f->hasCaptures || !f->captures.empty()) return res;
+		std::map<std::string, int> declared;
+		std::map<std::string, LetStmt *> cands;
+		std::set<std::string> loopWrites; // dicts that the body of a loop over them writes
+		bool bail = false;
+		for (auto &p : f->params) declared[p.name]++;
+		std::set<const Expr *> allowed;
+		visitStmts(f->body, [&](Stmt *st) {
+			switch (st->type) {
+			case StmtType::LET: {
+				auto *l = static_cast<LetStmt *>(st);
+				declared[l->name]++;
+				if (l->isConst || l->asNarrow || !l->value || !l->sty || l->value->type != ExprType::DICT || !static_cast<DictExpr *>(l->value)->items.empty()) break;
+				if (l->name.find('.') != std::string::npos || l->sty->k != TK::Dict || l->sty->args.size() != 2 || isOrdered(l->sty)) break;
+				TypeP kt = l->sty->args[0], vt = l->sty->args[1];
+				if (!kt || !vt || kt->k != TK::Int || bigT(kt) || kindOf(kt) != K::I) break;
+				K vk = kindOf(vt);
+				if (!(vk == K::I || vk == K::F || vk == K::B) || bigT(vt) || vt->k == TK::Union || dictCell(vt)) break;
+				cands[l->name] = l;
+				break;
+			}
+			case StmtType::MULTI_LET: for (auto &n : static_cast<MultiLetStmt *>(st)->names) declared[n]++; break;
+			case StmtType::FOR_EACH: {
+				auto *fe = static_cast<ForEachStmt *>(st);
+				for (auto &n : fe->loopVars) declared[n]++;
+				bool ref = false;
+				for (bool r : fe->isRef) ref = ref || r;
+				if (fe->collections.size() == 1 && fe->collections[0]->type == ExprType::VAR && !ref) {
+					allowed.insert(fe->collections[0]);
+					const std::string &dn = static_cast<VarExpr *>(fe->collections[0])->name;
+					visitStmts(fe->body, [&](Stmt *b) {
+						if (b->type == StmtType::ASSIGN && static_cast<AssignStmt *>(b)->target->type == ExprType::INDEX) {
+							Expr *base = static_cast<IndexExpr *>(static_cast<AssignStmt *>(b)->target)->base;
+							if (base->type == ExprType::VAR && static_cast<VarExpr *>(base)->name == dn) loopWrites.insert(dn);
+						}
+					}, [](Expr *) {});
+				}
+				break;
+			}
+			case StmtType::TRY: for (auto &c : static_cast<TryStmt *>(st)->catches) if (!c.binding.empty()) declared[c.binding]++; break;
+			case StmtType::FUNC: bail = true; break;
+			case StmtType::ASSIGN: {
+				auto *a = static_cast<AssignStmt *>(st);
+				if (a->op == TokenType::ASSIGN && a->target->type == ExprType::INDEX && static_cast<IndexExpr *>(a->target)->base->type == ExprType::VAR) allowed.insert(static_cast<IndexExpr *>(a->target)->base);
+				break;
+			}
+			default: break;
+			}
+		}, [&](Expr *x) {
+			if (x->type == ExprType::LAMBDA) bail = true;
+			if (x->type == ExprType::METHOD_CALL) {
+				auto *m = static_cast<MethodCallExpr *>(x);
+				if (m->object->type == ExprType::VAR && m->method == "get" && m->args.size() == 2) allowed.insert(m->object);
+			}
+			if (x->type == ExprType::CALL) {
+				auto *c = static_cast<CallExpr *>(x);
+				if (!c->callee && c->res && c->res->kind == Resolved::Builtin && c->name == "length" && c->args.size() == 1 && c->args[0]->type == ExprType::VAR) allowed.insert(c->args[0]);
+			}
+		});
+		if (bail) return res;
+		for (auto &kv : cands) if (declared[kv.first] == 1 && !loopWrites.count(kv.first)) res.insert(kv.first);
+		if (res.empty()) return res;
+		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+			if (x->type == ExprType::VAR && res.count(static_cast<VarExpr *>(x)->name) && !allowed.count(x)) res.erase(static_cast<VarExpr *>(x)->name);
+		});
+		if (!res.empty() && reachesSelf(f)) res.clear();
+		return res;
+	}
+
 	// A local list made by `[x] * N` (N a constant in 1..64, a list of int / float / bool) whose every mention is `v[i]` (read, store, compound store; not a slice),
 	// `length(v)` or `for [const] e in v` is the same program as a stack_array[T, N]: the list can never be resized, shared, passed or returned, so its identity and
 	// length are never seen, and the elements live in the frame instead of a malloc block. The let, its value and every mention are retyped in place.

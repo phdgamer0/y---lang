@@ -127,6 +127,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 		borrowSet = borrowNames(f, fi);
 		stackSet = stackObjects(f);
 		chSet = chDictLocals(f);
+		iSet = idictLocals(f);
 		intRangeVars.clear();
 		std::string prologue;
 		tryCatches.clear();
@@ -1747,6 +1748,8 @@ void Emitter::finishLet(const std::string &name, K k, bool locked, const std::st
 		} else if (!vi.boxed && !dyn && cur && cur->f && k == K::D && chSet.count(name) && sty && !capBox.count(name)) { // a dict that only `d[s[i]] = v` / `d.get(s[i], dflt)` touch: a table of bytes (strict_rt.hpp ChDict)
 			vi.chDict = true;
 			out += ind(1) + "ys::ChDict<" + cppT(sty->args[1]) + "> " + vi.cpp + ";\n";
+		} else if (!vi.boxed && !dyn && cur && cur->f && k == K::D && iSet.count(name) && sty && !capBox.count(name)) { // a dict[int, scalar] that stays in this function: the first entries in the frame (strict_rt_dict.hpp IDict)
+			out += ind(1) + "ys::IDict<" + cppT(sty->args[1]) + "> " + vi.cpp + ";\n";
 		} else if (const std::string cell = vi.boxed || dyn ? "" : letCell(name, sty, val); !cell.empty()) {
 			vi.held = tmp("held");
 			vi.aliasOk = false;
