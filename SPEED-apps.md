@@ -2,25 +2,25 @@
 
 The goal is 1.2x of handwritten C++ for every app in `apps/`. Each app has a hand version (`apps/<name>/hand/`) that prints the same output.
 
-Native / hand for the heavy case, both sides built with the flags of `ymm -t`, best of three runs. Cycles decide; instructions depend less on what else the machine does. "Morning" is e711f2ee, "evening" the state with everything below. The geometric mean went from 1.57x to 1.43x in cycles during the day. The hand version of cavern varies by 10 % from run to run.
+Native / hand for the heavy case, both sides built with the flags of `ymm -t`, best of three runs. Cycles decide; instructions depend less on what else the machine does. "Morning" is e711f2ee, "evening" the state with everything below. The geometric mean went from 1.57x to 1.43x in cycles during the day. On 31 December it is 1.30x in cycles and 1.40x in instructions. The hand version of cavern varies by 10 % from run to run.
 
-| app | instructions, 29 Dec | instructions, 30 Dec morning | evening | cycles, 30 Dec morning | evening | what is left |
-|---|---|---|---|---|---|---|
-| bourse | 2.74x | 2.20x | 2.23x | 0.46x | 0.46x | nothing (the hand version uses a slower ordered map) |
-| sudoku | 1.51x | 1.41x | 1.47x | 0.84x | 0.93x | nothing |
-| calc | 0.83x | 0.80x | 0.81x | 1.03x | 1.04x | nothing |
-| topview | not measured | 1.07x | 0.87x | 1.41x | 1.14x | nothing |
-| chess | 2.35x | 1.55x | 1.29x | 1.51x | 1.30x | flat: `attacked` 18 %, `make` and `unmake` 25 % (one object per move) |
-| tarn | 3.78x | 1.61x | 1.59x | 1.43x | 1.40x | every value on the stack has a counted cell of its own |
-| wordle | 3.66x | 1.63x | 1.49x | 1.51x | 1.44x | `score` (53 %) clears a table of 256 letters for a word of five |
-| cavern | 1.89x | 1.55x | 1.63x | 1.25x | 1.45x | the text of the screen |
-| glimmer | 3.18x | 1.59x | 1.47x | 1.77x | 1.57x | `Tree::hit` (54 %): the result travels through memory |
-| ydb | 2.87x | 1.59x | 1.58x | 1.60x | 1.65x | flat profile |
-| sweeper | 3.20x | 1.43x | 1.40x | 1.63x | 1.68x | the text of the board (42 %) |
-| ledger | 4.70x | 1.82x | 1.78x | 1.66x | 1.68x | flat profile, no single cause |
-| logmill | 4.95x | 2.16x | 2.19x | 1.92x | 2.11x | PCRE2 itself, and the pieces of a line that are copied |
-| snake | 5.42x | 2.49x | 1.78x | 4.04x | 2.26x | the list of free cells: 16 bytes for a point, 4 bytes in the hand version |
-| twenty48 | 8.44x | 3.72x | 2.88x | 5.20x | 3.16x | six blocks of memory per 4 x 4 board (the hand version keeps the board in one) |
+| app | instructions, 29 Dec | 30 Dec morning | 30 Dec evening | 31 Dec | cycles, 30 Dec morning | 30 Dec evening | 31 Dec | what is left |
+|---|---|---|---|---|---|---|---|---|
+| bourse | 2.74x | 2.20x | 2.23x | 2.23x | 0.46x | 0.46x | 0.46x | nothing (the hand version uses a slower ordered map) |
+| sudoku | 1.51x | 1.41x | 1.47x | 1.48x | 0.84x | 0.93x | 0.94x | nothing |
+| calc | 0.83x | 0.80x | 0.81x | 0.81x | 1.03x | 1.04x | 1.04x | nothing |
+| topview | not measured | 1.07x | 0.87x | 0.87x | 1.41x | 1.14x | 1.12x | nothing |
+| chess | 2.35x | 1.55x | 1.29x | 1.29x | 1.51x | 1.30x | 1.33x | the board is a list, not a fixed array; one object per move |
+| tarn | 3.78x | 1.61x | 1.59x | 1.58x | 1.43x | 1.40x | 1.37x | every value on the stack has a counted cell of its own |
+| wordle | 3.66x | 1.63x | 1.49x | 1.29x | 1.51x | 1.44x | 1.35x | the counts per letter live in a dict |
+| cavern | 1.89x | 1.55x | 1.63x | 1.33x | 1.25x | 1.45x | 1.12x | nothing |
+| glimmer | 3.18x | 1.59x | 1.47x | 1.37x | 1.77x | 1.57x | 1.41x | `Tree::hit`: objects of three floats in lists |
+| ydb | 2.87x | 1.59x | 1.58x | 1.60x | 1.60x | 1.65x | 1.68x | flat profile |
+| sweeper | 3.20x | 1.43x | 1.40x | 0.97x | 1.63x | 1.68x | 1.17x | nothing |
+| ledger | 4.70x | 1.82x | 1.78x | 1.30x | 1.66x | 1.68x | 1.19x | nothing |
+| logmill | 4.95x | 2.16x | 2.19x | 1.67x | 1.92x | 2.11x | 1.67x | PCRE2 itself, and one object per line |
+| snake | 5.42x | 2.49x | 1.78x | 1.46x | 4.04x | 2.26x | 2.02x | the list of free cells: 16 bytes for a point, 4 bytes in the hand version |
+| twenty48 | 8.44x | 3.72x | 2.88x | 2.88x | 5.20x | 3.16x | 3.13x | six blocks of memory per 4 x 4 board (the hand version keeps the board in one) |
 
 ## What moved the numbers on 30 December
 
