@@ -3597,7 +3597,7 @@ void ByteCodeCompiler::emitTypeCheck(const std::shared_ptr<TypeSpec> &spec, cons
 	if (spec && spec->defaults.empty())
 		for (size_t i = 0; i < chunk->typeSpecs.size(); i++) {
 			const auto &o = chunk->typeSpecs[i];
-			if (o && o->defaults.empty() && o->warnPlain == spec->warnPlain && o->str() == spec->str()) {
+			if (o && o->defaults.empty() && o->warnPlain == spec->warnPlain && o->storeText() == spec->storeText()) {
 				specIdx = (int)i;
 				break;
 			}

@@ -119,7 +119,7 @@ std::string loadString(std::istream &is) {
 }
 
 // a declared type travels as its canonical text ("" = none)
-static void saveSpec(const std::shared_ptr<TypeSpec> &spec, std::ostream &os) { saveString(spec ? spec->str() : "", os); }
+static void saveSpec(const std::shared_ptr<TypeSpec> &spec, std::ostream &os) { saveString(spec ? spec->storeText() : "", os); }
 static std::shared_ptr<TypeSpec> loadSpec(std::istream &is) {
 	std::string text = loadString(is);
 	return text.empty() ? nullptr : parseTypeSpecText(text);

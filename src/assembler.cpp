@@ -265,7 +265,7 @@ void saveChunkAssembly(Chunk *chunk, std::ostream &os, AssemblyState &state, std
 		return;
 	}
 	for (const auto &spec : chunk->typeSpecs) // OP_CHECK_TYPE operands, in order
-		os << indent << ".typespec " << spec->str() << "\n";
+		os << indent << ".typespec " << spec->storeText() << "\n";
 	for (const auto &nm : chunk->captureNames) // a closure template: its capture names (TransferError texts)
 		os << indent << ".capture " << nm << "\n";
 	os << indent << ".const\n";
@@ -326,13 +326,13 @@ void saveAssembly(Chunk *mainChunk, std::ostream &os, const CompiledSource *src)
 		for (auto &p : f->params) {
 			os << "    \"" << escapeString(p.name) << "\" " << (int)p.mode << " " << (int)p.type << " " << (int)p.isConst + 2 * (int)p.readOnly << " " << p.isVariadic << " " << p.isKwargs << "\n";
 			if (p.spec)
-				os << "    .type " << p.spec->str() << "\n";
+				os << "    .type " << p.spec->storeText() << "\n";
 			os << "    .default\n";
 			saveChunkAssembly(p.defaultChunk, os, state, "      ");
 		}
 		os << "  .returnType " << (int)f->returnType << "\n";
 		if (f->returnSpec)
-			os << "  .returnSpec " << f->returnSpec->str() << "\n";
+			os << "  .returnSpec " << f->returnSpec->storeText() << "\n";
 		os << "  .returnsConst " << f->returnsConst << "\n";
 		os << "  .isCached " << f->isCached << "\n";
 		os << "  .returnsRef " << f->returnsRef << "\n";

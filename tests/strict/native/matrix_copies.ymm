@@ -1,0 +1,65 @@
+#mode=strict
+~ a matrix (stack_array of stack_arrays) copies its rows with it: also next to a list of lists of the same shape, from a const matrix, out of a const object, and from a compiled file
+define class G: {
+   #public:
+      define function __construct__() -> object: {
+         let self.m: stack_array[stack_array[int, 2], 2] = [[1, 2], [3, 4]]
+         let self.l: list[list[int]] = [[1, 2], [3, 4]]
+      }
+      define function cell() -> int: {
+         let g: stack_array[stack_array[int, 2], 2] = self.m
+         g[0][1] = 9
+         return g[0][1] * 10 + self.m[0][1]
+      }
+      define function row() -> int: {
+         let g: stack_array[stack_array[int, 2], 2] = self.m
+         g[0] = [8, 8]
+         g[1].fill(5)
+         return g[0][1] * 100 + g[1][0] * 10 + self.m[0][1]
+      }
+      define function shared() -> int: {
+         let g: list[list[int]] = self.l
+         g[0][1] = 9
+         return g[0][1] * 10 + self.l[0][1]
+      }
+   #protected:
+   #private:
+}
+define function viaconst(const q: G) -> None: {
+   println(q.cell(), q.row(), q.m)
+}
+define function param(const x: stack_array[stack_array[int, 2], 2]) -> int: {
+   let g: stack_array[stack_array[int, 2], 2] = x
+   g[0][1] = 7
+   g[1][0] += 1
+   return g[0][1] * 100 + g[1][0] * 10 + x[0][1]
+}
+define function byvalue(x: stack_array[stack_array[int, 2], 2]) -> int: {
+   x[0][0] = 6
+   return x[0][0]
+}
+define function both() -> None: {
+   let m: stack_array[stack_array[int, 2], 2] = [[1, 2], [3, 4]]
+   let l: list[list[int]] = [[1, 2], [3, 4]]
+   let k: list[list[int]] = l
+   k[0][1] = 9
+   let n: stack_array[stack_array[int, 2], 2] = m
+   n[0][1] = 9
+   println(l, k, m, n)
+}
+define function deep() -> None: {
+   let const c: stack_array[stack_array[stack_array[int, 2], 1], 2] = [[[1, 2]], [[3, 4]]]
+   let d: stack_array[stack_array[stack_array[int, 2], 1], 2] = c
+   d[1][0][1] = 0
+   println(c, d)
+}
+define function main() -> None: {
+   let o := G()
+   println(o.cell(), o.row(), o.shared(), o.m, o.l)
+   viaconst(o)
+   let const c: stack_array[stack_array[int, 2], 2] = [[1, 2], [3, 4]]
+   println(param(c), c)
+   println(byvalue(c), c)
+   both()
+   deep()
+}

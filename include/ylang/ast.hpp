@@ -195,7 +195,7 @@ struct TypeSpec {
 	vector<std::shared_ptr<TypeSpec>> typeArgs; // base is INSTANCE: `Stack[int]` (the VM checks only the class)
 	bool variadic = false; // `tuple[int, ...]`: any length, every element fits args[0]
 	// strict native containers (D187, docs/native-types.md): `stack_array[T, N]` / `span[T]` / `bitset[N]` / `ordered_map[K, V]`. base is LIST (stack_array, span, bitset) or DICT (ordered_map), so the VM runs them as the plain
-	// container; the checker reads nativeKind (and sizeExpr: the written N, folded by the checker). Not stored in .ymc/.yb.
+	// container; the checker reads nativeKind (and sizeExpr: the written N, folded by the checker). Not stored in .ymc/.yb, except that a matrix stays one (storeText).
 	string nativeKind;
 	Expr *sizeExpr = nullptr;
 	// `function[(int, str) -> int]` (strict files): the signature of a function value. The VM ignores it (a plain `function`).
@@ -213,6 +213,8 @@ struct TypeSpec {
 		return false;
 	}
 	string str() const; // canonical text, parsed back when loading .ymc/.yb
+	bool isMatrix() const { return nativeKind == "stack_array" && !args.empty() && args[0]->nativeKind == "stack_array"; } // D191: a copy of the list copies its rows
+	string storeText() const { return isMatrix() ? "stack_array[" + (args[0]->isMatrix() ? args[0]->storeText() : "stack_array[" + args[0]->args[0]->str() + "]") + "]" : str(); } // the text in .ymc/.yb: a matrix stays one (messages say list[list[T]])
 };
 std::shared_ptr<TypeSpec> parseTypeSpecText(const string &text);
 const char *typeName(ValueType t);

@@ -1570,7 +1570,7 @@ void StrictTc::checkLet(LetStmt *l) {
 		VarInfo *src = lookup(static_cast<VarExpr *>(l->value)->name);
 		TypeP st = src ? src->type : nullptr;
 		TypeP el = st && st->k == TK::List && st->args.size() == 1 ? st->args[0] : st && st->k == TK::Dict && st->args.size() == 2 ? st->args[1] : nullptr;
-		if (src && src->isConst && el && (el->k == TK::List || el->k == TK::Str || el->k == TK::Class))
+		if (src && src->isConst && el && ((el->k == TK::List && !isStackArray(el)) || el->k == TK::Str || el->k == TK::Class)) // (the rows of a matrix are values, copied with it)
 			vi.constInner = true;
 	}
 	if (!l->isConst && t->k == TK::Class && l->value && constSource(l->value))
