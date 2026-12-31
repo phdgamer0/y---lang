@@ -1,0 +1,27 @@
+#mode=strict
+~ borders of the reserve of a filtered comprehension: 1024 trips reserve, 1025 do not; reversed and empty ranges; errors inside; shared elements; join and sum on top
+define function main() -> None: {
+   let const a := [r * c for r in 0..32 for c in 0..32 if (r + c) % 2 === 0]
+   let const b := [r * c for r in 0..32 for c in 0..33 if (r + c) % 2 === 0]
+   println(length(a), a[-1], length(b), b[-1])
+   println(length([r for r in 0..1024 if r > 0]), length([r for r in 0..1025 if r > 0]), length([r for r in 0...1023 if r > 0]), length([r for r in 0...1024 if r > 0]))
+   println(length([r for r in 3...3 if r > 3]))
+   let full := [r for r in 0..1000 if true]
+   full.append(1)
+   full.insert(0, 5)
+   println(length(full), full[0], full[-1])
+   let t: list[int] = [1]
+   let sh := [[t] for r in 0..3 if r > 0]
+   sh[0][0].append(9)
+   let cp := [[$t] for r in 0..3 if r > 0]
+   cp[0][0].append(7)
+   println(sh, cp, t)
+   println([string(r) for r in 0..20 if r % 3 === 0].join(","), sum([r * 4611686018427387904 for r in 0..4 if r > 0]))
+   println(length(["abcdefghij" * 30 + string(r) for r in 0..1000 if r % 2 === 0].join("; ")))
+   for const i in 0..3 do: {
+      try: { let const e := [100 // (r - i) for r in 0..5 if r >= 0] println(e) } catch DivisionByZeroError as _e do: { println("caught", i) }
+   }
+   let const d := {r: r * r for r in 0..20 if r % 3 === 0}
+   println(d, length({r % 5 for r in 0..50 if r > 2}))
+   println([[c for c in 0..r if c % 2 === 0] for r in 0..6 if r > 2])
+}
