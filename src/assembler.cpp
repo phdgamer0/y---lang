@@ -976,6 +976,9 @@ static void checkFlow(Chunk *c, int initDepth) {
 			need = 2;
 			break;
 		case OpCode::OP_UNPACK_N:
+			pops = 1;
+			pushes = code[i + 1] & 0x7f; // 0x80: the new locals are const
+			break;
 		case OpCode::OP_UNPACK_STREAMS:
 			pops = 1;
 			pushes = code[i + 1];

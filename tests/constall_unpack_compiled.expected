@@ -1,0 +1,23 @@
+warning[W0003 shadowed-builtin]: 'pair' hides the built-in of the same name
+ --> constall_unpack_compiled.Y:2:17
+  |
+2 | define function pair(const n): { return (n, n + 1) }
+  |                 ^^^^
+  = help: rename it; while it exists, calls to 'pair' that fit its parameters reach this function, only the others reach the built-in
+
+warning[W0039 const-reassignment]: 'b' is const and cannot be assigned
+  --> constall_unpack_compiled.Y:12:14
+   |
+12 |       try: { b = 7 } catch ConstError as e do: { println(e.message) }
+   |              ^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning: constall_unpack_compiled.Y (2 warnings)
+Cannot assign to const variable
+Cannot assign to const variable
+Cannot assign to const variable
+81
+Cannot call mutating method 'append' on const object
+[1] t 2.5
+Program finished successfully in X seconds with code 0
+rc=0

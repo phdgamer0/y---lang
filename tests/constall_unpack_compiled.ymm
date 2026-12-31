@@ -1,0 +1,18 @@
+~ `let const a, b = pair` in a function: the const mark also travels through a compiled .ymc and .yb program, and an unpack in the middle of an expression stack stays in balance
+define function pair(const n): { return (n, n + 1) }
+
+define function main(): {
+   let total = 0
+   for i in 0..3 do: {
+      let const a, b = pair(i)
+      let c, d = pair(i * 10)
+      c += a
+      d += b
+      total += a + b + c + d
+      try: { b = 7 } catch ConstError as e do: { println(e.message) }
+   }
+   println(total)
+   let const x, y, z = [[1], "t", 2.5]
+   try: { x.append(2) } catch ConstError as e do: { println(e.message) }
+   println(x, y, z)
+}
