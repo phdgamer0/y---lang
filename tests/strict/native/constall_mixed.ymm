@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let g, const h := 1, 2
+   g += 10
+   let const i, const j := 3, 4
+   let k, l := 5, 6
+   k += 1
+   l += 1
+   println(g, h, i, j, k, l)
+}

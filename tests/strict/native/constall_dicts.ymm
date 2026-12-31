@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let const d, e := {"a": 1}, {"b": 2}
+   println(d["a"] + e["b"], length(d))
+}

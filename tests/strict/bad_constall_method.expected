@@ -1,0 +1,9 @@
+error[S0026 const-write]: cannot assign to 'a': it is const (ConstError at run time)
+ --> bad_constall_method.Y:7:10
+  |
+7 |          a += 1
+  |          ^ const
+  = help: drop `const` from the declaration, or keep the value as it is
+
+error: could not compile bad_constall_method.Y (1 error)
+rc=1

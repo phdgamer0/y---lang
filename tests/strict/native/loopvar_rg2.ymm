@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+   try: { for const i in 9223372036854775800...9223372036854775807 do: { println(i) } } catch Error as e do: { println(e.message) }
+}

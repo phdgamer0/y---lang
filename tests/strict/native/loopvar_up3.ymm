@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+   for let i = 9223372036854775800 if i > 0 then i = i + 4 do: { println(i) }
+}

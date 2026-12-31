@@ -1,0 +1,6 @@
+#mode=strict
+let const GA, GB := 1, 2
+define function main() -> None: {
+   GB = 5
+   println(GA, GB)
+}

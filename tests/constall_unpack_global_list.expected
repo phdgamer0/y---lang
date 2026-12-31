@@ -1,0 +1,12 @@
+warning[W0039 const-reassignment]: 'c' is const and cannot be assigned
+ --> constall_unpack_global_list.Y:3:11
+  |
+3 |    try: { c = 5 } catch ConstError as _e do: { println("c const") }
+  |           ^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning: constall_unpack_global_list.Y (1 warning)
+c const
+1 2 3
+Program finished successfully in X seconds with code 0
+rc=0

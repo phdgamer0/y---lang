@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   for let i = -9223372036854775800 if i < 0 then i = i - 1 do: { println(i) }
+   println("unreached")
+}

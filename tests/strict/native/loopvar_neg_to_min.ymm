@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+   for let i = -9223372036854775807 if i < 0 then i-- do: { println(i) }
+}

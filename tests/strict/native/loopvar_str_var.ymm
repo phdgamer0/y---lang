@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+   for let s = "a" if length(s) < 4 then s = s + "b" do: { println(s) }
+}

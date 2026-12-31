@@ -1,0 +1,12 @@
+warning[W0003 shadowed-builtin]: 'pair' hides the built-in of the same name
+ --> constall_unpack_tuple.Y:2:17
+  |
+2 | define function pair() -> tuple[int, str]: { return (5, "x") }
+  |                 ^^^^
+  = help: rename it; while it exists, calls to 'pair' that fit its parameters reach this function, only the others reach the built-in
+
+warning: constall_unpack_tuple.Y (1 warning)
+5 x
+15
+Program finished successfully in X seconds with code 0
+rc=0

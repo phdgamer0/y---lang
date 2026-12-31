@@ -1,0 +1,9 @@
+error[S0026 const-write]: list[int].append() changes its receiver, which is const (ConstError at run time)
+ --> bad_constall_list_append.Y:4:6
+  |
+4 |    ys.append(3)
+  |      ^ const
+  = help: work on a copy: `$x`, or drop `const`
+
+error: could not compile bad_constall_list_append.Y (1 error)
+rc=1

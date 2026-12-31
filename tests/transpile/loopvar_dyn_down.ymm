@@ -1,0 +1,3 @@
+define function main() -> None: {
+   for let i = -9223372036854775806 if i > -9223372036854775812 then i-- do: { println(i) }
+}

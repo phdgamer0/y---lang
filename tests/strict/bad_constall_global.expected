@@ -1,0 +1,9 @@
+error[S0026 const-write]: cannot assign to 'GB': it is const (ConstError at run time)
+ --> bad_constall_global.Y:4:4
+  |
+4 |    GB = 5
+  |    ^^ const
+  = help: drop `const` from the declaration, or keep the value as it is
+
+error: could not compile bad_constall_global.Y (1 error)
+rc=1

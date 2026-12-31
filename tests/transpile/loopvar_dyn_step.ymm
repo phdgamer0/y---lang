@@ -1,0 +1,5 @@
+define function main() -> None: {
+   let c := 0
+   for let i = 9223372036854775800 if i < 9223372036854775830 then i += 7 do: { println(i) c += 1 }
+   println(c)
+}

@@ -1,0 +1,22 @@
+9223372036854775800
+9223372036854775801
+9223372036854775802
+9223372036854775803
+9223372036854775804
+9223372036854775805
+9223372036854775806
+9223372036854775805
+x
+9223372036854775806
+x
+9223372036854775807
+x
+error[E0017 TypeError]: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+ --> loopvar_exact_max.Y:4:70  in main()
+  |
+4 |    for let i = 9223372036854775805 if i <= 9223372036854775807 then i++ do: { println(i) println("x") }
+  |                                                                      ^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let const xs, ys := [1], [2]
+   ys.append(3)
+   println(xs, ys)
+}

@@ -1,0 +1,3 @@
+#mode=strict
+let const GA, GB = (11, 12)
+define function main() -> None: { println(GA, GB) }

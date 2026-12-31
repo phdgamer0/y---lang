@@ -1,0 +1,3 @@
+define function main() -> None: {
+   for let i, j = 9223372036854775806, 0 if j < 4 then i++, j++ do: { println(i, j) }
+}

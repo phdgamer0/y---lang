@@ -1,0 +1,9 @@
+let const a, b = 1, 2
+let const p, q = (3, 4)
+define function main() -> None: {
+   println(a, b, p, q)
+   try: { b = 5 } catch ConstError as _e do: { println("b const") }
+   try: { a = 5 } catch ConstError as _e do: { println("a const") }
+   try: { q = 5 } catch ConstError as _e do: { println("q const") }
+   try: { p += 5 } catch ConstError as _e do: { println("p const") }
+}

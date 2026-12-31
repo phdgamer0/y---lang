@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let s := 0
+   for let i = 9223372036854775800 if i > 0 then i++ do: {
+      if i % 2 === 0: { continue }
+      s += 1
+   }
+   println(s)
+}

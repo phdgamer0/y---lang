@@ -1,0 +1,4 @@
+#mode=strict
+let const GA, GB := 1, 2
+define function bump() -> None: { GB += 1 }
+define function main() -> None: { bump() println(GA, GB) }

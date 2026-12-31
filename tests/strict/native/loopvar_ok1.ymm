@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let s := 0
+   for let i = 0 if i < 100 then i++ do: { s += i }
+   for let i = 100 if i > 0 then i -= 7 do: { s += i }
+   println(s)
+}
