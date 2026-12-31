@@ -1,0 +1,72 @@
+#mode=strict
+~ A field of a parent class, fields set in a method of a subclass, a field that takes a value later, and writes whose operands run code.
+define class Base: {
+   #public:
+      define function __construct__() -> object: { let self.items: list[int] = [1] }
+      define function load(const x: list[int]) -> None: { self.items = x }
+      define function add(v: int) -> None: { self.items.append(v) }
+   #protected:
+   #private:
+}
+define class Kid: inherits Base: {
+   #public:
+      define function __construct__() -> object: { super().__construct__()
+         let self.more: list[int] = [] }
+      define function load_both(const x: list[int], const y: list[int]) -> None: { self.items = x
+         self.more = y }
+      define function bump() -> None: { self.more[0]++ }
+      define function drop() -> None: { self.more.clear() }
+   #protected:
+   #private:
+}
+define class Plain: {
+   #public:
+      define function __construct__() -> object: { let self.items: list[int] = [] }
+      define function add(v: int) -> None: { self.items.append(v) }
+   #protected:
+   #private:
+}
+define function loud(n: int) -> int: { println("run", n) return n }
+define function main() -> None: {
+   let src: list[int] = [4, 5]
+   let k := Kid()
+   k.add(2)
+   k.load(src)
+   try: { k.add(3) } catch ConstError as e do: { println(e.message) }
+   try: { k.items.append(loud(1)) } catch ConstError as e do: { println(e.message) }
+   try: { k.items[loud(0)] += loud(2) } catch ConstError as e do: { println(e.message) }
+   k.load_both(src, src)
+   try: { k.bump() } catch ConstError as e do: { println(e.message) }
+   try: { k.drop() } catch ConstError as e do: { println(e.message) }
+   try: { k.more.append(1) } catch ConstError as e do: { println(e.message) }
+   src.append(6)
+   println(src, k.items, k.more)
+   ~ a later store of a fresh list makes the field writable again, one store of a const makes it const again
+   k.items = [9]
+   k.add(8)
+   k.load(src)
+   try: { k.add(7) } catch ConstError as e do: { println(e.message) }
+   k.items = [0]
+   k.items.append(1)
+   println(k.items)
+   ~ a class that never gets a const list keeps its field free
+   let p := Plain()
+   p.items = src
+   p.add(1)
+   p.items.append(2)
+   println(src, p.items)
+   let q := Plain()
+   q.add(5)
+   println(q.items)
+   ~ a field read as a free copy, then written
+   k.load(src)
+   let mine: list[int] = k.items
+   mine.append(1)
+   let again := k.items
+   again[0] = 1
+   println(mine, again, k.items)
+   ~ a reference to the field that is only read
+   let n := 0
+   for const x in k.items do: { n += x }
+   println(n, length(k.items), k.items[0], 4 is in k.items)
+}

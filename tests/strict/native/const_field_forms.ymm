@@ -1,0 +1,29 @@
+#mode=strict
+~ Reads, copies and a few writes through a field that holds a const list.
+define class H: {
+   #public:
+      define function __construct__() -> object: { let self.fl: list[int] = [1, 2, 3]
+         let self.g: list[list[int]] = [[1], [2]] }
+      define function put(const x: list[int]) -> None: { self.fl = x }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let v: list[int] = [3, 2, 1]
+   let h := H()
+   h.put(v)
+   try: { h.fl.sort(true) } catch ConstError as e do: { println(e.message) }
+   try: { h.fl.append(1) } catch ConstError as e do: { println(e.message) }
+   try: { let w := h.fl
+          w.append(1)
+          println(w) } catch ConstError as e do: { println(e.message) }
+   for const x in h.fl do: { println(x) }
+   let s: list[int] = h.fl.sorted()
+   s.append(1)
+   let t: list[int] = h.fl + [1]
+   t.append(1)
+   println(s, t, h.fl.copy(), length(h.fl), h.fl)
+   let u: list[int] = h.fl.copy()
+   u.append(5)
+   println(u)
+}

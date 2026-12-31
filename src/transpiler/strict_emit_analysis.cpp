@@ -832,6 +832,7 @@ void Emitter::computeFieldConst(const std::vector<Stmt *> &program) {
 		}, [&](Expr *e) {
 			if (e->type == ExprType::LAMBDA) scan(static_cast<LambdaExpr *>(e)->body);
 			else if (e->type == ExprType::INC_DEC) chain(static_cast<IncDecExpr *>(e)->expr);
+			else if (e->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(e); for (size_t i = 0; i < c->args.size() && i < c->modes.size(); i++) if (c->modes[i] == CopyMode::REF) chainAll(c->args[i]); }
 			else if (e->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(e)->mode == CopyMode::REF) chainAll(static_cast<OwnershipExpr *>(e)->expr);
 			else if (e->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(e)->res && !static_cast<MethodCallExpr *>(e)->res->sig.empty() && static_cast<MethodCallExpr *>(e)->res->sig[0] == '!') chainAll(static_cast<MethodCallExpr *>(e)->object);
 		});

@@ -1,0 +1,1 @@
+strict-native: no: a field that may hold a const value (stored from a const source) changed in place, and that is no list cell

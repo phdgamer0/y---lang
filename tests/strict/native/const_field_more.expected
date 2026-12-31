@@ -1,0 +1,18 @@
+Cannot call mutating method 'append' on const object
+run 1
+Cannot call mutating method 'append' on const object
+run 0
+run 2
+Cannot modify a const value
+Cannot modify a const value
+Cannot call mutating method 'clear' on const object
+Cannot call mutating method 'append' on const object
+[4, 5, 6] [4, 5] [4, 5]
+Cannot call mutating method 'append' on const object
+[0, 1]
+[4, 5, 6, 1, 2] [4, 5, 6, 1, 2]
+[5]
+[4, 5, 6, 1, 2, 1] [1, 5, 6, 1, 2] [4, 5, 6, 1, 2]
+18 5 4 true
+Program finished successfully in X seconds with code 0
+rc=0
