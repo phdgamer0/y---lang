@@ -60,7 +60,7 @@ define class Snake: {
          let self.opt: Options = opt
          let self.rng: Random.Generator = Random.Generator(opt.seed)
          let self.body: Deque[Point] = Deque[Point]()
-         let self.occupied: set[tuple[int, int]] = set()
+         let self.occupied: list[bool] = [false] * (opt.w * opt.h)
          let self.heading: int = Heading.RIGHT
          let self.score: int = 0
          let self.ticks: int = 0
@@ -86,8 +86,8 @@ define class Snake: {
             return
          }
          let const tail := self.body.pop_front()
-         self.occupied.remove(tail.key())
-         if next.key() is in self.occupied: { throw GameOver("bit itself", next) }
+         self.occupied[self.__cell(tail)] = false
+         if self.occupied[self.__cell(next)]: { throw GameOver("bit itself", next) }
          self.__grow(next)
       }
       define function __display__() -> str: {
@@ -97,7 +97,7 @@ define class Snake: {
             let row := "|"
             for const x in 0..self.opt.w do: {
                if head.x === x and head.y === y: { row += "@" }
-               elif (x, y) is in self.occupied: { row += "o" }
+               elif self.occupied[y * self.opt.w + x]: { row += "o" }
                elif self.food.key() === (x, y): { row += "*" }
                else: { row += " " }
             }
@@ -108,17 +108,19 @@ define class Snake: {
       }
    #protected:
    #private:
+      define function __cell(const p: Point) -> int: { return p.y * self.opt.w + p.x }
       define function __grow(const p: Point) -> None: {
          self.body.push_back(p)
-         self.occupied.add(p.key())
+         self.occupied[self.__cell(p)] = true
       }
       define function __drop_food() -> Point: {
-         let free: list[Point] = []
+         let free: list[int] = []
          for const y in 0..self.opt.h do: {
-            for const x in 0..self.opt.w do: { if (x, y) is not in self.occupied: { free.append(Point(x, y)) } }
+            for const x in 0..self.opt.w do: { if not self.occupied[y * self.opt.w + x]: { free.append(y * self.opt.w + x) } }
          }
          if length(free) === 0: { throw GameOver("no room left", self.body.peek_back()) }
-         return free[self.rng.below(length(free))]
+         let const c := free[self.rng.below(length(free))]
+         return Point(c % self.opt.w, c // self.opt.w)
       }
 }
 
