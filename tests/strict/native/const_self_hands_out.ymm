@@ -1,0 +1,131 @@
+#mode=strict
+~ what a method of a const object hands out of self is const: a write to it raises ConstError (the VM's text) where the write is; reads are not touched, and a plain object is written
+define class A: {
+   #public:
+      define function __construct__() -> object: {
+         let self.c: list[int] = [1, 2, 3, 4]
+         let self.cc: list[list[int]] = [[1], [2]]
+         let self.n: int = 1
+      }
+      define function get() -> list[int]: { return self.c }
+      define function row(const i: int) -> list[int]: { return self.cc[i] }
+      define function me() -> A: { return self }
+      define function show() -> None: { println(self.c, self.cc, self.n) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let o_tuple := A()
+   let t_tuple: tuple[A, int] = (o_tuple, 1)
+   try: {
+      t_tuple[0].get().clear()
+      println("tuple clear done")
+   } catch Error as e do: { println("tuple clear", e.message) }
+   try: {
+      println(t_tuple[0].get().pop())
+      println("tuple pop done")
+   } catch Error as e do: { println("tuple pop", e.message) }
+   try: {
+      t_tuple[0].get().sort()
+      println("tuple sort done")
+   } catch Error as e do: { println("tuple sort", e.message) }
+   try: {
+      t_tuple[0].get().reverse()
+      println("tuple reverse done")
+   } catch Error as e do: { println("tuple reverse", e.message) }
+   try: {
+      t_tuple[0].get().append(5)
+      println("tuple append done")
+   } catch Error as e do: { println("tuple append", e.message) }
+   try: {
+      t_tuple[0].get()[0] = 5
+      println("tuple elem done")
+   } catch Error as e do: { println("tuple elem", e.message) }
+   try: {
+      t_tuple[0].get()[0] += 5
+      println("tuple plus done")
+   } catch Error as e do: { println("tuple plus", e.message) }
+   try: {
+      t_tuple[0].row(1).append(9)
+      println("tuple row done")
+   } catch Error as e do: { println("tuple row", e.message) }
+   try: {
+      t_tuple[0].row(0)[0] = 9
+      println("tuple rowi done")
+   } catch Error as e do: { println("tuple rowi", e.message) }
+   try: {
+      t_tuple[0].me().get().append(5)
+      println("tuple me_get done")
+   } catch Error as e do: { println("tuple me_get", e.message) }
+   try: {
+      println(length(t_tuple[0].get()), t_tuple[0].get()[0])
+      println("tuple len done")
+   } catch Error as e do: { println("tuple len", e.message) }
+   try: {
+      let s := 0
+      for const x in t_tuple[0].get() do: { s += x }
+      println(s)
+      println("tuple sum done")
+   } catch Error as e do: { println("tuple sum", e.message) }
+   o_tuple.show()
+   let o_name := A()
+   let t_name: tuple[A, int] = (o_name, 1)
+   let q := t_name[0]
+   try: {
+      q.get().clear()
+      println("name clear done")
+   } catch Error as e do: { println("name clear", e.message) }
+   try: {
+      println(q.get().pop())
+      println("name pop done")
+   } catch Error as e do: { println("name pop", e.message) }
+   try: {
+      q.get().sort()
+      println("name sort done")
+   } catch Error as e do: { println("name sort", e.message) }
+   try: {
+      q.get().reverse()
+      println("name reverse done")
+   } catch Error as e do: { println("name reverse", e.message) }
+   try: {
+      q.get().append(5)
+      println("name append done")
+   } catch Error as e do: { println("name append", e.message) }
+   try: {
+      q.get()[0] = 5
+      println("name elem done")
+   } catch Error as e do: { println("name elem", e.message) }
+   try: {
+      q.get()[0] += 5
+      println("name plus done")
+   } catch Error as e do: { println("name plus", e.message) }
+   try: {
+      q.row(1).append(9)
+      println("name row done")
+   } catch Error as e do: { println("name row", e.message) }
+   try: {
+      q.row(0)[0] = 9
+      println("name rowi done")
+   } catch Error as e do: { println("name rowi", e.message) }
+   try: {
+      q.me().get().append(5)
+      println("name me_get done")
+   } catch Error as e do: { println("name me_get", e.message) }
+   try: {
+      println(length(q.get()), q.get()[0])
+      println("name len done")
+   } catch Error as e do: { println("name len", e.message) }
+   try: {
+      let s := 0
+      for const x in q.get() do: { s += x }
+      println(s)
+      println("name sum done")
+   } catch Error as e do: { println("name sum", e.message) }
+   o_name.show()
+   let free := A()
+   free.get().append(5)
+   free.row(1).append(9)
+   free.me().n = 5
+   free.get()[0] = 6
+   free.show()
+}

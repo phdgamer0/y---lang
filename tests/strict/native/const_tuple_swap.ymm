@@ -1,0 +1,16 @@
+#mode=strict
+define class E: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function bump() -> None: { self.n += 1 }
+   #protected:
+   #private:
+}
+define function swap_pairs(const ps: list[tuple[E, E]]) -> list[tuple[E, E]]: { return [(p[1], p[0]) for p in ps] }
+define function main() -> None: {
+   let ps: list[tuple[E, E]] = [(E(1), E(2))]
+   let sw := swap_pairs(ps)
+   try: { sw[0][0].bump() println("bumped") } catch Error as e do: { println(e.message) }
+   try: { ps[0][1].bump() println("bumped") } catch Error as e do: { println(e.message) }
+   println(sw[0][0].n, sw[0][1].n)
+}

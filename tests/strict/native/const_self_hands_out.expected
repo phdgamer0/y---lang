@@ -1,0 +1,33 @@
+tuple clear Cannot call mutating method 'clear' on const object
+tuple pop Cannot call mutating method 'pop' on const object
+tuple sort Cannot call mutating method 'sort' on const object
+tuple reverse Cannot call mutating method 'reverse' on const object
+tuple append Cannot call mutating method 'append' on const object
+tuple elem Cannot modify a const value
+tuple plus Cannot modify a const value
+tuple row Cannot call mutating method 'append' on const object
+tuple rowi Cannot modify a const value
+tuple me_get Cannot call mutating method 'append' on const object
+4 1
+tuple len done
+10
+tuple sum done
+[1, 2, 3, 4] [[1], [2]] 1
+name clear Cannot call mutating method 'clear' on const object
+name pop Cannot call mutating method 'pop' on const object
+name sort Cannot call mutating method 'sort' on const object
+name reverse Cannot call mutating method 'reverse' on const object
+name append Cannot call mutating method 'append' on const object
+name elem Cannot modify a const value
+name plus Cannot modify a const value
+name row Cannot call mutating method 'append' on const object
+name rowi Cannot modify a const value
+name me_get Cannot call mutating method 'append' on const object
+4 1
+name len done
+10
+name sum done
+[1, 2, 3, 4] [[1], [2]] 1
+[6, 2, 3, 4, 5] [[1], [2, 9]] 5
+Program finished successfully in X seconds with code 0
+rc=0

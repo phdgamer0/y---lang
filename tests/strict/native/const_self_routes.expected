@@ -1,0 +1,65 @@
+base reads 1
+base touch done
+base grow Cannot call mutating method 'append' on const object
+maybe false
+base maybe(false) done
+maybe true
+base maybe(true) Cannot call mutating method 'append' on const object
+base reads 1
+base plain Cannot call mutating method 'append' on const object
+base reads 1
+maybe false
+readonly done
+kid writes
+kid touch Cannot change property 'n' of a const object
+kid grow Cannot call mutating method 'append' on const object
+maybe false
+kid maybe(false) done
+maybe true
+kid maybe(true) Cannot call mutating method 'append' on const object
+kid writes
+kid plain Cannot change property 'n' of a const object
+kid writes
+kid readonly Cannot change property 'n' of a const object
+quiet reads 1
+quiet touch done
+quiet grow Cannot call mutating method 'append' on const object
+maybe false
+quiet maybe(false) done
+maybe true
+quiet maybe(true) Cannot call mutating method 'append' on const object
+quiet reads 1
+quiet plain Cannot call mutating method 'append' on const object
+quiet reads 1
+maybe false
+readonly done
+1 [[1], [2]]
+1 [[1], [2]]
+1 [[1], [2]]
+const name Cannot call mutating method 'append' on const object
+1 [[1], [2]]
+base reads 1
+item 0 done
+kid writes
+item 1 Cannot change property 'n' of a const object
+quiet reads 1
+item 2 done
+maybe false
+untaken done
+bound Cannot call mutating method 'append' on const object
+1 [[1], [2]]
+base reads 1
+maybe false
+maybe true
+kid writes
+kid grew
+maybe false
+maybe true
+quiet reads 1
+maybe false
+maybe true
+1 [[1, 9], [2, 8]]
+2 [[1, 9], [2, 8]]
+1 [[1, 9], [2, 8]]
+Program finished successfully in X seconds with code 0
+rc=0

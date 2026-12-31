@@ -1086,7 +1086,7 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 	auto scanE = [&](Expr *e) {
 		if (e->type == ExprType::TUPLE)
 			for (Expr *el : static_cast<TupleExpr *>(e)->elements)
-				if (gConstSrc.count(el) && objKind(el->sty)) unsup("a const object put in a tuple (the VM keeps it const when the tuple is unpacked)", el->line, el->col);
+				if (gConstSrc.count(el) && objKind(el->sty) && !(el->type == ExprType::INDEX && static_cast<IndexExpr *>(el)->base->sty && static_cast<IndexExpr *>(el)->base->sty->k == TK::Tuple)) unsup("a const object put in a tuple (the VM keeps it const when the tuple is unpacked)", el->line, el->col); // (an object read out of a tuple already is a view: its handle carries the bit into the new one)
 	};
 	eachBody(program, scanS, scanE);
 }
