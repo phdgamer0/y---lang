@@ -10,7 +10,7 @@ Native / hand for the heavy case, both sides built with the flags of `ymm -t`, b
 | sudoku | 1.51x | 1.41x | 1.47x | 1.48x | 0.84x | 0.93x | 0.94x | nothing |
 | calc | 0.83x | 0.80x | 0.81x | 0.81x | 1.03x | 1.04x | 1.04x | nothing |
 | topview | not measured | 1.07x | 0.87x | 0.87x | 1.41x | 1.14x | 1.12x | nothing |
-| chess | 2.35x | 1.55x | 1.29x | 1.29x | 1.51x | 1.30x | 1.33x | the board is a list, not a fixed array; one object per move |
+| chess | 2.35x | 1.55x | 1.29x | 1.29x | 1.51x | 1.30x | 1.33x | one object per move (the board is a fixed array since 1 Jan, see the last section) |
 | tarn | 3.78x | 1.61x | 1.59x | 1.58x | 1.43x | 1.40x | 1.37x | every value on the stack has a counted cell of its own |
 | wordle | 3.66x | 1.63x | 1.49x | 1.29x | 1.51x | 1.44x | 1.35x | the counts per letter live in a dict |
 | cavern | 1.89x | 1.55x | 1.63x | 1.33x | 1.25x | 1.45x | 1.12x | nothing |
@@ -20,7 +20,7 @@ Native / hand for the heavy case, both sides built with the flags of `ymm -t`, b
 | ledger | 4.70x | 1.82x | 1.78x | 1.30x | 1.66x | 1.68x | 1.19x | nothing |
 | logmill | 4.95x | 2.16x | 2.19x | 1.67x | 1.92x | 2.11x | 1.67x | PCRE2 itself, and one object per line |
 | snake | 5.42x | 2.49x | 1.78x | 1.46x | 4.04x | 2.26x | 2.02x | the list of free cells: 16 bytes for a point, 4 bytes in the hand version |
-| twenty48 | 8.44x | 3.72x | 2.88x | 2.88x | 5.20x | 3.16x | 3.13x | six blocks of memory per 4 x 4 board (the hand version keeps the board in one) |
+| twenty48 | 8.44x | 3.72x | 2.88x | 2.88x | 5.20x | 3.16x | 3.13x | nothing since 1 Jan (the board is a fixed array: an app change, see the last section) |
 
 ## What moved the numbers on 30 December
 
@@ -59,7 +59,7 @@ Native / hand for the heavy case, both sides built with the flags of `ymm -t`, b
 
 ## What is in the way
 
-* **twenty48**: a grid is `list[list[int]]`, so every board is five blocks of memory; the hand version uses one fixed array. Needs grids stored as one block, where it can be proved that no row is shared and changed (approved, not started).
+* **twenty48**: solved on 1 Jan by writing the app with `stack_array` (see the last section); a `list[list[int]]` board still costs five blocks of memory per board, and the compiler does not retype such code by itself.
 * **snake**: 88 % of the time is the search for free cells. The hand version marks cells in a byte grid and keeps a free cell as one number of 4 bytes; the program asks for a list of points of 16 bytes, 16 MB per meal. The hand version with whole points in its list takes 1.87x of its own time, so 1.2x is not reachable by the compiler. Measured, not built: a byte filter in front of the look-up (6 to 16 % fewer cycles), and stores that go past the caches for lists above 12 MB (another 20 %).
 * **logmill**: PCRE2 does the matching; the hand version has a scanner written for this one format. Its wall time is 3.1x (0.88 s against 0.28 s): the hand version runs on several cores, while the tasks of the native program talk through channels and stay on one.
 * **glimmer**: `Hit | None` is returned through memory, divisions keep their zero check. **sweeper**: 42 % is the text of the board.
@@ -120,3 +120,17 @@ Where the base spends time (perf): `heuristic` 39 %, `refill` (board copy, alrea
 What the retype has to rewrite (each is an idiom of this program, not of the emitter): `out.append(...)` in a loop over 4 rows and `while length(out) < 4: append(0)` become stores at an index; `tuple[list[int], int]` results (a stack_array is not a tuple element, S0069) become an out parameter; `row.reversed()`, `[... for r in 0..4]` comprehensions and `for const row in g` give arrays; the field must be copied with `$` (a const `self` makes `let g = self.cells` const in the VM but not natively: a difference between VM and native for stack_array found on the way, 50cde52d).
 Not built here: it needs (1) the interval of the length of every list in the flow (appends in loops over a known number of turns, padding loops, results of calls, parameters with the same shape at every call site) and (2) the rewrite above. The alternative that costs nothing in the compiler is to write the app with `stack_array` (the language has it for this).
 What separates B (1940 M instr / 661 M cycles) from the hand version (1296 M / 441 M), not measured separately, the profile is one inlined `expect`: the call frame (`ys::Frame`: count and stack test) in `expect`, `moved`, `heuristic`; overflow-checked `+` and `*` (`addk`, `mulk`) where the hand version uses plain ints; `free_cells` builds a list of tuples (one counted cell per free cell) and the hand version an int array; `dir` is compared as a text on every `moved`; each child board is a counted object from `ys::Spare`. None of these was tried alone.
+
+## 1 January: twenty48 and chess use the language's fixed arrays (an app change, not a compiler gain)
+
+The owner allowed the two apps to be written with `stack_array`, as the hand versions use fixed arrays. **The numbers below come from the changed apps, not from a better compiler**: do not compare them with the rows above as if the emitter had improved. Same flags as above (the emitted C++ compiled as `ymm -t` does), heavy cases, best of 12 to 20 runs on a machine at load 10; same output as the hand version for every case file, on the VM and natively.
+
+| app | instructions native / hand, before | after | cycles native / hand, before | after |
+|---|---|---|---|---|
+| twenty48 (`auto 3 1`) | 3538 M / 1296 M = 2.73x | 1297 M / 1296 M = 1.00x | 1278 M / 442 M = 2.9x | 486 M / 442 M = 1.10x |
+| chess (`heavy.txt`) | 4923 M / 4278 M = 1.15x | 4790 M / 4278 M = 1.12x | 2075 M / 1518 M = 1.37x | 1730 M / 1518 M = 1.14x |
+
+* **twenty48** (172 to 192 lines): the board is `stack_array[stack_array[int, 4], 4]` (field, constructor, `moved` with arrays `g`, `out`, `row`, `line`, no `transpose`), a move is an int (index into `KEYS`) and not a text compared on every move, the free cells are `list[int]` (`row * 4 + column`) instead of tuples, and `expect` keeps **one** child board per chance node (a tile is put on it and taken off) instead of one object per cell and tile; the leaves count the empty cells in a loop and do not build a list. The first step alone (board only) gave 3538 M to 1766 M instructions, the child board 1524 M, the loop over the cells 1298 M. `log2i` stays the shift loop: the emitter turns it into a count of leading zeros; `v.bit_length() - 1` was 90 times slower before this change (a method call by name; now plain C++ but without a known range, so the sums stay big-int safe and the heuristic is slower: 2022 M).
+* **chess**: `cells` (128), `kings`, `bishops`, `killers`, the step tables, the piece values and the castle masks are `stack_array[int, N]` (line count unchanged). The gain is small because the list version already had its index checks proven; what is left is one object per move (`Undo`) and the lists of moves (the hand version also uses `std::vector<int>` for them).
+* **Compiler changes made on the way (each with a test in `tests/strict/native`)**: a constant `stack_array[int, N]` at the top level (`let const KNIGHT_STEPS: stack_array[int, 8] = [...]`) was a runtime-initialised global with no known range, so every `sq + d` over it was a big-int sum and each index a call into the library (chess 8169 M instructions, +66 %); it is now a `constexpr` table like a constant list (`sa_global_table`). `int.bit_length()` is plain C++ (`int_bit_length`).
+* Other apps (hand version has a fixed array, the y-- version a list or dict of constant size; not changed): **wordle** (`marks: list[Mark]` of 5 against `std::array<Mark, 5>`, the letter counts `dict[str, int]` against `std::array<int, 256>`, the feedback buckets `dict[int, int]` against `std::array<int, 243>`: the likely gain is the largest here, the dicts being the cost); **snake** (`STEP_X` / `STEP_Y` are `list[int]` of 4 against `int[4]`: already constant tables, about nothing); **logmill** (`hours: list[int]` of 24 against `int64_t[24]`, one add per line: small); **sweeper** (`numbers` of 4, read once: nothing). sudoku, glimmer (`vec.ymm`) already use `stack_array`; the hash tables of the hand versions of ledger and glimmer have no counterpart in the y-- source.
