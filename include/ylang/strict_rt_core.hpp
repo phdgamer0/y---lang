@@ -111,8 +111,26 @@ template <class T, class U> inline op<T> dcast(const op<U> &p) { return op<T>(dy
 // Storage A (30 Dec 2026): an object held in place, with the interface of `op`. The emitter uses it for a class whose objects never change after the constructor and are never tested for
 // identity (src/transpiler/strict_emit_value.cpp): a copy cannot be told from the object, so there is no count and no allocation. `T::ys_opt`: some type of the program is `T | None`, the
 // place carries a flag; `T::ys_deep`: a field holds a handle, a deep copy has to follow it.
+// an optional that sets only its flag when empty (a std::optional of a big class in `held` zeroed all of its bytes); the code tests has_value() before every use of the value
+template <class T> class OptBox {
+	union { T v_; };
+	bool has_ = false;
+public:
+	OptBox() noexcept {}
+	explicit OptBox(const T &x) : has_(true) { ::new ((void *)&v_) T(x); }
+	OptBox(const OptBox &o) : has_(o.has_) { if (has_) ::new ((void *)&v_) T(o.v_); }
+	OptBox(OptBox &&o) noexcept(std::is_nothrow_move_constructible_v<T>) : has_(o.has_) { if (has_) ::new ((void *)&v_) T(std::move(o.v_)); }
+	OptBox &operator=(const OptBox &o) { if (this != &o) { if (!o.has_) reset(); else if (has_) v_ = o.v_; else { ::new ((void *)&v_) T(o.v_); has_ = true; } } return *this; }
+	OptBox &operator=(OptBox &&o) noexcept(std::is_nothrow_move_constructible_v<T> && std::is_nothrow_move_assignable_v<T>) { if (this != &o) { if (!o.has_) reset(); else if (has_) v_ = std::move(o.v_); else { ::new ((void *)&v_) T(std::move(o.v_)); has_ = true; } } return *this; }
+	~OptBox() { reset(); }
+	bool has_value() const { return has_; }
+	T &operator*() { return v_; }
+	const T &operator*() const { return v_; }
+	void reset() { if (has_) { has_ = false; v_.~T(); } }
+	T &emplace() { reset(); ::new ((void *)&v_) T(); has_ = true; return v_; }
+};
 template <class T> class held {
-	std::conditional_t<T::ys_opt, std::optional<T>, T> v_{};
+	std::conditional_t<T::ys_opt, OptBox<T>, T> v_{};
 public:
 	typedef T element_type;
 	held() = default;
@@ -332,18 +350,21 @@ inline void leaf_check(int file = 0) { if (__builtin_expect(frames_left <= 0, 0)
 // ---------------------------------------------------------------------------------------------------- ints with growth
 // Every int expression that can leave 64 bits is evaluated as an I: v is the value, b (non-null) a boxed BigInt that
 // does not fit 64 bits. A store into a typed int calls to_int, which raises the VM's TypeError for a boxed value.
+// A bigint that fits 64 bits needs no box: b is small_big and v is the value. Only to_bg makes one; the runtime reads b as a box only where big_boxed says so.
 struct Big;
 struct I {
 	i64 v;
 	Big *b;
 };
+static Big *const small_big = reinterpret_cast<Big *>(1);
+inline bool big_boxed(I x) { return (uintptr_t)x.b > 1; }
 inline I mk(i64 v) { return I{v, nullptr}; }
 i64 exit_code(I x, int line, int col); // the status of `exit(<checked int>)`: a value beyond 64 bits is the VM's ValueError
 inline double fneg(double x) { return -x; } // IEEE negation: -(0.0) is -0.0, as in the VM
 I slow_clone(I a);
 I big_lit(const char *dec); // an integer literal that does not fit 64 bits
 I to_bg(I x); // a value entering a `bigint` parameter or result: a small int becomes a (small) BigInt, as the VM's coercion does
-inline I clone(I a) { return a.b ? slow_clone(a) : a; }
+inline I clone(I a) { return (uintptr_t)a.b > 1 ? slow_clone(a) : a; }
 enum Op { ADD, SUB, MUL, FDIV, MOD, SHL, SHR, POW, BAND, BOR, BXOR, DIV };
 I slow_bin(int op, I a, I b, int line, int col);	// the VM's operator on boxed values; consumes the Big of a and b
 I slow_neg(I a);
@@ -354,6 +375,7 @@ double slow_tof(I a);
 std::string slow_str(I a);
 bool slow_truthy(I a);
 void big_free(Big *b);
+inline void big_drop(Big *b) { if ((uintptr_t)b > 1) big_free(b); } // (the tag of a small bigint has nothing to free; big_free itself accepts it too: only the places that free small bigints all the time skip the call)
 inline bool is_big(I x) { if (__builtin_expect(x.b == nullptr, 1)) return false; big_free(x.b); return true; } // `x is bigint`
 // a temporary that holds an I while the rest of an expression is evaluated: freed if that raises; converting it to an I (the argument of the operation that
 // consumes it) hands the box over
@@ -363,9 +385,9 @@ struct IT {
 	IT(const IT &) = delete;
 	IT &operator=(const IT &) = delete;
 	operator I() { I r = i; i.b = nullptr; return r; }
-	~IT() { if (i.b) big_free(i.b); }
+	~IT() { if (i.b) big_drop(i.b); }
 };
-inline void drop(I x) { if (x.b) big_free(x.b); } // evaluated and thrown away
+inline void drop(I x) { if (x.b) big_drop(x.b); } // evaluated and thrown away
 // where an int is stored: decides the TypeError text
 enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE, S_FIELD, S_OTYPED, S_OPARAM, S_ORETURN, S_OFIELD, S_DVALS, S_DVALI, S_LOCKREF, S_SKIP, S_COMP, S_DEOPT }; // S_DVAL*: a value stored in a dict with str / int keys; S_O*: the target is `int | None`
 [[noreturn]] __attribute__((cold)) void raise_big(Big *box, int sink, const char *name, int line, int col);
@@ -389,8 +411,8 @@ struct IOwn : I {
 	IOwn(I x) : I{x.v, x.b} {}
 	IOwn(const IOwn &) = delete;
 	IOwn &operator=(const IOwn &) = delete;
-	IOwn &operator=(I x) { if (b) big_free(b); v = x.v; b = x.b; return *this; }
-	~IOwn() { if (b) big_free(b); }
+	IOwn &operator=(I x) { if (b) big_drop(b); v = x.v; b = x.b; return *this; }
+	~IOwn() { if (b) big_drop(b); }
 };
 inline i64 to_int(I x, int sink, const char *name, int line, int col) {
 	if (__builtin_expect(x.b != nullptr, 0)) raise_big(x.b, sink, name, line, col);
@@ -403,17 +425,17 @@ inline i64 &iref(I &s, const char *name, int line, int col) {
 }
 inline I add(I a, I b) {
 	i64 r;
-	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && !__builtin_add_overflow(a.v, b.v, &r), 1)) return I{r, nullptr};
+	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) <= 1 && !__builtin_add_overflow(a.v, b.v, &r), 1)) return I{r, nullptr};
 	return slow_bin(ADD, a, b, 0, 0);
 }
 inline I sub(I a, I b) {
 	i64 r;
-	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && !__builtin_sub_overflow(a.v, b.v, &r), 1)) return I{r, nullptr};
+	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) <= 1 && !__builtin_sub_overflow(a.v, b.v, &r), 1)) return I{r, nullptr};
 	return slow_bin(SUB, a, b, 0, 0);
 }
 inline I mul(I a, I b) {
 	i64 r;
-	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && !__builtin_mul_overflow(a.v, b.v, &r), 1)) return I{r, nullptr};
+	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) <= 1 && !__builtin_mul_overflow(a.v, b.v, &r), 1)) return I{r, nullptr};
 	return slow_bin(MUL, a, b, 0, 0);
 }
 // native-int fast path of an int expression of native operands (docs/longtail.md, native speed 2): the result in 64 bits; `o` is set when the exact result is not one
@@ -458,18 +480,18 @@ inline i64 fdivo(i64 a, i64 b, bool &o) {
 	return (r != 0 && ((r ^ b) < 0)) ? q - 1 : q;
 }
 inline I neg(I a) {
-	if (__builtin_expect(a.b == nullptr && a.v != INT64_MIN, 1)) return I{-a.v, nullptr};
+	if (__builtin_expect((uintptr_t)a.b <= 1 && a.v != INT64_MIN, 1)) return I{-a.v, nullptr};
 	return slow_neg(a);
 }
 inline I fdiv(I a, I b, int line, int col) { // `//` floors
-	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && b.v != 0 && b.v != -1, 1)) {
+	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) <= 1 && b.v != 0 && b.v != -1, 1)) {
 		i64 q = a.v / b.v, r = a.v - q * b.v;
 		return I{(r != 0 && ((r ^ b.v) < 0)) ? q - 1 : q, nullptr};
 	}
 	return slow_bin(FDIV, a, b, line, col);
 }
 inline I mod(I a, I b, int line, int col) {
-	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && b.v != 0 && b.v != -1, 1)) {
+	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) <= 1 && b.v != 0 && b.v != -1, 1)) {
 		i64 r = a.v % b.v;
 		return I{(r != 0 && ((r ^ b.v) < 0)) ? r + b.v : r, nullptr};
 	}
@@ -583,10 +605,10 @@ inline I bit_xor(I a, I b) { if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b
 inline I bit_not(I a) { if (__builtin_expect(a.b == nullptr, 1)) return I{~a.v, nullptr}; return slow_bnot(a); }
 inline I iabs(I a) { if (__builtin_expect(a.b == nullptr && a.v != INT64_MIN, 1)) return I{a.v < 0 ? -a.v : a.v, nullptr}; return slow_abs(a); }
 I ipow(I a, i64 e, int line, int col); // `a ** e`, e a literal >= 0
-inline bool lt(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v < b.v : slow_cmp(0, a, b); }
-inline bool le(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v <= b.v : slow_cmp(1, a, b); }
-inline bool gt(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v > b.v : slow_cmp(2, a, b); }
-inline bool ge(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v >= b.v : slow_cmp(3, a, b); }
+inline bool lt(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) <= 1, 1) ? a.v < b.v : slow_cmp(0, a, b); }
+inline bool le(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) <= 1, 1) ? a.v <= b.v : slow_cmp(1, a, b); }
+inline bool gt(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) <= 1, 1) ? a.v > b.v : slow_cmp(2, a, b); }
+inline bool ge(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) <= 1, 1) ? a.v >= b.v : slow_cmp(3, a, b); }
 // max(a, b, ..) / min(a, b, ..) of ints, floats or strings: the VM's rule: the first of equals stays, a value replaces the best only when it is greater (less) than it, so a
 // `nan` wins only in first place. Braces at the call (`ys::Ext<true, double, 2>{{a, b}}.get()`) evaluate the arguments left to right
 template <bool Max, class T, size_t N> struct Ext {
@@ -614,10 +636,10 @@ template <bool Max, size_t N> struct Ext<Max, I, N> { // ints that can be a BigI
 		return b;
 	}
 };
-inline bool ieq(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v == b.v : slow_cmp(4, a, b); }
+inline bool ieq(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) <= 1, 1) ? a.v == b.v : slow_cmp(4, a, b); }
 inline bool ine(I a, I b) { return !ieq(a, b); }
-inline bool itruthy(I a) { return a.b ? slow_truthy(a) : a.v != 0; }
-inline double tof(I a) { return __builtin_expect(a.b == nullptr, 1) ? (double)a.v : slow_tof(a); }
+inline bool itruthy(I a) { return (uintptr_t)a.b > 1 ? slow_truthy(a) : a.v != 0; }
+inline double tof(I a) { return __builtin_expect((uintptr_t)a.b <= 1, 1) ? (double)a.v : slow_tof(a); }
 // int against float: beyond 2**53 the VM compares exactly
 bool cmp_if_slow(int op, I a, double b);
 inline bool cmp_if(int op, I a, double b) {
@@ -645,6 +667,7 @@ inline double fmodf_(double a, double b, int line, int col) {
 }
 I ffloor(double a, double b, int line, int col);	// float `//`
 I int_of(I x, int line, int col); // int(bigint): an int when it fits 64 bits, else OverflowError (the VM's int())
+inline i64 int_v(I x, int line, int col) { return __builtin_expect((uintptr_t)x.b <= 1, 1) ? x.v : int_of(x, line, col).v; } // (inline: int_of is a call into the library)
 I from_double(double d, int line, int col);			// int(float)
 inline I d2i(double d, int line, int col) {
 	if (d > -9.0e18 && d < 9.0e18) return I{(i64)d, nullptr};

@@ -1875,6 +1875,14 @@ void Emitter::computeFacts(FuncStmt *f, const std::set<const void *> *assume, rn
 		h.refParam = [&](const std::string &n, size_t pos) { auto it = refPosMap.find(n); return it != refPosMap.end() && it->second.count(pos) > 0; };
 		h.isGlobal = [&](const std::string &n) { auto it = scopes.front().find(n); return it != scopes.front().end() && it->second.global; };
 		h.result = [&](const Resolved *r) { return resultRange(r); };
+		h.intConst = [&](const std::string &n, long long &v) { auto it = scopes.front().find(n); if (it == scopes.front().end() || !it->second.global || !it->second.litc) return false; v = it->second.lval; return true; };
+		h.enumRange = [&](const std::string &n, long long &lo, long long &hi) {
+			auto it = enumMembers.find(n);
+			if (it == enumMembers.end() || it->second.empty()) return false;
+			lo = hi = it->second.front().second.i;
+			for (auto &m : it->second) { if (m.second.isStr || m.second.isF) return false; lo = std::min(lo, m.second.i); hi = std::max(hi, m.second.i); }
+			return true;
+		};
 		if (f->captures.empty()) h.table = [&](const std::string &n) -> const rng::Table * { auto it = scopes.front().find(n); return it != scopes.front().end() && it->second.global && !it->second.table.empty() ? &it->second.tab : nullptr; };
 		bool userCode = false, userNoSelf = false; // anything that can run user code or hold an object: a list parameter could then be changed behind the function's back
 		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {

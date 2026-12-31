@@ -317,7 +317,7 @@ struct Box {
 };
 // the VM's arithmetic behind the slow path (a BigInt appears only when an int expression overflows). A bigint is a private value (the collector list and the guards are per thread, EvaluateConstBinary on integers reads no shared state), so it takes no lock
 static Box &box(Big *b) { return *reinterpret_cast<Box *>(b); }
-void big_free(Big *b) { delete reinterpret_cast<Box *>(b); }
+void big_free(Big *b) { if ((uintptr_t)b > 1) delete reinterpret_cast<Box *>(b); } // (1 is a small bigint without a box: see I)
 #ifdef YS_WIDE
 static inline Big *mkwide(Wide n) { return reinterpret_cast<Big *>(new Box(n)); }
 Big *mkbig(const Value &v) {
@@ -329,6 +329,7 @@ Big *mkbig(const Value &v) {
 }
 static Value toValue(I x) {
 	if (!x.b) return Value::Int(x.v);
+	if (!big_boxed(x)) return Value::BigInt((int64_t)x.v);
 	const Box &b = box(x.b);
 	if (b.vm) return b.v;
 	const Wide n = b.num();
@@ -338,7 +339,7 @@ static Value toValue(I x) {
 	return Value::BigInt(std::make_shared<BigIntObject>(std::move(c), n < 0));
 }
 static inline bool wide(I x, Wide &n) { // x as a 128-bit number
-	if (!x.b) { n = x.v; return true; }
+	if (!big_boxed(x)) { n = x.v; return true; }
 	if (box(x.b).vm) return false;
 	n = box(x.b).num();
 	return true;
@@ -346,13 +347,13 @@ static inline bool wide(I x, Wide &n) { // x as a 128-bit number
 // a result: a plain int when it fits 64 bits (as Value::BigInt of a result does), else a bigint in the block of an operand or a new one; the operands (128-bit ones) are used up
 static inline bool fits64(Wide n) { return n == (Wide)(i64)n; }
 static inline I put(Wide n, I a, I b = I{0, nullptr}) {
-	if (!a.b) std::swap(a, b);
+	if (!big_boxed(a)) std::swap(a, b);
 	if (b.b) big_free(b.b);
 	if (fits64(n)) {
 		if (a.b) big_free(a.b);
 		return I{(i64)n, nullptr};
 	}
-	if (!a.b) return I{0, mkwide(n)};
+	if (!big_boxed(a)) return I{0, mkwide(n)};
 	box(a.b).set(n);
 	return I{0, a.b};
 }
@@ -404,7 +405,7 @@ static std::string wide_str(Wide n) {
 }
 #else
 Big *mkbig(const Value &v) { return reinterpret_cast<Big *>(new Box(v)); }
-static Value toValue(I x) { return x.b ? box(x.b).v : Value::Int(x.v); }
+static Value toValue(I x) { return !x.b ? Value::Int(x.v) : big_boxed(x) ? box(x.b).v : Value::BigInt((int64_t)x.v); }
 #endif
 static I fromValue(const Value &v0) {
 	Value v = v0;
@@ -523,11 +524,11 @@ bool big_small(I x, i64 &out) {
 	return fits;
 }
 #ifdef YS_WIDE
-I to_bg(I x) { return x.b ? x : I{0, mkwide(x.v)}; }
-I slow_clone(I a) { return I{a.v, box(a.b).vm ? mkbig(box(a.b).v) : mkwide(box(a.b).num())}; }
+I to_bg(I x) { return x.b ? x : I{x.v, small_big}; }
+I slow_clone(I a) { if (!big_boxed(a)) return a; return I{a.v, box(a.b).vm ? mkbig(box(a.b).v) : mkwide(box(a.b).num())}; }
 #else
-I to_bg(I x) { return x.b ? x : I{0, mkbig(Value::BigInt((int64_t)x.v))}; }
-I slow_clone(I a) { return I{a.v, mkbig(box(a.b).v)}; }
+I to_bg(I x) { return x.b ? x : I{x.v, small_big}; }
+I slow_clone(I a) { if (!big_boxed(a)) return a; return I{a.v, mkbig(box(a.b).v)}; }
 #endif
 bool slow_truthy(I a) {
 	bool t = toValue(a).isTruthy();

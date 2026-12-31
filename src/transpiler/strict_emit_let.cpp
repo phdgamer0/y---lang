@@ -1719,6 +1719,7 @@ void Emitter::finishLet(const std::string &name, K k, bool locked, const std::st
 		if (global && !dyn && !vi.boxed && k == K::I && !bigT(sty) && isConstName(name) && binds.count(name) && binds[name].n == 1 && binds[name].isConst) {
 			static const std::regex lit("(INT64_C\\(-?[0-9]{1,17}\\))|(\\(?-?[0-9]{1,17}(LL)?\\)?)");
 			litConst = std::regex_match(val, lit);
+			if (litConst) { vi.litc = true; vi.lval = std::strtoll(val.find("INT64_C(") == 0 ? val.c_str() + 8 : val.c_str() + (val[0] == '(' ? 1 : 0), nullptr, 10); }
 		}
 		if (global && !dyn && !vi.boxed && (k == K::LI || k == K::LF) && isConstName(name) && binds.count(name) && binds[name].n == 1 && binds[name].isConst && proofsOn) { // D240: a constant list of numbers written out: a fixed array for the reads by index and the loops
 			rng::Table t;
