@@ -1,0 +1,11 @@
+[8, 7]
+["ab+", "cde", "ab", "f", "new"]
+["ab?", "cde", "ab", "f"]
+["ab", "ab", "cde"]
+["ab+", "ab", "cde", "ab?", "cde", "ab", "f", "new"]
+["ab", "ab#", "cde", "ab?", "cde", "ab", "f"]
+15
+["abz", "ab", "cde"]
+[6, 6, 0]
+Program finished successfully in X seconds with code 0
+rc=0
