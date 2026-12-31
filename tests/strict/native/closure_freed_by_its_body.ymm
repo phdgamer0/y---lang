@@ -1,0 +1,56 @@
+#mode=strict
+define class Holder: {
+#public:
+   let self.label: str = "the label of the holder, long enough for the heap"
+   let self.f: function[(str) -> str] = define lambda function(s: str) -> str: { return s }
+   let self.next: Holder | None = None
+   define function __construct__() -> object: { }
+#protected:
+#private:
+}
+define function junk() -> int: {
+   let const xs := ["some texts that take the memory again", "which was given back a moment ago ...."]
+   return length(xs)
+}
+define function local_only() -> None: {
+   let words := ["first word that is on the heap", "second word that is on the heap"]
+   let count := 0
+   let g: function[(int) -> str] = define lambda function(_x: int) -> str: { return "start" }
+   g = define lambda function<<@words, @count, @g>>(x: int) -> str: {
+      g = define lambda function(_y: int) -> str: { return "second" }
+      count++
+      words.append("third " + string(x + junk()))
+      return words[0] + words[2] + string(count)
+   }
+   println(g(1))
+   println(g(1), count, words)
+}
+define function main() -> None: {
+   local_only()
+   let h := Holder()
+   ~ the argument is a field that the closure replaces
+   h.f = define lambda function<<@h>>(s: str) -> str: {
+      h.label = "another label that is also long enough"
+      return s + " / " + h.label + string(junk())
+   }
+   println(h.f(h.label))
+   println(h.f(h.label))
+   ~ the object that holds the closure is dropped while it runs
+   let const text := "a captured text that is long enough for the heap"
+   h.next = Holder()
+   if h.next is Holder as n: {
+      n.f = define lambda function<<text, @h>>(s: str) -> str: {
+         h.next = None
+         return s + text + string(junk())
+      }
+   }
+   if h.next is Holder as n: { println(n.f("x: ")) }
+   println(h.next is None)
+   ~ a dict of handlers, cleared by one of them
+   let table: dict[str, function[(int) -> str]] = {}
+   table["a"] = define lambda function<<text, @table>>(x: int) -> str: {
+      table.clear()
+      return text + string(x + junk())
+   }
+   println(table["a"](3), length(table))
+}

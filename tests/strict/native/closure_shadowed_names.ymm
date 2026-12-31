@@ -1,0 +1,38 @@
+#mode=strict
+~ an inner variable with the name of a captured function: only the assignment to the captured one replaces the closure that runs
+define function junk() -> int: {
+   let const xs := ["some texts that take the memory again", "which was given back a moment ago ...."]
+   return length(xs)
+}
+define function put_other(slot: @function[(int) -> str]) -> None: { slot = define lambda function(_x: int) -> str: { return "from the other function" } }
+define function main() -> None: {
+   let const text := "a captured text that is long enough for the heap"
+   let g: function[(int) -> str] = define lambda function(_x: int) -> str: { return "start" }
+   g = define lambda function<<text, @g>>(x: int) -> str: {
+      g = define lambda function(_y: int) -> str: { return "second" }
+      let n := junk()
+      if x > 0: {
+         let g: function[(int) -> int] = define lambda function(y: int) -> int: { return y * 2 }
+         g = define lambda function(y: int) -> int: { return y * 3 }
+         n += g(x)
+      }
+      return text + string(n)
+   }
+   println(g(1))
+   println(g(1))
+   ~ the function that is called gets the variable by reference
+   let h: function[(int) -> str] = define lambda function(_x: int) -> str: { return "start" }
+   h = define lambda function<<text, @h>>(x: int) -> str: {
+      put_other(@h)
+      return text + string(x + junk())
+   }
+   println(h(1))
+   println(h(1))
+   ~ a function of the program used as a value, which replaces the element that called it
+   let steps: list[function[(int) -> str]] = []
+   steps.append(define lambda function<<text, @steps>>(x: int) -> str: {
+      steps[0] = define lambda function(_y: int) -> str: { return "replaced" }
+      return text + string(x + junk())
+   })
+   println(steps[0](4), steps[0](4))
+}

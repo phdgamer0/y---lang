@@ -1,0 +1,19 @@
+define class Button: {
+#public:
+   let self.f = None
+   define function __construct__(): { }
+#protected:
+#private:
+}
+define function filler(): { return ["texts that take the memory of the closure", "which the closure has just given back"] }
+define function main(): {
+   let b = Button()
+   let text = "a long text that does not fit into the small buffer of a string"
+   b.f = define lambda function<<text, @b>>(n): {
+      b.f = define lambda function(k): { return "replaced" }
+      let x = filler()
+      return text + " " + string(n) + x[0]
+   }
+   println(b.f(1))
+   println(b.f(2))
+}

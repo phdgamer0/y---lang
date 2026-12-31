@@ -2658,6 +2658,135 @@ const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 		return directW.emplace(f, std::move(d)).first->second;
 	}
 
+bool Emitter::mayHoldFn(TypeP t) {
+	if (!fnHoldersDone) {
+		fnHoldersDone = true;
+		for (bool more = true; more;) { // a class holds one when a field of it, of a base or of a descendant (the object may be one) can
+			more = false;
+			for (auto &kv : classes) {
+				if (fnHolders.count(kv.first)) continue;
+				bool h = false;
+				for (const CInfo *b : kv.second.mro) { h = h || fnHolders.count(b->name); for (LetStmt *l : allFields(*b)) h = h || mayHoldFn(l->sty); }
+				if (!h) continue;
+				more = true;
+				for (const CInfo *b : kv.second.mro) fnHolders.insert(b->name);
+				fnHolders.insert(kv.first);
+			}
+		}
+	}
+	if (!t) return true;
+	switch (t->k) {
+	case TK::Int: case TK::Float: case TK::Bool: case TK::Str: case TK::BigInt: case TK::None: case TK::Range: case TK::Enum: case TK::Bytes: case TK::Slice: case TK::Vector: return false;
+	case TK::List: case TK::Set: case TK::Dict: case TK::Tuple: case TK::Union: case TK::Pair:
+		for (TypeP a : t->args) if (mayHoldFn(a)) return true;
+		return t->args.empty();
+	case TK::Class: return fnHolders.count(t->name) || (!classes.count(t->name) && t->name != "file");
+	default: return true;
+	}
+}
+
+bool Emitter::freesFns(std::vector<const std::vector<Stmt *> *> todo, bool viaValues) {
+	std::set<const void *> seen;
+	bool frees = false;
+	auto add = [&](const FuncStmt *g) { if (g) todo.push_back(&g->body); else frees = true; };
+	std::function<void(Expr *)> expr = [&](Expr *x) {
+		if (frees) return;
+		const bool call = x->type == ExprType::CALL, meth = x->type == ExprType::METHOD_CALL;
+		const Resolved *r = x->res;
+		static const std::vector<Expr *> none;
+		const std::vector<Expr *> &as = call ? static_cast<CallExpr *>(x)->args : meth ? static_cast<MethodCallExpr *>(x)->args : none;
+		if (call && static_cast<CallExpr *>(x)->callee) { frees = viaValues; return; }
+		if (!r) { if (meth || (call && static_cast<CallExpr *>(x)->name != "super")) frees = true; return; }
+		switch (r->kind) {
+		case Resolved::Builtin: case Resolved::ModuleFunction: case Resolved::BuiltinMethod: {
+			static const std::set<std::string> reads = {"length", "len", "string", "typeof", "print", "println", "eprint", "eprintln", "enumerate", "zip", "reversed", "isinstance", "hash", "bool"};
+			for (Expr *a : as) {
+				if (a->sty && a->sty->k == TK::Func) frees = frees || viaValues; // `xs.map(f)` calls it
+				else if (mayHoldFn(a->sty) && !(r->kind == Resolved::Builtin && reads.count(r->name))) frees = true;
+			}
+			if (meth && r->kind == Resolved::BuiltinMethod && !readOnlyMethods().count(static_cast<MethodCallExpr *>(x)->method) && mayHoldFn(static_cast<MethodCallExpr *>(x)->object->sty)) frees = true;
+			break;
+		}
+		case Resolved::FunctionValue: frees = frees || viaValues; break;
+		case Resolved::EnumMember: case Resolved::BoundMethod: case Resolved::UnboundMethod: break;
+		case Resolved::Constructor: {
+			auto ci = classes.find(r->owner);
+			if (ci == classes.end()) { if (r->decl) add(r->decl); break; } // (a built-in error class only keeps its message)
+			for (CInfo *c : ci->second.mro) {
+				for (LetStmt *l : allFields(*c)) visit(l->value, expr);
+				for (const FuncStmt *g : c->ctors) add(g);
+			}
+			break;
+		}
+		default: // a method: every one of that name in the same family (an override may run)
+			if (r->kind == Resolved::SuperCall && !r->decl && r->name == "__construct__") break;
+			add(r->decl);
+			if (r->decl) if (auto m = wMethods.find(r->decl->name); m != wMethods.end()) for (const FuncStmt *g : m->second) if (sameTree(g, r->decl)) add(g);
+		}
+	};
+	std::set<std::string> own; // the variables of the body at hand that nothing else can reach: a closure that runs is never held by one of them alone when it is assigned (the call through it is over)
+	auto place = [&](Expr *t) {
+		if (t && t->type == ExprType::VAR && own.count(static_cast<VarExpr *>(t)->name)) return;
+		if (t && mayHoldFn(t->sty)) frees = true;
+	};
+	while (!todo.empty() && !frees) {
+		const std::vector<Stmt *> *b = todo.back();
+		todo.pop_back();
+		if (!seen.insert(b).second) continue;
+		own.clear();
+		std::set<std::string> shared = sharedNames;
+		visitStmts(*b, [&](Stmt *s) {
+			if (s->type == StmtType::LET) { auto *l = static_cast<LetStmt *>(s); (b == progPtr || (l->value && l->value->type == ExprType::OWNERSHIP) ? shared : own).insert(l->name); }
+			else if (s->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(s)->loopVars) shared.insert(n);
+		}, [&](Expr *x) { if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->expr->type == ExprType::VAR) shared.insert(static_cast<VarExpr *>(static_cast<OwnershipExpr *>(x)->expr)->name); });
+		for (auto &n : shared) own.erase(n);
+		visitStmts(*b, [&](Stmt *s) {
+			if (s->type == StmtType::ASSIGN) place(static_cast<AssignStmt *>(s)->target);
+			else if (s->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(s)->targets) place(t);
+			else if (s->type == StmtType::DELETE) place(static_cast<DeleteStmt *>(s)->target);
+			else if (s->type == StmtType::CLASS || s->type == StmtType::IMPORT) frees = true;
+			else if (s->type == StmtType::FUNC) todo.push_back(&static_cast<FuncStmt *>(s)->body);
+		}, expr);
+	}
+	return frees;
+}
+
+bool Emitter::mayFreeClosures(const std::vector<Stmt *> &body) {
+	if (gSpawnTicks) return true; // another task can do it at a turn of a loop or while this one waits
+	if (valueFrees < 0) { // the lambdas, the functions and methods whose name is used as a value, and the hooks (they run without a call in the text)
+		directWrites(nullptr); // fills wMethods
+		std::vector<const std::vector<Stmt *> *> values, bodies = {progPtr};
+		std::set<std::string> named;
+		sharedNames = wGlobals;
+		for (auto &m : mods) {
+			bodies.push_back(&m.program);
+			for (Stmt *s : m.program) if (s->type == StmtType::LET) sharedNames.insert(static_cast<LetStmt *>(s)->name);
+		}
+		auto params = [&](const std::vector<ParamSpec> &ps) { for (auto &p : ps) if (p.mode == CopyMode::REF) sharedNames.insert(p.name); };
+		for (auto &kv : fns) { bodies.push_back(&kv.first->body); params(kv.first->params); }
+		auto look = [&](Expr *x) {
+			if (x->type == ExprType::LAMBDA) {
+				auto *l = static_cast<LambdaExpr *>(x);
+				values.push_back(&l->body);
+				bodies.push_back(&l->body);
+				params(l->params);
+				for (auto &c : l->captures) if (c.wildcard) usedNames(l->body, sharedNames); else sharedNames.insert(c.name);
+			}
+			else if (x->sty && x->sty->k == TK::Func && x->type == ExprType::VAR) named.insert(static_cast<VarExpr *>(x)->name);
+			else if (x->sty && x->sty->k == TK::Func && x->type == ExprType::GET) named.insert(static_cast<GetExpr *>(x)->name);
+		};
+		for (auto &kv : classes) for (LetStmt *l : allFields(kv.second)) visit(l->value, look);
+		std::set<const void *> seen;
+		for (size_t i = 0; i < bodies.size(); i++) if (seen.insert(bodies[i]).second) visitStmts(*bodies[i], [&](Stmt *s) {
+			if (s->type == StmtType::FUNC) { params(static_cast<FuncStmt *>(s)->params); bodies.push_back(&static_cast<FuncStmt *>(s)->body); if (i > mods.size()) values.push_back(bodies.back()); } // (one of a file itself counts when its name is used as a value)
+		}, look);
+		for (auto &kv : fns) if (named.count(kv.first->name)) values.push_back(&kv.first->body);
+		for (auto &kv : wMethods) if (isHookName(kv.first)) for (const FuncStmt *h : kv.second) values.push_back(&h->body);
+		valueFrees = freesFns(std::move(values), false);
+	}
+	return freesFns({&body}, valueFrees) || (valueFrees && [&] { for (auto &kv : wMethods) if (isHookName(kv.first)) return true; return false; }());
+}
+
 const Emitter::Writes &Emitter::writesOf(const FuncStmt *f, bool method) {
 		auto it = totalW.find(f);
 		if (it != totalW.end()) return it->second;

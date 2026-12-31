@@ -2563,7 +2563,7 @@ inline Value __y_invoke(__YOp &op, Value obj, std::vector<Value> args) {
     if (o.type == ValueType::DICT && static_cast<DictObject *>(o.ref.get())->isModule) { // `module.f(...)`: a member (function, class) the module's own VM code defined
         auto &members = static_cast<DictObject *>(o.ref.get())->items;
         auto member = members.find(Value::String(op.name));
-        if (member != members.end()) return __y_call(member->second, args);
+        if (member != members.end()) { const Value held = member->second; return __y_call(held, args); } // (a function may replace itself while it runs)
     }
     bool viaVm = o.type == ValueType::INSTANCE || o.type == ValueType::SUPER;
     if (o.type == ValueType::CLASS) { // a built-in module (Math.Sqrt(...)): its functions are static fields
@@ -2582,7 +2582,10 @@ inline Value __y_invoke(__YOp &op, Value obj, std::vector<Value> args) {
     { Value out; if (__y_invoke_fast(op, obj, args.data(), args.size(), out)) return out; }
     if (obj.type == ValueType::INSTANCE && op.op == OpCode::OP_INVOKE) { // a method with defaults, keywords, typed parameters...: the VM binds, the body runs here
         auto *inst = static_cast<InstanceObject *>(obj.ref.get());
-        if (!inst->fields.count(op.name))
+        if (auto f = inst->fields.find(op.name); f != inst->fields.end()) {
+            const Value held = f->second; // the function in a field may replace itself while it runs (`self.f = ...`): the call keeps it
+            return op(obj, Value::List(std::move(args)));
+        } else
             for (auto *anc : inst->klass->mro) {
                 auto mi = anc->methods.find(op.name);
                 if (mi == anc->methods.end()) continue;

@@ -1,0 +1,45 @@
+#mode=strict
+define class Node: {
+#public:
+   let self.v: int = 0
+   let self.next: Node | None = None
+   define function __construct__(const v: int) -> object: { self.v = v }
+   define function text(const depth: int) -> str: {
+      if depth > 40: { throw ValueError("too deep at " + string(self.v)) }
+      let const n: Node | None = self.next
+      if n === None: { return string(self.v) }
+      return string(self.v) + "," + n.text(depth + 1)
+   }
+#protected:
+#private:
+}
+define function row(const xs: list[int]) -> str: {
+   let out := ""
+   for const x in xs do: {
+      if x === 13: { throw ValueError("unlucky") }
+      out = out + string(x) + " "
+   }
+   return out
+}
+define function nest(const n: int) -> str: {
+   if n === 0: { return "." }
+   return "(" + nest(n - 1) + ")"
+}
+define function main() -> None: {
+   let a := Node(1)
+   let cur := a
+   for const i in 2..6 do: {
+      let nn := Node(i)
+      cur.next = nn
+      cur = nn
+   }
+   println(a.text(0))
+   cur.next = a
+   try: { println("start " + a.text(0) + " end") } catch ValueError as e do: { println(e.message, e.line) }
+   let s := "keep "
+   try: { s = s + row([1, 2, 13, 4]) } catch ValueError as e do: { println(e.message, s) }
+   s = s + row([1, 2]) + row([]) + nest(5)
+   println(s, length(s))
+   println(length(nest(900)))
+   try: { println(length(nest(100000))) } catch RecursionError as _e do: { println("deep") }
+}

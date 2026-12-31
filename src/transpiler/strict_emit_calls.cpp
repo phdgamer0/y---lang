@@ -1239,6 +1239,15 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 		}
 		scopes.back()[p.name] = v;
 	}
+	// a closure that is replaced or dropped while it runs (`g = ...` in the body of g, a handler that takes itself off a list) is freed with everything it captured: only a body that
+	// cannot do that reads its captures in place, any other one keeps what it uses
+	const bool stays = !mayFreeClosures(fs->body);
+	auto held = [&](const Cap &c) { // the heap box behind a capture
+		if (stays) return c.cname;
+		std::string k = tmp();
+		prologue += "        const auto " + k + " = " + c.cname + ";\n";
+		return k;
+	};
 	std::string introducer;
 	for (auto &c : caps) {
 		introducer += (introducer.empty() ? "" : ", ") + c.cinit;
@@ -1249,19 +1258,23 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 		if (c.byField) { // the object is held by the closure; the name is the field's slot of it
 			v.cpp = VN(c.name);
 			v.fkeep.clear();
-			prologue += "        " + c.ctype + " &" + v.cpp + " = " + c.cname + "->" + c.vi.fplace + ";\n";
+			const std::string k = held(c);
+			prologue += "        " + c.ctype + " &" + v.cpp + " = " + k + "->" + c.vi.fplace + ";\n";
 		}
-		else if (c.byRef) v.cpp = c.vi.cpp; // the same C++ variable
+		else if (c.byRef) {
+			v.cpp = c.vi.cpp; // the same C++ variable
+			if (!stays) { v.cpp = VN(c.name) + "_r"; prologue += "        " + c.ctype + " &" + v.cpp + " = " + c.vi.cpp + ";\n"; } // (the closure holds where it is)
+		}
 		else if (c.byBox) { // the variable lives in a heap box that the closure holds
 			v.cpp = VN(c.name);
 			v.capBoxed = true;
-			v.box = c.cname;
-			prologue += "        " + c.ctype + " &" + v.cpp + " = *" + c.cname + ";\n";
+			v.box = held(c);
+			prologue += "        " + c.ctype + " &" + v.cpp + " = *" + v.box + ";\n";
 		} else {
 			v.cpp = VN(c.name);
 			if (v.boxed) prologue += "        auto " + v.cpp + " = ys::mkc<" + c.ctype + ">(" + c.cname + ");\n";
-			else if (c.persist) prologue += "        " + c.ctype + " &" + v.cpp + " = *" + c.cname + ";\n";
-			else if (c.vi.k != K::I && c.vi.k != K::F && c.vi.k != K::B && !mut.count(c.name) && !refNames.count(c.name)) prologue += "        const " + c.ctype + " &" + v.cpp + " = " + c.cname + ";\n"; // the body never changes it, and the closure holds c_x for as long as it runs
+			else if (c.persist) { const std::string k = held(c); prologue += "        " + c.ctype + " &" + v.cpp + " = *" + k + ";\n"; }
+			else if (stays && c.vi.k != K::I && c.vi.k != K::F && c.vi.k != K::B && !mut.count(c.name) && !refNames.count(c.name)) prologue += "        const " + c.ctype + " &" + v.cpp + " = " + c.cname + ";\n"; // the body never changes it
 			else prologue += "        " + c.ctype + " " + v.cpp + " = " + c.cname + ";\n";
 		}
 		scopes.back()[c.name] = v;

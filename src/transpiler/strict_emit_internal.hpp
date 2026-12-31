@@ -734,6 +734,14 @@ public:
 	bool wReady = false;
 	const DirectWrites &directWrites(const FuncStmt *f);
 	const Writes &writesOf(const FuncStmt *f, bool method);
+	// Can the code of `body`, with all it calls, replace or drop a stored function value, or an object or a container that may hold one? Then a closure can be freed while it runs.
+	bool mayFreeClosures(const std::vector<Stmt *> &body);
+	bool mayHoldFn(TypeP t);
+	bool freesFns(std::vector<const std::vector<Stmt *> *> todo, bool viaValues); // the walk behind mayFreeClosures; viaValues: a call of a function value counts by itself (false while the function values are being looked at)
+	int valueFrees = -1; // calling some function value of the program (or a hook) may do it: -1 not known yet
+	bool fnHoldersDone = false;
+	std::set<std::string> sharedNames; // the names of globals, captures and reference parameters anywhere in the program: an assignment to such a name can reach more than a variable of the function
+	std::set<std::string> fnHolders; // the classes whose objects can hold a function value, directly or through what their fields hold
 	bool onlyOwnWork(const FuncStmt *f);
 	bool sameTree(const FuncStmt *a, const FuncStmt *b); // two methods of one name that can stand for each other in a call: the class of one is the class of the other or below it
 	bool snapKind(const Em &L, TypeP lt, std::string &ty); // the left operand can be bound to a temporary (a plain value kind): its C++ type

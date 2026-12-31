@@ -1,0 +1,68 @@
+#mode=strict
+~ a closure that is replaced, or taken off the list that holds it, while its body runs: what it captured stays until it returns
+define class Button: {
+#public:
+   let self.label: str = ""
+   let self.on_click: function[(int) -> str] = define lambda function(_n: int) -> str: { return "nothing" }
+   let self.once: list[function[(int) -> str]] = []
+   define function __construct__(const label: str) -> object: { self.label = label }
+   define function reset() -> None: { self.on_click = define lambda function(n: int) -> str: { return "reset " + string(n) } }
+   define function fire(const n: int) -> str: {
+      let out := ""
+      while length(self.once) > 0 do: {
+         out = out + self.once[0](n) + "; "
+      }
+      return out
+   }
+#protected:
+#private:
+}
+
+define function filler() -> int: {
+   let const xs := ["texts that take the memory", "which the closure has just given back", "when nothing keeps it alive any more"]
+   return length(xs)
+}
+
+define function counter(const n: int) -> function[(int) -> int]: {
+   let words := ["one long word that is on the heap", "two long words that are on the heap", "x" * n]
+   let g: function[(int) -> int] = define lambda function(x: int) -> int: { return x }
+   g = define lambda function<<words, @g>>(x: int) -> int: {
+      g = define lambda function(y: int) -> int: { return -y }
+      words.append("four")
+      return length(words[2]) + length(words) + x + filler()
+   }
+   println(g(1), g(1))
+   return g
+}
+
+define function main() -> None: {
+   let b := Button("ok")
+   let const text := "a long text that does not fit into the small buffer of a string"
+   b.on_click = define lambda function<<text, @b>>(n: int) -> str: {
+      if n === 0: { return text }
+      b.on_click = define lambda function(_k: int) -> str: { return "replaced" }
+      return text + " " + string(n + filler())
+   }
+   println(b.on_click(0))
+   println(b.on_click(1))
+   println(b.on_click(2))
+   ~ the write is in a method that the body calls
+   b.on_click = define lambda function<<text, @b>>(n: int) -> str: {
+      b.reset()
+      return text + " " + string(n + filler())
+   }
+   println(b.on_click(3))
+   println(b.on_click(4))
+   ~ a handler that empties the list which holds it
+   let const extra := (text, 7)
+   for const i in 0..2 do: {
+      let const name := "handler " + string(i) + " with a name that is on the heap"
+      b.once.append(define lambda function<<name, extra, @b>>(n: int) -> str: {
+         b.once = []
+         return name + string(n + filler() + extra[1]) + string(length(extra[0]))
+      })
+   }
+   println(b.fire(5), length(b.once))
+   let const h := counter(50)
+   println(h(3))
+}
