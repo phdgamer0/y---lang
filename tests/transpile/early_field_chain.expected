@@ -1,0 +1,8 @@
+A
+AttributeError Instance of 'B' has no attribute 'm'
+B4
+AttributeError Instance of 'C' has no attribute 'k'
+AttributeError Instance of 'C' has no attribute 'k'
+C9
+Program finished successfully in X seconds with code 0
+rc=0

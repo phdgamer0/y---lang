@@ -1,0 +1,15 @@
+#mode=strict
+define class A: {
+	#protected:
+	#private:
+	#public:
+		define function __construct__() -> object: {
+			let self.a: int = 1
+			let me := self
+			let get: function[() -> int] = define lambda function<<me>>() -> int: { return me.b }
+			try: { println(get()) } catch Error as e do: { println(e.__class_name__, e.message) }
+			let self.b: int = 2
+			println(get())
+		}
+}
+define function main() -> None: { let const _a := A() }

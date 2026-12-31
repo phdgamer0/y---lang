@@ -1,0 +1,14 @@
+warning[W0044 never-changed]: 'get' is never changed
+ --> early_field_closure.Y:9:8
+  |
+9 |    let get: function[() -> int] = define lambda function<<me>>() -> int: { return me.b }
+  |        ^^^ only read
+  = help: a variable that is only read can be `let const get = ...`; a later write is then an error
+  = suggestion: make it const: `let const get`
+9 ~    let const get: function[() -> int] = define lambda function<<me>>() -> int: { return me.b }
+
+warning: early_field_closure.Y (1 warning)
+AttributeError Instance of 'A' has no attribute 'b'
+2
+Program finished successfully in X seconds with code 0
+rc=0

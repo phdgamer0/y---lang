@@ -1,0 +1,30 @@
+#mode=strict
+define class Reg: {
+	#protected:
+	#private:
+	#public:
+		define function __construct__() -> object: { let self.items: list[Node] = [] }
+		define function add(n: Node) -> None: { self.items.append(n) }
+		define function total() -> int: {
+			let t := 0
+			for const n in self.items do: { t += n.size }
+			return t
+		}
+}
+define class Node: {
+	#protected:
+	#private:
+	#public:
+		define function __construct__(r: Reg) -> object: {
+			let self.name: str = "n"
+			r.add(self)
+			try: { println(r.total()) } catch Error as e do: { println(e.__class_name__, e.message) }
+			let self.size: int = 7
+			println(r.total())
+		}
+}
+define function main() -> None: {
+	let r := Reg()
+	let const _n := Node(r)
+	println(r.total())
+}

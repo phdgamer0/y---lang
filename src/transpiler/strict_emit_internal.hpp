@@ -558,6 +558,7 @@ public:
 		return k + ")";
 	}
 	bool isAncestor(const CInfo *a, const CInfo *d) { for (const CInfo *x : d->mro) if (x == a) return true; return false; }
+	void checkEarlyReads();
 	static bool topCallsSuperCtor(const FuncStmt *f);
 	static bool hasInspect(const CInfo &ci) {
 		for (const CInfo *x : ci.mro)

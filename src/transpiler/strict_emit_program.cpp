@@ -408,6 +408,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 			}
 		}
 		for (CInfo *ci : classOrder) if (ci->fam) for (FuncStmt *f : ci->methods) if (!fns[f].isCtor) fns[f].isVirtual = true;
+		checkEarlyReads();
 		for (auto &kv : bySig)
 			for (auto &x : kv.second)
 				for (auto &y : kv.second)

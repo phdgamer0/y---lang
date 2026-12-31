@@ -1,0 +1,16 @@
+#mode=strict
+define class A: {
+	#protected:
+	#private:
+	#public:
+		define function __construct__(const n: int) -> object: {
+			let self.n: int = n
+			let self.twice: int = self.double()
+			let self.peer: list[int] = [self.twice, length(self.words())]
+			println(self.all())
+		}
+		define function words() -> list[str]: { return ["n", string(self.n)] }
+		define function double() -> int: { return self.n * 2 }
+		define function all() -> list[int]: { return [self.n, self.twice, self.peer[1]] }
+}
+define function main() -> None: { let const _a := A(4) }

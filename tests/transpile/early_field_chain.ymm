@@ -1,0 +1,38 @@
+#mode=strict
+define class A: {
+	#protected:
+	#private:
+	#public:
+		define function __construct__(const n: int) -> object: {
+			let self.n: int = n
+			try: { println(self.label()) } catch Error as e do: { println(e.__class_name__, e.message) }
+		}
+		define function label() -> str: { return "A" }
+}
+define class B: inherits A: {
+	#protected:
+	#private:
+	#public:
+		define function __construct__(const n: int) -> object: {
+			super().__construct__(n)
+			let self.m: int = n * 2
+			try: { println(self.label()) } catch Error as e do: { println(e.__class_name__, e.message) }
+		}
+		define function label() -> str: { return "B" + string(self.m) }
+}
+define class C: inherits B: {
+	#protected:
+	#private:
+	#public:
+		define function __construct__(const n: int) -> object: {
+			super().__construct__(n)
+			let self.k: int = n * 3
+			println(self.label())
+		}
+		define function label() -> str: { return "C" + string(self.k) }
+}
+define function main() -> None: {
+	let const _a := A(1)
+	let const _b := B(2)
+	let const _c := C(3)
+}

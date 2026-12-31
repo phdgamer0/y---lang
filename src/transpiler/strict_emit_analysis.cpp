@@ -1885,6 +1885,111 @@ void Emitter::collectCtorFields(CInfo &ci, FuncStmt *f) {
 		}
 	}
 
+// A field exists once the constructor has run its `let`. Read before that, the VM raises AttributeError; the C++ member would hold a default value. collectCtorFields sees a read in the
+// constructor itself; here every class is built once on paper (with super() and the overrides of that class) and what the constructor calls with the object is followed.
+void Emitter::checkEarlyReads() {
+	directWrites(nullptr); // fills wMethods
+	for (CInfo *D : classOrder) {
+		std::set<std::string> unset; // fields of D that no statement has made so far
+		size_t made = 0;
+		for (CInfo *c : D->mro) for (LetStmt *l : c->cfields) { unset.insert(l->name.substr(5)); made++; }
+		if (made < 1 || D->ctors.empty()) continue;
+		auto holds = [&](TypeP t) { // can a value of type t be the object, or hold it?
+			std::function<bool(TypeP)> in = [&](TypeP x) {
+				if (!x || x->k == TK::Func) return true;
+				if (x->k == TK::Class) for (CInfo *c : D->mro) if (c->name == x->name) return true;
+				for (TypeP a : x->args) if (in(a)) return true;
+				return false;
+			};
+			return in(t);
+		};
+		bool escaped = false; // something other than a parameter or `self` may name the object
+		std::set<const void *> seen;
+		std::map<std::string, Expr *> reads;
+		std::vector<const std::vector<Stmt *> *> todo;
+		std::vector<const std::vector<Stmt *> *> later; // calls that do not get the object: they matter once it has escaped
+		auto add = [&](const FuncStmt *g, bool gets) { if (g) (gets || escaped ? todo : later).push_back(&g->body); };
+		auto escape = [&] { if (!escaped) { escaped = true; todo.insert(todo.end(), later.begin(), later.end()); later.clear(); } };
+		auto methods = [&](const FuncStmt *d, TypeP recv, bool gets) {
+			if (recv && recv->k == TK::Class) for (CInfo *c : D->mro) if (c->name == recv->name) { // the object itself: the methods of D
+				for (CInfo *x : D->mro) { bool any = false; for (FuncStmt *f : x->methods) if (f->name == d->name) { add(f, true); any = true; } if (any) break; }
+				if (!escaped) return;
+			}
+			add(d, gets);
+			for (const FuncStmt *g : wMethods[d->name]) if (sameTree(g, d)) add(g, gets);
+		};
+		std::function<void(Expr *)> expr = [&](Expr *x) {
+			const Resolved *r = x->res;
+			const bool call = x->type == ExprType::CALL, meth = x->type == ExprType::METHOD_CALL;
+			if (x->type == ExprType::GET) { auto *g = static_cast<GetExpr *>(x); if (holds(g->object->sty)) reads.emplace(g->name, x); return; }
+			if (x->type == ExprType::LAMBDA) { escape(); todo.push_back(&static_cast<LambdaExpr *>(x)->body); return; }
+			if (x->type == ExprType::LIST || x->type == ExprType::DICT || x->type == ExprType::SET || x->type == ExprType::TUPLE) { if (x->sty && x->sty->args.size() && holds(x->sty)) escape(); return; }
+			if (!r) return;
+			static const std::vector<Expr *> none;
+			const std::vector<Expr *> &as = call ? static_cast<CallExpr *>(x)->args : meth ? static_cast<MethodCallExpr *>(x)->args : none;
+			bool gets = false;
+			for (Expr *a : as) if (a->sty && a->sty->k != TK::Func && holds(a->sty)) gets = true;
+			switch (r->kind) {
+			case Resolved::Builtin: case Resolved::BuiltinMethod: case Resolved::ModuleFunction:
+				if (!gets) return;
+				if (r->kind != Resolved::Builtin) escape();
+				for (auto &m : wMethods) if (isHookName(m.first)) for (const FuncStmt *g : m.second) if (auto f = fns.find(g); f != fns.end() && std::find(D->mro.begin(), D->mro.end(), f->second.cls) != D->mro.end()) add(g, true);
+				return;
+			case Resolved::Constructor: {
+				if (gets) escape();
+				auto ci = classes.find(r->owner);
+				if (ci != classes.end() && ci->second.ctors.size() && (gets || escaped)) for (CInfo *c : ci->second.mro) if (c != D) for (const FuncStmt *g : c->ctors) add(g, true);
+				return;
+			}
+			case Resolved::SuperCall: if (r->decl && r->name != "__construct__") add(r->decl, true); return;
+			case Resolved::EnumMember: case Resolved::BoundMethod: case Resolved::UnboundMethod: return;
+			default: {
+				if (!r->decl) return;
+				TypeP recv = meth ? static_cast<MethodCallExpr *>(x)->object->sty : x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->left ? static_cast<BinExpr *>(x)->left->sty : nullptr;
+				if (gets && meth && !holds(recv)) escape(); // `parent.add(self)`: the receiver may keep it
+				auto f = fns.find(r->decl);
+				if (f != fns.end() && f->second.cls) methods(r->decl, recv, gets || (recv && holds(recv)));
+				else add(r->decl, gets);
+			}
+			}
+		};
+		auto stored = [&](Stmt *s) { // the object put into a field or an element
+			if (s->type == StmtType::ASSIGN) { auto *a = static_cast<AssignStmt *>(s); if (a->target->type != ExprType::VAR && a->value && a->value->sty && holds(a->value->sty)) escape(); }
+			if (s->type == StmtType::LET) { auto *l = static_cast<LetStmt *>(s); if (l->name.find('.') != std::string::npos && l->value && l->value->type == ExprType::VAR && static_cast<VarExpr *>(l->value)->name == "self") escape(); }
+		};
+		auto look = [&](Stmt *top) {
+			reads.clear();
+			seen.clear();
+			auto part = [&](Expr *x) { // (what the constructor reads itself is collectCtorFields' business)
+				if (x->type == ExprType::GET) return;
+				expr(x);
+			};
+			visitStmt(top, stored, part);
+			while (!todo.empty()) {
+				const std::vector<Stmt *> *b = todo.back();
+				todo.pop_back();
+				if (seen.insert(b).second) visitStmts(*b, stored, expr);
+			}
+			for (auto &kv : reads) if (unset.count(kv.first)) unsup("field " + kv.first + " of " + D->name + " may be read before its constructor sets it", kv.second->line, kv.second->col);
+		};
+		std::function<void(const FuncStmt *)> build = [&](const FuncStmt *ctor) {
+			for (Stmt *st : ctor->body) {
+				if (unset.empty()) return;
+				look(st);
+				visitStmt(st, [](Stmt *) {}, [&](Expr *x) {
+					if (x->type != ExprType::METHOD_CALL || !x->res || x->res->kind != Resolved::SuperCall || static_cast<MethodCallExpr *>(x)->method != "__construct__") return;
+					auto f = fns.find(ctor);
+					auto at = f == fns.end() ? D->mro.end() : std::find(D->mro.begin(), D->mro.end(), f->second.cls);
+					for (auto it = at == D->mro.end() ? at : at + 1; it != D->mro.end(); ++it) if (!(*it)->ctors.empty()) { build(x->res->decl && std::find((*it)->ctors.begin(), (*it)->ctors.end(), x->res->decl) != (*it)->ctors.end() ? x->res->decl : (*it)->ctors[0]); break; }
+				});
+				if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name.compare(0, 5, "self.") == 0) unset.erase(static_cast<LetStmt *>(st)->name.substr(5));
+			}
+		};
+		const std::set<std::string> all = unset;
+		for (FuncStmt *f : D->ctors) { unset = all; escaped = false; todo.clear(); later.clear(); build(f); }
+	}
+}
+
 std::vector<std::string> Emitter::staticNames(CInfo *ci) { // every static field visible in ci (declared there or in an ancestor)
 		std::vector<std::string> r;
 		for (CInfo *x : ci->mro)

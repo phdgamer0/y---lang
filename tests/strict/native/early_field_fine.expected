@@ -1,0 +1,11 @@
+warning[W0003 shadowed-builtin]: 'all' hides the built-in of the same name
+  --> early_field_fine.Y:14:19
+   |
+14 |   define function all() -> list[int]: { return [self.n, self.twice, self.peer[1]] }
+   |                   ^^^
+   = help: rename it; while it exists, calls to the built-in 'all' reach this variable instead
+
+warning: early_field_fine.Y (1 warning)
+[4, 8, 2]
+Program finished successfully in X seconds with code 0
+rc=0

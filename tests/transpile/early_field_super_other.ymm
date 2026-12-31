@@ -1,0 +1,22 @@
+#mode=strict
+define class A: {
+	#protected:
+	#private:
+	#public:
+		define function __construct__() -> object: { let self.n: int = 1 }
+		define function show() -> int: { return self.n }
+}
+define class B: inherits A: {
+	#protected:
+	#private:
+	#public:
+		define function __construct__() -> object: {
+			try: { println(super().show()) } catch Error as e do: { println(e.__class_name__, e.message) }
+			super().__construct__()
+			println(super().show())
+			let self.z: int = 3
+			println(self.show())
+		}
+		define function show() -> int: { return super().show() + self.z }
+}
+define function main() -> None: { let const _b := B() }
