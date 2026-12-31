@@ -1059,6 +1059,7 @@ void Emitter::checkConstFlows(const std::vector<Stmt *> &program) {
 	};
 	auto unpacked = [&](Expr *v, bool objs, bool c, int line, int col) {
 		if (v->type == ExprType::TUPLE) c = false; // `let a, b = (xs[0], h.b)`: the literal's elements carry their const bits, and each name takes one
+		if (v->type == ExprType::VAR && v->sty && v->sty->k == TK::Tuple && kindOf(v->sty) == K::TO) return; // the names of a tuple's elements are plain handles on the VM too (only `t[0]` is const)
 		if (objs && (c || constPart(v))) unsup("objects unpacked out of a const container, or one that holds const objects (the VM keeps them const)", line, col);
 	};
 	auto scanS = [&](Stmt *st) {
