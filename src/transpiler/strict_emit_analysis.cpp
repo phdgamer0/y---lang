@@ -361,9 +361,27 @@ void Emitter::computeTO(const std::vector<Stmt *> &program) {
 				}
 			}
 		};
-		forAll([&](Stmt *st) { if (st->type == StmtType::ASSIGN) bad.insert(static_cast<AssignStmt *>(st)->target); }, [&](Expr *x) {
-			if (x->type == ExprType::INC_DEC) bad.insert(static_cast<IncDecExpr *>(x)->expr);
-			else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) bad.insert(static_cast<OwnershipExpr *>(x)->expr);
+		auto written = [&](Expr *x) { // every object on the way to the written place: `t[0].xs[1] = v` changes the object t[0]
+			while (x) {
+				bad.insert(x);
+				x = x->type == ExprType::GET ? static_cast<GetExpr *>(x)->object : x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : nullptr;
+			}
+		};
+		forAll([&](Stmt *st) {
+			if (st->type == StmtType::ASSIGN) written(static_cast<AssignStmt *>(st)->target);
+			else if (st->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(st)->targets) written(t);
+			else if (st->type == StmtType::DELETE) written(static_cast<DeleteStmt *>(st)->target);
+			else if (st->type == StmtType::FOR_EACH) {
+				auto *f = static_cast<ForEachStmt *>(st);
+				for (size_t i = 0; i < f->isRef.size(); i++) if (f->isRef[i]) for (Expr *c : f->collections) written(c);
+			}
+		}, [&](Expr *x) {
+			if (x->type == ExprType::INC_DEC) written(static_cast<IncDecExpr *>(x)->expr);
+			else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) written(static_cast<OwnershipExpr *>(x)->expr);
+			else if (x->type == ExprType::METHOD_CALL) {
+				auto *m = static_cast<MethodCallExpr *>(x);
+				if (m->object->type != ExprType::VAR && m->res && ((!m->res->sig.empty() && m->res->sig[0] == '!') || (m->object->sty && m->object->sty->k == TK::Str && strMutatingMethod(m->method)))) written(m->object);
+			}
 		});
 		forAll([&](Stmt *) {}, [&](Expr *x) {
 			if (x->type == ExprType::GET && !bad.count(x)) { if (Expr *i = idxOf(static_cast<GetExpr *>(x)->object)) toIdxOk.insert(i); }
@@ -2395,14 +2413,31 @@ bool Emitter::twinShared(Expr *rv) {
 	}
 
 	// the C++ call of the cell twin of `c`'s function or method (a ys::Cp<T>): the same argument binding as the value call, another name
-std::string Emitter::twinCell(Expr *e) {
+std::string Emitter::twinCell(Expr *e, const WCtx &w) {
 		FnInfo &fi = fns[e->res->decl];
 		if (e->type == ExprType::METHOD_CALL) {
 			auto *m = static_cast<MethodCallExpr *>(e);
 			for (auto *a : m->args) if (a->type == ExprType::SPREAD || (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON)) unsup("a method call whose result the VM shares, with a spread or named argument", m->line, m->col);
 			for (size_t i = 0; i < m->args.size() && i < fi.f->params.size(); i++) if (fi.f->params[i].mode == CopyMode::REF) unsup("a method call whose result the VM shares, with a reference parameter", m->line, m->col);
 			if (!classOfType(m->object->sty) || mayBeNull(m->object)) unsup("a method call whose result the VM shares, on this receiver", m->line, m->col);
-			return bindCall(fi, m->args, m->line, m->col, objRef(m->object), fi.cpp + (fi.cellTwin ? "__cell" : "__ref"), fi.ret).c;
+			std::string recv = objRef(m->object);
+			if (constTags && w.on) { // a part of `self` that a const object hands out is const
+				bool own = false, other = false;
+				visitStmts(fi.f->body, [&](Stmt *st) {
+					if (st->type != StmtType::RETURN) return;
+					Expr *r = static_cast<ReturnStmt *>(st)->value;
+					while (r && (r->type == ExprType::GET || r->type == ExprType::INDEX)) r = r->type == ExprType::GET ? static_cast<GetExpr *>(r)->object : static_cast<IndexExpr *>(r)->base;
+					(r && isSelf(r) ? own : other) = true;
+				}, [](Expr *) {});
+				if (own && other) unsup("a change of what a method hands out: a part of `self` or another value (the VM raises only for a part of a const object)", w.line, w.col);
+				if (own) {
+					const WCtx wsv = wctx;
+					wctx = w;
+					recv = guardObj(m->object, 'g', m->method, m->line, m->col);
+					wctx = wsv;
+				}
+			}
+			return bindCall(fi, m->args, m->line, m->col, recv, fi.cpp + (fi.cellTwin ? "__cell" : "__ref"), fi.ret).c;
 		}
 		auto *c = static_cast<CallExpr *>(e);
 		if (c->callee || rebound.count(fi.f->name)) unsup("a generic call whose result the VM shares, through a function value", c->line, c->col);
@@ -2413,8 +2448,10 @@ std::string Emitter::twinCell(Expr *e) {
 	}
 
 std::string Emitter::twinBind(Expr *e, const std::string &vc) {
+		const WCtx w = twinW;
+		twinW = WCtx{};
 		if (Expr *tc = twinCallOf(e, false)) {
-			std::string call = twinCell(tc);
+			std::string call = twinCell(tc, w);
 			if (fns[tc->res->decl].refTwin) return "auto &" + vc + " = " + call + "; ";
 			std::string cn = tmp();
 			return "auto " + cn + " = " + call + "; auto &" + vc + " = *" + cn + "; ";

@@ -1590,7 +1590,7 @@ void Emitter::fieldAlias(LetStmt *l, GetExpr *g, std::string &out) {
 
 void Emitter::aliasLet(LetStmt *l, std::string &out, bool global) {
 		auto *o = static_cast<OwnershipExpr *>(l->value);
-		const bool constPlace = gConstVar.count(o->expr) || (o->expr->type == ExprType::GET && gConstMay.count(static_cast<GetExpr *>(o->expr)->object));
+		const bool constPlace = gConstVar.count(o->expr) || (o->expr->type == ExprType::GET && gConstMay.count(static_cast<GetExpr *>(o->expr)->object)) || inTuple(o->expr);
 		const bool constWrite = constPlace && cur && cur->f && (kindOf(l->sty) == K::O ? reassigns(cur->f->body, l->name) : writesParam(cur->f, l->name)); // the VM raises at the write
 		if (constWrite && (o->expr->type == ExprType::GET || (o->expr->type == ExprType::INDEX && !(static_cast<IndexExpr *>(o->expr)->base->type == ExprType::VAR && isConstName(static_cast<VarExpr *>(static_cast<IndexExpr *>(o->expr)->base)->name)))))
 			unsup("a written reference to an element or field of a const (the VM raises ConstError)", l->line, l->col);

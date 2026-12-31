@@ -742,6 +742,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			if (!(isList(tk) || tk == K::G)) unsup("a generic call whose result the VM shares, of this type", tc->line, tc->col);
 			push();
 			std::string vc = declare(nm, tk, false, tc->line, tc->col, tc->sty).cpp;
+			twinW = WCtx{true, "", a->line, a->col, true};
 			std::string bind = twinBind(tc, vc);
 			auto *v = new VarExpr(nm);
 			v->sty = tc->sty; v->line = tc->line; v->col = tc->col;

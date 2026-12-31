@@ -510,6 +510,7 @@ public:
 	std::string convO(Expr *x, const Sink &sk);
 	std::string handleRaw(Expr *x, TypeP et); // an object expression put where the VM shares it (a list, a field, a return): a const source keeps its const bit
 	struct WCtx { bool on = false; std::string method; int line = 0, col = 0; bool index = false; } wctx; // D190: the expression being emitted is the target of a write (method or element / property store)
+	WCtx twinW; // the write that goes to the object a twin call hands out (`o.get().append(1)`, `o.get()[0] = 1`): a const `o` raises there
 
 	// ---------------------------------------------------------------------------------------------- program
 	std::map<std::string, CInfo> classes;
@@ -661,6 +662,11 @@ public:
 	// N1 (D196): names of list / dict fields held as a `ys::FCell` (a method hands the field out as a shared cell); the decision is by name and kind, so a class
 	// declaration and every access of any class agree without resolving the owner
 	std::set<std::string> cellFieldNames;
+	static bool inTuple(Expr *x) { // a place inside an object that a tuple holds (`t[0].n`): const, as the tuple is
+		for (; x; x = x->type == ExprType::GET ? static_cast<GetExpr *>(x)->object : x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : nullptr)
+			if (x->type == ExprType::INDEX && static_cast<IndexExpr *>(x)->base->sty && static_cast<IndexExpr *>(x)->base->sty->k == TK::Tuple) return true;
+		return false;
+	}
 	bool cellField(const std::string &name, const TypeP &sty) { return !cellFieldNames.empty() && cellFieldNames.count(name) && sty && isCellKind(kindOf(sty)) && kindOf(sty) != K::S; }
 	std::string fsfx(const std::string &name, const TypeP &sty) { return cellField(name, sty) ? ".r()" : ""; }
 	bool twinShared(Expr *rv);
@@ -680,7 +686,8 @@ public:
 		if (e->type == ExprType::BINARY) { auto *b = static_cast<BinExpr *>(e); return (b->op == TokenType::AND || b->op == TokenType::OR) && b->left && !b->bar && (cellShape(b->left, cellOnly) || cellShape(b->right, cellOnly)); }
 		return false;
 	}
-	std::string twinCell(Expr *c);
+	std::string twinCell(Expr *c) { return twinCell(c, WCtx{}); }
+	std::string twinCell(Expr *c, const WCtx &w); // w: the write that follows
 	// the C++ that binds the shared object of `e` (a twin call or a shape with one) to the reference `vc`: a cell version holds the cell, a reference version the field itself
 	std::string twinBind(Expr *e, const std::string &vc);
 	// `body` emits an expression whose receiver / base is the twin call (or shape) held in `slot`: the call is made once, its object is held for the expression and the receiver is a name for it
