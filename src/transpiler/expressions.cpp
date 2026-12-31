@@ -248,10 +248,10 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				} else if (paramType == "Value&" || paramType == "const Value&") {
 					if (auto v = dynamic_cast<VarExpr *>(argExpr)) {
 						if (auto *nv = lookupNativeVar(v->name)) {
+							if (mode == CopyMode::REF && paramType == "Value&" && !(nv->isRef && !nv->isConst))
+								return "__y_tmp_lvalue(__y_flagged(__y_val(" + transpileExpr(argExpr) + "), true, false))";
 							if (baseCppType(nv->cppType) == "Value")
 								return transpileExpr(argExpr);
-							if (mode == CopyMode::REF && paramType == "Value&") // a native name here is a const parameter or loop variable: a write in the callee raises
-								return "__y_tmp_lvalue(__y_flagged_const(__y_val(" + transpileExpr(argExpr) + ")))";
 							return "__y_val(" + transpileExpr(argExpr) + ")";
 						} else {
 							if (mode != CopyMode::REF && seqCall)
@@ -724,7 +724,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				lambdaStr += "        current_env->set(\"" + p.name + "\", " + a + ", false, " + (p.isConst ? "true" : "false") + ");\n";
 			} else if (p.mode == CopyMode::REF) {
 				lambdaStr += "        if (" + a + ".type == ValueType::REFERENCE && " + a + ".get_ptr_safe()) {\n";
-				lambdaStr += "            __y_bind_refparam(current_env, \"" + p.name + "\", " + a + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
+				lambdaStr += "            __y_bind_refparam(current_env, \"" + p.name + "\", " + a + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? std::string("true") : "__y_ref_const(" + a + ")") + ");\n";
 				lambdaStr += "        } else {\n";
 				lambdaStr += "            current_env->set(\"" + p.name + "\", " + a + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
 				lambdaStr += "        }\n";

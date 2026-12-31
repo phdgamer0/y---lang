@@ -1,0 +1,94 @@
+~ a const handed on by reference to methods, module functions, closures and references: every write raises, in the VM and natively
+import "const_ref_lib.ymm"
+define function bump(n: @int) -> None: { n += 1 }
+define function setx(@x) -> None: { x = 9 }
+define function addx(@xs) -> None: { xs.append(1) }
+define function look(@x): { return x }
+define class C: {
+#public:
+   define function up(k: @int) -> None: { k += 4 }
+   define function add(@xs) -> None: { xs.append(3) }
+   define function rep(@xs) -> None: { xs = [0] }
+   define function see(k: @int) -> int: { return k + 1 }
+#protected:
+#private:
+}
+define function tr(const what: str): {
+   println(what)
+}
+define function f(const a, const xs, const s: str, const c, const li: list[int]): {
+   try: { setx(@a) } catch Error as e do: { println("1", e.message) }
+   try: { addx(@xs) } catch Error as e do: { println("2", e.message) }
+   try: { setx(@xs) } catch Error as e do: { println("3", e.message) }
+   try: { setx(@s) } catch Error as e do: { println("4", e.message) }
+   try: { c.up(@a) } catch Error as e do: { println("5", e.message) }
+   try: { c.add(@xs) } catch Error as e do: { println("6", e.message) }
+   try: { c.rep(@xs) } catch Error as e do: { println("7", e.message) }
+   try: { addx(@li) } catch Error as e do: { println("8", e.message) }
+   try: { c.rep(@li) } catch Error as e do: { println("9", e.message) }
+   println(c.see(@a), look(@a), look(@xs), look(@s), look(@li))
+   println(a, xs, s, li)
+}
+define function part1(): { f(1, [1, 2], "q", C(), [5]) }
+define function fwd(n: @int, @xs, const d): {
+   d.up(@n)
+   d.add(@xs)
+   setx(@xs)
+   n += 1
+}
+define function part2(): {
+   let const d = C()
+   let v = 1
+   let l = [1]
+   fwd(@v, @l, d)
+   println(v, l)
+   for const i in 0..2 do: {
+      try: { d.up(@i) } catch Error as e do: { println("i", e.message) }
+      try: { setx(@i) } catch Error as e do: { println("i2", e.message) }
+      println(i)
+   }
+   for const x in [[1], [2]] do: {
+      try: { d.add(@x) } catch Error as e do: { println("x", e.message) }
+      try: { setx(@x) } catch Error as e do: { println("x2", e.message) }
+      println(x)
+   }
+   let const k = 5
+   let const kl = [1, 2]
+   try: { d.up(@k) } catch Error as e do: { println("k", e.message) }
+   try: { d.add(@kl) } catch Error as e do: { println("kl", e.message) }
+   try: { setx(@kl) } catch Error as e do: { println("kl2", e.message) }
+   println(k, kl)
+   let go = define lambda function<<@k>>(): { return k + 1 }
+   println(go())
+}
+define function fref(const p, const s: str): {
+   let r = @p
+   try: { r = 3 } catch Error as e do: { println("r", e.message) }
+   let go = define lambda function<<@p>>(): { p = 7 }
+   try: { go() } catch Error as e do: { println("go", e.message) }
+   let rs = @s
+   try: { rs = "z" } catch Error as e do: { println("rs", e.message) }
+   let l = [@p, 2]
+   println(r, p, s, rs, l)
+}
+define function part3(): {
+   fref(1, "s")
+   for const i in 0..1 do: {
+      let r = @i
+      try: { r = 3 } catch Error as e do: { println("ri", e.message) }
+      println(i, r)
+   }
+}
+define function part4(const p: int): {
+   try: { const_ref_lib.inc(@p) } catch Error as e do: { println("lib", e.message) }
+   println(const_ref_lib.peek(@p), p)
+   let v: int = 1
+   const_ref_lib.inc(@v)
+   println(v)
+}
+define function main(): {
+   part1()
+   part2()
+   part3()
+   part4(1)
+}

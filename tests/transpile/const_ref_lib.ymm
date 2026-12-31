@@ -1,0 +1,3 @@
+~ imported by const_to_ref_methods.ymm
+define function inc(n: @int) -> None: { n += 1 }
+define function peek(n: @int) -> int: { return n + 1 }

@@ -141,9 +141,9 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 			bool isLocked = (p.type != ValueType::NOTYPE);
 			if (p.mode == CopyMode::REF) {
 				funcDef += "    if (" + cppParam(p) + ".type == ValueType::REFERENCE && " + cppParam(p) + ".get_ptr_safe()) {\n";
-				funcDef += "        __y_bind_refparam(current_env, \"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
+				funcDef += "        __y_bind_refparam(current_env, \"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? std::string("true") : "__y_ref_const(" + cppParam(p) + ")") + ");\n";
 				funcDef += "    } else {\n";
-				funcDef += "        current_env->setAlias(\"" + p.name + "\", const_cast<Value*>(&" + cppParam(p) + "), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
+				funcDef += "        current_env->setAlias(\"" + p.name + "\", const_cast<Value*>(&" + cppParam(p) + "), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? std::string("true") : "__y_ref_const(" + cppParam(p) + ")") + ");\n";
 				funcDef += "    }\n";
 			} else {
 				funcDef += "    __y_bind(current_env, \"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";

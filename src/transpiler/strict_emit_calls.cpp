@@ -904,7 +904,7 @@ Em Emitter::callValue(CallExpr *c) {
 		Expr *x = c->args[i];
 		VarInfo *av = x->type == ExprType::VAR ? find(static_cast<VarExpr *>(x)->name) : nullptr;
 		K ak = kindOf(fv.ty->args[i]);
-		if (!av || av->k != ak || !(ak == K::I || ak == K::F || ak == K::B || ak == K::S) || bigT(fv.ty->args[i]) || av->boxed || av->dyn || av->typedBig || av->constRef || av->eref || av->isAlias || av->capBoxed || isConstName(static_cast<VarExpr *>(x)->name) || !x->sty || cppT(x->sty) != cppT(fv.ty->args[i]))
+		if (!av || av->k != ak || !(ak == K::I || ak == K::F || ak == K::B || ak == K::S) || bigT(fv.ty->args[i]) || av->boxed || av->dyn || av->typedBig || av->constRef || av->eref || av->isAlias || av->capBoxed || isConstName(static_cast<VarExpr *>(x)->name) || gConstVar.count(x) || !x->sty || cppT(x->sty) != cppT(fv.ty->args[i]))
 			unsup("an @ argument to a function value that is not a plain variable of the parameter's type", c->line, c->col);
 		atArg[i] = true;
 		anyAt = true;

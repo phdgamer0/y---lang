@@ -1,0 +1,77 @@
+warning[W0044 never-changed]: 'go' is never changed
+  --> const_to_ref_methods.Y:61:8
+   |
+61 |    let go = define lambda function<<@k>>(): { return k + 1 }
+   |        ^^ only read
+   = help: a variable that is only read can be `let const go = ...`; a later write is then an error
+   = suggestion: make it const: `let const go`
+61 ~    let const go = define lambda function<<@k>>(): { return k + 1 }
+
+warning[W0046 unmutated-ref-capture]: 'k' is captured by reference but the closure never changes it
+  --> const_to_ref_methods.Y:61:38
+   |
+61 |    let go = define lambda function<<@k>>(): { return k + 1 }
+   |                                      ^ only read in the body
+   = help: capture it with `@const k`: it still sees later changes of the outer variable, and the compiler refuses a write
+   = suggestion: capture it read-only: `@const k`
+61 ~    let go = define lambda function<<@const k>>(): { return k + 1 }
+
+warning[W0044 never-changed]: 'go' is never changed
+  --> const_to_ref_methods.Y:67:8
+   |
+67 |    let go = define lambda function<<@p>>(): { p = 7 }
+   |        ^^ only read
+   = help: a variable that is only read can be `let const go = ...`; a later write is then an error
+   = suggestion: make it const: `let const go`
+67 ~    let const go = define lambda function<<@p>>(): { p = 7 }
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> const_to_ref_methods.Y:71:8
+   |
+71 |    let l = [@p, 2]
+   |        ^ only read
+   = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+   = suggestion: make it const: `let const l`
+71 ~    let const l = [@p, 2]
+
+warning: const_to_ref_methods.Y (4 warnings)
+1 Cannot assign to const reference
+2 Cannot call mutating method 'append' on const object
+3 Cannot assign to const reference
+4 Cannot assign to const reference
+5 Cannot assign to const reference
+6 Cannot call mutating method 'append' on const object
+7 Cannot assign to const reference
+8 Cannot call mutating method 'append' on const object
+9 Cannot assign to const reference
+2 1 [1, 2] q [5]
+1 [1, 2] q [5]
+6 9
+i Cannot assign to const reference
+i2 Cannot assign to const reference
+0
+i Cannot assign to const reference
+i2 Cannot assign to const reference
+1
+x Cannot call mutating method 'append' on const object
+x2 Cannot assign to const reference
+[1]
+x Cannot call mutating method 'append' on const object
+x2 Cannot assign to const reference
+[2]
+k Cannot assign to const reference
+kl Cannot call mutating method 'append' on const object
+kl2 Cannot assign to const reference
+5 [1, 2]
+6
+r Cannot assign to const reference
+go Cannot assign to const reference
+rs Cannot assign to const reference
+1 1 s s [1, 2]
+ri Cannot assign to const reference
+0 0
+lib Cannot assign to const reference
+2 1
+2
+Program finished successfully in X seconds with code 0
+rc=0

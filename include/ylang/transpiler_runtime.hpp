@@ -671,6 +671,12 @@ inline Value __y_make_ref_keep(const std::shared_ptr<Env>& env, const std::strin
         if (auto *vr = dynamic_cast<__YVarRef *>(r.ref.get())) vr->keep = vr->env.lock();
     return r;
 }
+// `@x` of a const that is kept as a C++ variable: a const reference to a place of its own that lives as long as the reference
+inline Value __y_const_ref(Value v) {
+    auto env = std::make_shared<Env>();
+    env->declare("x", v, false, true);
+    return __y_make_ref_keep(env, "x");
+}
 // a `@x` parameter bound to a reference: a reference into a typed list / dict keeps its element check (and can die), the others alias the target
 inline void __y_bind_refparam(const std::shared_ptr<Env> &env, const char *name, const Value &ref, bool locked, bool isConst) {
     if (ref.ref && ref.ref->type == ValueType::REFERENCE) { // a reference object keeps knowing when its target dies: the parameter never holds a raw pointer a callee could pass on (`@y`)
