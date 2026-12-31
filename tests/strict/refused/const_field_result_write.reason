@@ -1,0 +1,1 @@
+strict-native: no: the result of a function that may hand back something const, changed in place (the VM raises ConstError)

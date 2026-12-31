@@ -2244,7 +2244,7 @@ void Emitter::constResult(Expr *x) {
 	const bool constObj = k == TK::Str && of && (gConstSrc.count(of) || gConstMay.count(of) || mayBeConst(of->sty)); // a text of an object that is, or may be, const (a list: the method takes ys_cs)
 	auto &names = constObj ? constSelfResults : constResults;
 	if (!names) names = std::make_unique<std::set<std::string>>(sw::heldTextFns(*progPtr, true, constObj));
-	if (names->count(x->res->decl->name)) unsup("the result of a function that may hand back something const, changed in place (the VM raises ConstError)", x->line, x->col);
+	if (names->count(x->res->decl->name) || fieldHeldFns.count(x->res->decl->name)) unsup("the result of a function that may hand back something const, changed in place (the VM raises ConstError)", x->line, x->col);
 }
 
 Em Emitter::methodCall(MethodCallExpr *m) {
