@@ -1,0 +1,12 @@
+#mode=strict
+
+let const K: int = 3
+define function f(const xs: list[int]) -> int: {
+   let t := 0
+   for const K in xs do: { t = K * K }
+   return t
+}
+define function main() -> None: {
+   try: { println(f([3037000500])) } catch Error as e do: { println(e.message) }
+   println(f([2]))
+}

@@ -1,0 +1,28 @@
+#mode=strict
+
+define class P: {
+   #public:
+      define function __construct__(const x: int, const y: int) -> object: {
+         if y < 0: { throw ValueError("neg " + string(x)) }
+         let self.x: int = x
+         let self.y: int = y
+         let self.f: float = x * 0.5
+      }
+      define function total() -> int: { return self.x + self.y }
+   #protected:
+   #private:
+}
+define function mk(const i: int) -> P | None: { if i % 3 === 0: { return None } return P(i, i * 2) }
+define function show(const p: P | None) -> str: { if p === None: { return "-" } return string(p.x) + "/" + string(p.y) }
+
+define function main() -> None: {
+   let p: P | None = P(1, 1)
+   for const i in 0..4 do: {
+      try: { p = P(i, 1 - i) println(show(p)) } catch ValueError as e do: { println(e.message, show(p)) }
+   }
+   let q: P | None = None
+   try: { q = P(5, -1) } catch ValueError as e do: { println(e.message, q === None) }
+   let xs: list[P | None] = [P(1, 1), None]
+   try: { xs[1] = P(2, -2) } catch ValueError as e do: { println(e.message, length(xs), show(xs[1])) }
+   try: { xs.append(P(3, -3)) } catch ValueError as e do: { println(e.message, length(xs)) }
+}

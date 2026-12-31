@@ -1,0 +1,23 @@
+#mode=strict
+define function main() -> None: {
+   let xs: list[int] = [1, 2, 3]
+   let d: dict[str, list[int]] = {"a": xs}
+   let t := 1
+   try: {
+      for const x in xs do: {
+         t = t * 1000000 + x
+         if length(d["a"]) < 12: { d["a"].append(x) }
+      }
+      println(t, length(xs))
+   } catch Error as e do: { println(e.message) }
+   let u: list[int] = [4, 5, 6]
+   let tp: tuple[list[int], int] = (u, 1)
+   let w := 1
+   try: {
+      for const x in u do: {
+         w = w * 1000000 + x
+         if length(tp[0]) < 12: { tp[0].append(x) }
+      }
+      println(w, length(u))
+   } catch Error as e do: { println(e.message) }
+}

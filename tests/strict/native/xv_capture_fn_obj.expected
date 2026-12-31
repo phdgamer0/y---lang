@@ -1,0 +1,51 @@
+warning[W0044 never-changed]: 'fn' is never changed
+  --> xv_capture_fn_obj.Y:13:8
+   |
+13 |    let fn: function[(int) -> int] = define lambda function<<>>(x: int) -> int: { return x + 1 }
+   |        ^^ only read
+   = help: a variable that is only read can be `let const fn = ...`; a later write is then an error
+   = suggestion: make it const: `let const fn`
+13 ~    let const fn: function[(int) -> int] = define lambda function<<>>(x: int) -> int: { return x + 1 }
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> xv_capture_fn_obj.Y:14:8
+   |
+14 |    let f := define lambda function<<c, fn>>() -> int: { return fn(c.get()) }
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; a later write is then an error
+   = suggestion: make it const: `let const f`
+14 ~    let const f := define lambda function<<c, fn>>() -> int: { return fn(c.get()) }
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> xv_capture_fn_obj.Y:15:8
+   |
+15 |    let g := define lambda function<<c>>() -> int: { c.inc() return c.get() }
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
+   = suggestion: make it const: `let const g`
+15 ~    let const g := define lambda function<<c>>() -> int: { c.inc() return c.get() }
+
+warning[W0044 never-changed]: 'h' is never changed
+  --> xv_capture_fn_obj.Y:17:8
+   |
+17 |    let h := define lambda function<<c>>() -> int: { let d := c d.inc() return d.get() }
+   |        ^ only read
+   = help: a variable that is only read can be `let const h = ...`; a later write is then an error
+   = suggestion: make it const: `let const h`
+17 ~    let const h := define lambda function<<c>>() -> int: { let d := c d.inc() return d.get() }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> xv_capture_fn_obj.Y:19:8
+   |
+19 |    let k := define lambda function<<$c>>() -> int: { c.inc() return c.get() }
+   |        ^ only read
+   = help: a variable that is only read can be `let const k = ...`; a later write is then an error
+   = suggestion: make it const: `let const k`
+19 ~    let const k := define lambda function<<$c>>() -> int: { c.inc() return c.get() }
+
+warning: xv_capture_fn_obj.Y (5 warnings)
+1 1 2 3 2
+3 4 4
+5 6 4
+Program finished successfully in X seconds with code 0
+rc=0

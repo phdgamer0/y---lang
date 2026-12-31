@@ -1,0 +1,13 @@
+#mode=strict
+
+define function main() -> None: {
+   let a: bigint = bigint(-7)
+   let b: bigint = bigint(2)
+   println(a // b, a % b, a / b, a // bigint(-1), a % bigint(-1))
+   let m: bigint = bigint(-9223372036854775807) - bigint(1)
+   println(m // bigint(-1), m % bigint(-1), m // bigint(1), m / bigint(-1))
+   try: { println(a // bigint(0)) } catch Error as e do: { println(e.message) }
+   try: { println(a % bigint(0)) } catch Error as e do: { println(e.message) }
+   try: { println(a / bigint(0)) } catch Error as e do: { println(e.message) }
+   try: { println(a // 0) } catch Error as e do: { println(e.message) }
+}

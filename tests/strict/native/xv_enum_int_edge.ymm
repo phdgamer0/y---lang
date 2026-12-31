@@ -1,0 +1,19 @@
+#mode=strict
+
+define class E: inherits Enum: {
+   #public:
+      let LO = -9223372036854775807
+      let HI = 9223372036854775807
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a: E = E.LO
+   let b: E = E.HI
+   try: { println(a - 1, a - 2, b + 1, a + b, a * 1, b * -1, a * -1, -a, -b) } catch Error as e do: { println(e.message) }
+   try: { println(a - 2) } catch Error as e do: { println(e.message) }
+   try: { println(a + a) } catch Error as e do: { println(e.message) }
+   try: { println(abs(a) + abs(b)) } catch Error as e do: { println(e.message) }
+   try: { let c: int = a - 1 println(c) } catch Error as e do: { println(e.message) }
+   try: { let c: int = a - 2 println(c) } catch Error as e do: { println(e.message) }
+}

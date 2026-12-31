@@ -1,0 +1,15 @@
+#mode=strict
+
+let const K: int = 3
+define function outer(const n: int) -> int: {
+   define function inner(const K: int) -> int: { return K * K }
+   return inner(n)
+}
+define function outer2(const n: int) -> int: {
+   define function inner() -> int: { return K * K }
+   return inner()
+}
+define function main() -> None: {
+   try: { println(outer(3037000500)) } catch Error as e do: { println(e.message) }
+   println(outer2(1))
+}

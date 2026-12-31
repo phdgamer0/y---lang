@@ -1,0 +1,18 @@
+#mode=strict
+
+define function main() -> None: {
+   let d: dict[str, int] = {"a": 1, "b": 2}
+   let s: set[int] = {1, 2}
+   let f := define lambda function<<d, s>>() -> str: {
+      let t := 0
+      for const k, v in d do: { t += v + length(k) }
+      for const x in s do: { t += x }
+      return f"{t}{d.keys()}{d.values()}{d.get("a")}{d["b"]}{"a" is in d}{1 is in s}{length(d)}{s.union({5})}"
+   }
+   println(f())
+   d["c"] = 3
+   s.add(9)
+   println(f(), d, s)
+   let g := define lambda function<<d>>() -> int: { d["z"] = 1 return length(d) }
+   println(g(), g(), length(d))
+}

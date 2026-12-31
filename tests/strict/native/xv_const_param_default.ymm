@@ -1,0 +1,10 @@
+#mode=strict
+
+let const K: int = 3
+define function f(const a: int = K, const b: int = K * K) -> int: { return a * b }
+define function g(const K: int = 3037000500) -> int: { return K * K }
+define function main() -> None: {
+   println(f())
+   try: { println(g()) } catch Error as e do: { println(e.message) }
+   try: { println(f(3037000500, 3037000500)) } catch Error as e do: { println(e.message) }
+}

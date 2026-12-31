@@ -1,0 +1,15 @@
+warning[W0044 never-changed]: 'f' is never changed
+  --> xv_unroll_param_entry.Y:12:8
+   |
+12 |    let f: function[(list[int]) -> int] = sumit
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; a later write is then an error
+   = suggestion: make it const: `let const f`
+12 ~    let const f: function[(list[int]) -> int] = sumit
+
+warning: xv_unroll_param_entry.Y (1 warning)
+1001002003
+1001002003004005006
+Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+Program finished successfully in X seconds with code 0
+rc=0

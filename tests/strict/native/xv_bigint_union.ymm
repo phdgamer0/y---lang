@@ -1,0 +1,16 @@
+#mode=strict
+
+define function show(const x: int | bigint | float) -> str: {
+   if x is bigint: { return "B" + string(x) }
+   if x is float: { return "F" + string(x) }
+   return "I" + string(x)
+}
+define function main() -> None: {
+   println(show(bigint(2)), show(2), show(2.5), show(bigint(1) << 64), show(bigint(2) + 1))
+   let u: int | bigint = bigint(7)
+   println(u + 1, u * u, typeof(u + 1), u is bigint, typeof(u))
+   u = 5
+   println(u, typeof(u), u is bigint)
+   let xs: list[int | bigint] = [1, bigint(2), bigint(1) << 70]
+   println(xs, [typeof(x) for x in xs], xs[1] + xs[2])
+}

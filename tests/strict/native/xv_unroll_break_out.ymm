@@ -1,0 +1,24 @@
+#mode=strict
+
+define function f() -> int: {
+   let t := 1
+   let last := 0
+   for const i in 0..8 do: {
+      last = i
+      t = t * 1000
+      if i === 5: { break }
+   }
+   return t + last
+}
+define function g() -> int: {
+   let t := 1
+   for const i in 0..8 do: {
+      if i === 5: { t = t * 4000000000 break }
+      t = t * 10
+   }
+   return t
+}
+define function main() -> None: {
+   try: { println(f()) } catch Error as e do: { println(e.message) }
+   try: { println(g()) } catch Error as e do: { println(e.message) }
+}

@@ -1,0 +1,18 @@
+#mode=strict
+
+define function main() -> None: {
+   let xs: list[int] = [1, 2, 3]
+   xs += [4, 5]
+   let t := 1
+   try: { for const x in xs do: { t = t * 100000 + x } println(t) } catch Error as e do: { println(e.message) }
+   let ys: list[int] = [1, 2, 3, 4, 5, 6, 7, 8]
+   let u := 1
+   try: { for const y in ys do: { u = u * 100 + y } println(u) } catch Error as e do: { println(e.message) }
+   ys.pop()
+   let v := 1
+   try: { for const y in ys do: { v = v * 1000 + y } println(v) } catch Error as e do: { println(e.message) }
+   ys.clear()
+   ys.extend([9, 9, 9])
+   let w := 1
+   try: { for const y in ys do: { w = w * 1000000 + y } println(w) } catch Error as e do: { println(e.message) }
+}

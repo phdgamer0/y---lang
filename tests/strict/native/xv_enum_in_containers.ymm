@@ -1,0 +1,27 @@
+#mode=strict
+
+define class E: inherits Enum: {
+   #public:
+      let A = 1000000000
+      let B = 2000000000
+   #protected:
+   #private:
+}
+define class H: {
+   #public:
+      let self.e: E = E.A
+      define function p() -> int: { return self.e * self.e * 5 }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let h := H()
+   println(h.p())
+   h.e = E.B
+   try: { println(h.p()) } catch Error as err do: { println(err.message) }
+   let d: dict[str, E] = {"a": E.B}
+   try: { println(d["a"] * d["a"] * 3) } catch Error as err do: { println(err.message) }
+   let t: tuple[E, E] = (E.A, E.B)
+   try: { println(t[0] * t[1] * t[1]) } catch Error as err do: { println(err.message) }
+   try: { println(t[1] * t[1] * t[1]) } catch Error as err do: { println(err.message) }
+}

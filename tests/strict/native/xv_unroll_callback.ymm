@@ -1,0 +1,9 @@
+#mode=strict
+
+define function main() -> None: {
+   let xs: list[int] = [1, 2, 3]
+   let f := define lambda function<<@xs>>() -> None: { xs.append(9) xs.append(9) xs.append(9) xs.append(9) xs.append(9) xs.append(9) }
+   let t := 1
+   try: { for const x in xs do: { t = t * 10000 + x
+ if length(xs) < 30: { f() } } println(t, length(xs)) } catch Error as e do: { println(e.message) }
+}

@@ -1,0 +1,37 @@
+#mode=strict
+define function long_list() -> list[int]: { return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }
+define function f(const n: int) -> int: {
+   let xs: list[int] = [1, 2]
+   if n > 0: { xs = long_list() }
+   let t := 1
+   for const x in xs do: { t = t * 1000 + x }
+   return t
+}
+define function g(const n: int) -> int: {
+   let xs: list[int] = [1, 2]
+   let ys: list[int] = long_list()
+   if n > 0: { xs = ys }
+   let t := 1
+   for const x in xs do: { t = t * 1000 + x }
+   return t
+}
+define function h(const n: int) -> int: {
+   let xs: list[int] = [1, 2]
+   let i := 0
+   while i < n do: { xs = xs + [i, i, i, i] i += 1 }
+   let t := 1
+   for const x in xs do: { t = t * 1000 + x }
+   return t
+}
+define function k(const n: int) -> int: {
+   let xs: list[int] = [1, 2]
+   for const i in 0..n do: { xs = xs + [i] }
+   let t := 1
+   for const x in xs do: { t = t * 1000 + x }
+   return t
+}
+define function main() -> None: {
+   for const n in [0, 1, 2, 5] do: {
+      try: { println(f(n), g(n), h(n), k(n)) } catch Error as e do: { println(n, e.message) }
+   }
+}

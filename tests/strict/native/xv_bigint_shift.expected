@@ -1,0 +1,25 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> xv_bigint_shift.Y:4:8
+  |
+4 |    let a: bigint = bigint(5)
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; a later write is then an error
+  = suggestion: make it const: `let const a`
+4 ~    let const a: bigint = bigint(5)
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> xv_bigint_shift.Y:6:8
+  |
+6 |    let b: bigint = bigint(9223372036854775807)
+  |        ^ only read
+  = help: a variable that is only read can be `let const b = ...`; a later write is then an error
+  = suggestion: make it const: `let const b`
+6 ~    let const b: bigint = bigint(9223372036854775807)
+
+warning: xv_bigint_shift.Y (2 warnings)
+40 2 23058430092136939520 46116860184273879040 92233720368547758080 -3 -23058430092136939520 0
+18446744073709551614 1 -9223372036854775808 -1152921504606846976
+Negative shift count
+Negative shift count
+Program finished successfully in X seconds with code 0
+rc=0

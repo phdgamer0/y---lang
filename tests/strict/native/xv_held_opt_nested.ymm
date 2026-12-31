@@ -1,0 +1,38 @@
+#mode=strict
+
+define class P: {
+   #public:
+      define function __construct__(const x: int, const y: int) -> object: {
+         if y < 0: { throw ValueError("neg " + string(x)) }
+         let self.x: int = x
+         let self.y: int = y
+         let self.f: float = x * 0.5
+      }
+      define function total() -> int: { return self.x + self.y }
+   #protected:
+   #private:
+}
+define function mk(const i: int) -> P | None: { if i % 3 === 0: { return None } return P(i, i * 2) }
+define function show(const p: P | None) -> str: { if p === None: { return "-" } return string(p.x) + "/" + string(p.y) }
+
+define class Q: {
+   #public:
+      define function __construct__(const a: P | None, const b: int) -> object: { let self.a: P | None = a let self.b: int = b }
+      define function va() -> int: { if self.a === None: { return -1 } return self.a.total() }
+   #protected:
+   #private:
+}
+define function mq(const i: int) -> Q | None: { if i % 4 === 0: { return None } return Q(mk(i), i) }
+define function main() -> None: {
+   let qs: list[Q | None] = []
+   for const i in 0..9 do: { qs.append(mq(i)) }
+   for const q in qs do: { if q === None: { println("none") } else: { println(q.va(), q.b, show(q.a)) } }
+   let c := qs
+   qs[1] = None
+   let q1: Q | None = c[1]
+   if q1 !== None: { println(q1.va()) }
+   let d: dict[str, Q | None] = {"x": mq(1), "y": mq(4)}
+   let e := d
+   e["x"] = None
+   println(d["x"] === None, d["y"] === None, e["x"] === None)
+}

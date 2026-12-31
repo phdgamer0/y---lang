@@ -1,0 +1,23 @@
+#mode=strict
+let const K: int = 3
+define function g(const n: int) -> int: {
+   let K := n
+   let f := define lambda function<<K>>() -> function[() -> int]: {
+      return define lambda function<<K>>() -> int: { return K * K }
+   }
+   return f()()
+}
+define function h(const n: int) -> int: {
+   let K := n
+   let t := 0
+   for const i in 0..2 do: {
+      let f := define lambda function<<K>>(const x: int) -> int: { return K * x }
+      t += f(i + 3037000500)
+   }
+   return t
+}
+define function main() -> None: {
+   println(g(5), h(2))
+   try: { println(g(3037000500)) } catch Error as e do: { println(e.message) }
+   try: { println(h(3037000500)) } catch Error as e do: { println(e.message) }
+}

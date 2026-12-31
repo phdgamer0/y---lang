@@ -1,0 +1,21 @@
+warning[W0025 unused-import]: 'Json' is imported but never used
+ --> xv_capture_text_library.Y:7:8
+  |
+7 | import Json
+  |        ^^^^
+  = help: remove the import, or use the name
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> xv_capture_text_library.Y:11:8
+   |
+11 |    let f := define lambda function<<s>>() -> str: {
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; a later write is then an error
+   = suggestion: make it const: `let const f`
+11 ~    let const f := define lambda function<<s>>() -> str: {
+
+warning: xv_capture_text_library.Y (2 warnings)
+["123"]|64|["Hello", " World 123"]|hello, world 123|Hell0, W0rld 123|SGVsbG8sIFdvcmxkIDEyMw==|  ,123HWdellloor|H|ell|true|7|false|true|false|3
+["123"]|64|["Hello", " World 123"]|hello, world 123|Hell0, W0rld 123|SGVsbG8sIFdvcmxkIDEyMw==|  ,123HWdellloor|H|ell|true|7|false|true|false|3 Hello, World 123!
+Program finished successfully in X seconds with code 0
+rc=0

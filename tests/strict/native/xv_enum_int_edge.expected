@@ -1,0 +1,45 @@
+warning[W0044 never-changed]: 'a' is never changed
+  --> xv_enum_int_edge.Y:11:8
+   |
+11 |    let a: E = E.LO
+   |        ^ only read
+   = help: a variable that is only read can be `let const a = ...`; a later write is then an error
+   = suggestion: make it const: `let const a`
+11 ~    let const a: E = E.LO
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> xv_enum_int_edge.Y:12:8
+   |
+12 |    let b: E = E.HI
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; a later write is then an error
+   = suggestion: make it const: `let const b`
+12 ~    let const b: E = E.HI
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> xv_enum_int_edge.Y:17:15
+   |
+17 |    try: { let c: int = a - 1 println(c) } catch Error as e do: { println(e.message) }
+   |               ^ only read
+   = help: a variable that is only read can be `let const c = ...`; a later write is then an error
+   = suggestion: make it const: `let const c`
+17 ~    try: { let const c: int = a - 1 println(c) } catch Error as e do: { println(e.message) }
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> xv_enum_int_edge.Y:18:15
+   |
+18 |    try: { let c: int = a - 2 println(c) } catch Error as e do: { println(e.message) }
+   |               ^ only read
+   = help: a variable that is only read can be `let const c = ...`; a later write is then an error
+   = suggestion: make it const: `let const c`
+18 ~    try: { let const c: int = a - 2 println(c) } catch Error as e do: { println(e.message) }
+
+warning: xv_enum_int_edge.Y (4 warnings)
+-9223372036854775808 -9223372036854775809 9223372036854775808 0 -9223372036854775807 -9223372036854775807 9223372036854775807 9223372036854775807 -9223372036854775807
+-9223372036854775809
+-18446744073709551614
+18446744073709551614
+-9223372036854775808
+Type mismatch for 'c': expected int(), got bigint()
+Program finished successfully in X seconds with code 0
+rc=0

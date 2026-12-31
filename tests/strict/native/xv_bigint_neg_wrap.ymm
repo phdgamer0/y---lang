@@ -1,0 +1,9 @@
+#mode=strict
+
+define function main() -> None: {
+   let a: bigint = bigint(-9223372036854775807) - bigint(1)
+   println(a, -a, a - bigint(1), a + bigint(-1), a * bigint(-1), a * bigint(2), -(-a), abs(-a))
+   let b: bigint = bigint(9223372036854775807)
+   println(b + b, b * b, -b - bigint(2), b - (-b), (b + bigint(1)) - bigint(1))
+   println(typeof((b + bigint(1)) - bigint(1)))
+}
