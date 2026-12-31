@@ -791,7 +791,7 @@ std::string Emitter::rootName(Expr *x) {
 
 // a value whose parts (inner lists, dicts, objects) are shared when it is copied
 bool Emitter::sharesInner(TypeP t) {
-	if (!t) return false;
+	if (!t || isStackArray(t)) return false; // (a stack_array and its rows are values: a copy copies them all)
 	auto inner = [](TypeP e) { return e && (e->k == TK::List || e->k == TK::Dict || e->k == TK::Set || e->k == TK::Class); };
 	if (t->k == TK::List || t->k == TK::Vector) return !t->args.empty() && inner(t->args[0]);
 	if (t->k == TK::Dict) return t->args.size() > 1 && inner(t->args[1]);
