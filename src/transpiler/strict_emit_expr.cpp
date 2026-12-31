@@ -1459,6 +1459,12 @@ std::string body = pre + "ys::V d_ = ys::V::newdict(); ";
 				if (!(fk == K::N && e->sty && e->sty->k == TK::None) && !(fk == K::I || fk == K::M || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::NM || fk == K::ER || fk == K::CL || fk == K::FN || fk == K::D || fk == K::SE || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple || libValT(e->sty) || libClassType(e->sty) || fileUnionT(e->sty) || libList(e->sty))))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 				const std::string ck = trackedF(g->object->sty, g->name) ? "->ys_ck_" + FLD(g->name) + "(" + std::to_string(g->line) + ", " + std::to_string(g->col) + ")" : std::string();
 				if (bigT(e->sty)) return Em{"ys::num_I(" + guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->" + FLD(g->name) + ")", K::I, true, e->sty}; // a bigint field is a ys::Num: the read is a copy
+				if (constTags && wctx.on && fieldConst(g->object->sty, g->name) && (isCellKind(fk) || fk == K::D || fk == K::SE || fk == K::LO || fk == K::U || fk == K::P)) { // a write through a field that may hold a const value: the VM raises ConstError at the write
+					if (!cellField(g->name, e->sty) || weakF(g->object->sty, g->name) || narrowedOpt(g) || fk == K::S) unsup("a field that may hold a const value (stored from a const source) changed in place, and that is no list cell", g->line, g->col);
+					const std::string at = std::to_string(wctx.line) + ", " + std::to_string(wctx.col);
+					const std::string cell = guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->" + FLD(g->name) + ".cell()";
+					return Em{"(*ys::" + (wctx.index ? "wci(" + cell + ", " + at + ")" : "wcm(" + cell + ", " + quote(wctx.method) + ", " + at + ")") + ")", fk, false, e->sty};
+				}
 				if (narrowedOpt(g)) return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->" + FLD(g->name) + fsfx(g->name, e->sty) + ".value()", fk, false, e->sty};
 				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->" + FLD(g->name) + fsfx(g->name, e->sty) + (weakF(g->object->sty, g->name) ? ".lock()" : ""), fk, false, e->sty};
 			}

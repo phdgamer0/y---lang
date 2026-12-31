@@ -423,6 +423,22 @@ public:
 	void checkConstFlows(const std::vector<Stmt *> &program); // 27 Dec 2026: an object taken out of a const container by a loop or an unpacking stays const in the VM: refused where the native variable cannot carry the mark
 	void computeConstTags(const std::vector<Stmt *> &program); // D190: does the program store or return a const source (then references carry a const bit and writes check it)
 	bool constTags = false;
+	void computeFieldConst(const std::vector<Stmt *> &program); // the fields (by name) that may hold a const list, dict, set or text: a write through one raises ConstError, the cell of a list field carries the bit
+	std::set<std::string> fieldConstKeys; // `Class.field` (the class that declares it; `*.field` when the object's class is not known)
+	std::string fieldKey(TypeP objTy, const std::string &name);
+	std::set<std::string> fieldHeldFns; // the functions and methods that may hand back something const (sw::heldTextFns)
+	bool fieldHeld(Expr *x) { if (fieldConstKeys.empty()) return false; for (; x && (x->type == ExprType::INDEX || x->type == ExprType::GET); x = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : static_cast<GetExpr *>(x)->object) if (x->type == ExprType::GET && fieldConst(static_cast<GetExpr *>(x)->object->sty, static_cast<GetExpr *>(x)->name)) return true; return false; } // a place inside a field that may hold a const value
+	std::set<const MethodCallExpr *> argsHeld; // the writes through a field whose arguments are already in temporaries
+	bool fieldSrc(Expr *v); // a value that carries the const mark into a field
+	std::string handleStore(Expr *v, bool marked) { if (marked && (v->type == ExprType::CALL || v->type == ExprType::METHOD_CALL)) return "ys::ctag(ys::mkc<" + cppT(v->sty) + ">(" + ex(v).c + "))"; /* what a function hands back is a new list, the VM marks it const */ std::string h = handle(v, v->sty); return marked && h.compare(0, 9, "ys::ctag(") != 0 ? "ys::ctag(" + h + ")" : h; } // the cell a list field takes (with the const bit when the value is const)
+	bool fieldConst(TypeP objTy, const std::string &name) {
+		if (fieldConstKeys.empty()) return false;
+		const std::string k = fieldKey(objTy, name);
+		if (fieldConstKeys.count(k) || fieldConstKeys.count("*." + name)) return true;
+		if (k[0] != '*') return false;
+		for (const std::string &x : fieldConstKeys) if (x.size() > name.size() && x.compare(x.size() - name.size() - 1, std::string::npos, "." + name) == 0) return true;
+		return false;
+	}
 	std::set<std::string> constCls; // the classes a const object can have at run time (its own, the subclasses, those its fields hold)
 	bool constAnyCls = false;		  // a const value of an open type
 	bool mayBeConst(TypeP t);
@@ -976,6 +992,10 @@ public:
 	bool plainBase(Expr *base) { VarInfo *v = base->type == ExprType::VAR ? find(static_cast<VarExpr *>(base)->name) : nullptr; return v && v->plainTexts; }
 	std::set<std::string> mutatedNames(const std::vector<Stmt *> &body);
 	bool writesParam(const FuncStmt *f, const std::string &name);
+	std::string rootName(Expr *x);
+	bool sharesInner(TypeP t);
+	bool writesInner(const std::vector<Stmt *> &body, const std::string &name);
+	std::set<std::pair<const FuncStmt *, std::string>> sharedLocals; // locals that share inner lists or objects with a field of self
 	TypeP kwargsDict(const ParamSpec &p); // `**kw: T` is a dict[str, T] (run-time dict, insertion order of the call's keywords)
 	bool dictScalar(TypeP t) { // dict[int | str, int | float | bool | str]: a table of plain values
 		if (!t || t->k != TK::Dict || t->args.size() != 2 || bigT(t->args[0]) || bigT(t->args[1])) return false;

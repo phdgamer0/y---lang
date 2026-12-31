@@ -1,0 +1,21 @@
+#mode=strict
+define class G: {
+   #public:
+      define function __construct__() -> object: {
+         let self.l: list[list[int]] = [[1, 2], [3, 4]]
+      }
+      define function h() -> int: {
+         let g: list[list[int]] = self.l
+         g[0][1] = 9
+         return g[0][1] + self.l[0][1]
+      }
+
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let o := G()
+   println(o.h(), o.l)
+
+}

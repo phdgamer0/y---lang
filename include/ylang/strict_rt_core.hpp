@@ -1235,7 +1235,7 @@ template <class V> struct FCell {
 	FCell() = default;
 	FCell(const FCell &o) : c_(mkcell<V>(*o.c_)) {}
 	FCell &operator=(const FCell &o) { if (this != &o) c_ = mkcell<V>(*o.c_); return *this; }
-	FCell &operator=(V v) { if (c_.use_count() == 1) *c_ = std::move(v); else c_ = mkcell<V>(std::move(v)); return *this; }
+	FCell &operator=(V v) { if (c_.use_count() == 1 && !c_.cv()) *c_ = std::move(v); else c_ = mkcell<V>(std::move(v)); return *this; }
 	FCell &operator=(const Cp<V> &c) { c_ = c; return *this; }
 	V &r() const { return *c_; }
 	const Cp<V> &cell() const { return c_; }

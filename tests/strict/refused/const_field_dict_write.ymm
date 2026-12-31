@@ -1,0 +1,18 @@
+#mode=strict
+~ A dict field that took the result of a function that hands back a const parameter is const: the write raises ConstError on the VM, and a dict field is no cell that could carry the mark.
+define class H: {
+   #public:
+      define function __construct__() -> object: { let self.d: dict[str, int] = {"k": 1} }
+      define function putd(const x: dict[str, int]) -> None: { self.d = idd(x) }
+   #protected:
+   #private:
+}
+define function idd(const x: dict[str, int]) -> dict[str, int]: { return x }
+define function main() -> None: {
+   let h := H()
+   h.putd({"z": 1})
+   try: {
+      h.d["k"] = 9
+   } catch ConstError as e do: { println(e.message) }
+   println(h.d)
+}

@@ -1,0 +1,22 @@
+#mode=strict
+~ A list field that holds a const list (put through a const parameter) is const; a place inside it handed on by reference is refused: the callee writes through it, and the VM raises ConstError there.
+define class H: {
+   #public:
+      define function __construct__() -> object: { let self.fl: list[int] = [1, 2]
+         let self.d: dict[str, int] = {"k": 1} }
+      define function put(const x: list[int]) -> None: { self.fl = x }
+      define function putd(const x: dict[str, int]) -> None: { self.d = idd(x) }
+   #protected:
+   #private:
+}
+define function idd(const x: dict[str, int]) -> dict[str, int]: { return x }
+define function wr(@x: list[int]) -> None: { x.append(8) }
+define function main() -> None: {
+   let h := H()
+   let v: list[int] = [3, 2]
+   h.put(v)
+   try: {
+      for @x in h.fl do: { x += 1 }
+   } catch ConstError as e do: { println(e.message) }
+   println(v, h.fl)
+}

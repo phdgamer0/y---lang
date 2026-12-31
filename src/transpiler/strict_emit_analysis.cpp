@@ -789,6 +789,85 @@ void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 	}
 }
 
+bool Emitter::fieldSrc(Expr *v) {
+	if (!v) return false;
+	if (v->type == ExprType::TERNARY) return fieldSrc(static_cast<TernaryExpr *>(v)->trueBranch) || fieldSrc(static_cast<TernaryExpr *>(v)->falseBranch);
+	if (v->type == ExprType::BINARY && (static_cast<BinExpr *>(v)->op == TokenType::AND || static_cast<BinExpr *>(v)->op == TokenType::OR)) return fieldSrc(static_cast<BinExpr *>(v)->left) || fieldSrc(static_cast<BinExpr *>(v)->right);
+	if (v->type == ExprType::OWNERSHIP) return static_cast<OwnershipExpr *>(v)->mode == CopyMode::REF && fieldSrc(static_cast<OwnershipExpr *>(v)->expr);
+	if (gConstSrc.count(v) || gConstShared.count(v) || gConstVar.count(v) || gConstMay.count(v)) return true;
+	if (v->type == ExprType::CALL && !static_cast<CallExpr *>(v)->callee) return fieldHeldFns.count(static_cast<CallExpr *>(v)->name) > 0;
+	if (v->type == ExprType::METHOD_CALL) return fieldHeldFns.count(static_cast<MethodCallExpr *>(v)->method) > 0;
+	for (Expr *x = v; x && (x->type == ExprType::INDEX || x->type == ExprType::GET); x = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : static_cast<GetExpr *>(x)->object)
+		if (x->type == ExprType::GET && fieldConst(static_cast<GetExpr *>(x)->object->sty, static_cast<GetExpr *>(x)->name)) return true;
+	return false;
+}
+
+// A field may hold a const list, dict, set or text when some `x.f = v` stores a const source (a const name or parameter, a part of one, the result of a function that hands one back, a
+// field that may hold one itself); the VM keeps the mark, so a later write through the field raises ConstError. Only fields that the program changes in place matter.
+void Emitter::computeFieldConst(const std::vector<Stmt *> &program) {
+	progPtr = &program; // (fieldNeverMutated reads the program)
+	fieldHeldFns = sw::heldTextFns(program, true);
+	auto holds = [](TypeP t) { return t && (t->k == TK::List || t->k == TK::Dict || t->k == TK::Set || t->k == TK::Str || (t->k == TK::Union && std::any_of(t->args.begin(), t->args.end(), [](TypeP a) { return a->k == TK::List || a->k == TK::Dict || a->k == TK::Set; }))); };
+	std::vector<std::pair<GetExpr *, Expr *>> stores;
+	std::set<std::string> through; // the fields that a write target goes through (`o.rows[i].append(x)` changes a row of the field's list)
+	auto chainAll = [&](Expr *x) { for (; x && (x->type == ExprType::INDEX || x->type == ExprType::GET); x = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : static_cast<GetExpr *>(x)->object) if (x->type == ExprType::GET) through.insert(static_cast<GetExpr *>(x)->name); };
+	auto chain = [&](Expr *x) { if (x && x->type == ExprType::GET) x = static_cast<GetExpr *>(x)->object; /* (a store into the field itself puts a new value there) */ for (; x && (x->type == ExprType::INDEX || x->type == ExprType::GET); x = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : static_cast<GetExpr *>(x)->object) if (x->type == ExprType::GET) through.insert(static_cast<GetExpr *>(x)->name); };
+	std::function<void(const std::vector<Stmt *> &)> scan = [&](const std::vector<Stmt *> &body) {
+		visitStmts(body, [&](Stmt *st) {
+			if (st->type == StmtType::FUNC) scan(static_cast<FuncStmt *>(st)->body);
+			else if (st->type == StmtType::ASSIGN) {
+				auto *a = static_cast<AssignStmt *>(st);
+				chain(a->target);
+				if (a->op == TokenType::ASSIGN && a->target->type == ExprType::GET) stores.push_back({static_cast<GetExpr *>(a->target), a->value});
+			} else if (st->type == StmtType::MULTI_ASSIGN) {
+				auto *m = static_cast<MultiAssignStmt *>(st);
+				for (size_t i = 0; i < m->targets.size(); i++) {
+					chain(m->targets[i]);
+					if (m->targets[i]->type == ExprType::GET && m->values.size() == m->targets.size()) stores.push_back({static_cast<GetExpr *>(m->targets[i]), m->values[i]});
+				}
+			} else if (st->type == StmtType::FOR_EACH) {
+				auto *f = static_cast<ForEachStmt *>(st);
+				for (size_t i = 0; i < f->collections.size() && i < f->isRef.size(); i++) if (f->isRef[i]) chainAll(f->collections[i]);
+			}
+		}, [&](Expr *e) {
+			if (e->type == ExprType::LAMBDA) scan(static_cast<LambdaExpr *>(e)->body);
+			else if (e->type == ExprType::INC_DEC) chain(static_cast<IncDecExpr *>(e)->expr);
+			else if (e->type == ExprType::CALL) { auto *c = static_cast<CallExpr *>(e); for (size_t i = 0; i < c->args.size() && i < c->modes.size(); i++) if (c->modes[i] == CopyMode::REF) chainAll(c->args[i]); }
+			else if (e->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(e)->mode == CopyMode::REF) chainAll(static_cast<OwnershipExpr *>(e)->expr);
+			else if (e->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(e)->res && !static_cast<MethodCallExpr *>(e)->res->sig.empty() && static_cast<MethodCallExpr *>(e)->res->sig[0] == '!') chainAll(static_cast<MethodCallExpr *>(e)->object);
+		});
+	};
+	for (Stmt *st : program) {
+		if (st->type == StmtType::FUNC) scan(static_cast<FuncStmt *>(st)->body);
+		else if (st->type == StmtType::CLASS) {
+			auto *cs = static_cast<ClassStmt *>(st);
+			for (auto *bd : {&cs->publicBody, &cs->privateBody, &cs->protectedBody}) for (Stmt *mb : *bd) if (mb->type == StmtType::FUNC) scan(static_cast<FuncStmt *>(mb)->body);
+		}
+	}
+	for (bool changed = true; changed;) {
+		changed = false;
+		for (auto &st : stores)
+			if (holds(st.first->sty) && !fieldConst(st.first->object->sty, st.first->name) && fieldSrc(st.second)) { fieldConstKeys.insert(fieldKey(st.first->object->sty, st.first->name)); changed = true; }
+	}
+	for (auto it = fieldConstKeys.begin(); it != fieldConstKeys.end();) { // a field that no code changes in place cannot show the mark
+		const std::string cls = it->substr(0, it->find('.')), name = it->substr(it->find('.') + 1);
+		bool mutated = through.count(name) > 0;
+		for (auto &kv : classes) for (LetStmt *l : allFields(kv.second)) if (l->name == "self." + name && (cls == "*" || cls == kv.first) && !mutated && !fieldNeverMutated(kv.first, name)) mutated = true;
+		it = mutated ? std::next(it) : fieldConstKeys.erase(it);
+	}
+	if (fieldConstKeys.empty()) return;
+	constTags = true;
+	for (auto &st : stores) // a list field that takes such a value is a cell, so that the cell carries the bit
+		if (fieldConst(st.first->object->sty, st.first->name) && st.first->sty && isCellKind(kindOf(st.first->sty)) && kindOf(st.first->sty) != K::S) cellFieldNames.insert(st.first->name);
+}
+
+std::string Emitter::fieldKey(TypeP objTy, const std::string &name) {
+	const SType *ct = objTy ? classOfType(objTy) : nullptr;
+	if (ct && classes.count(ct->name))
+		for (CInfo *x : classes[ct->name].mro) for (LetStmt *l : allFields(*x)) if (l->name == "self." + name) return x->name + "." + name;
+	return "*." + name;
+}
+
 // can a value of type t be, or hold, an object that is const at run time?
 bool Emitter::mayBeConst(TypeP t) {
 	if (!t || !constTags) return false;
@@ -886,12 +965,23 @@ bool Emitter::writesSelf(const std::vector<Stmt *> &body, std::set<std::string> 
 		else if (st->type == StmtType::ASSIGN && static_cast<AssignStmt *>(st)->target && static_cast<AssignStmt *>(st)->target->type == ExprType::VAR) rebound.insert(static_cast<VarExpr *>(static_cast<AssignStmt *>(st)->target)->name);
 	}, [](Expr *) {});
 	for (const std::string &n : rebound) alias.erase(n);
+	std::set<std::string> inner; // `let g := self.l` of a list of lists (objects, ...): a copy shares the inner parts, so a write INTO g[i] is a write into self
 	auto selfRooted = [&](Expr *x) {
 		while (x && (x->type == ExprType::INDEX || x->type == ExprType::GET || x->type == ExprType::METHOD_CALL))
 			x = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : x->type == ExprType::GET ? static_cast<GetExpr *>(x)->object : static_cast<MethodCallExpr *>(x)->object;
 		return isSelf(x) || (x && x->type == ExprType::VAR && alias.count(static_cast<VarExpr *>(x)->name));
 	};
-	auto place = [&](Expr *t) { if (t && t->type != ExprType::VAR && selfRooted(t)) any = true; };
+	auto innerRooted = [&](Expr *x) {
+		if (!x || x->type == ExprType::VAR) return false;
+		while (x && (x->type == ExprType::INDEX || x->type == ExprType::GET)) x = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : static_cast<GetExpr *>(x)->object;
+		return x && x->type == ExprType::VAR && inner.count(static_cast<VarExpr *>(x)->name) > 0;
+	};
+	visitStmts(body, [&](Stmt *st) {
+		if (st->type != StmtType::LET) return;
+		auto *l = static_cast<LetStmt *>(st);
+		if (l->name.find('.') == std::string::npos && !rebound.count(l->name) && l->value && l->value->type != ExprType::OWNERSHIP && sharesInner(l->sty) && (l->value->type != ExprType::VAR && (selfRooted(l->value) || innerRooted(l->value)))) inner.insert(l->name);
+	}, [](Expr *) {});
+	auto place = [&](Expr *t) { if (t && t->type != ExprType::VAR && (selfRooted(t) || innerRooted(t))) any = true; };
 	std::function<void(const std::vector<Stmt *> &)> scan = [&](const std::vector<Stmt *> &b) {
 		visitStmts(b, [](Stmt *) {}, [&](Expr *e) {
 			if (e->type != ExprType::CALL && e->type != ExprType::METHOD_CALL) return;
@@ -902,14 +992,14 @@ bool Emitter::writesSelf(const std::vector<Stmt *> &body, std::set<std::string> 
 				const bool at = a->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a)->mode == CopyMode::REF;
 				if (at) { args.insert(a); a = static_cast<OwnershipExpr *>(a)->expr; }
 				const bool byRef = at || (e->type == ExprType::CALL && i < static_cast<CallExpr *>(e)->modes.size() && static_cast<CallExpr *>(e)->modes[i] == CopyMode::REF) || (d && i < d->params.size() && d->params[i].mode == CopyMode::REF);
-				if (byRef && a->type != ExprType::VAR && selfRooted(a) && !(d && i < d->params.size() && !writesParam(d, d->params[i].name))) any = true;
+				if (byRef && a->type != ExprType::VAR && (selfRooted(a) || innerRooted(a)) && !(d && i < d->params.size() && !writesParam(d, d->params[i].name))) any = true;
 			}
 		});
 		visitStmts(b, [&](Stmt *st) {
 			if (st->type == StmtType::ASSIGN) place(static_cast<AssignStmt *>(st)->target);
 			else if (st->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(st)->targets) place(t);
 			else if (st->type == StmtType::DELETE) place(static_cast<DeleteStmt *>(st)->target);
-			else if (st->type == StmtType::FOR_EACH) { auto *f = static_cast<ForEachStmt *>(st); for (size_t i = 0; i < f->isRef.size(); i++) if (f->isRef[i]) for (Expr *c : f->collections) place(c); }
+			else if (st->type == StmtType::FOR_EACH) { auto *f = static_cast<ForEachStmt *>(st); for (size_t i = 0; i < f->isRef.size(); i++) if (f->isRef[i]) for (Expr *c : f->collections) { place(c); if (c->type == ExprType::VAR && inner.count(static_cast<VarExpr *>(c)->name)) any = true; } }
 		}, [&](Expr *e) {
 			if (e->type == ExprType::INC_DEC) place(static_cast<IncDecExpr *>(e)->expr);
 			else if (e->type == ExprType::LAMBDA) scan(static_cast<LambdaExpr *>(e)->body);
@@ -917,7 +1007,7 @@ bool Emitter::writesSelf(const std::vector<Stmt *> &body, std::set<std::string> 
 			else if (e->type == ExprType::METHOD_CALL) {
 				auto *m = static_cast<MethodCallExpr *>(e);
 				if (!m->res) return;
-				if (m->res->kind == Resolved::BuiltinMethod) { if (m->object->type != ExprType::VAR && selfRooted(m->object) && ((!m->res->sig.empty() && m->res->sig[0] == '!') || (m->object->sty && m->object->sty->k == TK::Str && strMutatingMethod(m->method)))) any = true; }
+				if (m->res->kind == Resolved::BuiltinMethod) { if (m->object->type != ExprType::VAR && (selfRooted(m->object) || innerRooted(m->object)) && ((!m->res->sig.empty() && m->res->sig[0] == '!') || (m->object->sty && m->object->sty->k == TK::Str && strMutatingMethod(m->method)))) any = true; }
 				else if (selfRooted(m->object)) callees.insert(m->method);
 			}
 		});

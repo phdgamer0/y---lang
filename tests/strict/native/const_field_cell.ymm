@@ -1,0 +1,94 @@
+#mode=strict
+~ A list field that took a const list (a const parameter, a const name, a function result) holds it const: every write through the field raises ConstError.
+define class H: {
+   #public:
+      define function __construct__() -> object: {
+         let self.fl: list[int] = [1, 2]
+         let self.g: list[list[int]] = [[1], [2]]
+         let self.k: list[int] = [7]
+      }
+      define function put(const x: list[int]) -> None: { self.fl = x }
+      define function put_rows(const x: list[list[int]]) -> None: { self.g = x }
+      define function grow(v: int) -> None: { self.fl.append(v) }
+      define function poke(const i: int, v: int) -> None: { self.fl[i] = v }
+      define function share(o: H) -> None: { o.k = self.fl }
+   #protected:
+   #private:
+}
+define function idl(const x: list[int]) -> list[int]: { return x }
+define function wrap(const x: list[int]) -> list[int]: { return idl(x) }
+define function noisy(const s: str) -> int: { println("evaluated " + s) return 1 }
+define function show(const label: str, const h: H) -> None: { println(label, h.fl, h.g, h.k) }
+define function main() -> None: {
+   let v: list[int] = [3, 2]
+   let rows: list[list[int]] = [[5], [6]]
+   let h := H()
+   h.put(v)
+   try: { h.fl.append(9) } catch ConstError as e do: { println(e.message) }
+   try: { h.fl.insert(0, 9) } catch ConstError as e do: { println(e.message) }
+   try: { h.fl.pop() } catch ConstError as e do: { println(e.message) }
+   try: { h.fl.sort() } catch ConstError as e do: { println(e.message) }
+   try: { h.fl.reverse() } catch ConstError as e do: { println(e.message) }
+   try: { h.fl.clear() } catch ConstError as e do: { println(e.message) }
+   try: { h.fl.extend([4]) } catch ConstError as e do: { println(e.message) }
+   try: { h.fl.remove(2) } catch ConstError as e do: { println(e.message) }
+   try: { h.fl[0] = 9 } catch ConstError as e do: { println(e.message) }
+   try: { h.fl[1]++ } catch ConstError as e do: { println(e.message) }
+   try: { h.fl[1] += 5 } catch ConstError as e do: { println(e.message) }
+   try: { h.grow(9) } catch ConstError as e do: { println(e.message) }
+   try: { h.poke(0, 9) } catch ConstError as e do: { println(e.message) }
+   try: { h.fl.append(noisy("arg")) } catch ConstError as e do: { println(e.message) }
+   try: { h.fl[noisy("index") - 1] = noisy("value") } catch ConstError as e do: { println(e.message) }
+   show("after the writes", h)
+   v.append(1)
+   println(v, h.fl)
+   ~ the mark goes on into another field and another object
+   let h2 := H()
+   h.share(h2)
+   try: { h2.k.append(1) } catch ConstError as e do: { println(e.message) }
+   h2.fl = h.fl
+   try: { h2.fl.append(1) } catch ConstError as e do: { println(e.message) }
+   show("two", h2)
+   ~ a list of lists: the rows are const too
+   h.put_rows(rows)
+   try: { h.g[0].append(1) } catch ConstError as e do: { println(e.message) }
+   try: { h.g[1][0] = 1 } catch ConstError as e do: { println(e.message) }
+   try: { h.g.append([1]) } catch ConstError as e do: { println(e.message) }
+   rows.append([7])
+   show("rows", h)
+   ~ a const name
+   let const c: list[int] = [5]
+   h2.fl = c
+   try: { h2.fl.append(1) } catch ConstError as e do: { println(e.message) }
+   println(c, h2.fl)
+   ~ a function result
+   h2.fl = idl(v)
+   try: { h2.fl.append(1) } catch ConstError as e do: { println(e.message) }
+   h2.fl = wrap(v)
+   try: { h2.fl.append(1) } catch ConstError as e do: { println(e.message) }
+   ~ += makes a new list: no error, the const list stays as it was
+   h2.fl = c
+   h2.fl += [1]
+   h2.fl.append(2)
+   println(c, h2.fl)
+   ~ a new value, a copy and a let clear the mark
+   h2.fl = c
+   h2.fl = [8, 9]
+   h2.fl.append(1)
+   h2.fl = c
+   h2.fl = $c
+   h2.fl.append(2)
+   h2.fl = c
+   let free := h2.fl
+   free.append(3)
+   let h3 := $h2
+   h3.fl.append(4)
+   println(c, h2.fl, free, h3.fl)
+   ~ a shared list that is not const is still shared
+   let w: list[int] = [1]
+   h2.fl = w
+   h2.fl.append(2)
+   h2.fl += [3]
+   w.append(4)
+   println(w, h2.fl)
+}
