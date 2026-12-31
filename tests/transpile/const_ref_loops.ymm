@@ -1,0 +1,38 @@
+#mode=strict
+~ `for @v in xs` over a const list or dict: a write to the element raises, a read does not
+define class P: {
+#public:
+   let self.n: int = 1
+   define function see() -> int: { return self.n }
+#protected:
+#private:
+}
+define function f(const l: list[int], const g: list[list[int]], const d: dict[str, int], const ps: list[P], const s: list[str]) -> None: {
+   try: { for @v in l do: { v += 1 } } catch Error as e do: { println("l:", e.message) }
+   try: { for @r in g do: { r.append(1) } } catch Error as e do: { println("g:", e.message) }
+   try: { for @r in g do: { r[0] = 7 } } catch Error as e do: { println("g0:", e.message) }
+   try: { for @r in g do: { r = [7] } } catch Error as e do: { println("g=:", e.message) }
+   try: { for k, @v in d do: { v += 1 } } catch Error as e do: { println("d:", e.message) }
+   try: { for @p in ps do: { p = P() } } catch Error as e do: { println("p=:", e.message) }
+   try: { for @t in s do: { t = "x" } } catch Error as e do: { println("s:", e.message) }
+   try: { for @v, @w in l, l do: { w += 1 } } catch Error as e do: { println("two:", e.message) }
+   println(l, g, d, ps[0].n, s)
+}
+define function reads(const l: list[int], const ps: list[P], const g: list[list[int]]) -> int: {
+   let t: int = 0
+   for @v in l do: { t += v }
+   for @p in ps do: { t += p.see() + p.n }
+   for @r in g do: { t += length(r) + r[0] }
+   return t
+}
+define function main() -> None: {
+   f([1, 2], [[1], [2]], {"a": 1}, [P()], ["a"])
+   let const c: list[int] = [1, 2]
+   try: { for @v in c do: { v += 1 } } catch Error as e do: { println("c:", e.message) }
+   println(c, reads(c, [P()], [[5]]))
+   let m: list[int] = [1, 2]
+   for @v in m do: { v *= 10 }
+   let q: list[P] = [P(), P()]
+   for @p in q do: { p.n = 5 }
+   println(m, q[1].n)
+}

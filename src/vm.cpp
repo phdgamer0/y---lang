@@ -4488,9 +4488,10 @@ void VM::run(Chunk &chunk) {
 								Value hookedRef;
 								if ((refMask & (1u << i)) && list->elements[stepCount].type == ValueType::INSTANCE && bindRefHook(list->elements[stepCount], hookedRef, line, col))
 									nextValues.push_back(hookedRef); // `for @x in xs` of objects with __ref__: the hook's result is the loop variable (ruling 3, 2026-12-14)
-								else if (refMask & (1u << i)) // index-based: survives the list growing, raises ReferenceError once the element is gone
+								else if (refMask & (1u << i)) { // index-based: survives the list growing, raises ReferenceError once the element is gone
 									nextValues.push_back(Value::FromExisting(std::make_shared<ListRefObject>(std::static_pointer_cast<ListObject>(stream.ref), (int)stepCount), ValueType::REFERENCE));
-								else
+									nextValues.back().isConst = streamConst & (1u << i); // the elements of a const list are const, like `@xs[0]`
+								} else
 									nextValues.push_back(list->elements[stepCount]);
 							} else if (stream.type == ValueType::TUPLE) {
 								auto *tuple = static_cast<TupleObject *>(stream.ref.get());
@@ -4530,9 +4531,10 @@ void VM::run(Chunk &chunk) {
 									valid = false;
 									break;
 								}
-								if (refMask & (1u << i))
+								if (refMask & (1u << i)) {
 									nextValues.push_back(Value::FromExisting(std::make_shared<VectorRefObject>(owner, (int)stepCount), ValueType::REFERENCE));
-								else
+									nextValues.back().isConst = streamConst & (1u << i);
+								} else
 									nextValues.push_back(vec->elements[stepCount]);
 							} else if (stream.type == ValueType::RANGE) {
 								auto *r = static_cast<RangeObject *>(stream.ref.get());

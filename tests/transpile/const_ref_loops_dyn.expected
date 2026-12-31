@@ -1,0 +1,7 @@
+v: Cannot assign to const reference
+m: Cannot assign to const reference
+<1, 2> [[1, 2], [3]]
+inner: Cannot assign to const reference
+[1, 2] [2, 3] <2, 3>
+Program finished successfully in X seconds with code 0
+rc=0

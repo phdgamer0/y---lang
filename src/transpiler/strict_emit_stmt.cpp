@@ -1873,6 +1873,10 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    }\n" + I + "}\n";
 		return;
 	}
+	for (size_t i = 0; i < f->isRef.size() && i < f->loopVars.size(); i++) if (f->isRef[i]) { // `for @v in xs` of a const list, vector or dict: a write to v raises in the VM
+		Expr *rc = f->collections[i < f->collections.size() ? i : 0];
+		if (gConstVar.count(rc) && cur && cur->f && (i < f->varStys.size() && kindOf(f->varStys[i]) == K::O ? reassigns(f->body, f->loopVars[i]) : writesParam(cur->f, f->loopVars[i]))) unsup("a written reference to the elements of a const (the VM raises ConstError)", f->line, f->col);
+	}
 	if (f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->sty && f->collections[0]->sty->k == TK::Vector) { vecLoop(f, out, d); return; }
 	// `for @v in xs`: matched only for ONE local list of int / float / bool that the body never mentions (so it cannot change size or be reassigned), the variable
 	// being the element itself; every other reference loop is refused (also `for k, @v in d`: S15 n01)

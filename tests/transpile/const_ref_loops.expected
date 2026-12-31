@@ -1,0 +1,33 @@
+warning[W0044 never-changed]: 'v' is never changed
+  --> const_ref_loops.Y:23:9
+   |
+23 |    for @v in l do: { t += v }
+   |         ^ only read
+   = help: write `for @const v in ...`
+   = suggestion: make it const: `@const `
+23 ~    for @const v in l do: { t += v }
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> const_ref_loops.Y:25:9
+   |
+25 |    for @r in g do: { t += length(r) + r[0] }
+   |         ^ only read
+   = help: write `for @const r in ...`
+   = suggestion: make it const: `@const `
+25 ~    for @const r in g do: { t += length(r) + r[0] }
+
+warning: const_ref_loops.Y (2 warnings)
+l: Cannot assign to const reference
+g: Cannot call mutating method 'append' on const object
+g0: Cannot modify a const value
+g=: Cannot assign to const reference
+d: Cannot assign to const reference
+p=: Cannot assign to const reference
+s: Cannot assign to const reference
+two: Cannot assign to const reference
+[1, 2] [[1], [2]] {"a" : 1} 1 ["a"]
+c: Cannot assign to const reference
+[1, 2] 11
+[10, 20] 5
+Program finished successfully in X seconds with code 0
+rc=0

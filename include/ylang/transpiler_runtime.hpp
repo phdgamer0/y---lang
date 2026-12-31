@@ -409,7 +409,10 @@ inline void __y_assign_param(Value &var, Value v) {
 }
 // binds a parameter in the Env: the flags of the argument join those of the parameter
 inline void __y_bind(const std::shared_ptr<Env> &env, const char *name, const Value &v, bool locked, bool isConst) { env->set(name, v, locked || v.isLocked, isConst || (v.isConst && (v.type == ValueType::INSTANCE || (name[0] == 's' && !__builtin_strcmp(name, "self"))))); } // a const argument is not const in the callee, but a const receiver stays const
-inline bool __y_ref_const(const Value &v) { return v.isConst; } // (a const target behind a plain reference is seen by the store, with its own text)
+inline bool __y_ref_const(const Value &v) { // a const reference, or one to a place that holds a const object (a const scalar behind a plain reference is seen by the store, with its own text)
+    const Value *t = v.type == ValueType::REFERENCE ? v.get_ptr_safe() : nullptr;
+    return v.isConst || (t && t->isConst && t->type == ValueType::INSTANCE);
+}
 inline Value __y_flagged(Value v, bool isConst, bool isLocked) { v.isConst |= isConst; v.isLocked |= isLocked; return v; }
 inline void __y_plain(Value &v) {
     static_assert(offsetof(Value, isLocked) == offsetof(Value, isConst) + 1, "the two flags are tested with one load");
@@ -970,7 +973,7 @@ struct __YLoop {
             if (s.type == ValueType::LIST) {
                 auto *l = static_cast<ListObject *>(s.ref.get());
                 if (i >= (long long)l->elements.size()) return false;
-                if (ref) v.push_back(Value::FromExisting(std::make_shared<ListRefObject>(std::static_pointer_cast<ListObject>(s.ref), (int)i), ValueType::REFERENCE));
+                if (ref) v.push_back(__y_flagged(Value::FromExisting(std::make_shared<ListRefObject>(std::static_pointer_cast<ListObject>(s.ref), (int)i), ValueType::REFERENCE), s.isConst || s.frozen, false)); // the elements of a const list are const
                 else v.push_back(l->elements[i]);
             } else if (s.type == ValueType::TUPLE) {
                 auto *t = static_cast<TupleObject *>(s.ref.get());
@@ -989,7 +992,7 @@ struct __YLoop {
             } else if (s.type == ValueType::VECTOR) {
                 auto *vec = static_cast<VectorObject *>(s.ref.get());
                 if (i >= (long long)vec->elements.size()) return false;
-                if (ref) v.push_back(Value::FromExisting(std::make_shared<VectorRefObject>(s.ref, (int)i), ValueType::REFERENCE));
+                if (ref) v.push_back(__y_flagged(Value::FromExisting(std::make_shared<VectorRefObject>(s.ref, (int)i), ValueType::REFERENCE), s.isConst || s.frozen, false));
                 else v.push_back(vec->elements[i]);
             } else if (s.type == ValueType::RANGE) {
                 auto *r = static_cast<RangeObject *>(s.ref.get());

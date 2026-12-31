@@ -1,0 +1,19 @@
+~ `for @x in v` over a const vector, a row of a const list, a const list given by reference
+define function f(const v, const m): {
+   try: { for @x in v do: { x += 1 } } catch Error as e do: { println("v:", e.message) }
+   try: { for @r in m do: { for @x in r do: { x += 1 } } } catch Error as e do: { println("m:", e.message) }
+   println(v, m)
+}
+define function inner(@l): {
+   for @x in l do: { x += 1 }
+}
+define function main(): {
+   f(<1, 2>, [[1, 2], [3]])
+   let const l = [1, 2]
+   try: { inner(@l) } catch Error as e do: { println("inner:", e.message) }
+   let k = [1, 2]
+   inner(@k)
+   let w = <1, 2>
+   for @x in w do: { x += 1 }
+   println(l, k, w)
+}
