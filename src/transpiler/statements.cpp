@@ -725,6 +725,14 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 	}
 	case StmtType::FOR_EACH: {
 		auto fe = static_cast<ForEachStmt *>(s);
+		struct RefVars { // `for @x in xs`: x is a name for the element itself
+			std::multiset<std::string> &all;
+			std::vector<std::string> own;
+			~RefVars() { for (auto &n : own) all.erase(all.find(n)); }
+		} refVars{refLoopVars, {}};
+		for (size_t i = 0; i < fe->loopVars.size() && i < fe->isRef.size(); i++)
+			if (fe->isRef[i])
+				refLoopVars.insert(fe->loopVars[i]), refVars.own.push_back(fe->loopVars[i]);
 		int loopId = loopIdCounter++;
 		loopStack.push_back({loopId, true});
 		auto rl = letDecl.find(s);
@@ -933,7 +941,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			} else {
 				valStr = transpileExpr(ret->value);
 			}
-		} else {
+		} else if (!currentFuncTextRet) {
 			valStr = retExpr ? transpileExpr(retExpr) : "Value::None()";
 		}
 
@@ -966,6 +974,10 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			output += "    return " + valStr + ";\n";
 		} else {
 			std::string retVal = "__y_val(" + valStr + ")";
+			if (currentFuncTextRet)
+				retVal = textResult(retExpr, cppStr(retMark));
+			else if (!currentFuncReturnsRef)
+				retVal = constTextCode(retExpr, retVal);
 			if (programHasDelete) // a read of a deleted variable is NoType; the VM's OP_RETURN hands the caller None
 				retVal = "__y_nt(" + retVal + ")";
 			if (!currentFuncRetSpec.empty() && funcDepth == retSpecDepth) // `-> Point`: the value must fit
@@ -1343,6 +1355,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		currentFuncReturnsConst = func->returnsConst;
 		currentFuncReturnsRef = func->returnsRef;
 		currentFuncNativeReturnType = info.returnTypeStr;
+		const bool oldTextRet = currentFuncTextRet;
+		currentFuncTextRet = func->returnType == ValueType::STRING && !func->returnsRef && info.returnTypeStr == "Value";
 		g_curFuncName = func->name;
 		auto oldTries = std::move(tryStack);
 		tryStack.clear();
@@ -1422,7 +1436,9 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			const bool typed = funcDepth == retSpecDepth && currentFuncRetSpec.empty() && !currentFuncReturnsRef &&
 				(currentFuncRetVT == ValueType::LIST || currentFuncRetVT == ValueType::SET || currentFuncRetVT == ValueType::DICT || currentFuncRetVT == ValueType::TUPLE ||
 				 currentFuncRetVT == ValueType::VECTOR || currentFuncRetVT == ValueType::RANGE || currentFuncRetVT == ValueType::BIGINT);
-			if (typed)
+			if (currentFuncTextRet)
+				output += "    return Value::String(\"\");\n";
+			else if (typed)
 				output += "    return __y_ret_vt(Value::None(), " + std::to_string((int)currentFuncRetVT) + ", " + cppStr(currentFuncNameForSpec) + ");\n";
 			else
 				output += "    return Value::None();\n";
@@ -1505,6 +1521,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		tryNest = oldTryNest;
 		noNt = oldNoNt;
 		ntTryStack = std::move(oldNtTries);
+		currentFuncTextRet = oldTextRet;
 		currentFuncNativeReturnType = oldNativeReturnType;
 		currentFuncDefaultRet = oldDefaultRet;
 

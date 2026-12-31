@@ -1,0 +1,151 @@
+#mode=strict
+~ a list or dict that a function hands back out of a const parameter stays const for the caller
+define function f_row(const g: list[list[int]]) -> list[int]: { return g[0] }
+define function t_row0() -> None: {
+   let g: list[list[int]] = [[1], [2]]
+   try: {
+      f_row(g).append(3)
+   } catch Error as e do: { println(e.message) }
+   println(g)
+}
+define function t_row1() -> None: {
+   let g: list[list[int]] = [[1], [2]]
+   try: {
+      f_row(g)[0] = 7
+   } catch Error as e do: { println(e.message) }
+   println(g)
+}
+define function t_row2() -> None: {
+   let g: list[list[int]] = [[1], [2]]
+   try: {
+      f_row(g)[0] += 7
+   } catch Error as e do: { println(e.message) }
+   println(g)
+}
+define function t_row3() -> None: {
+   let g: list[list[int]] = [[1], [2]]
+   try: {
+      f_row(g)[0]++
+   } catch Error as e do: { println(e.message) }
+   println(g)
+}
+define function t_row4() -> None: {
+   let g: list[list[int]] = [[1], [2]]
+   try: {
+      f_row(g).sort()
+   } catch Error as e do: { println(e.message) }
+   println(g)
+}
+define function f_dl(const g: dict[str, list[int]]) -> list[int]: { return g["a"] }
+define function t_dl0() -> None: {
+   let g: dict[str, list[int]] = {"a": [1]}
+   try: {
+      f_dl(g).append(3)
+   } catch Error as e do: { println(e.message) }
+   println(g)
+}
+define function t_dl1() -> None: {
+   let g: dict[str, list[int]] = {"a": [1]}
+   try: {
+      f_dl(g)[0] = 7
+   } catch Error as e do: { println(e.message) }
+   println(g)
+}
+define function f_dd(const g: dict[str, dict[str, int]]) -> dict[str, int]: { return g["a"] }
+define function t_dd0() -> None: {
+   let g: dict[str, dict[str, int]] = {"a": {"k": 1}}
+   try: {
+      f_dd(g)["k"] = 3
+   } catch Error as e do: { println(e.message) }
+   println(g)
+}
+define function t_dd1() -> None: {
+   let g: dict[str, dict[str, int]] = {"a": {"k": 1}}
+   try: {
+      f_dd(g)["z"] = 7
+   } catch Error as e do: { println(e.message) }
+   println(g)
+}
+define function f_loc(g: list[int]) -> list[int]: {
+   let const r: list[int] = [g[0]]
+   return r
+}
+define function t_loc0() -> None: {
+   let g: list[int] = [1]
+   try: {
+      f_loc(g).append(3)
+   } catch Error as e do: { println(e.message) }
+   println(g)
+}
+define function t_loc1() -> None: {
+   let g: list[int] = [1]
+   try: {
+      f_loc(g)[0] = 7
+   } catch Error as e do: { println(e.message) }
+   println(g)
+}
+define function f_nc(g: list[list[int]]) -> list[int]: { return g[0] }
+define function t_nc0() -> None: {
+   let g: list[list[int]] = [[1], [2]]
+   try: {
+      f_nc(g).append(3)
+   } catch Error as e do: { println(e.message) }
+   println(g)
+}
+define function t_nc1() -> None: {
+   let g: list[list[int]] = [[1], [2]]
+   try: {
+      f_nc(g)[0] = 7
+   } catch Error as e do: { println(e.message) }
+   println(g)
+}
+define function t_nc2() -> None: {
+   let g: list[list[int]] = [[1], [2]]
+   try: {
+      f_nc(g)[0] += 7
+   } catch Error as e do: { println(e.message) }
+   println(g)
+}
+define function t_nc3() -> None: {
+   let g: list[list[int]] = [[1], [2]]
+   try: {
+      f_nc(g).sort()
+   } catch Error as e do: { println(e.message) }
+   println(g)
+}
+define function f_tern(const g: list[list[int]], h: list[list[int]], const c: bool) -> list[int]: { return g[0] if c else h[0] }
+define function t_tern0() -> None: {
+   let g: list[list[int]] = [[1], [2]]
+   let h: list[list[int]] = [[8]]
+   try: {
+      f_tern(g, h, true).append(3)
+   } catch Error as e do: { println(e.message) }
+   println(g, h)
+}
+define function t_tern1() -> None: {
+   let g: list[list[int]] = [[1], [2]]
+   let h: list[list[int]] = [[8]]
+   try: {
+      f_tern(g, h, false).append(3)
+   } catch Error as e do: { println(e.message) }
+   println(g, h)
+}
+define function main() -> None: {
+   t_row0()
+   t_row1()
+   t_row2()
+   t_row3()
+   t_row4()
+   t_dl0()
+   t_dl1()
+   t_dd0()
+   t_dd1()
+   t_loc0()
+   t_loc1()
+   t_nc0()
+   t_nc1()
+   t_nc2()
+   t_nc3()
+   t_tern0()
+   t_tern1()
+}

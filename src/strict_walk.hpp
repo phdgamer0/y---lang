@@ -3,6 +3,9 @@
 #define YLANG_STRICT_WALK_HPP
 #include "ylang/ast.hpp"
 #include <functional>
+#include <set>
+#include <string>
+#include <vector>
 namespace sw {
 inline void visitStmts(const std::vector<Stmt *> &ss, const std::function<void(Stmt *)> &sf, const std::function<void(Expr *)> &ef);
 inline void visitStmt(Stmt *s, const std::function<void(Stmt *)> &sf, const std::function<void(Expr *)> &ef);
@@ -105,5 +108,52 @@ inline void visitStmt(Stmt *s, const std::function<void(Stmt *)> &sf, const std:
 		default: break;
 		}
 	}
+// the functions and methods (by name) that may hand back a text with a const mark: a const name, something reached through one, the result of another such function (the caller may not
+// change it in place: ConstError). With `constOnly` false also those that hand back an element or a name behind `@`: the caller changes the very text.
+inline std::set<std::string> heldTextFns(const std::vector<Stmt *> &program, bool constOnly) {
+	std::vector<const FuncStmt *> all;
+	std::set<std::string> globals, out;
+	for (Stmt *s : program) {
+		if (!s) continue;
+		if (s->type == StmtType::FUNC) all.push_back(static_cast<FuncStmt *>(s));
+		else if (s->type == StmtType::LET && static_cast<LetStmt *>(s)->isConst) globals.insert(static_cast<LetStmt *>(s)->name);
+		else if (s->type == StmtType::CLASS)
+			for (auto *body : {&static_cast<ClassStmt *>(s)->publicBody, &static_cast<ClassStmt *>(s)->protectedBody, &static_cast<ClassStmt *>(s)->privateBody})
+				for (Stmt *m : *body)
+					if (m && m->type == StmtType::FUNC) all.push_back(static_cast<FuncStmt *>(m));
+	}
+	auto takes = [&](bool isConst, bool isRef) { return isConst || (isRef && !constOnly); };
+	for (bool changed = true; changed;) {
+		changed = false;
+		for (const FuncStmt *f : all) {
+			if (out.count(f->name)) continue;
+			std::set<std::string> held = globals;
+			for (auto &p : f->params) if (takes(p.isConst, p.mode == CopyMode::REF)) held.insert(p.name);
+			std::vector<Expr *> results;
+			visitStmts(f->body, [&](Stmt *st) {
+				if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->isConst) held.insert(static_cast<LetStmt *>(st)->name);
+				else if (st->type == StmtType::FOR_EACH) {
+					auto *fe = static_cast<ForEachStmt *>(st);
+					for (size_t i = 0; i < fe->loopVars.size(); i++) if (takes(i < fe->isConst.size() && fe->isConst[i], i < fe->isRef.size() && fe->isRef[i])) held.insert(fe->loopVars[i]);
+				} else if (st->type == StmtType::RETURN && static_cast<ReturnStmt *>(st)->value) results.push_back(static_cast<ReturnStmt *>(st)->value);
+			}, [](Expr *) {});
+			bool found = f->returnsConst;
+			for (size_t i = 0; i < results.size() && !found; i++) {
+				Expr *e = results[i];
+				if (e->type == ExprType::TERNARY) {
+					results.push_back(static_cast<TernaryExpr *>(e)->trueBranch);
+					results.push_back(static_cast<TernaryExpr *>(e)->falseBranch);
+					continue;
+				}
+				found = !constOnly && e->type == ExprType::INDEX;
+				while (e->type == ExprType::INDEX || e->type == ExprType::GET) e = e->type == ExprType::INDEX ? static_cast<IndexExpr *>(e)->base : static_cast<GetExpr *>(e)->object; // `return c.name` of a const object is const too
+				found = found || (e->type == ExprType::VAR && held.count(static_cast<VarExpr *>(e)->name)) || (e->type == ExprType::CALL && out.count(static_cast<CallExpr *>(e)->name)) ||
+						  (e->type == ExprType::METHOD_CALL && out.count(static_cast<MethodCallExpr *>(e)->method));
+			}
+			if (found) out.insert(f->name), changed = true;
+		}
+	}
+	return out;
+}
 }
 #endif

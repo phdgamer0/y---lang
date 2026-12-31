@@ -847,6 +847,7 @@ void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 				reassignedFuncs.insert(f->name);
 		}
 	}
+	const std::set<std::string> heldText = sw::heldTextFns(program, false);
 	for (Stmt *s : program) {
 		if (!s || s->type != StmtType::FUNC)
 			continue;
@@ -883,6 +884,8 @@ void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 			info.returnTypeStr = "void";
 		} else {
 			info.returnTypeStr = getCppType(func->returnType, CopyMode::SHALLOW, func->returnsConst, true, func->returnsRef);
+			if (info.returnTypeStr == "std::string" && heldText.count(func->name))
+				info.returnTypeStr = "Value";
 		}
 
 		if (func->name == "main") {

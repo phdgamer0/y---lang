@@ -612,6 +612,41 @@ bool genericUserCall(CppTranspiler *t, const CallExpr *call) {
 	return complexDefault && call->args.size() < nNormal;
 }
 
+// a returned const text kept in a C++ string (a const parameter, a constant of the file): the Value made of it carries the const mark, as on the VM. Any other expression: `code` as it is
+std::string CppTranspiler::constTextCode(Expr *e, const std::string &code) {
+	if (e && e->type == ExprType::TERNARY) {
+		auto t = static_cast<TernaryExpr *>(e);
+		const std::string a = constTextCode(t->trueBranch, ""), b = constTextCode(t->falseBranch, "");
+		if (a.empty() && b.empty())
+			return code;
+		return "(" + transpileCond(t->condition) + " ? " + (a.empty() ? "__y_val(" + transpileExpr(t->trueBranch) + ")" : a) + " : " + (b.empty() ? "__y_val(" + transpileExpr(t->falseBranch) + ")" : b) + ")";
+	}
+	if (!e || e->type != ExprType::VAR)
+		return code;
+	const std::string &name = static_cast<VarExpr *>(e)->name;
+	auto *nv = lookupNativeVar(name);
+	if (nv ? !nv->isConst || baseCppType(nv->cppType) != "std::string" : !lookupConst(name))
+		return code;
+	return "__y_const(__y_val(" + transpileExpr(e) + "))";
+}
+
+// the result of a `-> str` function that may hand back a text somebody else holds (heldTextFns): an element, a name behind `@` and the result of a call are handed on, anything else is a copy
+std::string CppTranspiler::textResult(Expr *e, const std::string &mark) {
+	if (e && e->type == ExprType::TERNARY) {
+		auto t = static_cast<TernaryExpr *>(e);
+		return "(" + transpileCond(t->condition) + " ? " + textResult(t->trueBranch, mark) + " : " + textResult(t->falseBranch, mark) + ")";
+	}
+	if (!e)
+		return "__y_ret_text(Value::None(), " + mark + ", false)";
+	bool held = e->type == ExprType::INDEX || e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL;
+	if (e->type == ExprType::VAR) {
+		auto *nv = lookupNativeVar(static_cast<VarExpr *>(e)->name);
+		auto d = varDecl.find(e);
+		held = (nv && nv->isRef) || (d != varDecl.end() && decls[d->second].refParam) || refLoopVars.count(static_cast<VarExpr *>(e)->name);
+	}
+	return "__y_ret_text(" + constTextCode(e, "__y_val(" + transpileExpr(e) + ")") + ", " + mark + (held ? ", true)" : ", false)");
+}
+
 // an argument that is a const or type-locked variable: the value keeps those flags into the callee (VM: the binder only adds flags)
 std::string CppTranspiler::flagArg(Expr *arg, const std::string &code) {
 	if (arg && arg->type == ExprType::TERNARY) { // `c if t else k`: the branch taken is the variable's value, flags included

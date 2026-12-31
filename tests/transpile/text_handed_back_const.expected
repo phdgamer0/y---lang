@@ -1,0 +1,114 @@
+warning[W0044 never-changed]: 'xs' is never changed
+  --> text_handed_back_const.Y:38:23
+   |
+38 | define function cloop(xs: list[str]) -> str: {
+   |                       ^^ only read
+   = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const xs`
+38 ~ define function cloop(const xs: list[str]) -> str: {
+
+warning[W0008 unreachable-code]: this code never runs
+  --> text_handed_back_const.Y:45:10
+   |
+45 |          break }
+   |          ^^^^^
+   = help: the 'return' on line 44 always leaves the block first
+
+warning[W0008 unreachable-code]: this code never runs
+  --> text_handed_back_const.Y:47:10
+   |
+47 |          break }
+   |          ^^^^^
+   = help: the 'return' on line 46 always leaves the block first
+
+warning: text_handed_back_const.Y (3 warnings)
+par Cannot call mutating method 'upper' on const object
+a1q
+a1! 2 a1
+noty Cannot call mutating method 'upper' on const object
+a1q
+a1! 2 a1
+ternt Cannot call mutating method 'upper' on const object
+a1q
+a1! 2 a1
+ternf A1B
+a1bq
+a1b! 3 a1b
+tern2t A1B
+a1bq
+a1b! 3 a1b
+tern2f Cannot call mutating method 'upper' on const object
+a1q
+a1! 2 a1
+chain Cannot call mutating method 'upper' on const object
+a1q
+a1! 2 a1
+chain2 Cannot call mutating method 'upper' on const object
+a1q
+a1! 2 a1
+mch Cannot call mutating method 'upper' on const object
+a1q
+a1! 2 a1
+loc Cannot call mutating method 'upper' on const object
+a1bq
+a1b! 3 a1b
+nloc A1
+a1q
+a1! 2 a1
+cret Cannot call mutating method 'upper' on const object
+a1bq
+a1b! 3 a1b
+elem Cannot call mutating method 'upper' on const object
+e0q
+e0! 2 e0
+delem Cannot call mutating method 'upper' on const object
+vq
+v! 1 v
+nelem E0
+E0q
+E0! 2 E0
+loop E0
+E0q
+E0! 2 E0
+cloop Cannot call mutating method 'upper' on const object
+E0q
+E0! 2 E0
+sw1 Cannot call mutating method 'upper' on const object
+a1q
+a1! 2 a1
+sw2 A1D
+a1dq
+a1d! 3 a1d
+tr Cannot call mutating method 'upper' on const object
+a1q
+a1! 2 a1
+fld Cannot call mutating method 'upper' on const object
+fq
+f! 1 f
+inif Cannot call mutating method 'upper' on const object
+a1q
+a1! 2 a1
+inif0 NEG
+negq
+neg! 3 neg
+glob Cannot call mutating method 'upper' on const object
+globq
+glob! 4 glob
+me Cannot call mutating method 'upper' on const object
+a1q
+a1! 2 a1
+mut Cannot call mutating method 'upper' on const object
+a1q
+a1! 2 a1
+muf ZZ
+zzq
+zz! 2 zz
+nm F
+fq
+f! 1 f
+via Cannot call mutating method 'upper' on const object
+a1q
+a1! 2 a1
+["E0", "e1"] f glob
+Program finished successfully in X seconds with code 0
+rc=0

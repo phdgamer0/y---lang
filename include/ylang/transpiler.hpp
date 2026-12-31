@@ -111,6 +111,8 @@ struct CppTranspiler {
 	bool currentFuncReturnsConst = false;
 	bool currentFuncReturnsRef = false;
 	std::string currentFuncNativeReturnType;
+	std::multiset<std::string> refLoopVars; // the `@x` of the for loops around the statement being emitted
+	bool currentFuncTextRet = false; // `-> str` whose C++ result is a Value: it may hand back a text somebody else holds
 	Expr *currentFuncDefaultRet = nullptr; // `-> int(5)`: returned by a bare return or falling off the end
 
 	std::unordered_map<std::string, UserFunctionInfo> userFunctions;
@@ -217,6 +219,8 @@ std::string emitNativeRaw(Expr *e, bool checked);
 	std::string hoistValues(const std::vector<Expr *> &es, std::vector<std::string> &codes);
 	bool needsOrder(BinExpr *b);
 	std::string flagArg(Expr *arg, const std::string &code);
+	std::string constTextCode(Expr *e, const std::string &code);
+	std::string textResult(Expr *e, const std::string &mark);
 
 	// block EnvRestorers are emitted with a marker and dropped in finalize when the block declares nothing in current_env
 	std::vector<int> envScopeStack;

@@ -1,0 +1,104 @@
+warning[W0044 never-changed]: 'g' is never changed
+  --> const_result_row.Y:12:8
+   |
+12 |    let g: list[list[int]] = [[1], [2]]
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
+   = suggestion: make it const: `let const g`
+12 ~    let const g: list[list[int]] = [[1], [2]]
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> const_result_row.Y:19:8
+   |
+19 |    let g: list[list[int]] = [[1], [2]]
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
+   = suggestion: make it const: `let const g`
+19 ~    let const g: list[list[int]] = [[1], [2]]
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> const_result_row.Y:48:8
+   |
+48 |    let g: dict[str, list[int]] = {"a": [1]}
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
+   = suggestion: make it const: `let const g`
+48 ~    let const g: dict[str, list[int]] = {"a": [1]}
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> const_result_row.Y:56:8
+   |
+56 |    let g: dict[str, dict[str, int]] = {"a": {"k": 1}}
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
+   = suggestion: make it const: `let const g`
+56 ~    let const g: dict[str, dict[str, int]] = {"a": {"k": 1}}
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> const_result_row.Y:63:8
+   |
+63 |    let g: dict[str, dict[str, int]] = {"a": {"k": 1}}
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
+   = suggestion: make it const: `let const g`
+63 ~    let const g: dict[str, dict[str, int]] = {"a": {"k": 1}}
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> const_result_row.Y:81:8
+   |
+81 |    let g: list[int] = [1]
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
+   = suggestion: make it const: `let const g`
+81 ~    let const g: list[int] = [1]
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> const_result_row.Y:96:8
+   |
+96 |    let g: list[list[int]] = [[1], [2]]
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; a later write is then an error
+   = suggestion: make it const: `let const g`
+96 ~    let const g: list[list[int]] = [[1], [2]]
+
+warning[W0044 never-changed]: 'g' is never changed
+   --> const_result_row.Y:103:8
+    |
+103 |    let g: list[list[int]] = [[1], [2]]
+    |        ^ only read
+    = help: a variable that is only read can be `let const g = ...`; a later write is then an error
+    = suggestion: make it const: `let const g`
+103 ~    let const g: list[list[int]] = [[1], [2]]
+
+warning: const_result_row.Y (8 warnings)
+Cannot call mutating method 'append' on const object
+[[1], [2]]
+Cannot modify a const value
+[[1], [2]]
+Cannot modify a const value
+[[1], [2]]
+Cannot modify a const value
+[[1], [2]]
+Cannot call mutating method 'sort' on const object
+[[1], [2]]
+Cannot call mutating method 'append' on const object
+{"a" : [1]}
+Cannot modify a const value
+{"a" : [1]}
+Cannot modify a const value
+{"a" : {"k" : 1}}
+Cannot modify a const value
+{"a" : {"k" : 1}}
+Cannot call mutating method 'append' on const object
+[1]
+Cannot modify a const value
+[1]
+[[1, 3], [2]]
+[[7], [2]]
+[[8], [2]]
+[[1], [2]]
+Cannot call mutating method 'append' on const object
+[[1], [2]] [[8]]
+[[1], [2]] [[8, 3]]
+Program finished successfully in X seconds with code 0
+rc=0

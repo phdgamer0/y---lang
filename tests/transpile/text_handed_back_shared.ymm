@@ -1,0 +1,273 @@
+~ an element or a name behind @ that a function hands back is the very text: a change shows in the list
+define class Box: {
+   #public:
+      define function __construct__(xs: list[str]) -> object: { let self.xs: list[str] = xs
+         let self.s: str = "f" }
+      define function first() -> str: { return self.xs[0] }
+      define function nm() -> str: { return self.s }
+   #protected:
+   #private:
+}
+define function el(xs: list[str]) -> str: { return xs[0] }
+define function el2(xs: list[list[str]]) -> str: { return xs[0][0] }
+define function dv(d: dict[str, str]) -> str: { return d["a"] }
+define function lp(xs: list[str]) -> str: {
+   for x in xs do: { return x }
+   return "n"
+}
+define function lpr(xs: list[str]) -> str: {
+   for @x in xs do: { return x }
+   return "n"
+}
+define function tn(xs: list[str], const c: bool) -> str: { return xs[0] if c else "z" }
+define function le(xs: list[str]) -> str: {
+   let y := xs[0]
+   return y
+}
+define function ch(xs: list[str]) -> str: { return el(xs) }
+define function bf(b: Box) -> str: { return b.s }
+define function bx(b: Box) -> str: { return b.xs[0] }
+define function id(x: str) -> str: { return x }
+define function rp(@x: str) -> str: { return x }
+define function t_el() -> None: {
+   let l: list[str] = ["e0", "e1"]
+   let ll: list[list[str]] = [["n0"], ["n1"]]
+   let d: dict[str, str] = {"a": "v"}
+   let b := Box(["b0"])
+   let v: str = "vv"
+   try: {
+      print("el ")
+      el(l).append("1")
+      print(l, ll, d, b.s, b.xs, v, "")
+      let t := el(l)
+      t.append("2")
+      println(l, ll, d, b.s, b.xs, v)
+   } catch Error as e do: { println(e.message) }
+}
+define function t_el2() -> None: {
+   let l: list[str] = ["e0", "e1"]
+   let ll: list[list[str]] = [["n0"], ["n1"]]
+   let d: dict[str, str] = {"a": "v"}
+   let b := Box(["b0"])
+   let v: str = "vv"
+   try: {
+      print("el2 ")
+      el2(ll).append("1")
+      print(l, ll, d, b.s, b.xs, v, "")
+      let t := el2(ll)
+      t.append("2")
+      println(l, ll, d, b.s, b.xs, v)
+   } catch Error as e do: { println(e.message) }
+}
+define function t_dv() -> None: {
+   let l: list[str] = ["e0", "e1"]
+   let ll: list[list[str]] = [["n0"], ["n1"]]
+   let d: dict[str, str] = {"a": "v"}
+   let b := Box(["b0"])
+   let v: str = "vv"
+   try: {
+      print("dv ")
+      dv(d).append("1")
+      print(l, ll, d, b.s, b.xs, v, "")
+      let t := dv(d)
+      t.append("2")
+      println(l, ll, d, b.s, b.xs, v)
+   } catch Error as e do: { println(e.message) }
+}
+define function t_lp() -> None: {
+   let l: list[str] = ["e0", "e1"]
+   let ll: list[list[str]] = [["n0"], ["n1"]]
+   let d: dict[str, str] = {"a": "v"}
+   let b := Box(["b0"])
+   let v: str = "vv"
+   try: {
+      print("lp ")
+      lp(l).append("1")
+      print(l, ll, d, b.s, b.xs, v, "")
+      let t := lp(l)
+      t.append("2")
+      println(l, ll, d, b.s, b.xs, v)
+   } catch Error as e do: { println(e.message) }
+}
+define function t_lpr() -> None: {
+   let l: list[str] = ["e0", "e1"]
+   let ll: list[list[str]] = [["n0"], ["n1"]]
+   let d: dict[str, str] = {"a": "v"}
+   let b := Box(["b0"])
+   let v: str = "vv"
+   try: {
+      print("lpr ")
+      lpr(l).append("1")
+      print(l, ll, d, b.s, b.xs, v, "")
+      let t := lpr(l)
+      t.append("2")
+      println(l, ll, d, b.s, b.xs, v)
+   } catch Error as e do: { println(e.message) }
+}
+define function t_tn() -> None: {
+   let l: list[str] = ["e0", "e1"]
+   let ll: list[list[str]] = [["n0"], ["n1"]]
+   let d: dict[str, str] = {"a": "v"}
+   let b := Box(["b0"])
+   let v: str = "vv"
+   try: {
+      print("tn ")
+      tn(l, true).append("1")
+      print(l, ll, d, b.s, b.xs, v, "")
+      let t := tn(l, true)
+      t.append("2")
+      println(l, ll, d, b.s, b.xs, v)
+   } catch Error as e do: { println(e.message) }
+}
+define function t_le() -> None: {
+   let l: list[str] = ["e0", "e1"]
+   let ll: list[list[str]] = [["n0"], ["n1"]]
+   let d: dict[str, str] = {"a": "v"}
+   let b := Box(["b0"])
+   let v: str = "vv"
+   try: {
+      print("le ")
+      le(l).append("1")
+      print(l, ll, d, b.s, b.xs, v, "")
+      let t := le(l)
+      t.append("2")
+      println(l, ll, d, b.s, b.xs, v)
+   } catch Error as e do: { println(e.message) }
+}
+define function t_ch() -> None: {
+   let l: list[str] = ["e0", "e1"]
+   let ll: list[list[str]] = [["n0"], ["n1"]]
+   let d: dict[str, str] = {"a": "v"}
+   let b := Box(["b0"])
+   let v: str = "vv"
+   try: {
+      print("ch ")
+      ch(l).append("1")
+      print(l, ll, d, b.s, b.xs, v, "")
+      let t := ch(l)
+      t.append("2")
+      println(l, ll, d, b.s, b.xs, v)
+   } catch Error as e do: { println(e.message) }
+}
+define function t_first() -> None: {
+   let l: list[str] = ["e0", "e1"]
+   let ll: list[list[str]] = [["n0"], ["n1"]]
+   let d: dict[str, str] = {"a": "v"}
+   let b := Box(["b0"])
+   let v: str = "vv"
+   try: {
+      print("first ")
+      b.first().append("1")
+      print(l, ll, d, b.s, b.xs, v, "")
+      let t := b.first()
+      t.append("2")
+      println(l, ll, d, b.s, b.xs, v)
+   } catch Error as e do: { println(e.message) }
+}
+define function t_nm() -> None: {
+   let l: list[str] = ["e0", "e1"]
+   let ll: list[list[str]] = [["n0"], ["n1"]]
+   let d: dict[str, str] = {"a": "v"}
+   let b := Box(["b0"])
+   let v: str = "vv"
+   try: {
+      print("nm ")
+      b.nm().append("1")
+      print(l, ll, d, b.s, b.xs, v, "")
+      let t := b.nm()
+      t.append("2")
+      println(l, ll, d, b.s, b.xs, v)
+   } catch Error as e do: { println(e.message) }
+}
+define function t_bf() -> None: {
+   let l: list[str] = ["e0", "e1"]
+   let ll: list[list[str]] = [["n0"], ["n1"]]
+   let d: dict[str, str] = {"a": "v"}
+   let b := Box(["b0"])
+   let v: str = "vv"
+   try: {
+      print("bf ")
+      bf(b).append("1")
+      print(l, ll, d, b.s, b.xs, v, "")
+      let t := bf(b)
+      t.append("2")
+      println(l, ll, d, b.s, b.xs, v)
+   } catch Error as e do: { println(e.message) }
+}
+define function t_bx() -> None: {
+   let l: list[str] = ["e0", "e1"]
+   let ll: list[list[str]] = [["n0"], ["n1"]]
+   let d: dict[str, str] = {"a": "v"}
+   let b := Box(["b0"])
+   let v: str = "vv"
+   try: {
+      print("bx ")
+      bx(b).append("1")
+      print(l, ll, d, b.s, b.xs, v, "")
+      let t := bx(b)
+      t.append("2")
+      println(l, ll, d, b.s, b.xs, v)
+   } catch Error as e do: { println(e.message) }
+}
+define function t_id() -> None: {
+   let l: list[str] = ["e0", "e1"]
+   let ll: list[list[str]] = [["n0"], ["n1"]]
+   let d: dict[str, str] = {"a": "v"}
+   let b := Box(["b0"])
+   let v: str = "vv"
+   try: {
+      print("id ")
+      id(l[0]).append("1")
+      print(l, ll, d, b.s, b.xs, v, "")
+      let t := id(l[0])
+      t.append("2")
+      println(l, ll, d, b.s, b.xs, v)
+   } catch Error as e do: { println(e.message) }
+}
+define function t_idv() -> None: {
+   let l: list[str] = ["e0", "e1"]
+   let ll: list[list[str]] = [["n0"], ["n1"]]
+   let d: dict[str, str] = {"a": "v"}
+   let b := Box(["b0"])
+   let v: str = "vv"
+   try: {
+      print("idv ")
+      id(v).append("1")
+      print(l, ll, d, b.s, b.xs, v, "")
+      let t := id(v)
+      t.append("2")
+      println(l, ll, d, b.s, b.xs, v)
+   } catch Error as e do: { println(e.message) }
+}
+define function t_rp() -> None: {
+   let l: list[str] = ["e0", "e1"]
+   let ll: list[list[str]] = [["n0"], ["n1"]]
+   let d: dict[str, str] = {"a": "v"}
+   let b := Box(["b0"])
+   let v: str = "vv"
+   try: {
+      print("rp ")
+      rp(@v).append("1")
+      print(l, ll, d, b.s, b.xs, v, "")
+      let t := rp(@v)
+      t.append("2")
+      println(l, ll, d, b.s, b.xs, v)
+   } catch Error as e do: { println(e.message) }
+}
+define function main() -> None: {
+   t_el()
+   t_el2()
+   t_dv()
+   t_lp()
+   t_lpr()
+   t_tn()
+   t_le()
+   t_ch()
+   t_first()
+   t_nm()
+   t_bf()
+   t_bx()
+   t_id()
+   t_idv()
+   t_rp()
+}

@@ -1,0 +1,355 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.s: str = "f" }
+      define function me(const x: str) -> str: { return x }
+      define function mu(const x: str, const c: bool) -> str: { return x if c else "zz" }
+      define function nm() -> str: { return self.s }
+      define function via(const x: str) -> str: { return self.me(x) }
+   #protected:
+   #private:
+}
+define function par(const x: str) -> str: { return x }
+define function noty(const x: str) -> str: { return x }
+define function tern(const x: str, const c: bool) -> str: { return x if c else x + "b" }
+define function tern2(const x: str, const c: bool) -> str: { return x + "b" if c else x }
+define function chain(const x: str) -> str: { return par(x) }
+define function chain2(const x: str) -> str: { return chain(x) }
+define function mch(const x: str) -> str: {
+   let const b := Box(1)
+   return b.me(x)
+}
+define function loc(const x: str) -> str: {
+   let const y := x + "b"
+   return y
+}
+define function nloc(const x: str) -> str: {
+   let y := x
+   return y
+}
+define function cret(const x: str) -> const str: { return x + "b" }
+define function elem(const xs: list[str]) -> str: { return xs[0] }
+define function delem(const d: dict[str, str]) -> str: { return d["a"] }
+define function nelem(xs: list[str]) -> str: { return xs[0] }
+define function loop(const xs: list[str]) -> str: {
+   for x in xs do: { return x }
+   return "none"
+}
+define function cloop(xs: list[str]) -> str: {
+   for const x in xs do: { return x }
+   return "none"
+}
+define function sw(const x: str, const n: int) -> str: {
+   switch n: {
+      case 1 then do: { return x
+         break }
+      default do: { return x + "d"
+         break }
+   }
+   return "e"
+}
+define function tr(const x: str) -> str: {
+   try: { return x } catch Error as _e do: { return "err" }
+   return "n"
+}
+define function fld(const b: Box) -> str: { return b.s }
+define function inif(const x: str, const n: int) -> str: {
+   if n > 0: { return x } else: { return "neg" }
+}
+let const G: str = "glob"
+define function glob() -> str: { return G }
+define function main() -> None: {
+   let l: list[str] = ["e0", "e1"]
+   let b := Box(1)
+   try: {
+      print("par ")
+      println(par("a1").upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := par("a1")
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(par("a1") + "!", length(par("a1")), par("a1"))
+   try: {
+      print("noty ")
+      println(noty("a1").upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := noty("a1")
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(noty("a1") + "!", length(noty("a1")), noty("a1"))
+   try: {
+      print("ternt ")
+      println(tern("a1", true).upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := tern("a1", true)
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(tern("a1", true) + "!", length(tern("a1", true)), tern("a1", true))
+   try: {
+      print("ternf ")
+      println(tern("a1", false).upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := tern("a1", false)
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(tern("a1", false) + "!", length(tern("a1", false)), tern("a1", false))
+   try: {
+      print("tern2t ")
+      println(tern2("a1", true).upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := tern2("a1", true)
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(tern2("a1", true) + "!", length(tern2("a1", true)), tern2("a1", true))
+   try: {
+      print("tern2f ")
+      println(tern2("a1", false).upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := tern2("a1", false)
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(tern2("a1", false) + "!", length(tern2("a1", false)), tern2("a1", false))
+   try: {
+      print("chain ")
+      println(chain("a1").upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := chain("a1")
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(chain("a1") + "!", length(chain("a1")), chain("a1"))
+   try: {
+      print("chain2 ")
+      println(chain2("a1").upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := chain2("a1")
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(chain2("a1") + "!", length(chain2("a1")), chain2("a1"))
+   try: {
+      print("mch ")
+      println(mch("a1").upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := mch("a1")
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(mch("a1") + "!", length(mch("a1")), mch("a1"))
+   try: {
+      print("loc ")
+      println(loc("a1").upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := loc("a1")
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(loc("a1") + "!", length(loc("a1")), loc("a1"))
+   try: {
+      print("nloc ")
+      println(nloc("a1").upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := nloc("a1")
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(nloc("a1") + "!", length(nloc("a1")), nloc("a1"))
+   try: {
+      print("cret ")
+      println(cret("a1").upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := cret("a1")
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(cret("a1") + "!", length(cret("a1")), cret("a1"))
+   try: {
+      print("elem ")
+      println(elem(l).upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := elem(l)
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(elem(l) + "!", length(elem(l)), elem(l))
+   try: {
+      print("delem ")
+      println(delem({"a": "v"}).upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := delem({"a": "v"})
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(delem({"a": "v"}) + "!", length(delem({"a": "v"})), delem({"a": "v"}))
+   try: {
+      print("nelem ")
+      println(nelem(l).upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := nelem(l)
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(nelem(l) + "!", length(nelem(l)), nelem(l))
+   try: {
+      print("loop ")
+      println(loop(l).upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := loop(l)
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(loop(l) + "!", length(loop(l)), loop(l))
+   try: {
+      print("cloop ")
+      println(cloop(l).upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := cloop(l)
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(cloop(l) + "!", length(cloop(l)), cloop(l))
+   try: {
+      print("sw1 ")
+      println(sw("a1", 1).upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := sw("a1", 1)
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(sw("a1", 1) + "!", length(sw("a1", 1)), sw("a1", 1))
+   try: {
+      print("sw2 ")
+      println(sw("a1", 2).upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := sw("a1", 2)
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(sw("a1", 2) + "!", length(sw("a1", 2)), sw("a1", 2))
+   try: {
+      print("tr ")
+      println(tr("a1").upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := tr("a1")
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(tr("a1") + "!", length(tr("a1")), tr("a1"))
+   try: {
+      print("fld ")
+      println(fld(b).upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := fld(b)
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(fld(b) + "!", length(fld(b)), fld(b))
+   try: {
+      print("inif ")
+      println(inif("a1", 1).upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := inif("a1", 1)
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(inif("a1", 1) + "!", length(inif("a1", 1)), inif("a1", 1))
+   try: {
+      print("inif0 ")
+      println(inif("a1", 0).upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := inif("a1", 0)
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(inif("a1", 0) + "!", length(inif("a1", 0)), inif("a1", 0))
+   try: {
+      print("glob ")
+      println(glob().upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := glob()
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(glob() + "!", length(glob()), glob())
+   try: {
+      print("me ")
+      println(b.me("a1").upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := b.me("a1")
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(b.me("a1") + "!", length(b.me("a1")), b.me("a1"))
+   try: {
+      print("mut ")
+      println(b.mu("a1", true).upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := b.mu("a1", true)
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(b.mu("a1", true) + "!", length(b.mu("a1", true)), b.mu("a1", true))
+   try: {
+      print("muf ")
+      println(b.mu("a1", false).upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := b.mu("a1", false)
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(b.mu("a1", false) + "!", length(b.mu("a1", false)), b.mu("a1", false))
+   try: {
+      print("nm ")
+      println(b.nm().upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := b.nm()
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(b.nm() + "!", length(b.nm()), b.nm())
+   try: {
+      print("via ")
+      println(b.via("a1").upper())
+   } catch Error as e do: { println(e.message) }
+   try: {
+      let t := b.via("a1")
+      t.append("q")
+      println(t)
+   } catch Error as e do: { println(e.message) }
+   println(b.via("a1") + "!", length(b.via("a1")), b.via("a1"))
+   println(l, b.s, G)
+}

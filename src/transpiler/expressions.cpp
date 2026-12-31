@@ -750,6 +750,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		funcDepth++;
 		currentFuncReturnsConst = lambda->returnsConst;
 		currentFuncReturnsRef = lambda->returnsRef;
+		const bool oldTextRet = std::exchange(currentFuncTextRet, false);
 		currentFuncNativeReturnType = "Value"; // the generated C++ lambda always returns Value
 		currentFuncDefaultRet = lambda->defaultRetArgs.empty() ? nullptr : lambda->defaultRetArgs[0];
 		nativeScopes = {{}};
@@ -776,6 +777,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		constScopes.pop_back();
 		currentFuncReturnsConst = oldReturnsConst;
 		currentFuncReturnsRef = oldReturnsRef;
+		currentFuncTextRet = oldTextRet;
 		currentFuncNativeReturnType = oldNativeReturnType;
 		currentFuncDefaultRet = oldDefaultRet;
 		nativeScopes = std::move(oldNativeScopes);

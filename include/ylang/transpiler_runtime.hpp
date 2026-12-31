@@ -561,6 +561,13 @@ inline std::string __y_arg_str(const Value &v0, const char *n) {
 inline std::string __y_arg_str(long long v, const char *n) { return __y_arg_str(Value::Int(v), n); } // `-> str` with a native number: the VM's conversion or error
 inline std::string __y_arg_str(double v, const char *n) { return __y_arg_str(Value::Float(v), n); }
 inline std::string __y_arg_str(bool v, const char *n) { return __y_arg_str(Value::Bool(v), n); }
+inline Value __y_ret_text(const Value &v0, const char *n, bool held) { // `-> str` that may hand back a text somebody else holds: checked like __y_arg_str, the const mark kept; held: the very text, else a copy
+    const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
+    Value r = held && v.type == ValueType::STRING ? v : Value::String(__y_arg_str(v, n));
+    r.isConst = v.type == ValueType::STRING && (v.isConst || v0.isConst);
+    r.isLocked = false;
+    return r;
+}
 template <class T> [[noreturn]] inline T __y_omitted_arg(const char *name) {
     throw MissingArgumentError(std::string("Argument '") + name + "' cannot be omitted.", 0, 0);
 }

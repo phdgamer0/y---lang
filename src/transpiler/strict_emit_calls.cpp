@@ -2234,7 +2234,18 @@ Em Emitter::nsCall(MethodCallExpr *m) {
 	return callExpr(&c);
 }
 
+// x (or the list, dict or text it is an element of) is changed in place: refused when it is the result of a function that may hand back something const (ConstError on the VM)
+void Emitter::constResult(Expr *x) {
+	while (x && x->type == ExprType::INDEX) x = static_cast<IndexExpr *>(x)->base;
+	if (!x || (x->type != ExprType::CALL && x->type != ExprType::METHOD_CALL) || !x->res || !x->res->decl || !x->sty) return;
+	const TK k = x->sty->k; // (an object carries its const mark in its handle)
+	if (k != TK::Str && k != TK::List && k != TK::Dict && k != TK::Set) return;
+	if (!constResults) constResults = std::make_unique<std::set<std::string>>(sw::heldTextFns(*progPtr, true));
+	if (constResults->count(x->res->decl->name)) unsup("the result of a function that may hand back something const, changed in place (the VM raises ConstError)", x->line, x->col);
+}
+
 Em Emitter::methodCall(MethodCallExpr *m) {
+	if (aliasMutKind(m)) constResult(m->object);
 	if (gConstOverrides.count(m) && (!constTags || !gConstOverrideCls.count(m) || m->object->sty == nullptr || kindOf(m->object->sty) != K::O)) unsup("a method called on a const object that a subclass overrides with one that changes the object (the VM raises ConstError then)", m->line, m->col);
 	if (TempObj owner(*this, m->object); owner.obj) {
 		Em r = methodCall(m);

@@ -153,6 +153,7 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 	}
 	currentFuncReturnsConst = f->returnsConst;
 	currentFuncReturnsRef = f->returnsRef;
+	const bool oldTextRet = std::exchange(currentFuncTextRet, false);
 	currentFuncNativeReturnType = "Value";
 	currentFuncDefaultRet = f->defaultRetArgs.empty() ? nullptr : f->defaultRetArgs[0];
 	std::string savedOutput = output;
@@ -219,6 +220,7 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 	paramDecl = std::move(savedParamDecl);
 	currentFuncReturnsConst = oldReturnsConst;
 	currentFuncReturnsRef = oldReturnsRef;
+	currentFuncTextRet = oldTextRet;
 	currentFuncNativeReturnType = oldNativeReturnType;
 	currentFuncDefaultRet = oldDefaultRet;
 

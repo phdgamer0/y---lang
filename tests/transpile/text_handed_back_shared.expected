@@ -1,0 +1,558 @@
+warning[W0044 never-changed]: 'll' is never changed
+  --> text_handed_back_shared.Y:34:8
+   |
+34 |    let ll: list[list[str]] = [["n0"], ["n1"]]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const ll = ...`; a later write is then an error
+   = suggestion: make it const: `let const ll`
+34 ~    let const ll: list[list[str]] = [["n0"], ["n1"]]
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> text_handed_back_shared.Y:35:8
+   |
+35 |    let d: dict[str, str] = {"a": "v"}
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
+   = suggestion: make it const: `let const d`
+35 ~    let const d: dict[str, str] = {"a": "v"}
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> text_handed_back_shared.Y:36:8
+   |
+36 |    let b := Box(["b0"])
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; a later write is then an error
+   = suggestion: make it const: `let const b`
+36 ~    let const b := Box(["b0"])
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> text_handed_back_shared.Y:37:8
+   |
+37 |    let v: str = "vv"
+   |        ^ only read
+   = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+   = suggestion: make it const: `let const v`
+37 ~    let const v: str = "vv"
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> text_handed_back_shared.Y:48:8
+   |
+48 |    let l: list[str] = ["e0", "e1"]
+   |        ^ only read
+   = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+   = suggestion: make it const: `let const l`
+48 ~    let const l: list[str] = ["e0", "e1"]
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> text_handed_back_shared.Y:50:8
+   |
+50 |    let d: dict[str, str] = {"a": "v"}
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
+   = suggestion: make it const: `let const d`
+50 ~    let const d: dict[str, str] = {"a": "v"}
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> text_handed_back_shared.Y:51:8
+   |
+51 |    let b := Box(["b0"])
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; a later write is then an error
+   = suggestion: make it const: `let const b`
+51 ~    let const b := Box(["b0"])
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> text_handed_back_shared.Y:52:8
+   |
+52 |    let v: str = "vv"
+   |        ^ only read
+   = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+   = suggestion: make it const: `let const v`
+52 ~    let const v: str = "vv"
+
+warning[W0044 never-changed]: 'l' is never changed
+  --> text_handed_back_shared.Y:63:8
+   |
+63 |    let l: list[str] = ["e0", "e1"]
+   |        ^ only read
+   = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+   = suggestion: make it const: `let const l`
+63 ~    let const l: list[str] = ["e0", "e1"]
+
+warning[W0044 never-changed]: 'll' is never changed
+  --> text_handed_back_shared.Y:64:8
+   |
+64 |    let ll: list[list[str]] = [["n0"], ["n1"]]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const ll = ...`; a later write is then an error
+   = suggestion: make it const: `let const ll`
+64 ~    let const ll: list[list[str]] = [["n0"], ["n1"]]
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> text_handed_back_shared.Y:66:8
+   |
+66 |    let b := Box(["b0"])
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; a later write is then an error
+   = suggestion: make it const: `let const b`
+66 ~    let const b := Box(["b0"])
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> text_handed_back_shared.Y:67:8
+   |
+67 |    let v: str = "vv"
+   |        ^ only read
+   = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+   = suggestion: make it const: `let const v`
+67 ~    let const v: str = "vv"
+
+warning[W0044 never-changed]: 'll' is never changed
+  --> text_handed_back_shared.Y:79:8
+   |
+79 |    let ll: list[list[str]] = [["n0"], ["n1"]]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const ll = ...`; a later write is then an error
+   = suggestion: make it const: `let const ll`
+79 ~    let const ll: list[list[str]] = [["n0"], ["n1"]]
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> text_handed_back_shared.Y:80:8
+   |
+80 |    let d: dict[str, str] = {"a": "v"}
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
+   = suggestion: make it const: `let const d`
+80 ~    let const d: dict[str, str] = {"a": "v"}
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> text_handed_back_shared.Y:81:8
+   |
+81 |    let b := Box(["b0"])
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; a later write is then an error
+   = suggestion: make it const: `let const b`
+81 ~    let const b := Box(["b0"])
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> text_handed_back_shared.Y:82:8
+   |
+82 |    let v: str = "vv"
+   |        ^ only read
+   = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+   = suggestion: make it const: `let const v`
+82 ~    let const v: str = "vv"
+
+warning[W0044 never-changed]: 'll' is never changed
+  --> text_handed_back_shared.Y:94:8
+   |
+94 |    let ll: list[list[str]] = [["n0"], ["n1"]]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const ll = ...`; a later write is then an error
+   = suggestion: make it const: `let const ll`
+94 ~    let const ll: list[list[str]] = [["n0"], ["n1"]]
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> text_handed_back_shared.Y:95:8
+   |
+95 |    let d: dict[str, str] = {"a": "v"}
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
+   = suggestion: make it const: `let const d`
+95 ~    let const d: dict[str, str] = {"a": "v"}
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> text_handed_back_shared.Y:96:8
+   |
+96 |    let b := Box(["b0"])
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; a later write is then an error
+   = suggestion: make it const: `let const b`
+96 ~    let const b := Box(["b0"])
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> text_handed_back_shared.Y:97:8
+   |
+97 |    let v: str = "vv"
+   |        ^ only read
+   = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+   = suggestion: make it const: `let const v`
+97 ~    let const v: str = "vv"
+
+warning[W0044 never-changed]: 'll' is never changed
+   --> text_handed_back_shared.Y:109:8
+    |
+109 |    let ll: list[list[str]] = [["n0"], ["n1"]]
+    |        ^^ only read
+    = help: a variable that is only read can be `let const ll = ...`; a later write is then an error
+    = suggestion: make it const: `let const ll`
+109 ~    let const ll: list[list[str]] = [["n0"], ["n1"]]
+
+warning[W0044 never-changed]: 'd' is never changed
+   --> text_handed_back_shared.Y:110:8
+    |
+110 |    let d: dict[str, str] = {"a": "v"}
+    |        ^ only read
+    = help: a variable that is only read can be `let const d = ...`; a later write is then an error
+    = suggestion: make it const: `let const d`
+110 ~    let const d: dict[str, str] = {"a": "v"}
+
+warning[W0044 never-changed]: 'b' is never changed
+   --> text_handed_back_shared.Y:111:8
+    |
+111 |    let b := Box(["b0"])
+    |        ^ only read
+    = help: a variable that is only read can be `let const b = ...`; a later write is then an error
+    = suggestion: make it const: `let const b`
+111 ~    let const b := Box(["b0"])
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shared.Y:112:8
+    |
+112 |    let v: str = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+112 ~    let const v: str = "vv"
+
+warning[W0044 never-changed]: 'll' is never changed
+   --> text_handed_back_shared.Y:124:8
+    |
+124 |    let ll: list[list[str]] = [["n0"], ["n1"]]
+    |        ^^ only read
+    = help: a variable that is only read can be `let const ll = ...`; a later write is then an error
+    = suggestion: make it const: `let const ll`
+124 ~    let const ll: list[list[str]] = [["n0"], ["n1"]]
+
+warning[W0044 never-changed]: 'd' is never changed
+   --> text_handed_back_shared.Y:125:8
+    |
+125 |    let d: dict[str, str] = {"a": "v"}
+    |        ^ only read
+    = help: a variable that is only read can be `let const d = ...`; a later write is then an error
+    = suggestion: make it const: `let const d`
+125 ~    let const d: dict[str, str] = {"a": "v"}
+
+warning[W0044 never-changed]: 'b' is never changed
+   --> text_handed_back_shared.Y:126:8
+    |
+126 |    let b := Box(["b0"])
+    |        ^ only read
+    = help: a variable that is only read can be `let const b = ...`; a later write is then an error
+    = suggestion: make it const: `let const b`
+126 ~    let const b := Box(["b0"])
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shared.Y:127:8
+    |
+127 |    let v: str = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+127 ~    let const v: str = "vv"
+
+warning[W0044 never-changed]: 'll' is never changed
+   --> text_handed_back_shared.Y:139:8
+    |
+139 |    let ll: list[list[str]] = [["n0"], ["n1"]]
+    |        ^^ only read
+    = help: a variable that is only read can be `let const ll = ...`; a later write is then an error
+    = suggestion: make it const: `let const ll`
+139 ~    let const ll: list[list[str]] = [["n0"], ["n1"]]
+
+warning[W0044 never-changed]: 'd' is never changed
+   --> text_handed_back_shared.Y:140:8
+    |
+140 |    let d: dict[str, str] = {"a": "v"}
+    |        ^ only read
+    = help: a variable that is only read can be `let const d = ...`; a later write is then an error
+    = suggestion: make it const: `let const d`
+140 ~    let const d: dict[str, str] = {"a": "v"}
+
+warning[W0044 never-changed]: 'b' is never changed
+   --> text_handed_back_shared.Y:141:8
+    |
+141 |    let b := Box(["b0"])
+    |        ^ only read
+    = help: a variable that is only read can be `let const b = ...`; a later write is then an error
+    = suggestion: make it const: `let const b`
+141 ~    let const b := Box(["b0"])
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shared.Y:142:8
+    |
+142 |    let v: str = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+142 ~    let const v: str = "vv"
+
+warning[W0044 never-changed]: 'l' is never changed
+   --> text_handed_back_shared.Y:153:8
+    |
+153 |    let l: list[str] = ["e0", "e1"]
+    |        ^ only read
+    = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+    = suggestion: make it const: `let const l`
+153 ~    let const l: list[str] = ["e0", "e1"]
+
+warning[W0044 never-changed]: 'll' is never changed
+   --> text_handed_back_shared.Y:154:8
+    |
+154 |    let ll: list[list[str]] = [["n0"], ["n1"]]
+    |        ^^ only read
+    = help: a variable that is only read can be `let const ll = ...`; a later write is then an error
+    = suggestion: make it const: `let const ll`
+154 ~    let const ll: list[list[str]] = [["n0"], ["n1"]]
+
+warning[W0044 never-changed]: 'd' is never changed
+   --> text_handed_back_shared.Y:155:8
+    |
+155 |    let d: dict[str, str] = {"a": "v"}
+    |        ^ only read
+    = help: a variable that is only read can be `let const d = ...`; a later write is then an error
+    = suggestion: make it const: `let const d`
+155 ~    let const d: dict[str, str] = {"a": "v"}
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shared.Y:157:8
+    |
+157 |    let v: str = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+157 ~    let const v: str = "vv"
+
+warning[W0044 never-changed]: 'l' is never changed
+   --> text_handed_back_shared.Y:168:8
+    |
+168 |    let l: list[str] = ["e0", "e1"]
+    |        ^ only read
+    = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+    = suggestion: make it const: `let const l`
+168 ~    let const l: list[str] = ["e0", "e1"]
+
+warning[W0044 never-changed]: 'll' is never changed
+   --> text_handed_back_shared.Y:169:8
+    |
+169 |    let ll: list[list[str]] = [["n0"], ["n1"]]
+    |        ^^ only read
+    = help: a variable that is only read can be `let const ll = ...`; a later write is then an error
+    = suggestion: make it const: `let const ll`
+169 ~    let const ll: list[list[str]] = [["n0"], ["n1"]]
+
+warning[W0044 never-changed]: 'd' is never changed
+   --> text_handed_back_shared.Y:170:8
+    |
+170 |    let d: dict[str, str] = {"a": "v"}
+    |        ^ only read
+    = help: a variable that is only read can be `let const d = ...`; a later write is then an error
+    = suggestion: make it const: `let const d`
+170 ~    let const d: dict[str, str] = {"a": "v"}
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shared.Y:172:8
+    |
+172 |    let v: str = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+172 ~    let const v: str = "vv"
+
+warning[W0044 never-changed]: 'l' is never changed
+   --> text_handed_back_shared.Y:183:8
+    |
+183 |    let l: list[str] = ["e0", "e1"]
+    |        ^ only read
+    = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+    = suggestion: make it const: `let const l`
+183 ~    let const l: list[str] = ["e0", "e1"]
+
+warning[W0044 never-changed]: 'll' is never changed
+   --> text_handed_back_shared.Y:184:8
+    |
+184 |    let ll: list[list[str]] = [["n0"], ["n1"]]
+    |        ^^ only read
+    = help: a variable that is only read can be `let const ll = ...`; a later write is then an error
+    = suggestion: make it const: `let const ll`
+184 ~    let const ll: list[list[str]] = [["n0"], ["n1"]]
+
+warning[W0044 never-changed]: 'd' is never changed
+   --> text_handed_back_shared.Y:185:8
+    |
+185 |    let d: dict[str, str] = {"a": "v"}
+    |        ^ only read
+    = help: a variable that is only read can be `let const d = ...`; a later write is then an error
+    = suggestion: make it const: `let const d`
+185 ~    let const d: dict[str, str] = {"a": "v"}
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shared.Y:187:8
+    |
+187 |    let v: str = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+187 ~    let const v: str = "vv"
+
+warning[W0044 never-changed]: 'l' is never changed
+   --> text_handed_back_shared.Y:198:8
+    |
+198 |    let l: list[str] = ["e0", "e1"]
+    |        ^ only read
+    = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+    = suggestion: make it const: `let const l`
+198 ~    let const l: list[str] = ["e0", "e1"]
+
+warning[W0044 never-changed]: 'll' is never changed
+   --> text_handed_back_shared.Y:199:8
+    |
+199 |    let ll: list[list[str]] = [["n0"], ["n1"]]
+    |        ^^ only read
+    = help: a variable that is only read can be `let const ll = ...`; a later write is then an error
+    = suggestion: make it const: `let const ll`
+199 ~    let const ll: list[list[str]] = [["n0"], ["n1"]]
+
+warning[W0044 never-changed]: 'd' is never changed
+   --> text_handed_back_shared.Y:200:8
+    |
+200 |    let d: dict[str, str] = {"a": "v"}
+    |        ^ only read
+    = help: a variable that is only read can be `let const d = ...`; a later write is then an error
+    = suggestion: make it const: `let const d`
+200 ~    let const d: dict[str, str] = {"a": "v"}
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shared.Y:202:8
+    |
+202 |    let v: str = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+202 ~    let const v: str = "vv"
+
+warning[W0044 never-changed]: 'll' is never changed
+   --> text_handed_back_shared.Y:214:8
+    |
+214 |    let ll: list[list[str]] = [["n0"], ["n1"]]
+    |        ^^ only read
+    = help: a variable that is only read can be `let const ll = ...`; a later write is then an error
+    = suggestion: make it const: `let const ll`
+214 ~    let const ll: list[list[str]] = [["n0"], ["n1"]]
+
+warning[W0044 never-changed]: 'd' is never changed
+   --> text_handed_back_shared.Y:215:8
+    |
+215 |    let d: dict[str, str] = {"a": "v"}
+    |        ^ only read
+    = help: a variable that is only read can be `let const d = ...`; a later write is then an error
+    = suggestion: make it const: `let const d`
+215 ~    let const d: dict[str, str] = {"a": "v"}
+
+warning[W0044 never-changed]: 'b' is never changed
+   --> text_handed_back_shared.Y:216:8
+    |
+216 |    let b := Box(["b0"])
+    |        ^ only read
+    = help: a variable that is only read can be `let const b = ...`; a later write is then an error
+    = suggestion: make it const: `let const b`
+216 ~    let const b := Box(["b0"])
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> text_handed_back_shared.Y:217:8
+    |
+217 |    let v: str = "vv"
+    |        ^ only read
+    = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+    = suggestion: make it const: `let const v`
+217 ~    let const v: str = "vv"
+
+warning[W0044 never-changed]: 'l' is never changed
+   --> text_handed_back_shared.Y:228:8
+    |
+228 |    let l: list[str] = ["e0", "e1"]
+    |        ^ only read
+    = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+    = suggestion: make it const: `let const l`
+228 ~    let const l: list[str] = ["e0", "e1"]
+
+warning[W0044 never-changed]: 'll' is never changed
+   --> text_handed_back_shared.Y:229:8
+    |
+229 |    let ll: list[list[str]] = [["n0"], ["n1"]]
+    |        ^^ only read
+    = help: a variable that is only read can be `let const ll = ...`; a later write is then an error
+    = suggestion: make it const: `let const ll`
+229 ~    let const ll: list[list[str]] = [["n0"], ["n1"]]
+
+warning[W0044 never-changed]: 'd' is never changed
+   --> text_handed_back_shared.Y:230:8
+    |
+230 |    let d: dict[str, str] = {"a": "v"}
+    |        ^ only read
+    = help: a variable that is only read can be `let const d = ...`; a later write is then an error
+    = suggestion: make it const: `let const d`
+230 ~    let const d: dict[str, str] = {"a": "v"}
+
+warning[W0044 never-changed]: 'b' is never changed
+   --> text_handed_back_shared.Y:231:8
+    |
+231 |    let b := Box(["b0"])
+    |        ^ only read
+    = help: a variable that is only read can be `let const b = ...`; a later write is then an error
+    = suggestion: make it const: `let const b`
+231 ~    let const b := Box(["b0"])
+
+warning[W0044 never-changed]: 'l' is never changed
+   --> text_handed_back_shared.Y:243:8
+    |
+243 |    let l: list[str] = ["e0", "e1"]
+    |        ^ only read
+    = help: a variable that is only read can be `let const l = ...`; a later write is then an error
+    = suggestion: make it const: `let const l`
+243 ~    let const l: list[str] = ["e0", "e1"]
+
+warning[W0044 never-changed]: 'll' is never changed
+   --> text_handed_back_shared.Y:244:8
+    |
+244 |    let ll: list[list[str]] = [["n0"], ["n1"]]
+    |        ^^ only read
+    = help: a variable that is only read can be `let const ll = ...`; a later write is then an error
+    = suggestion: make it const: `let const ll`
+244 ~    let const ll: list[list[str]] = [["n0"], ["n1"]]
+
+warning[W0044 never-changed]: 'd' is never changed
+   --> text_handed_back_shared.Y:245:8
+    |
+245 |    let d: dict[str, str] = {"a": "v"}
+    |        ^ only read
+    = help: a variable that is only read can be `let const d = ...`; a later write is then an error
+    = suggestion: make it const: `let const d`
+245 ~    let const d: dict[str, str] = {"a": "v"}
+
+warning[W0044 never-changed]: 'b' is never changed
+   --> text_handed_back_shared.Y:246:8
+    |
+246 |    let b := Box(["b0"])
+    |        ^ only read
+    = help: a variable that is only read can be `let const b = ...`; a later write is then an error
+    = suggestion: make it const: `let const b`
+246 ~    let const b := Box(["b0"])
+
+warning: text_handed_back_shared.Y (60 warnings)
+el ["e01", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv ["e01", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv
+el2 ["e0", "e1"] [["n01"], ["n1"]] {"a" : "v"} f ["b0"] vv ["e0", "e1"] [["n01"], ["n1"]] {"a" : "v"} f ["b0"] vv
+dv ["e0", "e1"] [["n0"], ["n1"]] {"a" : "v1"} f ["b0"] vv ["e0", "e1"] [["n0"], ["n1"]] {"a" : "v1"} f ["b0"] vv
+lp ["e0", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv ["e0", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv
+lpr ["e01", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv ["e01", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv
+tn ["e01", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv ["e01", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv
+le ["e0", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv ["e0", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv
+ch ["e01", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv ["e01", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv
+first ["e0", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b01"] vv ["e0", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b01"] vv
+nm ["e0", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv ["e0", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv
+bf ["e0", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv ["e0", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv
+bx ["e0", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b01"] vv ["e0", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b01"] vv
+id ["e0", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv ["e0", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv
+idv ["e0", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv ["e0", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv
+rp ["e0", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv1 ["e0", "e1"] [["n0"], ["n1"]] {"a" : "v"} f ["b0"] vv1
+Program finished successfully in X seconds with code 0
+rc=0
