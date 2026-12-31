@@ -1,0 +1,42 @@
+~ `r = @c` of a const place makes r const until it is pointed elsewhere; `let const r` stays const
+let const gc = 1
+let gx = 1
+let gy = 2
+let gr = @gc
+define function main(): {
+   let x = 1
+   let y = 2
+   let const c = 3
+   try: {
+      let const r = @x
+      r = @y
+      println("let const r pointed again", r)
+      r = 9
+      println("and written", x, y)
+   } catch Error as e do: { println("A", e.message) }
+   try: {
+      let q = @c
+      q = @y
+      println("q pointed at y", q)
+      q = 9
+      println("written", y, c)
+   } catch Error as e do: { println("B", e.message) }
+   try: {
+      let q = @x
+      q = @c
+      q = 9
+      println("written", y, c)
+   } catch Error as e do: { println("C", e.message) }
+   try: {
+      let q = @x
+      q = @c
+      q = @y
+      q = 11
+      println("D ok", x, y, c)
+   } catch Error as e do: { println("D", e.message) }
+   try: {
+      gr = @gy
+      gr = 12
+      println("E ok", gc, gx, gy)
+   } catch Error as e do: { println("E", e.message) }
+}

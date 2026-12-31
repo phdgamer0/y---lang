@@ -2979,6 +2979,14 @@ void DictRefObject::checkStore(const Value &v, int l, int c) {
 		checkDictWrite(Value::FromExisting(d, ValueType::DICT), key, v, l, c);
 }
 // storing a reference into the very place it refers to (`x = @x`) would make a loop that every reader then follows forever
+// `r = @y`: r refers to y's place from here on. A const place makes r const, but only until r is pointed elsewhere (`frozen` tells that apart from `let const r`)
+void pointAgain(Value &slot, const Value &ref) {
+	const bool declared = slot.isConst && !slot.frozen, constPlace = ref.isConst || ref.frozen;
+	slot = ref;
+	slot.isConst = declared || constPlace;
+	slot.frozen = !declared && constPlace;
+}
+
 void checkRefLoop(const Value &nv, const Value *dst, int line, int col) {
 	const Value *t = &nv;
 	for (int i = 0; i < 64 && t && t->type == ValueType::REFERENCE; i++) {

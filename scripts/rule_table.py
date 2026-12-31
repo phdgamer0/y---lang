@@ -548,7 +548,62 @@ def rule_dec30():
             yield cell("const list in callbacks", place, how + " (control)", "", "let ps: list[Bx] = [Bx(1)]\n" + fill(stmt), "[1]" if place == "map" else "1")
 
 
-RULES = {f.__name__[5:]: f for f in (rule_store, rule_const, rule_const_deep, rule_copy, rule_hook, rule_dtor, rule_is, rule_overflow, rule_order, rule_dead, rule_keys, rule_union, rule_dec30)}
+# ---------------------------------------------------------------- rule: a const, and every place inside one, cannot be written through a reference (`@`)
+_OBJ = "define class H#: {\n#public:\ndefine function __construct__() -> object: {\nlet FCself.f: T = I\nlet self.l: list[T] = [I]\n}\n#protected:\n#private:\n}"
+_FN = "define function f#(PARAM) -> T: {\nWRITE\nreturn P\n}"
+# place: (declarations, body, P). C is "const " or nothing; WRITE one of the ways below; a place whose text is in the declarations gets the write there
+CONST_PLACE = {
+    "let": ("", "let Cx: T = I\nWRITE\nout(P)", "x"),
+    "global": ("let Cg#: T = I", "WRITE\nout(P)", "g#"),
+    "parameter": (_FN.replace("PARAM", "Cx: T"), "out(f#(I))", "x"),
+    "loop variable": ("", "for Cx in [I] do: {\nWRITE\nout(P)\n}", "x"),
+    "second loop variable": ("", "for const _i, Cx in enumerate([I]) do: {\nWRITE\nout(P)\n}", "x"),
+    "element": ("", "let Cxs: list[T] = [I]\nWRITE\nout(P)", "xs[0]"),
+    "element of a parameter": (_FN.replace("PARAM", "Cxs: list[T]"), "out(f#([I]))", "xs[0]"),
+    "dict value of a parameter": (_FN.replace("PARAM", "Cd: dict[str, T]"), "out(f#({\"k\": I}))", "d[\"k\"]"),
+    "element of an element": (_FN.replace("PARAM", "Cxs: list[list[T]]"), "out(f#([[I]]))", "xs[0][0]"),
+    "field of a parameter": (_OBJ.replace("FC", "") + "\n" + _FN.replace("PARAM", "Ch: H#"), "out(f#(H#()))", "h.f"),
+    "const field": (_OBJ.replace("FC", "C"), "let h: H# = H#()\nWRITE\nout(P)", "h.f"),
+    "element of a field": (_OBJ.replace("FC", "") + "\n" + _FN.replace("PARAM", "Ch: H#"), "out(f#(H#()))", "h.l[0]"),
+}
+_W = "define function w#(@n: T) -> None: { n = V }"
+# way: (declarations, statement)
+CONST_WRITE = {
+    "@ parameter": (_W, "w#(@P)"),
+    "@ passed on": (_W + "\ndefine function w2#(@n: T) -> None: { w#(@n) }", "w2#(@P)"),
+    "written on a branch": ("define function w#(@n: T, const go: bool) -> None: { if go: { n = V } }", "w#(@P, true)"),
+    "method": ("define class M#: {\n#public:\ndefine function w(@n: T) -> None: { n = V }\n#protected:\n#private:\n}", "let m: M# = M#()\nm.w(@P)"),
+    "constructor": ("define class M#: {\n#public:\ndefine function __construct__(@n: T) -> object: { n = V }\n#protected:\n#private:\n}", "let _m: M# = M#(@P)"),
+    "function value": (_W, "let const fv: function[(@T) -> None] = w#\nfv(@P)"),
+    "generic function": ("define function w#[U](@n: U, const v: U) -> None: { n = v }", "w#(@P, V)"),
+    "lambda parameter": ("", "let const c := define lambda function(@n: T) -> None: { n = V }\nc(@P)"),
+    "reference variable": ("", "let r: T = @P\nr = V"),
+    "reference pointed again": ("", "let z: T = I\nlet r: T = @z\nr = @P\nr = V"),
+    "swap, first": ("", "let z: T = V\nswap(@P, @z)"),
+    "swap, second": ("", "let z: T = V\nswap(@z, @P)"),
+}
+
+
+def rule_const_ref():
+    for T, I, V, shown in (("int", "1", "2", "2"), ("str", '"a"', '"b"', "b"), ("float", "1.5", "2.5", "2.5"), ("bool", "false", "true", "true")):
+        for place, (decl, body, p) in CONST_PLACE.items():
+            for way, (wdecl, stmt) in CONST_WRITE.items():
+                if T in ("float", "bool") and way not in ("@ parameter", "reference variable"):
+                    continue
+                for const in ("const ", ""):
+                    fill = lambda t: re.sub(r"\b(?:WRITE|T|I|V|P)\b|\bC(?=x|xs|g#|d:|h:)|(?<=let )C(?=self)", lambda m: {"T": T, "I": I, "V": V, "P": p, "C": const}[m[0]], t.replace("WRITE", stmt))
+                    yield cell("const by reference", place, f"{T}, {way}" + ("" if const else " (control)"), "\n".join(x for x in (fill(wdecl), fill(decl)) if x), fill(body), None if const else shown, ("ConstError",) if const else None)
+        for place, (decl, body, p) in CONST_PLACE.items():
+            if "[" not in p or T not in ("int", "str"):
+                continue
+            xs = p[:p.rindex("[")]  # the elements by a loop
+            for const in ("const ", ""):
+                loop = f"for _k, @v in {xs} do: {{ v = {V} }}" if '"k"' in p else f"for @v in {xs} do: {{ v = {V} }}"
+                fill = lambda t: re.sub(r"\b(?:T|I|P)\b|\bC(?=x|xs|g#|d:|h:)", lambda m: {"T": T, "I": I, "P": p, "C": const}[m[0]], t.replace("WRITE", loop))
+                yield cell("const by reference", place, f"{T}, loop by reference" + ("" if const else " (control)"), fill(decl), fill(body), None if const else shown, ("ConstError",) if const else None)
+
+
+RULES = {f.__name__[5:]: f for f in (rule_store, rule_const, rule_const_deep, rule_copy, rule_hook, rule_dtor, rule_is, rule_overflow, rule_order, rule_dead, rule_keys, rule_union, rule_dec30, rule_const_ref)}
 
 # ================================================================ running
 def source(cells, prelude, strict):

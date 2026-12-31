@@ -706,9 +706,8 @@ inline void __y_let(const std::shared_ptr<Env>& env, const char *name, const Val
 // `r = @y`: r now refers to y's place (a reference may not point at the place it is stored in)
 inline void __y_rebind(Value &slot, const Value &ref) {
     checkRefLoop(ref, &slot, 0, 0);
-    bool c = slot.isConst, l = slot.isLocked;
-    slot = ref;
-    slot.isConst = c;
+    bool l = slot.isLocked;
+    pointAgain(slot, ref);
     slot.isLocked = l;
 }
 inline void __y_rebind_env(const std::shared_ptr<Env> &env, const std::string &name, const Value &ref) {
@@ -716,8 +715,13 @@ inline void __y_rebind_env(const std::shared_ptr<Env> &env, const std::string &n
     checkRefLoop(ref, &var.value, 0, 0);
     Env *owner = env.get(); // the variable lives in an enclosing scope: rebind it there, not in this block
     while (owner && !owner->vars.count(name)) owner = owner->parent.get();
-    owner->set(name, ref, var.isLocked, var.isConst);
+    Value slot = var.value; // (its flags say whether the variable or the place it refers to is const)
+    slot.isConst = var.isConst;
+    pointAgain(slot, ref);
+    const bool c = slot.isConst, fromPlace = slot.frozen;
+    owner->set(name, ref, var.isLocked, c);
     var.alias = nullptr;
+    var.value.frozen = fromPlace;
 }
 inline Value __y_const(Value v) { v.isConst = true; return v; } // the value a `let const` holds
 // `x = v` for a variable declared with a type: the VM's check (and coercion) against the declared spec
@@ -3270,9 +3274,11 @@ inline Value &__y_hooked_ref(const std::shared_ptr<Env> &env, const std::string 
     { // x is itself a `@x` parameter bound to a reference object (it also keeps a raw pointer for reads): hand the reference object on, so what the callee stores dies with the caller's variable
         auto &pv = __y_lookup(env, name);
         auto *own = pv.alias && pv.value.type == ValueType::REFERENCE && pv.value.ref ? dynamic_cast<__YVarRef *>(pv.value.ref.get()) : nullptr;
-        if (own && (!Raw || own->declared)) {
+        const bool constRef = pv.isConst && pv.value.type == ValueType::REFERENCE; // the place itself does not say that it lies in a const
+        if (constRef || (own && (!Raw || own->declared))) {
             static std::deque<Value> keepPass;
             keepPass.push_back(pv.value);
+            keepPass.back().isConst |= constRef;
             if (keepPass.size() > 64) keepPass.pop_front();
             return keepPass.back();
         }

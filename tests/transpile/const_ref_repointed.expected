@@ -1,0 +1,33 @@
+warning[W0044 never-changed]: 'gx' is never changed
+ --> const_ref_repointed.Y:3:5
+  |
+3 | let gx = 1
+  |     ^^ only read
+  = help: a variable that is only read can be `let const gx = ...`; a later write is then an error
+  = suggestion: make it const: `let const gx`
+3 ~ let const gx = 1
+
+warning[W0039 const-reassignment]: 'r' is const and cannot be assigned
+  --> const_ref_repointed.Y:12:7
+   |
+12 |       r = @y
+   |       ^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'r' is const and cannot be assigned
+  --> const_ref_repointed.Y:14:7
+   |
+14 |       r = 9
+   |       ^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning: const_ref_repointed.Y (3 warnings)
+let const r pointed again 2
+A Cannot assign to const reference
+q pointed at y 2
+B Cannot assign to const reference
+C Cannot assign to const reference
+D ok 1 11 3
+E ok 1 1 12
+Program finished successfully in X seconds with code 0
+rc=0

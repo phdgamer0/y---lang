@@ -1033,10 +1033,8 @@ void VM::run(Chunk &chunk) {
 		Value newVal = stack.back();
 		if (newVal.type == ValueType::REFERENCE) {
 			checkRefLoop(newVal, &slotVal, line, col);
-			bool wasConst = slotVal.isConst;
 			bool wasLocked = slotVal.isLocked;
-			slotVal = std::move(newVal);
-			slotVal.isConst = wasConst;
+			pointAgain(slotVal, newVal);
 			slotVal.isLocked = wasLocked;
 		} else if (slotVal.type == ValueType::REFERENCE) {
 			if (slotVal.isConst)
@@ -4214,9 +4212,8 @@ void VM::run(Chunk &chunk) {
 						checkRefLoop(val, &v.value, line, col);
 						if (val.type == ValueType::REFERENCE && val.ref && val.ref->type == ValueType::REFERENCE) {
 							v.alias = nullptr; // keep the reference object: it knows when its target dies
-							bool c = v.value.isConst, l = v.value.isLocked;
-							v.value = val;
-							v.value.isConst = c;
+							bool l = v.value.isLocked;
+							pointAgain(v.value, val);
 							v.value.isLocked = l;
 						} else if (val.type == ValueType::REFERENCE) {
 							v.alias = val.ptr;
