@@ -709,10 +709,12 @@ struct EscWalk {
 	}
 };
 
-// does the program hand a `let const`, a const parameter or a const loop variable to an `@` parameter? By name: a shared name only costs the native parameter type
+// does the program hand a const (`let const`, a const parameter or loop variable) or a place inside something (`@l[i]`, `@o.f`) to an `@` parameter? By name: a shared name only costs the native parameter type
 static bool handsConstToRef(const std::vector<Stmt *> &program) {
 	std::set<std::string> consts, refFns, refs; // functions with an `@` parameter; names passed as `@x`
 	std::vector<std::pair<std::string, std::string>> plain; // function, name of a plain argument
+	bool place = false; // `@l[i]` or `@o.f`: whether the container or object is const shows only at run time
+	auto isPlace = [](const Expr *e) { return e && (e->type == ExprType::INDEX || e->type == ExprType::GET); };
 	auto params = [&](const std::string &fn, const std::vector<ParamSpec> &ps) {
 		for (auto &p : ps) {
 			if (p.isConst) consts.insert(p.name);
@@ -740,13 +742,17 @@ static bool handsConstToRef(const std::vector<Stmt *> &program) {
 			auto o = static_cast<OwnershipExpr *>(e);
 			if (o->mode == CopyMode::REF && o->expr && o->expr->type == ExprType::VAR)
 				refs.insert(static_cast<VarExpr *>(o->expr)->name);
+			place = place || (o->mode == CopyMode::REF && isPlace(o->expr));
 		} else if (e->type == ExprType::LAMBDA) {
 			params("", static_cast<LambdaExpr *>(e)->params);
 			body(static_cast<LambdaExpr *>(e)->body);
 		} else if (e->type == ExprType::CALL) {
 			auto c = static_cast<CallExpr *>(e);
 			for (size_t i = 0; i < c->args.size(); i++)
-				if (c->args[i] && c->args[i]->type == ExprType::VAR) {
+				if (isPlace(c->args[i])) {
+					if (i < c->modes.size() && c->modes[i] == CopyMode::REF) place = true;
+					else plain.push_back({c->name, ""});
+				} else if (c->args[i] && c->args[i]->type == ExprType::VAR) {
 					const std::string &n = static_cast<VarExpr *>(c->args[i])->name;
 					if (i < c->modes.size() && c->modes[i] == CopyMode::REF) refs.insert(n);
 					else plain.push_back({c->name, n});
@@ -758,8 +764,8 @@ static bool handsConstToRef(const std::vector<Stmt *> &program) {
 	for (auto &n : refs)
 		if (consts.count(n)) return true;
 	for (auto &[fn, n] : plain)
-		if (refFns.count(fn) && consts.count(n)) return true;
-	return false;
+		if (refFns.count(fn) && (n.empty() || consts.count(n))) return true;
+	return place && !refFns.empty();
 }
 
 // per `@` parameter of every top-level function: can the reference escape? (greatest fixed point: all start as "no", an escape only ever turns one to "yes")

@@ -1,0 +1,18 @@
+a: Cannot assign to const reference
+s: Cannot assign to const reference
+1 q 1 q
+p first: Cannot assign to const reference 3
+p second: Cannot assign to const reference 3
+1 3
+v: Cannot assign to const reference
+7 8
+v: Cannot assign to const reference
+8 9
+w: Cannot assign to const reference
+i: Cannot assign to const reference
+0 7
+w: Cannot assign to const reference
+i: Cannot assign to const reference
+1 8
+Program finished successfully in X seconds with code 0
+rc=0

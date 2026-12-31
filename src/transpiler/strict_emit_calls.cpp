@@ -543,6 +543,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				}
 				if (x->type == ExprType::INDEX || x->type == ExprType::GET) { // S23: `@l[i]` of a local list of ints / floats, `@o.f` of an object field: a C++ reference that lives for the call
 					auto *fg = x->type == ExprType::GET ? static_cast<GetExpr *>(x) : nullptr;
+					if ((gConstVar.count(x) || (fg && gConstMay.count(fg->object))) && !p.isConst && writesParam(fi.f, p.name)) unsup("an element or field of a const passed with @ (the VM raises ConstError)", line, col);
 					const bool slotF = fg && (ar.want == K::O || ar.want == K::LI || ar.want == K::LF || ar.want == K::LB || ar.want == K::LO || ar.want == K::G || ar.want == K::D || ar.want == K::SE) && simpleObj(fg->object); // `step(@self.player)`, `fill(@self.items)`: a C++ reference to the member (a handle, a vector): the callee may put another value into it
 					if ((!scalarP && !slotF) || bigT(p.sty)) unsup("reference argument that is not a variable", line, col);
 					if (x->type == ExprType::INDEX) {
@@ -2064,11 +2065,11 @@ Em Emitter::callExpr(CallExpr *c) {
 			}
 			if (c->modes.size() == 2 && c->modes[0] == CopyMode::REF && c->modes[1] == CopyMode::REF && c->args[0]->type == ExprType::VAR && c->args[1]->type == ExprType::VAR) { // a name bound once, by `let const`: the swap is a ConstError
 				auto isC = [&](Expr *a) { auto it = binds.find(static_cast<VarExpr *>(a)->name); return it != binds.end() && it->second.n == 1 && it->second.isConst && !it->second.odd && find(static_cast<VarExpr *>(a)->name); };
-				if (isC(c->args[0]) || isC(c->args[1])) return Em{"ys::raise(\"ConstError\", \"cannot swap constants\", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
+				if (isC(c->args[0]) || isC(c->args[1]) || gConstVar.count(c->args[0]) || gConstVar.count(c->args[1])) return Em{"ys::raise(\"ConstError\", \"cannot swap constants\", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
 			}
 			for (int i = 0; i < 2; i++) {
 				Expr *a = c->args[i];
-				if (c->modes.size() != 2 || c->modes[i] != CopyMode::REF) unsup("swap of this argument", c->line, c->col);
+				if (c->modes.size() != 2 || c->modes[i] != CopyMode::REF || gConstVar.count(a)) unsup("swap of this argument", c->line, c->col); // (a const one: the VM raises ConstError)
 				Expr *t = a;
 				if (t->type == ExprType::VAR) {
 					VarInfo *vi = find(static_cast<VarExpr *>(t)->name);

@@ -409,7 +409,7 @@ inline void __y_assign_param(Value &var, Value v) {
 }
 // binds a parameter in the Env: the flags of the argument join those of the parameter
 inline void __y_bind(const std::shared_ptr<Env> &env, const char *name, const Value &v, bool locked, bool isConst) { env->set(name, v, locked || v.isLocked, isConst || (v.isConst && (v.type == ValueType::INSTANCE || (name[0] == 's' && !__builtin_strcmp(name, "self"))))); } // a const argument is not const in the callee, but a const receiver stays const
-inline bool __y_ref_const(const Value &v) { const Value *t = v.type == ValueType::REFERENCE ? v.get_ptr_safe() : nullptr; return v.isConst || (t && t->isConst); }
+inline bool __y_ref_const(const Value &v) { return v.isConst; } // (a const target behind a plain reference is seen by the store, with its own text)
 inline Value __y_flagged(Value v, bool isConst, bool isLocked) { v.isConst |= isConst; v.isLocked |= isLocked; return v; }
 inline void __y_plain(Value &v) {
     static_assert(offsetof(Value, isLocked) == offsetof(Value, isConst) + 1, "the two flags are tested with one load");

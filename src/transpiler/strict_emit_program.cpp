@@ -1668,8 +1668,11 @@ bool Emitter::writesParam(const FuncStmt *f0, const std::string &name0) {
 			};
 			if (capWritten(f->body).count(name)) return true;
 			visitStmts(f->body, [&](Stmt *s) {
-				if (s->type == StmtType::ASSIGN) w = w || mine(static_cast<AssignStmt *>(s)->target);
-				else if (s->type == StmtType::DELETE) w = w || mine(static_cast<DeleteStmt *>(s)->target);
+				if (s->type == StmtType::ASSIGN) {
+					auto *a = static_cast<AssignStmt *>(s);
+					const bool points = a->target->type == ExprType::VAR && a->value && a->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a->value)->mode == CopyMode::REF; // `n = @y`: the name refers to y from here on, nothing is stored
+					w = w || (!points && mine(a->target));
+				} else if (s->type == StmtType::DELETE) w = w || mine(static_cast<DeleteStmt *>(s)->target);
 				else if (s->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(s)->targets) w = w || mine(t);
 			}, [&](Expr *x) {
 				if (x->type == ExprType::INC_DEC) w = w || mine(static_cast<IncDecExpr *>(x)->expr);
@@ -1678,6 +1681,8 @@ bool Emitter::writesParam(const FuncStmt *f0, const std::string &name0) {
 					if (x->type == ExprType::METHOD_CALL && mine(static_cast<MethodCallExpr *>(x)->object) && !reads.count(static_cast<MethodCallExpr *>(x)->method)) w = true;
 					const FuncStmt *d = x->res ? x->res->decl : nullptr;
 					const std::vector<Expr *> &as = x->type == ExprType::CALL ? static_cast<CallExpr *>(x)->args : static_cast<MethodCallExpr *>(x)->args;
+					if (!d && x->type == ExprType::CALL) // a function value: what it does with `@name` is not known
+						for (size_t i = 0; i < as.size() && i < static_cast<CallExpr *>(x)->modes.size(); i++) w = w || (static_cast<CallExpr *>(x)->modes[i] == CopyMode::REF && mine(as[i]));
 					for (size_t i = 0; d && i < as.size() && i < d->params.size(); i++) {
 						Expr *a = as[i];
 						if (a->type == ExprType::OWNERSHIP) a = static_cast<OwnershipExpr *>(a)->expr;

@@ -1,0 +1,153 @@
+#mode=strict
+~ a const through a constructor, a kept or re-pointed reference, `swap`, a returned reference, a method that a subclass overrides, named arguments: every write raises
+define class C: {
+#public:
+   let self.n: int = 0
+   define function __construct__(k: @int) -> object: {
+      k += 1
+      self.n = k
+   }
+#protected:
+#private:
+}
+define function f(const p: int) -> None: {
+   try: {
+      let c: C = C(@p)
+      println(c.n)
+   } catch Error as e do: { println("ctor:", e.message) }
+   println(p)
+}
+define function part1() -> None: {
+   f(1)
+   let v: int = 1
+   let c: C = C(@v)
+   println(c.n, v)
+}
+define function f_2(const xs: list[int], const p: int) -> None: {
+   let r: int = @xs[0]
+   try: { r = 9 } catch Error as e do: { println("r:", e.message) }
+   let q: int = @p
+   try: { q = 9 } catch Error as e do: { println("q:", e.message) }
+   println(xs, p, r, q)
+}
+define function part2() -> None: { f_2([1, 2], 3) }
+define function f_3(const a: int, const b: int, const xs: list[int]) -> None: {
+   let x: int = 5
+   try: { swap(@x, @a) } catch Error as e do: { println("sw1:", e.message) }
+   try: { swap(@a, @x) } catch Error as e do: { println("sw2:", e.message) }
+   try: { swap(@xs[0], @xs[1]) } catch Error as e do: { println("sw3:", e.message) }
+   println(a, b, x, xs)
+}
+define function part3() -> None: { f_3(1, 2, [3, 4]) }
+define function bump(n: @int) -> None: { n += 1 }
+define function pick(n: @int) -> @int: { return @n }
+define function f_4(const p: int) -> None: {
+   try: {
+      let r: int = pick(@p)
+      r = 5
+      println("no error", r)
+   } catch Error as e do: { println("ret:", e.message) }
+   println(p)
+}
+define function part4() -> None: { f_4(1) }
+define function addx(xs: @list[int]) -> None: { xs.append(5) }
+define function rep(xs: @list[int]) -> None: { xs = [0] }
+define function setk(d: @dict[str, int]) -> None: { d["z"] = 1 }
+define function total(xs: @list[int]) -> int: { return length(xs) }
+define function f_5(const xs: list[int], const d: dict[str, int]) -> None: {
+   try: { addx(@xs) } catch Error as e do: { println("add:", e.message) }
+   try: { rep(@xs) } catch Error as e do: { println("rep:", e.message) }
+   try: { setk(@d) } catch Error as e do: { println("setk:", e.message) }
+   println(total(@xs), xs, d)
+}
+define function part5() -> None: { f_5([1], {"a": 1}) }
+define class K: {
+#public:
+   let const self.id: int = 4
+   let self.m: int = 1
+   define function bump(n: @int) -> None: { n += self.m }
+   define function go() -> None: {
+      try: { self.bump(@self.id) } catch Error as e do: { println("id:", e.message) }
+      self.bump(@self.m)
+      println(self.id, self.m)
+   }
+#protected:
+#private:
+}
+define class K2: inherits K: {
+#public:
+   define function bump(n: @int) -> None: { n += 100 }
+#protected:
+#private:
+}
+define function each(const ks: list[K]) -> None: {
+   for const k in ks do: {
+      let t: int = 1
+      k.bump(@t)
+      try: { k.bump(@k.m) } catch Error as e do: { println("k.m:", e.message) }
+      println(t, k.m)
+   }
+}
+define function part6() -> None: {
+   K().go()
+   K2().go()
+   each([K(), K2()])
+}
+define function bump_7(n: @int, const by: int = 1) -> None: { n += by }
+define function grow(x: @float) -> None: { x *= 2.0 }
+define function widen(x: @float) -> None: { x += 0.5 }
+define cached function sq(const n: int) -> int: { return n * n }
+define function f_7(const p: int, const x: float) -> int: {
+   try: { bump_7(@p, %by=3) } catch Error as e do: { println("named:", e.message) }
+   try: { grow(@x) } catch Error as e do: { println("x:", e.message) }
+   return sq(p) + p
+}
+define function part7() -> None: {
+   println(f_7(2, 1.5))
+   let big: bigint = 5
+   println(big)
+}
+define class P: {
+#public:
+   let self.x: int = 1
+   define function see() -> int: { return self.x }
+#protected:
+#private:
+}
+define function f_8(const p: int, const xs: list[int], const o: P, const ss: list[str]) -> None: {
+   let a: int = 1
+   let r: int = @a
+   r = 2
+   r = @p
+   try: { r = 3 } catch Error as e do: { println("r:", e.message) }
+   let l: list[int] = @xs
+   try: { l.append(4) } catch Error as e do: { println("l:", e.message) }
+   try: { l[0] = 4 } catch Error as e do: { println("l0:", e.message) }
+   try: { l = [7] } catch Error as e do: { println("l=:", e.message) }
+   let q: P = @o
+   println(q.see())
+   try: { q = P() } catch Error as e do: { println("q:", e.message) }
+   let s: str = @ss[0]
+   try: { s = "zz" } catch Error as e do: { println("s:", e.message) }
+   let fx: int = @o.x
+   try: { fx = 5 } catch Error as e do: { println("fx:", e.message) }
+   println(p, xs, o.x, ss, a, r, l, s, fx)
+}
+define function part8() -> None: {
+   f_8(5, [1, 2], P(), ["s"])
+   for const i in 0..2 do: {
+      let r: int = @i
+      try: { r += 3 } catch Error as e do: { println("i:", e.message) }
+      println(i, r)
+   }
+}
+define function main() -> None: {
+   part1()
+   part2()
+   part3()
+   part4()
+   part5()
+   part6()
+   part7()
+   part8()
+}

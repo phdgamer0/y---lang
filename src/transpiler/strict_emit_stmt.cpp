@@ -775,6 +775,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 		if (tg->type == ExprType::VAR && a->op == TokenType::ASSIGN && a->value && a->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a->value)->mode == CopyMode::REF) { // 8F: `r = @y` / `r = @b.f` of a ys::VRef
 			VarInfo *rv = find(static_cast<VarExpr *>(tg)->name);
 			Expr *in = static_cast<OwnershipExpr *>(a->value)->expr;
+			if (gConstVar.count(in) && cur && cur->f && writesParam(cur->f, static_cast<VarExpr *>(tg)->name)) unsup("a reference variable that is written and pointed at a const (the VM raises ConstError)", a->line, a->col);
 			if (rv && rv->vref && (in->type == ExprType::VAR || in->type == ExprType::GET)) {
 				if (in->type == ExprType::VAR) {
 					const std::string &yn = static_cast<VarExpr *>(in)->name;

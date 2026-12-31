@@ -1,0 +1,103 @@
+#mode=strict
+~ elements and fields of a const container or object, and a const, given by reference to functions and function values: the write raises
+define function bump(n: @int) -> None: { n += 1 }
+define function tag(s: @str) -> None: { s = s + "!" }
+define function el(const xs: list[int], const ss: list[str]) -> None: {
+   try: { bump(@xs[0]) } catch Error as e do: { println("xs0:", e.message) }
+   try: { tag(@ss[0]) } catch Error as e do: { println("ss0:", e.message) }
+   println(xs, ss)
+}
+define function part1() -> None: { el([1, 2], ["a"]) }
+define function dd(const d: dict[str, int]) -> None: {
+   try: { bump(@d["k"]) } catch Error as e do: { println("d:", e.message) }
+   println(d)
+}
+define function part2() -> None: { dd({"k": 1}) }
+define function part3() -> None: {
+   let const f: function[(@int) -> None] = bump
+   let v: int = 1
+   f(@v)
+   println(v)
+   for const i in [5, 6] do: {
+      try: { f(@i) } catch Error as e do: { println("fv:", e.message) }
+      println(i)
+   }
+}
+define function once(n: @int, const f: function[(@int) -> None]) -> None: { f(@n) }
+define function kinds(const a: float, const b: bool, const n: int | None) -> None: {
+   if n is not None: {
+      println("n", n)
+   }
+   println(a, b)
+}
+define function deep(const p: int) -> int: {
+   let r: int = p
+   let q: int = @r
+   bump(@q)
+   try: { once(@p, bump) } catch Error as e do: { println("once:", e.message) }
+   return r + p
+}
+define function gen(const p: int) -> int: {
+   let total: int = 0
+   for const i in 0..3 do: {
+      let j: int = i
+      while j < 3 do: {
+         bump(@j)
+         total += j
+         try: { bump(@i) } catch Error as _e do: { total += 100 }
+      }
+   }
+   return total + p
+}
+define function part4() -> None: {
+   kinds(1.5, true, 3)
+   println(deep(4), gen(1))
+}
+define function addx(xs: @list[int]) -> None: { xs.append(5) }
+define function see(n: @int) -> int: { return n }
+define class P: {
+#public:
+   let self.x: int = 1
+   let self.xs: list[int] = [1]
+   define function grow() -> None: { addx(@self.xs) }
+   define function inc() -> None: { bump(@self.x) }
+   define function get() -> int: { return see(@self.x) }
+#protected:
+#private:
+}
+define class Q: {
+#public:
+   let self.p: P = P()
+   let self.ps: list[P] = [P(), P()]
+#protected:
+#private:
+}
+define function objs(const p: P, const q: Q) -> None: {
+   try: { p.grow() } catch Error as e do: { println("grow:", e.message) }
+   try: { p.inc() } catch Error as e do: { println("inc:", e.message) }
+   try: { bump(@q.p.x) } catch Error as e do: { println("q.p.x:", e.message) }
+   try: { bump(@q.ps[1].x) } catch Error as e do: { println("q.ps1.x:", e.message) }
+   println(p.get(), p.x, p.xs, q.p.x, q.ps[1].x, see(@q.p.x))
+}
+define function part5() -> None: {
+   let p: P = P()
+   p.grow()
+   p.inc()
+   objs(p, Q())
+   for const o in [p, P()] do: {
+      try: { bump(@o.x) } catch Error as e do: { println("o.x:", e.message) }
+      try: { o.inc() } catch Error as e do: { println("o.inc:", e.message) }
+      println(o.x)
+   }
+   let const g: list[list[int]] = [[1, 2], [3]]
+   try: { addx(@g[0]) } catch Error as e do: { println("g0:", e.message) }
+   try: { bump(@g[0][1]) } catch Error as e do: { println("g01:", e.message) }
+   println(g)
+}
+define function main() -> None: {
+   part1()
+   part2()
+   part3()
+   part4()
+   part5()
+}

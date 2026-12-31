@@ -264,7 +264,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				output += "    { Value _tv = " + (have ? "__y_val(" + val + ")" : std::string("Value::NoType()")) + "; ";
 				if (have)
 					output += "enforceType(_tv, " + specRef(let->spec->str()) + ", " + cppStr("'" + let->name + "'") + ", " + std::to_string(let->line) + ", " + std::to_string(let->col) + "); ";
-				output += "current_env->declare(" + cppStr(let->name) + ", _tv, " + (lock ? "true" : "false") + ", false); }\n";
+				output += "current_env->declare(" + cppStr(let->name) + ", _tv, " + (lock ? "true" : "false") + ", _tv.type == ValueType::REFERENCE && _tv.isConst); }\n";
 				shadowWithEnv(let->name);
 				setSpec(let->name, SpecInfo{let->spec->str(), "", let->isLocked});
 				break;
@@ -367,7 +367,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				output += "    { Value _tv = " + (have ? "__y_val(" + valCode + ")" : std::string("Value::NoType()")) + "; ";
 				if (have)
 					output += "enforceType(_tv, " + specRef(sp->str()) + ", " + cppStr("'" + name + "'") + ", " + std::to_string(ml->line) + ", " + std::to_string(ml->col) + "); ";
-				output += "current_env->declare(" + cppStr(name) + ", _tv, " + (lock ? "true" : "false") + ", false); }\n";
+				output += "current_env->declare(" + cppStr(name) + ", _tv, " + (lock ? "true" : "false") + ", _tv.type == ValueType::REFERENCE && _tv.isConst); }\n";
 				bindPlain(name);
 				setSpec(name, SpecInfo{sp->str(), "", false});
 			} else {

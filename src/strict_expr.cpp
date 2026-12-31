@@ -134,9 +134,16 @@ TypeP StrictTc::expr(Expr *e, TypeP expected) {
 	}
 	if ((e->type == ExprType::VAR || e->type == ExprType::GET) && t->k == TK::Str && constSrcAny(e))
 		gConstStrVar.insert(e);
-	if (e->type == ExprType::VAR)
+	if (e->type == ExprType::VAR) {
 		if (VarInfo *vi = lookup(static_cast<VarExpr *>(e)->name); vi && vi->isConst)
 			gConstVar.insert(e);
+	} else if (e->type == ExprType::INDEX || e->type == ExprType::GET) { // an element or field of a const
+		const bool guard = lastConstWasGuard, held = lastConstHeld;
+		std::string what;
+		if (isConstTarget(e, &what)) gConstVar.insert(e);
+		lastConstWasGuard = guard;
+		lastConstHeld = held;
+	}
 	if (callCanMutate(e))
 		killPaths();
 	if (dumping && !quiet && !curFn.empty() && e->type != ExprType::OMIT_MARKER_EXPR)

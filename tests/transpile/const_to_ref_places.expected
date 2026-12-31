@@ -1,0 +1,30 @@
+xs0: Cannot assign to const reference
+ss0: Cannot assign to const reference
+[1, 2] ["a"]
+d: Cannot assign to const reference
+{"k" : 1}
+2
+fv: Cannot assign to const reference
+5
+fv: Cannot assign to const reference
+6
+n 3
+1.5 true
+once: Cannot assign to const reference
+9 615
+grow: Cannot call mutating method 'append' on const object
+inc: Cannot assign to const reference
+q.p.x: Cannot assign to const reference
+q.ps1.x: Cannot assign to const reference
+2 2 [1, 5] 1 1 1
+o.x: Cannot assign to const reference
+o.inc: Cannot assign to const reference
+2
+o.x: Cannot assign to const reference
+o.inc: Cannot assign to const reference
+1
+g0: Cannot call mutating method 'append' on const object
+g01: Cannot assign to const reference
+[[1, 2], [3]]
+Program finished successfully in X seconds with code 0
+rc=0

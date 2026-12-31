@@ -1590,6 +1590,10 @@ void Emitter::fieldAlias(LetStmt *l, GetExpr *g, std::string &out) {
 
 void Emitter::aliasLet(LetStmt *l, std::string &out, bool global) {
 		auto *o = static_cast<OwnershipExpr *>(l->value);
+		const bool constPlace = gConstVar.count(o->expr) || (o->expr->type == ExprType::GET && gConstMay.count(static_cast<GetExpr *>(o->expr)->object));
+		const bool constWrite = constPlace && cur && cur->f && (kindOf(l->sty) == K::O ? reassigns(cur->f->body, l->name) : writesParam(cur->f, l->name)); // the VM raises at the write
+		if (constWrite && (o->expr->type == ExprType::GET || (o->expr->type == ExprType::INDEX && !(static_cast<IndexExpr *>(o->expr)->base->type == ExprType::VAR && isConstName(static_cast<VarExpr *>(static_cast<IndexExpr *>(o->expr)->base)->name)))))
+			unsup("a written reference to an element or field of a const (the VM raises ConstError)", l->line, l->col);
 		if (global && o->expr->type == ExprType::VAR) { // S23: `let alias = @counter` at the top level of the file: a C++ reference bound where it is defined
 			const std::string &gn = static_cast<VarExpr *>(o->expr)->name;
 			VarInfo *gv = gn == "self" ? nullptr : find(gn);
@@ -1647,7 +1651,8 @@ void Emitter::aliasLet(LetStmt *l, std::string &out, bool global) {
 			auto bi = binds.find(xn);
 			if (anyLambda || bi == binds.end() || bi->second.n != 1 || bi->second.odd || !bi->second.isConst || xn == l->name) unsup("reference to or of a const variable", l->line, l->col);
 			xConst = true;
-		}
+		} else if (constWrite) // a const parameter or loop variable
+			xConst = true;
 		if (isConstName(l->name)) unsup("reference to or of a const variable", l->line, l->col);
 		if (xv->constRef) xConst = true;
 		if (xConst && !constRefUsesOk(l->name, k)) unsup("reference to or of a const variable", l->line, l->col);

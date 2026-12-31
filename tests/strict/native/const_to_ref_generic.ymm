@@ -1,0 +1,41 @@
+#mode=strict
+~ a const given by reference to a generic function, as one of two arguments, from a loop over a list: the write raises
+define function set_to[T](x: @T, const v: T) -> None: { x = v }
+define function look[T](x: @T) -> T: { return x }
+define function f(const a: int, const s: str) -> None: {
+   try: { set_to(@a, 9) } catch Error as e do: { println("a:", e.message) }
+   try: { set_to(@s, "z") } catch Error as e do: { println("s:", e.message) }
+   println(look(@a), look(@s), a, s)
+}
+define function part1() -> None: { f(1, "q") }
+define function bump(n: @int) -> None: { n += 1 }
+define function two(a: @int, b: @int) -> None: {
+   b += 1
+   a += b
+}
+define function g(const p: int, q: int) -> None: {
+   try: { two(@p, @q) } catch Error as e do: { println("p first:", e.message, q) }
+   try: { two(@q, @p) } catch Error as e do: { println("p second:", e.message, q) }
+   println(p, q)
+}
+define function sw(const s: list[int]) -> None: {
+   for const v in s do: {
+      let k: int = v
+      bump(@k)
+      try: { bump(@v) } catch Error as e do: { println("v:", e.message) }
+      println(v, k)
+   }
+   for const i, const w in enumerate(s) do: {
+      try: { bump(@w) } catch Error as e do: { println("w:", e.message) }
+      try: { bump(@i) } catch Error as e do: { println("i:", e.message) }
+      println(i, w)
+   }
+}
+define function part2() -> None: {
+   g(1, 2)
+   sw([7, 8])
+}
+define function main() -> None: {
+   part1()
+   part2()
+}

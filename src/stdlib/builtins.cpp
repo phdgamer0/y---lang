@@ -1192,7 +1192,7 @@ void Interpreter::registerBuiltins() {
 		auto *val2 = args[1].get_ptr_safe();
 		if (!val1 || !val2)
 			throw RuntimeError("cannot swap null references", l, c);
-		if (val1->isConst || val2->isConst)
+		if (val1->isConst || val2->isConst || args[0].isConst || args[1].isConst) // (an element of a const list: only the reference is const)
 			throw ConstError("cannot swap constants", l, c);
 		Value first = *val1, second = *val2; // (the checks may widen an int: into copies, the second one can still raise)
 		checkRefWrite(args[0], second, l, c); // a variable with a declared type, an element of a typed list or dict
