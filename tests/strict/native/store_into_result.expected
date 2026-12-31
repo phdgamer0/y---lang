@@ -1,0 +1,14 @@
+[9, 7] [[6, 9], [8]]
+i
+j
+v
+i
+j
+v
+[9, 7] [[0, 9], [5]] {"a" : [7]} 5 ["ab", "cdq"]
+List assignment index out of range 45
+List index out of range 46
+Cannot modify a const value 48
+[[0, 9], [5]] [[1, 2], [3]]
+Program finished successfully in X seconds with code 0
+rc=0

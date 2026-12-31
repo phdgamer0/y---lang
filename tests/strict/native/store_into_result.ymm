@@ -1,0 +1,50 @@
+#mode=strict
+~ stores into a list that a method hands out: `o.getll()[0][1] = 9` changes the object, also one level deeper; the call comes first, then the indexes, then the value
+define class P: {
+   #public:
+      define function __construct__() -> object: { let self.n: int = 1 }
+   #protected:
+   #private:
+}
+define class C: {
+   #public:
+      define function __construct__() -> object: {
+         let self.l: list[int] = [1, 2]
+         let self.ll: list[list[int]] = [[1, 2], [3]]
+         let self.d: dict[str, list[int]] = {"a": [1]}
+         let self.lp: list[P] = [P()]
+         let self.ls: list[str] = ["ab", "cd"]
+      }
+      define function getl() -> list[int]: { return self.l }
+      define function getll() -> list[list[int]]: { return self.ll }
+      define function getd() -> dict[str, list[int]]: { return self.d }
+      define function getlp() -> list[P]: { return self.lp }
+      define function getls() -> list[str]: { return self.ls }
+   #protected:
+   #private:
+}
+define function idx(const s: str) -> int: {
+   println(s)
+   return 0
+}
+define function main() -> None: {
+   let o := C()
+   o.getl()[0] = 9
+   o.getl()[1] += 5
+   o.getll()[0][1] = 9
+   o.getll()[0][0] += 5
+   o.getll()[-1][-1] = 8
+   println(o.l, o.ll)
+   o.getll()[idx("i")][idx("j")] = idx("v")
+   o.getll()[idx("i")][idx("j")] += idx("v")
+   o.getll()[1] = [5]
+   o.getd()["a"][0] = 7
+   o.getlp()[0].n = 5
+   o.getls()[1] += "q"
+   println(o.l, o.ll, o.d, o.lp[0].n, o.ls)
+   try: { o.getll()[0][7] = 8 } catch Error as e do: { println(e.message, e.line) }
+   try: { o.getll()[9][0] = 8 } catch Error as e do: { println(e.message, e.line) }
+   let const c := C()
+   try: { c.getll()[0][1] = 9 } catch Error as e do: { println(e.message, e.line) }
+   println(o.ll, c.ll)
+}

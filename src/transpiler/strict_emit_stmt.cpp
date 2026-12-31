@@ -750,8 +750,13 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 		Expr *tg = a->target;
 		if (tg->type == ExprType::INDEX) constResult(static_cast<IndexExpr *>(tg)->base);
 		if (a->op == TokenType::ASSIGN && (tg->type == ExprType::INDEX || tg->type == ExprType::GET)) aliasStore(a->value); // N9
-		if (tg->type == ExprType::INDEX && (twinCallOf(static_cast<IndexExpr *>(tg)->base, false) || cellShape(static_cast<IndexExpr *>(tg)->base)) && static_cast<IndexExpr *>(tg)->index->type != ExprType::RANGE && static_cast<IndexExpr *>(tg)->index->type != ExprType::SLICE) { // generics v5 (5a): `first(xs)[0] = 5` stores into the element the call hands back
-			auto *ix = static_cast<IndexExpr *>(tg);
+		IndexExpr *held = tg->type == ExprType::INDEX ? static_cast<IndexExpr *>(tg) : nullptr; // the index whose base is a call: `f()[0] = v`, and the `f()[0]` of `f()[0][1] = v`
+		while (held && held->base->type == ExprType::INDEX) held = static_cast<IndexExpr *>(held->base);
+		if (held && held != tg && kindOf(held->base->sty) != K::G) held = static_cast<IndexExpr *>(tg);
+		const bool callBase = held && (held->base->type == ExprType::CALL || held->base->type == ExprType::METHOD_CALL), twinBase = held && (twinCallOf(held->base, false) || cellShape(held->base));
+		if (callBase && !twinBase && kindOf(held->base->sty) == K::G) unsup("a store into a list that a call made and nothing holds", held->base->line, held->base->col);
+		if (twinBase && static_cast<IndexExpr *>(tg)->index->type != ExprType::RANGE && static_cast<IndexExpr *>(tg)->index->type != ExprType::SLICE) { // generics v5 (5a): `first(xs)[0] = 5` stores into the element the call hands back
+			auto *ix = held;
 			Expr *tc = ix->base;
 			std::string nm = "__tw" + std::to_string(++uniq), inner;
 			K tk = kindOf(tc->sty);

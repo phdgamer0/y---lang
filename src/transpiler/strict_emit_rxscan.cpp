@@ -19,6 +19,7 @@ namespace ysemit {
 namespace {
 
 using Bits = std::bitset<256>;
+int firstByte(const Bits &b) { int i = 0; while (i < 256 && !b[(size_t)i]) i++; return i; } // (bitset::_Find_first exists only in libstdc++)
 struct Node;
 using Seq = std::vector<Node>;
 struct Node {
@@ -82,7 +83,7 @@ struct Parser {
 			Bits one;
 			bool cls = false;
 			int lo = -1;
-			if (c == '\\') { i++; if (!esc(one, cls)) return false; if (!cls) lo = (int)one._Find_first(); }
+			if (c == '\\') { i++; if (!esc(one, cls)) return false; if (!cls) lo = firstByte(one); }
 			else if (c == '[' || c < 0x20 || c >= 0x7f) return false; // `[:alpha:]`, a byte we do not read
 			else if (c == '-' && !(first || (i + 1 < s.size() && s[i + 1] == ']'))) return false; // a `-` that is no range
 			else { i++; lo = c; one.set(c); }
@@ -91,7 +92,7 @@ struct Parser {
 				i++;
 				int hi = -1;
 				unsigned char d = (unsigned char)s[i];
-				if (d == '\\') { i++; Bits e; bool k = false; if (!esc(e, k) || k) return false; hi = (int)e._Find_first(); }
+				if (d == '\\') { i++; Bits e; bool k = false; if (!esc(e, k) || k) return false; hi = firstByte(e); }
 				else if (d >= 0x20 && d < 0x7f && d != '[' && d != '-') { i++; hi = d; }
 				else return false;
 				if (hi < lo) return false;
@@ -260,7 +261,7 @@ struct Gen {
 			if (!n.group && n.mn == 1 && n.mx == 1 && n.set.count() == 1) { // a run of literal bytes
 				std::string run;
 				size_t k = j;
-				for (; k < q.size() && !q[k].group && q[k].mn == 1 && q[k].mx == 1 && q[k].set.count() == 1; k++) run += (char)q[k].set._Find_first();
+				for (; k < q.size() && !q[k].group && q[k].mn == 1 && q[k].mx == 1 && q[k].set.count() == 1; k++) run += (char)firstByte(q[k].set);
 				if (run.size() == 1) line(d, "if (p >= n || s[p] != " + chr((unsigned char)run[0]) + ") return false;"), line(d, "p++;");
 				else line(d, "if (n - p < " + std::to_string(run.size()) + " || memcmp(s + p, " + lit(run) + ", " + std::to_string(run.size()) + ")) return false;"), line(d, "p += " + std::to_string(run.size()) + ";");
 				j = k - 1;
