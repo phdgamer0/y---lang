@@ -1,0 +1,10 @@
+#mode=strict
+define function grow(@l: list[int]) -> None: { l.append(9) }
+
+define function main() -> None: {
+   let const xs: list[list[int]] = [[1], [2]]
+   let c := xs
+   c.append([3])
+   try: { grow(@c[0]) } catch ConstError as e do: { println("copy of a const collection:", e.message) }
+   println(xs, c)
+}

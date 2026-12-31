@@ -1,0 +1,51 @@
+list change c[0]: Cannot call mutating method 'append' on const object
+list change t[0]: Cannot call mutating method 'append' on const object
+list change xs[1]: Cannot call mutating method 'append' on const object
+list replace c[0]: Cannot assign to const variable via reference
+list replace t[0]: Cannot assign to const variable via reference
+list replace xs[1]: Cannot assign to const reference
+[[1], [1]] [[1], [1]] [[1]]
+dict change c[0]: Cannot modify a const value
+dict change t[0]: Cannot modify a const value
+dict change xs[1]: Cannot modify a const value
+dict replace c[0]: Cannot assign to const variable via reference
+dict replace t[0]: Cannot assign to const variable via reference
+dict replace xs[1]: Cannot assign to const reference
+[{"k" : 1}, {"k" : 1}] [{"k" : 1}, {"k" : 1}] [{"k" : 1}]
+set change c[0]: Cannot call mutating method 'add' on const object
+set change t[0]: Cannot call mutating method 'add' on const object
+set change xs[1]: Cannot call mutating method 'add' on const object
+set replace c[0]: Cannot assign to const variable via reference
+set replace t[0]: Cannot assign to const variable via reference
+set replace xs[1]: Cannot assign to const reference
+[{1}, {1}] [{1}, {1}] [{1}]
+text change c[0]: Cannot call mutating method 'append' on const object
+text change t[0]: Cannot call mutating method 'append' on const object
+text change xs[1]: Cannot call mutating method 'append' on const object
+text replace c[0]: Cannot assign to const variable via reference
+text replace t[0]: Cannot assign to const variable via reference
+text replace xs[1]: Cannot assign to const reference
+["ab", "ab"] ["ab", "ab"] ["ab"]
+object change c[0]: Cannot change property 'n' of a const object
+object change t[0]: Cannot change property 'n' of a const object
+object change xs[1]: Cannot change property 'n' of a const object
+object replace c[0]: Cannot assign to const variable via reference
+object replace t[0]: Cannot assign to const variable via reference
+object replace xs[1]: Cannot assign to const reference
+[P1, P1] [P1, P1] [P1]
+float change c[0] done
+float change t[0]: Cannot assign to const variable via reference
+float change xs[1]: Cannot assign to const reference
+float replace c[0] done
+float replace t[0]: Cannot assign to const variable via reference
+float replace xs[1]: Cannot assign to const reference
+[1.5, 1.5] [8.0, 1.5] [1.5]
+number change c[0] done
+number change t[0]: Cannot assign to const variable via reference
+number change xs[1]: Cannot assign to const reference
+number replace c[0] done
+number replace t[0]: Cannot assign to const variable via reference
+number replace xs[1]: Cannot assign to const reference
+[1, 1] [8, 1] [1]
+Program finished successfully in X seconds with code 0
+rc=0

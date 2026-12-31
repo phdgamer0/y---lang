@@ -410,9 +410,9 @@ inline void __y_assign_param(Value &var, Value v) {
 // binds a parameter in the Env: the flags of the argument join those of the parameter
 inline void __y_bind(const std::shared_ptr<Env> &env, const char *name, const Value &v, bool locked, bool isConst) { env->set(name, v, locked || v.isLocked, isConst || (v.isConst && (v.type == ValueType::INSTANCE || (name[0] == 's' && !__builtin_strcmp(name, "self"))))); } // a const argument is not const in the callee, but a const receiver stays const
 // 2, not true: the parameter is const because of its argument, not by its declaration, so it can be pointed elsewhere
-inline int __y_ref_const(const Value &v) { // a const reference, or one to a place that holds a const object (a const scalar behind a plain reference is seen by the store, with its own text)
+inline int __y_ref_const(const Value &v) { // a const reference, or one to a place that holds a const object or collection (a const scalar behind a plain reference is seen by the store, with its own text)
     const Value *t = v.type == ValueType::REFERENCE ? v.get_ptr_safe() : nullptr;
-    return v.isConst || (t && t->isConst && t->type == ValueType::INSTANCE) ? 2 : 0;
+    return v.isConst || (t && t->isConst && t->ref) ? 2 : 0;
 }
 inline Value __y_flagged(Value v, bool isConst, bool isLocked) { v.isConst |= isConst; v.isLocked |= isLocked; return v; }
 inline void __y_plain(Value &v) {
@@ -615,7 +615,8 @@ inline void __y_assign(const std::shared_ptr<Env>& env, const std::string& name,
         }
     }
     if (v.type == ValueType::REFERENCE) return __y_rebind_env(env, name, v);
-    __y_store_val(var.value, var.isConst, var.isLocked, v, var.alias);
+    const bool valueConst = var.value.type == ValueType::REFERENCE && var.value.frozen && !var.value.isConst; // const only because the value it refers to is: the store says so ("via reference")
+    __y_store_val(var.value, var.isConst && !valueConst, var.isLocked, v, var.alias);
 }
 inline bool __y_ref_hook(const Value &v, Value &out); // an object's __ref__ (see "Classes and objects")
 // a reference to an Env variable dies when the variable is deleted (the VM: reads NoType, writes are dropped)

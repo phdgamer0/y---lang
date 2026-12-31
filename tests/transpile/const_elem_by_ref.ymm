@@ -1,0 +1,166 @@
+~ An element of a const list that stands in another list (a plain copy, append) is const by itself: a change through an `@` parameter raises, and an
+~ assignment says `const variable via reference`, not `const reference` (that is what a place inside a const says).
+define class P: {
+#public:
+define function __construct__() -> object: { let self.n = 1 }
+define function give(x) -> None: { self.n = x }
+define function __to_string__() -> str: { return "P" + string(self.n) }
+#protected:
+#private:
+}
+define function change_list(@v) -> None: { v.append(9) }
+define function replace_list(@v) -> None: { v = [8] }
+define function change_dict(@v) -> None: { v["z"] = 9 }
+define function replace_dict(@v) -> None: { v = {"q": 8} }
+define function change_set(@v) -> None: { v.add(9) }
+define function replace_set(@v) -> None: { v = {8} }
+define function change_text(@v) -> None: { v.append("x") }
+define function replace_text(@v) -> None: { v = "q" }
+define function change_object(@v) -> None: { v.n = 9 }
+define function replace_object(@v) -> None: { v = P() }
+define function change_float(@v) -> None: { v += 9.0 }
+define function replace_float(@v) -> None: { v = 8.0 }
+define function change_number(@v) -> None: { v += 9 }
+define function replace_number(@v) -> None: { v = 8 }
+define function try_list() -> None: {
+   let const xs = [[1], [1]]
+   let c = xs
+   let t = []
+   t.append(xs[0])
+   try: { change_list(@c[0])
+   println("list change c[0] done") } catch Error as e do: { println("list change c[0]:", e.message) }
+   try: { change_list(@t[0])
+   println("list change t[0] done") } catch Error as e do: { println("list change t[0]:", e.message) }
+   try: { change_list(@xs[1])
+   println("list change xs[1] done") } catch Error as e do: { println("list change xs[1]:", e.message) }
+   try: { replace_list(@c[0])
+   println("list replace c[0] done") } catch Error as e do: { println("list replace c[0]:", e.message) }
+   try: { replace_list(@t[0])
+   println("list replace t[0] done") } catch Error as e do: { println("list replace t[0]:", e.message) }
+   try: { replace_list(@xs[1])
+   println("list replace xs[1] done") } catch Error as e do: { println("list replace xs[1]:", e.message) }
+   println(xs, c, t)
+}
+define function try_dict() -> None: {
+   let const xs = [{"k": 1}, {"k": 1}]
+   let c = xs
+   let t = []
+   t.append(xs[0])
+   try: { change_dict(@c[0])
+   println("dict change c[0] done") } catch Error as e do: { println("dict change c[0]:", e.message) }
+   try: { change_dict(@t[0])
+   println("dict change t[0] done") } catch Error as e do: { println("dict change t[0]:", e.message) }
+   try: { change_dict(@xs[1])
+   println("dict change xs[1] done") } catch Error as e do: { println("dict change xs[1]:", e.message) }
+   try: { replace_dict(@c[0])
+   println("dict replace c[0] done") } catch Error as e do: { println("dict replace c[0]:", e.message) }
+   try: { replace_dict(@t[0])
+   println("dict replace t[0] done") } catch Error as e do: { println("dict replace t[0]:", e.message) }
+   try: { replace_dict(@xs[1])
+   println("dict replace xs[1] done") } catch Error as e do: { println("dict replace xs[1]:", e.message) }
+   println(xs, c, t)
+}
+define function try_set() -> None: {
+   let const xs = [{1}, {1}]
+   let c = xs
+   let t = []
+   t.append(xs[0])
+   try: { change_set(@c[0])
+   println("set change c[0] done") } catch Error as e do: { println("set change c[0]:", e.message) }
+   try: { change_set(@t[0])
+   println("set change t[0] done") } catch Error as e do: { println("set change t[0]:", e.message) }
+   try: { change_set(@xs[1])
+   println("set change xs[1] done") } catch Error as e do: { println("set change xs[1]:", e.message) }
+   try: { replace_set(@c[0])
+   println("set replace c[0] done") } catch Error as e do: { println("set replace c[0]:", e.message) }
+   try: { replace_set(@t[0])
+   println("set replace t[0] done") } catch Error as e do: { println("set replace t[0]:", e.message) }
+   try: { replace_set(@xs[1])
+   println("set replace xs[1] done") } catch Error as e do: { println("set replace xs[1]:", e.message) }
+   println(xs, c, t)
+}
+define function try_text() -> None: {
+   let const xs = ["ab", "ab"]
+   let c = xs
+   let t = []
+   t.append(xs[0])
+   try: { change_text(@c[0])
+   println("text change c[0] done") } catch Error as e do: { println("text change c[0]:", e.message) }
+   try: { change_text(@t[0])
+   println("text change t[0] done") } catch Error as e do: { println("text change t[0]:", e.message) }
+   try: { change_text(@xs[1])
+   println("text change xs[1] done") } catch Error as e do: { println("text change xs[1]:", e.message) }
+   try: { replace_text(@c[0])
+   println("text replace c[0] done") } catch Error as e do: { println("text replace c[0]:", e.message) }
+   try: { replace_text(@t[0])
+   println("text replace t[0] done") } catch Error as e do: { println("text replace t[0]:", e.message) }
+   try: { replace_text(@xs[1])
+   println("text replace xs[1] done") } catch Error as e do: { println("text replace xs[1]:", e.message) }
+   println(xs, c, t)
+}
+define function try_object() -> None: {
+   let const xs = [P(), P()]
+   let c = xs
+   let t = []
+   t.append(xs[0])
+   try: { change_object(@c[0])
+   println("object change c[0] done") } catch Error as e do: { println("object change c[0]:", e.message) }
+   try: { change_object(@t[0])
+   println("object change t[0] done") } catch Error as e do: { println("object change t[0]:", e.message) }
+   try: { change_object(@xs[1])
+   println("object change xs[1] done") } catch Error as e do: { println("object change xs[1]:", e.message) }
+   try: { replace_object(@c[0])
+   println("object replace c[0] done") } catch Error as e do: { println("object replace c[0]:", e.message) }
+   try: { replace_object(@t[0])
+   println("object replace t[0] done") } catch Error as e do: { println("object replace t[0]:", e.message) }
+   try: { replace_object(@xs[1])
+   println("object replace xs[1] done") } catch Error as e do: { println("object replace xs[1]:", e.message) }
+   println(xs, c, t)
+}
+define function try_float() -> None: {
+   let const xs = [1.5, 1.5]
+   let c = xs
+   let t = []
+   t.append(xs[0])
+   try: { change_float(@c[0])
+   println("float change c[0] done") } catch Error as e do: { println("float change c[0]:", e.message) }
+   try: { change_float(@t[0])
+   println("float change t[0] done") } catch Error as e do: { println("float change t[0]:", e.message) }
+   try: { change_float(@xs[1])
+   println("float change xs[1] done") } catch Error as e do: { println("float change xs[1]:", e.message) }
+   try: { replace_float(@c[0])
+   println("float replace c[0] done") } catch Error as e do: { println("float replace c[0]:", e.message) }
+   try: { replace_float(@t[0])
+   println("float replace t[0] done") } catch Error as e do: { println("float replace t[0]:", e.message) }
+   try: { replace_float(@xs[1])
+   println("float replace xs[1] done") } catch Error as e do: { println("float replace xs[1]:", e.message) }
+   println(xs, c, t)
+}
+define function try_number() -> None: {
+   let const xs = [1, 1]
+   let c = xs
+   let t = []
+   t.append(xs[0])
+   try: { change_number(@c[0])
+   println("number change c[0] done") } catch Error as e do: { println("number change c[0]:", e.message) }
+   try: { change_number(@t[0])
+   println("number change t[0] done") } catch Error as e do: { println("number change t[0]:", e.message) }
+   try: { change_number(@xs[1])
+   println("number change xs[1] done") } catch Error as e do: { println("number change xs[1]:", e.message) }
+   try: { replace_number(@c[0])
+   println("number replace c[0] done") } catch Error as e do: { println("number replace c[0]:", e.message) }
+   try: { replace_number(@t[0])
+   println("number replace t[0] done") } catch Error as e do: { println("number replace t[0]:", e.message) }
+   try: { replace_number(@xs[1])
+   println("number replace xs[1] done") } catch Error as e do: { println("number replace xs[1]:", e.message) }
+   println(xs, c, t)
+}
+define function main() -> None: {
+   try_list()
+   try_dict()
+   try_set()
+   try_text()
+   try_object()
+   try_float()
+   try_number()
+}
