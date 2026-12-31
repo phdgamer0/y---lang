@@ -1,0 +1,5 @@
+3
+file.write() has no parameter names to bind (named arguments need a built-in method with a documented signature)
+3
+Program finished successfully in X seconds with code 0
+rc=0

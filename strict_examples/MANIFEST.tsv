@@ -1487,7 +1487,7 @@ book/ch05/p6/a66.ymm	dynamic-by-purpose	no	deliberate error test: the original f
 book/ch05/p6/a67.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: the built-in method 'sort' does not take named arguments in a strict file (the original ends with E0017 TypeError)
 book/ch05/p6/a68.ymm	strict	yes	
 book/ch05/p6/a69.ymm	strict	yes	
-book/ch05/p6/a70.ymm	strict	yes	
+book/ch05/p6/a70.ymm	strict	no	a written reference to an element or field of a const (the VM raises ConstError) at 4:1
 book/ch05/p6/b01.ymm	strict	yes	
 book/ch05/p6/b02.ymm	strict	yes	
 book/ch05/p6/b03.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete b' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)

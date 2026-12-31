@@ -302,7 +302,7 @@ dict[K, V].to_list() -> list[tuple[K, V]]
 ```
 file.is_open() -> bool
 file.write(data: any) -> None
-file.write(data: any, flush: bool) -> None
+file.write(data: any, replace: bool) -> None
 file.clear() -> None
 file.read() -> str
 file.read_lines() -> list[str]
