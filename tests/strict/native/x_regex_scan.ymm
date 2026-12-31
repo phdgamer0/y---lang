@@ -28,7 +28,7 @@ define function ends(const s: str) -> str: {
 }
 
 define function classes(const s: str) -> str: {
-   return f"{Regex.find_all("\\s", s)} {Regex.find_all("\\w", s)} {Regex.find_all("\\S", s)} {Regex.find_all(".", s)} {Regex.find_all("[^a]", s)} {Regex.find_all("\\D", s)}"
+   return f"{length(Regex.find_all("\\s", s))} {length(Regex.find_all("\\w", s))} {length(Regex.find_all("\\S", s))} {length(Regex.find_all(".", s))} {length(Regex.find_all("[^a]", s))} {length(Regex.find_all("\\D", s))} {length(Regex.find_all("\\W", s))}"
 }
 
 define function bad(const p: str) -> str: {
