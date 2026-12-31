@@ -1166,6 +1166,7 @@
 "warn_or_raise",
 "warn_plain",
 "wcb_release",
+"wchk",
 "wci",
 "wcm",
 "wcv",

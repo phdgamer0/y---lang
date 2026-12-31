@@ -1,0 +1,86 @@
+#mode=strict
+~ a reference into self that a callee or the method writes later (the older backend: the native one cannot test the const bit where the callee writes): on a const object ConstError at the write, on a plain object the write
+define class A: {
+   #public:
+      define function __construct__() -> object: {
+         let self.n: int = 1
+         let self.c: list[int] = [1, 2]
+      }
+      define function show() -> None: { println(self.n, self.c) }
+      define function w_argn() -> None: {
+         println("in argn")
+         bump(@self.n)
+      }
+      define function w_argc() -> None: {
+         println("in argc")
+         grow(@self.c)
+      }
+      define function w_argi() -> None: {
+         println("in argi")
+         bump(@self.c[0])
+      }
+      define function w_refn() -> None: {
+         println("in refn")
+         let r: int = @self.n
+         r = 5
+      }
+      define function w_refc() -> None: {
+         println("in refc")
+         let r: list[int] = @self.c
+         r.append(5)
+      }
+      define function w_forr() -> None: {
+         println("in forr")
+         for @e in self.c do: { e = 9 }
+      }
+      define function w_swap() -> None: {
+         println("in swap")
+         swap(@self.c[0], @self.c[1])
+      }
+      define function w_reads() -> None: {
+         println("in reads")
+         println(peek(@self.n))
+      }
+   #protected:
+   #private:
+}
+define function bump(@n: int) -> None: { n = 77 }
+define function grow(@l: list[int]) -> None: { l.append(77) }
+define function peek(@n: int) -> int: { return n + 1 }
+define function main() -> None: {
+   let o := A()
+   let t: tuple[A, int] = (o, 1)
+   try: { t[0].w_argn() println("argn done") } catch Error as e do: { println("argn", e.message) }
+   try: { t[0].w_argc() println("argc done") } catch Error as e do: { println("argc", e.message) }
+   try: { t[0].w_argi() println("argi done") } catch Error as e do: { println("argi", e.message) }
+   try: { t[0].w_refn() println("refn done") } catch Error as e do: { println("refn", e.message) }
+   try: { t[0].w_refc() println("refc done") } catch Error as e do: { println("refc", e.message) }
+   try: { t[0].w_forr() println("forr done") } catch Error as e do: { println("forr", e.message) }
+   try: { t[0].w_swap() println("swap done") } catch Error as e do: { println("swap", e.message) }
+   try: { t[0].w_reads() println("reads done") } catch Error as e do: { println("reads", e.message) }
+   o.show()
+   let f_argn := A()
+   f_argn.w_argn()
+   f_argn.show()
+   let f_argc := A()
+   f_argc.w_argc()
+   f_argc.show()
+   let f_argi := A()
+   f_argi.w_argi()
+   f_argi.show()
+   let f_refn := A()
+   f_refn.w_refn()
+   f_refn.show()
+   let f_refc := A()
+   f_refc.w_refc()
+   f_refc.show()
+   let f_forr := A()
+   f_forr.w_forr()
+   f_forr.show()
+   let f_swap := A()
+   f_swap.w_swap()
+   f_swap.show()
+   let f_reads := A()
+   f_reads.w_reads()
+   f_reads.show()
+}

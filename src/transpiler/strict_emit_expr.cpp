@@ -597,8 +597,13 @@ bool Emitter::mayBeNull(Expr *x) {
 	// the receiver of a field access: a null handle raises the VM's AttributeError (kind: 'g' read, 's' store; the position the VM reports)
 std::string Emitter::guardObj(Expr *x, char kind, const std::string &name, int line, int col) {
 		auto chk = [&](const std::string &c) { // D190: a write through a reference with the const bit raises ConstError
-			if (!constTags || c == "this") return c;
-			if (kind == 's' || wctx.on) if (Expr *h = constHolder(x); h && !isSelf(h)) return (kind == 's' ? "ys::wo(" + ctagHeld(x, c) + ", " + quote(name) + ", " + std::to_string(line) + ", " + std::to_string(col) + ")" : wctx.index ? "ys::wcv(" + ctagHeld(x, c) + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")" : "ys::wm(" + ctagHeld(x, c) + ", " + quote(wctx.method) + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")");
+			if (!constTags) return c;
+			if (c == "this") { // a method that takes ys_cs tests it where it writes to self
+				if (!selfCs() || !(kind == 's' || wctx.on)) return c;
+				const std::string at = kind == 's' ? std::to_string(line) + ", " + std::to_string(col) : std::to_string(wctx.line) + ", " + std::to_string(wctx.col);
+				return kind == 's' ? "ys::wo(ys_cs, this, " + quote(name) + ", " + at + ")" : wctx.index ? "ys::wcv(ys_cs, this, " + at + ")" : "ys::wm(ys_cs, this, " + quote(wctx.method) + ", " + at + ")";
+			}
+			if (kind == 's' || wctx.on) if (Expr *h = constHolder(x); h) return (kind == 's' ? "ys::wo(" + ctagHeld(x, c) + ", " + quote(name) + ", " + std::to_string(line) + ", " + std::to_string(col) + ")" : wctx.index ? "ys::wcv(" + ctagHeld(x, c) + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")" : "ys::wm(" + ctagHeld(x, c) + ", " + quote(wctx.method) + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")");
 			if (kind == 's') return "ys::wo(" + c + ", " + quote(name) + ", " + std::to_string(line) + ", " + std::to_string(col) + ")";
 			if (wctx.on) return wctx.index ? "ys::wcv(" + c + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")" : "ys::wm(" + c + ", " + quote(wctx.method) + ", " + std::to_string(wctx.line) + ", " + std::to_string(wctx.col) + ")";
 			return c;

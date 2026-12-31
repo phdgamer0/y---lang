@@ -1,0 +1,158 @@
+#mode=strict
+~ hooks that an operator or a built-in calls (`__at__`, `__has__`, `__to_string__`, `__plus__`, `__less__`, `__to_bool__`) and that write to self: on a const object they raise ConstError; the strict native backend refuses such a class, the older backend raises
+define class Hk: {
+   #public:
+      define function __construct__() -> object: { let self.n: int = 0 let self.xs: list[int] = [1, 2, 3] }
+      define function __at__(const i: int) -> int: { self.n += 1 return self.xs[i] }
+      define function __has__(const v: int) -> bool: { self.n += 1 return v is in self.xs }
+      define function __to_string__() -> str: { self.n += 1 return "hk" }
+      define function __less__(const o: Hk) -> bool: { self.n += 1 return self.n < o.n }
+      define function __to_bool__() -> bool: { self.n += 1 return true }
+      define function __plus__(const v: int) -> int: { self.n += v return self.n }
+      define function show() -> str: { return f"{self.n}" }
+
+   #protected:
+   #private:
+}
+define function t0() -> None: {
+   let o: Hk = Hk()
+   try: {
+      let const X: Hk = o
+      println(X[0])
+      println("t0 done")
+   } catch Error as e do: { println("t0", e.message) }
+   println(o.show())
+}
+define function t1() -> None: {
+   let o: Hk = Hk()
+   try: {
+      let const X: Hk = o
+      println(2 is in X)
+      println("t1 done")
+   } catch Error as e do: { println("t1", e.message) }
+   println(o.show())
+}
+define function t2() -> None: {
+   let o: Hk = Hk()
+   try: {
+      let const X: Hk = o
+      println(string(X))
+      println("t2 done")
+   } catch Error as e do: { println("t2", e.message) }
+   println(o.show())
+}
+define function t3() -> None: {
+   let o: Hk = Hk()
+   try: {
+      let const X: Hk = o
+      println(X + 3)
+      println("t3 done")
+   } catch Error as e do: { println("t3", e.message) }
+   println(o.show())
+}
+define function t4() -> None: {
+   let o: Hk = Hk()
+   try: {
+      let const X: Hk = o
+      if X: { println("truthy") }
+      println("t4 done")
+   } catch Error as e do: { println("t4", e.message) }
+   println(o.show())
+}
+define function t5() -> None: {
+   let o: Hk = Hk()
+   try: {
+      let const X: Hk = o
+      println(X < Hk())
+      println("t5 done")
+   } catch Error as e do: { println("t5", e.message) }
+   println(o.show())
+}
+define function t6() -> None: {
+   let o: Hk = Hk()
+   try: {
+      let const X: Hk = o
+      println(X)
+      println("t6 done")
+   } catch Error as e do: { println("t6", e.message) }
+   println(o.show())
+}
+define function u0() -> None: {
+   let o: Hk = Hk()
+   try: {
+      let tt: tuple[Hk, int] = (o, 1)
+      println(tt[0][0])
+      println("u0 done")
+   } catch Error as e do: { println("u0", e.message) }
+   println(o.show())
+}
+define function u1() -> None: {
+   let o: Hk = Hk()
+   try: {
+      let tt: tuple[Hk, int] = (o, 1)
+      println(2 is in tt[0])
+      println("u1 done")
+   } catch Error as e do: { println("u1", e.message) }
+   println(o.show())
+}
+define function u2() -> None: {
+   let o: Hk = Hk()
+   try: {
+      let tt: tuple[Hk, int] = (o, 1)
+      println(string(tt[0]))
+      println("u2 done")
+   } catch Error as e do: { println("u2", e.message) }
+   println(o.show())
+}
+define function u3() -> None: {
+   let o: Hk = Hk()
+   try: {
+      let tt: tuple[Hk, int] = (o, 1)
+      println(tt[0] + 3)
+      println("u3 done")
+   } catch Error as e do: { println("u3", e.message) }
+   println(o.show())
+}
+define function u4() -> None: {
+   let o: Hk = Hk()
+   try: {
+      let tt: tuple[Hk, int] = (o, 1)
+      if tt[0]: { println("uruthy") }
+      println("u4 done")
+   } catch Error as e do: { println("u4", e.message) }
+   println(o.show())
+}
+define function u5() -> None: {
+   let o: Hk = Hk()
+   try: {
+      let tt: tuple[Hk, int] = (o, 1)
+      println(tt[0] < Hk())
+      println("u5 done")
+   } catch Error as e do: { println("u5", e.message) }
+   println(o.show())
+}
+define function u6() -> None: {
+   let o: Hk = Hk()
+   try: {
+      let tt: tuple[Hk, int] = (o, 1)
+      println(tt[0])
+      println("u6 done")
+   } catch Error as e do: { println("u6", e.message) }
+   println(o.show())
+}
+define function main() -> None: {
+   t0()
+   t1()
+   t2()
+   t3()
+   t4()
+   t5()
+   t6()
+   u0()
+   u1()
+   u2()
+   u3()
+   u4()
+   u5()
+   u6()
+}

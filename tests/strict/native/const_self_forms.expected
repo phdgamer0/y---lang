@@ -1,0 +1,127 @@
+in inc
+inc Cannot change property 'n' of a const object
+in incc
+incc Cannot modify a const value
+in cond
+cond done
+in cond_taken
+cond_taken Cannot change property 'n' of a const object
+in dict_set
+dict_set Cannot modify a const value
+in ext
+ext Cannot call mutating method 'extend' on const object
+in plus
+plus Cannot change property 'c' of a const object
+in splus
+splus Cannot change property 's' of a const object
+in text
+text Cannot call mutating method 'append' on const object
+in textl
+textl Cannot call mutating method 'append' on const object
+in inner
+inner Cannot call mutating method 'append' on const object
+in inneri
+inneri Cannot modify a const value
+in dicti
+dicti Cannot call mutating method 'append' on const object
+in multi
+multi Cannot modify a const value
+in get
+get Cannot call mutating method 'append' on const object
+in geti
+geti Cannot modify a const value
+in getp
+getp Cannot modify a const value
+in me
+me Cannot change property 'n' of a const object
+in obj
+obj Cannot change property 'n' of a const object
+in objm
+objm Cannot change property 'n' of a const object
+in objl
+objl Cannot change property 'n' of a const object
+in objlm
+objlm Cannot change property 'n' of a const object
+in locself
+locself Cannot change property 'n' of a const object
+in locobj
+locobj Cannot change property 'n' of a const object
+in loopo
+loopo Cannot change property 'n' of a const object
+in lamb
+lamb Cannot change property 'n' of a const object
+in chain
+in inc
+chain Cannot change property 'n' of a const object
+in deep
+in chain
+in inc
+deep Cannot change property 'n' of a const object
+in plain
+reads 1
+plain done
+1 [1, 2] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 1
+in inc
+2 [1, 2] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 1
+in incc
+1 [2, 2] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 1
+in cond
+1 [1, 2] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 1
+in cond_taken
+5 [1, 2] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 1
+in dict_set
+1 [1, 2] [[1], [2]] {"k" : [1]} {"k" : 5} ab ["ab"] 1 1
+in ext
+1 [1, 2, 5] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 1
+in plus
+1 [1, 2, 5] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 1
+in splus
+1 [1, 2] [[1], [2]] {"k" : [1]} {"k" : 1} abx ["ab"] 1 1
+in text
+1 [1, 2] [[1], [2]] {"k" : [1]} {"k" : 1} abx ["ab"] 1 1
+in textl
+1 [1, 2] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["abx"] 1 1
+in inner
+1 [1, 2] [[1, 5], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 1
+in inneri
+1 [1, 2] [[5], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 1
+in dicti
+1 [1, 2] [[1], [2]] {"k" : [1, 5]} {"k" : 1} ab ["ab"] 1 1
+in multi
+1 [1, 2] [[5], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 1
+in get
+1 [1, 2, 5] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 1
+in geti
+1 [5, 2] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 1
+in getp
+1 [6, 2] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 1
+in me
+5 [1, 2] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 1
+in obj
+1 [1, 2] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 5 1
+in objm
+1 [1, 2] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 7 1
+in objl
+1 [1, 2] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 5
+in objlm
+1 [1, 2] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 7
+in locself
+5 [1, 2] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 1
+in locobj
+1 [1, 2] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 5 1
+in loopo
+1 [1, 2] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 5
+in lamb
+5 [1, 2] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 1
+in chain
+in inc
+2 [1, 2] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 1
+in deep
+in chain
+in inc
+2 [1, 2] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 1
+in plain
+reads 1
+1 [1, 2] [[1], [2]] {"k" : [1]} {"k" : 1} ab ["ab"] 1 1
+Program finished successfully in X seconds with code 0
+rc=0

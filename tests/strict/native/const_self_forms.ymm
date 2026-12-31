@@ -1,0 +1,269 @@
+#mode=strict
+~ methods that write to self, in every form the checker does not refuse: on a const object (an object out of a tuple) each raises ConstError at the write, with the VM's text,
+~ and nothing before the write is skipped; on a plain object the same method writes. A write in a branch that is not taken raises nothing.
+define class P: {
+   #public:
+      define function __construct__() -> object: { let self.n: int = 1 }
+      define function put() -> None: { self.n = 7 }
+   #protected:
+   #private:
+}
+define class A: {
+   #public:
+      define function __construct__() -> object: {
+         let self.n: int = 1
+         let self.c: list[int] = [1, 2]
+         let self.cc: list[list[int]] = [[1], [2]]
+         let self.dl: dict[str, list[int]] = {"k": [1]}
+         let self.d: dict[str, int] = {"k": 1}
+         let self.s: str = "ab"
+         let self.ss: list[str] = ["ab"]
+         let self.o: P = P()
+         let self.os: list[P] = [P()]
+      }
+      define function get() -> list[int]: { return self.c }
+      define function me() -> A: { return self }
+      define function show() -> None: { println(self.n, self.c, self.cc, self.dl, self.d, self.s, self.ss, self.o.n, self.os[0].n) }
+      define function w_inc() -> None: {
+         println("in inc")
+         self.n++
+      }
+      define function w_incc() -> None: {
+         println("in incc")
+         self.c[0]++
+      }
+      define function w_cond() -> None: {
+         println("in cond")
+         if self.n > 100: { self.n = 5 }
+      }
+      define function w_cond_taken() -> None: {
+         println("in cond_taken")
+         if self.n < 100: { self.n = 5 }
+      }
+      define function w_dict_set() -> None: {
+         println("in dict_set")
+         self.d["k"] = 5
+      }
+      define function w_ext() -> None: {
+         println("in ext")
+         self.c.extend([5])
+      }
+      define function w_plus() -> None: {
+         println("in plus")
+         self.c += [5]
+      }
+      define function w_splus() -> None: {
+         println("in splus")
+         self.s += "x"
+      }
+      define function w_text() -> None: {
+         println("in text")
+         self.s.append("x")
+      }
+      define function w_textl() -> None: {
+         println("in textl")
+         self.ss[0].append("x")
+      }
+      define function w_inner() -> None: {
+         println("in inner")
+         self.cc[0].append(5)
+      }
+      define function w_inneri() -> None: {
+         println("in inneri")
+         self.cc[0][0] = 5
+      }
+      define function w_dicti() -> None: {
+         println("in dicti")
+         self.dl["k"].append(5)
+      }
+      define function w_multi() -> None: {
+         println("in multi")
+         self.cc[0] = [5]
+      }
+      define function w_get() -> None: {
+         println("in get")
+         self.get().append(5)
+      }
+      define function w_geti() -> None: {
+         println("in geti")
+         self.get()[0] = 5
+      }
+      define function w_getp() -> None: {
+         println("in getp")
+         self.get()[0] += 5
+      }
+      define function w_me() -> None: {
+         println("in me")
+         self.me().n = 5
+      }
+      define function w_obj() -> None: {
+         println("in obj")
+         self.o.n = 5
+      }
+      define function w_objm() -> None: {
+         println("in objm")
+         self.o.put()
+      }
+      define function w_objl() -> None: {
+         println("in objl")
+         self.os[0].n = 5
+      }
+      define function w_objlm() -> None: {
+         println("in objlm")
+         self.os[0].put()
+      }
+      define function w_locself() -> None: {
+         println("in locself")
+         let x := self
+         x.n = 5
+      }
+      define function w_locobj() -> None: {
+         println("in locobj")
+         let x := self.o
+         x.n = 5
+      }
+      define function w_loopo() -> None: {
+         println("in loopo")
+         for x in self.os do: { x.n = 5 }
+      }
+      define function w_lamb() -> None: {
+         println("in lamb")
+         let const f := define lambda function<<self>>() -> None: { self.n = 5 }
+         f()
+      }
+      define function w_chain() -> None: {
+         println("in chain")
+         self.w_inc()
+      }
+      define function w_deep() -> None: {
+         println("in deep")
+         self.w_chain()
+      }
+      define function w_plain() -> None: {
+         println("in plain")
+         println("reads " + string(self.n))
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let o := A()
+   let t: tuple[A, int] = (o, 1)
+   try: { t[0].w_inc() println("inc done") } catch Error as e do: { println("inc", e.message) }
+   try: { t[0].w_incc() println("incc done") } catch Error as e do: { println("incc", e.message) }
+   try: { t[0].w_cond() println("cond done") } catch Error as e do: { println("cond", e.message) }
+   try: { t[0].w_cond_taken() println("cond_taken done") } catch Error as e do: { println("cond_taken", e.message) }
+   try: { t[0].w_dict_set() println("dict_set done") } catch Error as e do: { println("dict_set", e.message) }
+   try: { t[0].w_ext() println("ext done") } catch Error as e do: { println("ext", e.message) }
+   try: { t[0].w_plus() println("plus done") } catch Error as e do: { println("plus", e.message) }
+   try: { t[0].w_splus() println("splus done") } catch Error as e do: { println("splus", e.message) }
+   try: { t[0].w_text() println("text done") } catch Error as e do: { println("text", e.message) }
+   try: { t[0].w_textl() println("textl done") } catch Error as e do: { println("textl", e.message) }
+   try: { t[0].w_inner() println("inner done") } catch Error as e do: { println("inner", e.message) }
+   try: { t[0].w_inneri() println("inneri done") } catch Error as e do: { println("inneri", e.message) }
+   try: { t[0].w_dicti() println("dicti done") } catch Error as e do: { println("dicti", e.message) }
+   try: { t[0].w_multi() println("multi done") } catch Error as e do: { println("multi", e.message) }
+   try: { t[0].w_get() println("get done") } catch Error as e do: { println("get", e.message) }
+   try: { t[0].w_geti() println("geti done") } catch Error as e do: { println("geti", e.message) }
+   try: { t[0].w_getp() println("getp done") } catch Error as e do: { println("getp", e.message) }
+   try: { t[0].w_me() println("me done") } catch Error as e do: { println("me", e.message) }
+   try: { t[0].w_obj() println("obj done") } catch Error as e do: { println("obj", e.message) }
+   try: { t[0].w_objm() println("objm done") } catch Error as e do: { println("objm", e.message) }
+   try: { t[0].w_objl() println("objl done") } catch Error as e do: { println("objl", e.message) }
+   try: { t[0].w_objlm() println("objlm done") } catch Error as e do: { println("objlm", e.message) }
+   try: { t[0].w_locself() println("locself done") } catch Error as e do: { println("locself", e.message) }
+   try: { t[0].w_locobj() println("locobj done") } catch Error as e do: { println("locobj", e.message) }
+   try: { t[0].w_loopo() println("loopo done") } catch Error as e do: { println("loopo", e.message) }
+   try: { t[0].w_lamb() println("lamb done") } catch Error as e do: { println("lamb", e.message) }
+   try: { t[0].w_chain() println("chain done") } catch Error as e do: { println("chain", e.message) }
+   try: { t[0].w_deep() println("deep done") } catch Error as e do: { println("deep", e.message) }
+   try: { t[0].w_plain() println("plain done") } catch Error as e do: { println("plain", e.message) }
+   o.show()
+   let f_inc := A()
+   f_inc.w_inc()
+   f_inc.show()
+   let f_incc := A()
+   f_incc.w_incc()
+   f_incc.show()
+   let f_cond := A()
+   f_cond.w_cond()
+   f_cond.show()
+   let f_cond_taken := A()
+   f_cond_taken.w_cond_taken()
+   f_cond_taken.show()
+   let f_dict_set := A()
+   f_dict_set.w_dict_set()
+   f_dict_set.show()
+   let f_ext := A()
+   f_ext.w_ext()
+   f_ext.show()
+   let f_plus := A()
+   f_plus.w_plus()
+   f_plus.show()
+   let f_splus := A()
+   f_splus.w_splus()
+   f_splus.show()
+   let f_text := A()
+   f_text.w_text()
+   f_text.show()
+   let f_textl := A()
+   f_textl.w_textl()
+   f_textl.show()
+   let f_inner := A()
+   f_inner.w_inner()
+   f_inner.show()
+   let f_inneri := A()
+   f_inneri.w_inneri()
+   f_inneri.show()
+   let f_dicti := A()
+   f_dicti.w_dicti()
+   f_dicti.show()
+   let f_multi := A()
+   f_multi.w_multi()
+   f_multi.show()
+   let f_get := A()
+   f_get.w_get()
+   f_get.show()
+   let f_geti := A()
+   f_geti.w_geti()
+   f_geti.show()
+   let f_getp := A()
+   f_getp.w_getp()
+   f_getp.show()
+   let f_me := A()
+   f_me.w_me()
+   f_me.show()
+   let f_obj := A()
+   f_obj.w_obj()
+   f_obj.show()
+   let f_objm := A()
+   f_objm.w_objm()
+   f_objm.show()
+   let f_objl := A()
+   f_objl.w_objl()
+   f_objl.show()
+   let f_objlm := A()
+   f_objlm.w_objlm()
+   f_objlm.show()
+   let f_locself := A()
+   f_locself.w_locself()
+   f_locself.show()
+   let f_locobj := A()
+   f_locobj.w_locobj()
+   f_locobj.show()
+   let f_loopo := A()
+   f_loopo.w_loopo()
+   f_loopo.show()
+   let f_lamb := A()
+   f_lamb.w_lamb()
+   f_lamb.show()
+   let f_chain := A()
+   f_chain.w_chain()
+   f_chain.show()
+   let f_deep := A()
+   f_deep.w_deep()
+   f_deep.show()
+   let f_plain := A()
+   f_plain.w_plain()
+   f_plain.show()
+}
