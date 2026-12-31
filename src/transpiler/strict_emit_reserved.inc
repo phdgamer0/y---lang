@@ -149,6 +149,7 @@
 "bind_var",
 "binop",
 "bit_and",
+"bit_length_i",
 "bit_not",
 "bit_or",
 "bit_xor",
