@@ -38,7 +38,7 @@ struct Fol {
 struct Parser {
 	const std::string &s;
 	size_t i = 0;
-	int caps = 0;
+	int caps = 0, choices = 0;
 	bool bol = false, eol = false;
 	explicit Parser(const std::string &p) : s(p) {}
 
@@ -125,7 +125,7 @@ struct Parser {
 		if (depth > 12) return false;
 		for (;;) {
 			Seq q;
-			if (!seq(q, depth)) return false;
+			if (!seq(q, depth) || ++choices > 40) return false; // (each alternative is an `else if`, and cl nests at most about 80 blocks)
 			out.push_back(std::move(q));
 			if (i < s.size() && s[i] == '|') { i++; continue; }
 			return true;
