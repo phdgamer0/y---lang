@@ -1,0 +1,108 @@
+#mode=strict
+define function lg(const v: int) -> int: {
+   let n := 0
+   let x := v
+   while x > 1 do: { x = x >> 1 n++ }
+   return n
+}
+
+~ applies: counted loops with literal bounds, int terms
+define function grid_score(const g: list[list[int]]) -> float: {
+   let smooth := 0.0
+   let mono := 0.0
+   let zero := 0.0
+   for const r in 0..4 do: {
+      for const c in 0..4 do: {
+         if g[r][c] > 0 and c < 3 and g[r][c + 1] > 0: { smooth -= abs(lg(g[r][c]) - lg(g[r][c + 1])) }
+         mono += lg(g[r][c] + 1) * (r + c)
+         zero += 0
+      }
+   }
+   if zero === 0.0: { println("zero", zero) }
+   return smooth * 1.5 + mono * 0.8
+}
+
+~ applies: the sum cancels to 0, the result is +0.0 and not -0.0
+define function cancel() -> float: {
+   let a := 0.0
+   for const i in 0..3 do: { a += 5 }
+   for const i in 0..3 do: { a -= 5 }
+   return a
+}
+
+~ must not apply: the loop can raise into a handler of the same function (the partial sum is read after the catch)
+define function partial(const xs: list[int]) -> float: {
+   let acc := 0.0
+   try: { for const x in xs do: { acc += 100 // x } } catch DivisionByZeroError as _e do: { println("caught after partial sum") }
+   return acc
+}
+
+~ applies even so: the partial sum is read after the handler, and every read converts the int
+define function partial2(const xs: list[int]) -> float: {
+   let acc := 0.0
+   try: { for const i in 0..4 do: { acc += 100 // xs[i] } } catch Error as _e do: { println("caught after partial sum") }
+   return acc
+}
+
+~ must not apply: the number of turns is not known
+define function dyn(const n: int) -> float: {
+   let acc := 0.0
+   let i := 0
+   while i < n do: { acc += 3 i++ }
+   return acc
+}
+
+~ must not apply: the sum can pass 2**53 and the double rounds
+define function big() -> float: {
+   let acc := 0.0
+   for const i in 0..4 do: { acc += 4503599627370497 }
+   return acc
+}
+
+~ must not apply: a float term
+define function mixed() -> float: {
+   let acc := 0.0
+   for const i in 0..4 do: { acc += 0.1 }
+   return acc
+}
+
+~ must not apply: the accumulator is read inside its own update and passed by reference
+define function bump(@a: float) -> None: { a += 1.5 }
+define function by_ref() -> float: {
+   let acc := 0.0
+   for const i in 0..3 do: { acc += 2 }
+   bump(@acc)
+   return acc
+}
+
+~ must not apply: a closure sees the accumulator
+define function closure() -> float: {
+   let acc := 0.0
+   let const add := define lambda function<<@acc>>(k: int) -> None: { acc += k }
+   for const i in 0..3 do: { add(i) }
+   return acc
+}
+
+~ must not apply: assigned a whole value
+define function reset() -> float: {
+   let acc := 0.0
+   for const i in 0..3 do: { acc += 7 }
+   acc = 0.5
+   for const i in 0..2 do: { acc += 1 }
+   return acc
+}
+
+define function main() -> None: {
+   println(grid_score([[2, 4, 8, 16], [0, 2, 0, 4], [1024, 2, 2, 2], [4, 4, 4, 4]]))
+   println(cancel())
+   println(partial([1, 2, 0, 5]))
+   println(partial2([1, 2, 0, 5]))
+   println(partial2([1, 2, 4, 5]))
+   println(partial2([1, 2]))
+   println(dyn(5))
+   println(big())
+   println(mixed())
+   println(by_ref())
+   println(closure())
+   println(reset())
+}

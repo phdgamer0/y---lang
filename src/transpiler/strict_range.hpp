@@ -41,6 +41,7 @@ struct Facts {
 	std::map<std::string, long long> need; // list fields of `self` the entry test may assume: how many elements the proven indexes want
 	bool retSeen = false; // the int results of the function lie in [retLo, retHi]
 	long long retLo = 0, retHi = 0;
+	std::unordered_map<const void *, long long> term; // AssignStmt `f += n` / `f -= n` (f a float, n an int): the largest |n| (saturated at 2**63 - 1)
 };
 
 // what the emitter tells the analysis about calls and globals
@@ -924,6 +925,11 @@ private:
 			Iv cur = varIv(e, n);
 			Iv rhs = ev(a->value, e);
 			indexed(a->value, e);
+			if (record && (a->op == TokenType::PLUS_EQ || a->op == TokenType::MINUS_EQ) && a->target->sty && a->target->sty->k == TK::Float && isIntT(a->value->sty)) {
+				W m = -rhs.lo > rhs.hi ? -rhs.lo : rhs.hi;
+				long long &t = F.term[a];
+				t = std::max<long long>(t, m > MAXI ? (long long)MAXI : (long long)m);
+			}
 			if (!isIntT(a->target->sty) || !isIntT(a->value->sty)) { e.v.erase(n); e.below.erase(n); break; }
 			if (a->op == TokenType::ASSIGN) { setVar(e, n, rhs); break; }
 			TokenType op = (TokenType)-1;

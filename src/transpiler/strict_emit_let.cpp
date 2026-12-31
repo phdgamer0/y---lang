@@ -133,6 +133,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 		tryCatches.clear();
 		refNames.clear();
 		computeFacts(f);
+		intAccumulators(f);
 		markGuardedDivs(f);
 		capBox = capBoxScan(f->body);
 		for (auto &n : capRefNames(f->body, true)) refNames.insert(n);
@@ -782,6 +783,7 @@ void Emitter::stackLet(LetStmt *l, std::string &out) {
 	}
 
 void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
+		struct AccMark { Emitter &e; LetStmt *l; ~AccMark() { if (!e.accLets.count(l)) return; auto it = e.scopes.back().find(l->name); if (it != e.scopes.back().end()) it->second.acc = true; } } accMark{*this, l};
 		letNow = l;
 		if (l->value && l->value->type == ExprType::BINARY && (static_cast<BinExpr *>(l->value)->op == TokenType::AND || static_cast<BinExpr *>(l->value)->op == TokenType::OR)) andOrCopy.insert(l->value);
 		if (concLetEmit(l, out, global)) return;

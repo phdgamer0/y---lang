@@ -1,0 +1,67 @@
+#mode=strict
+~ the accumulator is read only where its own name is the variable: an outer variable of the same name before the let, and comprehension variables, are other variables
+let g_int: int = 5
+let g_float: float = 2.5
+
+define function outer_int() -> float: {
+   println(g_int)
+   println(g_int + 1)
+   let g_int := 0.0
+   for const i in 0..4 do: { g_int += 3 }
+   println(g_int)
+   return g_int
+}
+
+define function outer_float() -> float: {
+   println(g_float + 1)
+   let g_float := 0.0
+   for const i in 0..4 do: { g_float += 3 }
+   return g_float / 2
+}
+
+define function in_loop_before() -> float: {
+   for const i in 0..2 do: { println(g_int + i) }
+   let g_int := 0.0
+   for const i in 0..4 do: { g_int += 3 }
+   return g_int / 2
+}
+
+define function comp_var() -> None: {
+   let a := 0.0
+   for const i in 0..4 do: { a += 2 }
+   let xs := [a + 1 for a in 0..3]
+   println(xs, a)
+}
+
+define function comp_second_clause() -> None: {
+   let a := 0.0
+   for const i in 0..4 do: { a += 2 }
+   let xs := [k + a for k in 0..2 for a in 0..2]
+   println(xs, a)
+}
+
+define function comp_dict_set() -> None: {
+   let a := 0.0
+   for const i in 0..4 do: { a += 2 }
+   let d := {a: a * 2 for a in 0..3}
+   let s := {a + 1 for a in 0..3}
+   println(d, s, a)
+}
+
+~ applies: a comprehension variable of another name
+define function comp_other_name() -> None: {
+   let a := 0.0
+   for const i in 0..4 do: { a += 2 }
+   let xs := [a + k for k in 0..3]
+   println(xs, a)
+}
+
+define function main() -> None: {
+   println(outer_int(), g_int)
+   println(outer_float(), g_float)
+   println(in_loop_before())
+   comp_var()
+   comp_second_clause()
+   comp_dict_set()
+   comp_other_name()
+}

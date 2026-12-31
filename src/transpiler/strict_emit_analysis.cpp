@@ -3973,6 +3973,123 @@ std::set<std::string> Emitter::idictLocals(FuncStmt *f) {
 		return res;
 	}
 
+	// A float local that starts at 0.0 and is only changed by `x += n` / `x -= n` with an int n is an int64 while the function runs, and every read of it is `(double)x`: if the
+	// sum of |n| over all turns of the counted loops (`for i in A..B` with literal bounds; a statement under any other loop spoils it) stays below 2**52, every partial
+	// sum is an integer a double holds exactly, so the double sum and the int sum are the same number (a sum of 0 is +0.0 either way). The let, the updates and the reads are retyped in place.
+void Emitter::intAccumulators(FuncStmt *f) {
+		if (!proofsOn || getenv("YS_NO_INTACC") || f->hasCaptures || !f->captures.empty()) return;
+		std::map<std::string, int> declared;
+		std::map<std::string, LetStmt *> cands;
+		bool bail = false;
+		for (auto &p : f->params) declared[p.name]++;
+		visitStmts(f->body, [&](Stmt *st) {
+			switch (st->type) {
+			case StmtType::LET: {
+				auto *l = static_cast<LetStmt *>(st);
+				declared[l->name]++;
+				if (l->isConst || l->asNarrow || l->spec || !l->value || !l->sty || l->sty->k != TK::Float || kindOf(l->sty) != K::F || l->value->type != ExprType::NUMBER) break;
+				auto *n = static_cast<NumberExpr *>(l->value);
+				if (n->isFloat && n->val == 0.0 && !n->fw && !std::signbit(n->val)) cands[l->name] = l;
+				break;
+			}
+			case StmtType::MULTI_LET: for (auto &n : static_cast<MultiLetStmt *>(st)->names) declared[n]++; break;
+			case StmtType::FOR_EACH: for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) declared[n]++; break;
+			case StmtType::TRY: for (auto &c : static_cast<TryStmt *>(st)->catches) if (!c.binding.empty()) declared[c.binding]++; break;
+			case StmtType::FUNC: case StmtType::CLASS: bail = true; break;
+			default: break;
+			}
+		}, [&](Expr *x) {
+			if (x->type == ExprType::LAMBDA) bail = true;
+			else if (x->type == ExprType::COMPREHENSION) { // its variables are names of the function too
+				auto *c = static_cast<CompExpr *>(x);
+				std::vector<std::string> vs{c->varName};
+				for (auto &cl : c->rest) vs.push_back(cl.var);
+				for (auto &v : vs) for (size_t i = 0; i < v.size();) {
+					size_t j = i;
+					while (j < v.size() && (std::isalnum((unsigned char)v[j]) || v[j] == '_')) j++;
+					if (j > i) declared[v.substr(i, j - i)]++;
+					i = j + 1;
+				}
+			}
+		});
+		if (bail || cands.empty()) return;
+		std::set<std::string> live;
+		for (auto &kv : cands) if (declared[kv.first] == 1) live.insert(kv.first);
+		if (live.empty()) return;
+		// every mention is an update (the target of `+=` / `-=` with an int value) or a plain read
+		std::set<const Expr *> reads, targets;
+		std::map<std::string, std::vector<AssignStmt *>> updates;
+		auto readOf = [&](Expr *x) { if (x && x->type == ExprType::VAR && live.count(static_cast<VarExpr *>(x)->name)) reads.insert(x); };
+		visitStmts(f->body, [&](Stmt *st) {
+			if (st->type == StmtType::ASSIGN) {
+				auto *a = static_cast<AssignStmt *>(st);
+				if (a->target->type == ExprType::VAR && live.count(static_cast<VarExpr *>(a->target)->name) && (a->op == TokenType::PLUS_EQ || a->op == TokenType::MINUS_EQ) && a->value && a->value->sty && a->value->sty->k == TK::Int && kindOf(a->value->sty) == K::I && !bigT(a->value->sty)) {
+					targets.insert(a->target);
+					updates[static_cast<VarExpr *>(a->target)->name].push_back(a);
+				}
+				if (a->op == TokenType::ASSIGN) readOf(a->value);
+			} else if (st->type == StmtType::RETURN) readOf(static_cast<ReturnStmt *>(st)->value);
+			else if (st->type == StmtType::LET) readOf(static_cast<LetStmt *>(st)->value);
+		}, [&](Expr *x) {
+			if (x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->op != TokenType::COLON) { readOf(static_cast<BinExpr *>(x)->left); readOf(static_cast<BinExpr *>(x)->right); }
+			else if (x->type == ExprType::CALL) {
+				auto *c = static_cast<CallExpr *>(x);
+				if (!c->callee && c->res && c->res->kind == Resolved::Builtin) for (Expr *a : c->args) readOf(a);
+			}
+		});
+		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+			if (x->type == ExprType::VAR && live.count(static_cast<VarExpr *>(x)->name) && !reads.count(x) && !targets.count(x)) live.erase(static_cast<VarExpr *>(x)->name);
+		});
+		// a statement of an update is itself visited with its target as a VAR: the target is in `targets`; any other statement that assigns the name is an ASSIGN with a VAR target not in `targets`
+		visitStmts(f->body, [&](Stmt *st) {
+			if (st->type == StmtType::ASSIGN && static_cast<AssignStmt *>(st)->target->type == ExprType::VAR && !targets.count(static_cast<AssignStmt *>(st)->target)) live.erase(static_cast<VarExpr *>(static_cast<AssignStmt *>(st)->target)->name);
+			if (st->type == StmtType::MULTI_ASSIGN) for (Expr *t : static_cast<MultiAssignStmt *>(st)->targets) if (t->type == ExprType::VAR) live.erase(static_cast<VarExpr *>(t)->name);
+		}, [&](Expr *x) { if (x->type == ExprType::INC_DEC && static_cast<IncDecExpr *>(x)->expr->type == ExprType::VAR) live.erase(static_cast<VarExpr *>(static_cast<IncDecExpr *>(x)->expr)->name); });
+		if (live.empty()) return;
+		// the number of turns of the counted loops around each update (0: not bounded)
+		auto trips = [&](Stmt *st) -> long long {
+			if (st->type != StmtType::FOR_EACH) return 0;
+			auto *fe = static_cast<ForEachStmt *>(st);
+			if (fe->collections.size() != 1 || fe->collections[0]->type != ExprType::RANGE) return 0;
+			auto *r = static_cast<RangeExpr *>(fe->collections[0]);
+			long long a, b, step = 1;
+			auto lit = [](Expr *e, long long &v) { if (!e || e->type != ExprType::NUMBER || !e->sty || e->sty->k != TK::Int) return false; auto *n = static_cast<NumberExpr *>(e); if (n->isFloat || n->fw || n->raw.empty()) return false; char *end = nullptr; v = strtoll(n->raw.c_str(), &end, 0); return !*end && v > -(1LL << 40) && v < (1LL << 40); };
+			if (!r->startInclusive || !lit(r->start, a) || !lit(r->end, b)) return 0;
+			if (r->step && (!lit(r->step, step) || step < 1)) return 0;
+			long long n = r->endInclusive ? (b >= a ? (b - a) / step + 1 : 0) : (b > a ? (b - a + step - 1) / step : 0);
+			return n > 0 ? n : 1; // (a loop that never runs adds nothing: counted as one turn)
+		};
+		std::map<const Stmt *, std::vector<Stmt *>> around; // update -> the loops that contain it
+		visitStmts(f->body, [&](Stmt *st) {
+			if (st->type != StmtType::FOR_EACH && st->type != StmtType::WHILE && st->type != StmtType::DO_WHILE && st->type != StmtType::FOR) return;
+			const std::vector<Stmt *> &body = st->type == StmtType::FOR_EACH ? static_cast<ForEachStmt *>(st)->body : st->type == StmtType::WHILE ? static_cast<WhileStmt *>(st)->body : st->type == StmtType::DO_WHILE ? static_cast<DoWhileStmt *>(st)->body : static_cast<ForStmt *>(st)->body;
+			visitStmts(body, [&](Stmt *in) { around[in].push_back(st); }, [](Expr *) {});
+			if (st->type == StmtType::FOR) { auto *fs = static_cast<ForStmt *>(st); visitStmts(fs->steps, [&](Stmt *in) { around[in].push_back(st); }, [](Expr *) {}); }
+		}, [](Expr *) {});
+		for (auto &kv : updates) {
+			if (!live.count(kv.first)) continue;
+			double sum = 0;
+			for (AssignStmt *u : kv.second) {
+				auto t = rf.term.find(u);
+				if (t == rf.term.end()) { sum = 1e30; break; }
+				double n = (double)t->second;
+				for (Stmt *lp : around[u]) { long long k = trips(lp); if (!k) { n = 1e30; break; } n *= (double)k; }
+				sum += n;
+			}
+			if (!(sum < 4503599627370496.0)) live.erase(kv.first); // 2**52
+		}
+		if (live.empty()) return;
+		for (auto &n : live) {
+			LetStmt *l = cands[n];
+			accLets.insert(l);
+			l->sty = tInt();
+			auto *num = static_cast<NumberExpr *>(l->value);
+			num->isFloat = false; num->val = 0; num->raw = "0"; num->sty = tInt();
+			for (AssignStmt *u : updates[n]) { u->target->sty = tInt(); rf.safe.insert(u); }
+		}
+		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && reads.count(x) && live.count(static_cast<VarExpr *>(x)->name)) accReads.insert(x); });
+	}
+
 	// A local list made by `[x] * N` (N a constant in 1..64, a list of int / float / bool) whose every mention is `v[i]` (read, store, compound store; not a slice),
 	// `length(v)` or `for [const] e in v` is the same program as a stack_array[T, N]: the list can never be resized, shared, passed or returned, so its identity and
 	// length are never seen, and the elements live in the frame instead of a malloc block. The let, its value and every mention are retyped in place.
