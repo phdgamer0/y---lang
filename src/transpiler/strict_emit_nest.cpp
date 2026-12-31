@@ -43,6 +43,7 @@ bool builtinFn(Expr *x) {
 // a list place `x`, `x[i]`, ...: a name, then indexes
 bool listPlace(Expr *e, Pure &p);
 bool pureExpr(Expr *e, Pure &p);
+bool numberCall(Expr *e, Pure &p);
 bool listPlace(Expr *e, Pure &p) {
 	if (!e || !listT(e->sty)) return false;
 	if (e->type == ExprType::VAR) return true;
@@ -66,11 +67,13 @@ bool pureExpr(Expr *e, Pure &p) { // an expression of a scalar type that touches
 		return (b->unary || (b->op == TokenType::NOT && !b->left) || pureExpr(b->left, p)) && pureExpr(b->right, p); // (`not x` has no left side)
 	}
 	case ExprType::METHOD_CALL:
+		if (numberCall(e, p)) return true;
 		if (!p.quiet || !(*p.quiet)(e)) return false;
 		for (Expr *a : static_cast<MethodCallExpr *>(e)->args) if (listT(a->sty) ? !listPlace(a, p) : !pureExpr(a, p)) return false;
 		return true;
 	case ExprType::CALL: {
 		auto *c = static_cast<CallExpr *>(e);
+		if (numberCall(e, p)) return true;
 		if (p.helper && !builtinFn(e) && (*p.helper)(c)) {
 			for (Expr *a : c->args) if (listT(a->sty) ? a->type == ExprType::INDEX || !listPlace(a, p) : !pureExpr(a, p)) return false;
 			return true;
@@ -87,6 +90,26 @@ bool pureExpr(Expr *e, Pure &p) { // an expression of a scalar type that touches
 	}
 	default: return false;
 	}
+}
+bool strPlace(Expr *e, Pure &p) { // a text variable or an element of a list of texts: no statement of a region changes one
+	if (!e || !e->sty || e->sty->k != TK::Str) return false;
+	if (e->type == ExprType::VAR) return !e->res;
+	return e->type == ExprType::INDEX && pureExpr(static_cast<IndexExpr *>(e)->index, p) && static_cast<IndexExpr *>(e)->index->sty->k == TK::Int && listPlace(static_cast<IndexExpr *>(e)->base, p);
+}
+// calls that only compute a number from numbers (they may raise): `float(i)`, `int(x)`, `Math.Sqrt(x)`, `length(text)`
+bool numberCall(Expr *e, Pure &p) {
+	if (!p.append) return false; // (only for a region: `pureIndex` evaluates twice)
+	const bool meth = e->type == ExprType::METHOD_CALL;
+	const std::vector<Expr *> &as = meth ? static_cast<MethodCallExpr *>(e)->args : static_cast<CallExpr *>(e)->args;
+	if (e->res && e->res->kind == Resolved::ModuleFunction ? e->res->owner != "Math" : meth || !builtinFn(e)) return false;
+	if (!meth && builtinFn(e)) {
+		const std::string &n = static_cast<CallExpr *>(e)->name;
+		if (as.size() != 1) return false;
+		if (n == "length" || n == "len") return strPlace(as[0], p);
+		if (n != "float" && n != "int") return false;
+	}
+	for (Expr *a : as) if (!pureExpr(a, p)) return false;
+	return !as.empty();
 }
 bool pureBlock(const std::vector<Stmt *> &b, Pure &p);
 bool pureStmt(Stmt *s, Pure &p) {
@@ -442,7 +465,7 @@ struct Planner {
 			if (c->name == "length" || c->name == "len") {
 				Expr *a = c->args[0];
 				if (rootPlace(in(a))) return of("ys::rg_at((int64_t)" + e.ex(in(a)).c + ".size())");
-				if (a->type == ExprType::INDEX && rootPlace(in(static_cast<IndexExpr *>(a)->base))) { // `length(a[i])`
+				if (listT(a->sty) && a->type == ExprType::INDEX && rootPlace(in(static_cast<IndexExpr *>(a)->base))) { // `length(a[i])`
 					RgV i = rg(static_cast<IndexExpr *>(a)->index), r;
 					if (!i.ok()) return {};
 					r.t = def("ys::rg_len(" + work() + ", " + e.ex(in(static_cast<IndexExpr *>(a)->base)).c + ", " + i.t + ")");

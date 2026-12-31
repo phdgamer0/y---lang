@@ -1,0 +1,13 @@
+[0.0, 0.5, 1.0, 1.5, 0.25, 0.75, 1.25, 1.75, 0.5, 1.0, 1.5, 2.0]
+[5.0, 5.707106781186548, 6.0, 6.224744871391589, 5.5, 5.866025403784438, 6.118033988749895, 6.322875655532295, 5.707106781186548, 6.0, 6.224744871391589, 6.414213562373095]
+IndexError List index out of range
+17 10
+[0, 5, 10, 15, 2, 7, 12, 17]
+OverflowError Cannot convert inf to int
+[0, 5, 10, 15, 2, 7, 12, 17]
+IndexError List assignment index out of range
+[0.0, 0.5, 1.0, 1.5, 2.0, 0.25, 0.75, 1.25, 1.75, 2.25, 0.5, 1.0]
+ValueError Math.Sqrt() argument cannot be negative
+65
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,65 @@
+#mode=strict
+~ Loops over numbers that call float(), int(), length(text) or a function of Math: planned like loops without a call. What the call raises still comes at its place.
+import Math
+import Hypot from Math
+
+define function fill(@grid: list[float], const w: int, const h: int) -> None: {
+	for const y in 0..h do: {
+		for const x in 0..w do: { grid[y * w + x] = float(x) * 0.5 + float(y) * 0.25 }
+	}
+}
+
+define function roots(const grid: list[float], const w: int, const h: int) -> list[float]: {
+	let out: list[float] = [0.0] * (w * h)
+	for const y in 0..h do: {
+		for const x in 0..w do: { out[y * w + x] = Math.Sqrt(grid[y * w + x]) + Hypot(3.0, 4.0) }
+	}
+	return out
+}
+
+~ the length of a text decides which element is read; one of the texts is too long for the list
+define function by_length(const names: list[str], const xs: list[int]) -> int: {
+	let t := 0
+	try: {
+		for const k in 0..2 do: {
+			for const i in 0..length(names) do: { t += xs[length(names[i]) + k] }
+		}
+	} catch Error as e do: { println(e.__class_name__, e.message) }
+	return t
+}
+
+~ int() of a float that is no number, after some elements were stored
+define function cut(const grid: list[float], @out: list[int], const w: int) -> None: {
+	try: {
+		for const y in 0..2 do: {
+			for const x in 0..w do: { out[y * w + x] = int(grid[y * w + x] * 10.0) }
+		}
+	} catch Error as e do: { println(e.__class_name__, e.message) }
+}
+
+define function letters(const word: str, const xs: list[int]) -> int: {
+	let n := 0
+	for const i in 0..length(xs) do: {
+		for const k in 0..length(word) do: { if not (xs[i] === k): { n += length(word) } }
+	}
+	return n
+}
+
+define function main() -> None: {
+	let grid: list[float] = [0.0] * 12
+	fill(@grid, 4, 3)
+	println(grid)
+	println(roots(grid, 4, 3))
+	println(by_length(["a", "", "bcd"], [1, 2, 3, 4, 5]), by_length(["a", "bcde"], [1, 2, 3, 4, 5]))
+	let whole: list[int] = [0] * 8
+	cut(grid, @whole, 4)
+	println(whole)
+	grid[5] = Math.Sqrt(2.0) * 1.0e300 * 1.0e300
+	cut(grid, @whole, 4)
+	println(whole)
+	try: { fill(@grid, 5, 3) } catch Error as e do: { println(e.__class_name__, e.message) }
+	println(grid)
+	grid[2] = -1.0
+	try: { println(roots(grid, 4, 3)) } catch Error as e do: { println(e.__class_name__, e.message) }
+	println(letters("hello", [1, 9, 4]))
+}
