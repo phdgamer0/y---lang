@@ -1038,7 +1038,9 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		if (m->unpack) { // one value, unpacked at run time into every name
 			compileWithMode(m->values[0], m->line, m->col);
 			emitByte(OpCode::OP_UNPACK_N, m->line, m->col);
-			chunk->write((uint8_t)m->names.size(), m->line, m->col);
+			if (m->names.size() > 127)
+				throw SyntaxError("Too many names in one unpacking `let` (at most 127)", m->line, m->col);
+			chunk->write((uint8_t)(m->names.size() | (scopeDepth > 0 && m->isConsts[0] ? 0x80 : 0)), m->line, m->col); // 0x80: the new locals are const (globals get it from DEFINE_VAR)
 		}
 		for (size_t i = 0; i < m->values.size() && !m->unpack; i++) {
 			Expr *val = m->values[i];

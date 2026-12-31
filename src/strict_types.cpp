@@ -1620,6 +1620,7 @@ void StrictTc::checkMultiLet(MultiLetStmt *m) {
 			VarInfo vi;
 			vi.kind = fn.name.empty() && scopes.size() == 1 ? VarInfo::Global : VarInfo::Local;
 			vi.type = t;
+			vi.isConst = m->isConsts[k];
 			vi.holdsConst = !m->isConsts[k] && t->k == TK::Class && constSrcAny(m->values[0]); // an object unpacked from a const tuple or list stays const
 			declare(m->names[k], vi);
 			if (dumping && !quiet)

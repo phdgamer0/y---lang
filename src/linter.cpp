@@ -1026,8 +1026,14 @@ struct Linter {
 			auto ml = static_cast<MultiLetStmt *>(s);
 			for (auto v : ml->values)
 				expr(v);
-			for (auto &n : ml->names)
-				declare(n, s->line, s->col, true, false, true);
+			for (size_t k = 0; k < ml->names.size(); k++) {
+				declare(ml->names[k], s->line, s->col, true, false, true);
+				if (ml->isConsts[k] && !scopes.empty()) {
+					auto d = scopes.back().find(ml->names[k]);
+					if (d != scopes.back().end())
+						d->second.isConst = true;
+				}
+			}
 			break;
 		}
 		case StmtType::ASSIGN: {
@@ -2538,10 +2544,14 @@ std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const st
 			if (static_cast<LetStmt *>(s)->isConst)
 				l.constGlobals.insert(static_cast<LetStmt *>(s)->name);
 		}
-		else if (s->type == StmtType::MULTI_LET)
-			for (auto &n : static_cast<MultiLetStmt *>(s)->names)
-				l.globals.insert(n);
-		else if (s->type == StmtType::CLASS) {
+		else if (s->type == StmtType::MULTI_LET) {
+			auto *ml = static_cast<MultiLetStmt *>(s);
+			for (size_t k = 0; k < ml->names.size(); k++) {
+				l.globals.insert(ml->names[k]);
+				if (ml->isConsts[k])
+					l.constGlobals.insert(ml->names[k]);
+			}
+		} else if (s->type == StmtType::CLASS) {
 			auto c = static_cast<ClassStmt *>(s);
 			l.globals.insert(c->name);
 			l.topClasses.insert(c->name);

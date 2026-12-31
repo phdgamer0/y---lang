@@ -2653,8 +2653,9 @@ Stmt *Parser::parseStmt() {
 			bool tagged = false;
 			bool acyclicField = false; // `let acyclic self.next: ...` (a promise for the native cycle warning)
 			bool weakField = false; // `let weak self.parent: Node | None = None`: `weak` is a contextual keyword (a variable may be called weak)
+			bool allConst = false; // `let const a, b = ...`: the `const` of the first name covers every name (31 Dec 2026)
 			do {
-				bool isConst = false;
+				bool isConst = allConst;
 				AccessLevel access = AccessLevel::PUBLIC;
 				if (peek().type == TokenType::IDENTIFIER && (peek().value == "weak" || peek().value == "acyclic") && pos + 2 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER &&
 					 (tokens[pos + 1].value == "self" || tokens[pos + 1].value == "obj") && tokens[pos + 2].type == TokenType::DOT) {
@@ -2674,6 +2675,7 @@ Stmt *Parser::parseStmt() {
 						access = AccessLevel::PUBLIC;
 				}
 
+				const bool constWord = isConst; // (a `const` in the type does not cover the other names)
 				consume(TokenType::IDENTIFIER, "Expected variable name");
 				std::string name = tokens[pos - 1].value;
 				if (match(TokenType::DOT)) {
@@ -2703,6 +2705,8 @@ Stmt *Parser::parseStmt() {
 				names.push_back(name);
 				consts.push_back(isConst);
 				accesses.push_back(access);
+				if (names.size() == 1)
+					allConst = constWord;
 			} while (match(TokenType::COMMA));
 			for (size_t k = names.size(); k-- > 0;) // `let u, v: int`: the type covers the untyped names before it
 				if (!specs[k] && k + 1 < specs.size() && specs[k + 1])
@@ -2736,7 +2740,7 @@ Stmt *Parser::parseStmt() {
 				if (values.size() != 1 || !values[0] || isLocked)
 					return false;
 				for (size_t k = 0; k < names.size(); k++)
-					if (specs[k] || consts[k])
+					if (specs[k] || consts[k] != consts[0]) // (const names unpack when all of them are const)
 						return false;
 				return true;
 			};
@@ -2745,7 +2749,7 @@ Stmt *Parser::parseStmt() {
 					values.push_back(nullptr);
 			else if (names.size() != values.size() && !canUnpack()) {
 				if (values.size() == 1 && values[0])
-					throw SyntaxError("Typed, const or locked names cannot be unpacked from one value", t.line, t.col)
+					throw SyntaxError("Typed or locked names, or a mix of const and plain names, cannot be unpacked from one value", t.line, t.col)
 						.help("unpack into plain names (let a, b = pair), or give one value per name");
 				throw SyntaxError("Mismatch in number of variables and values",
 					t.line, t.col);

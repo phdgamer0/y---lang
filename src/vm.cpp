@@ -5700,6 +5700,8 @@ void VM::run(Chunk &chunk) {
 				OP(OP_UNPACK_N) : {
 					{
 						size_t n = *ip++;
+						const bool makeConst = n & 0x80; // `let const a, b = pair` in a function: the new locals are const
+						n &= 0x7f;
 						Value v = pop();
 						bool whole = isConstView(v);
 						while (v.type == ValueType::REFERENCE && v.get_ptr_safe())
@@ -5725,6 +5727,7 @@ void VM::run(Chunk &chunk) {
 							else if (e.ref && e.ref.use_count() > 1 && e.type != ValueType::CLASS && e.type != ValueType::REFERENCE) // `let a, b = xs` copies like `let a = xs[0]` (30 Dec 2026)
 								e = shallowCopy(e);
 							e.isConst = e.isLocked = false;
+							e.isConst = makeConst;
 							stack.push_back(std::move(e));
 						}
 					}

@@ -285,7 +285,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			for (auto &n : ml->names) { shadowWithEnv(n); bindPlain(n); }
 			output += "    { auto _un = __y_unpack(__y_val(" + transpileExpr(ml->values[0]) + "), " + std::to_string(ml->names.size()) + ", " + std::to_string(ml->line) + ", " + std::to_string(ml->col) + ");\n";
 			for (size_t i = 0; i < ml->names.size(); i++)
-				output += "    current_env->declare(" + cppStr(ml->names[i]) + ", _un[" + std::to_string(i) + "], " + (ml->isLocked ? "true" : "false") + ", false);\n";
+				output += "    current_env->declare(" + cppStr(ml->names[i]) + ", _un[" + std::to_string(i) + "], " + (ml->isLocked ? "true" : "false") + (ml->isConsts[i] ? ", true" : ", false") + ");\n";
 			output += "    }\n";
 			break;
 		}
