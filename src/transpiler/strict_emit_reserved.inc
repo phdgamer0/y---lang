@@ -595,6 +595,7 @@
 "mark_bound",
 "mark_named",
 "mcall",
+"memchr",
 "memcpy",
 "memset",
 "message",

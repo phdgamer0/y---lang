@@ -1483,7 +1483,8 @@ template <class T> inline T deep(const T &x, DMemo &) { return x; }
 template <class S> inline std::vector<S> deep(const std::vector<S> &v, DMemo &m);
 template <class T> inline ys::Cp<T> deep(const ys::Cp<T> &p, DMemo &m) {
 	if constexpr (InPlace<T>::value) return p; else {
-	if (p.raw()->rc == 1) return ys::mkcell<T>(deep(*p, m)); // one owner, the one this copy came through: it cannot be met again, no need to remember it
+	if constexpr (std::is_same<T, std::string>::value) return ys::mkcell<T>(*p); // a text cell never changes and holds no other cell: a second copy of it cannot be told from a shared one
+	else if (p.raw()->rc == 1) return ys::mkcell<T>(deep(*p, m)); // one owner, the one this copy came through: it cannot be met again, no need to remember it
 	auto it = m.m.find(p.raw());
 	if (it != m.m.end()) return ys::Cp<T>::from_raw(static_cast<CellBox<T> *>(it->second.np));
 	auto np = ys::mkcell<T>();

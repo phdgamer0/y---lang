@@ -1,0 +1,42 @@
+#mode=strict
+define function size(const parts: list[str]) -> int: {
+   let n := 0
+   for const p in parts do: { n += length(p) }
+   return n
+}
+define function grow(parts: list[str]) -> list[str]: {
+   parts.append("new")
+   parts[0] += "+"
+   return parts
+}
+define function pieces(const a: list[str]) -> list[list[str]]: { return [a[:2], a[1:], a[:0]] }
+define function main() -> None: {
+   let a := ["ab", "cde", "ab", "f"]
+   let b := [a[0], a[0], a[1]]
+   let groups := [a, b]
+   println(Task.map(groups, size))
+   let t := spawn grow(a)
+   a[0] += "?"
+   println(t.join())
+   println(a)
+   println(b)
+   let c := b + a
+   let u := spawn grow(c)
+   c[1] += "#"
+   println(u.join())
+   println(c)
+   let ch := Channel[list[str]](2)
+   let s := spawn size_all(ch)
+   ch.send(b)
+   b[0] += "z"
+   ch.send(b)
+   ch.close()
+   println(s.join())
+   println(b)
+   println(Task.map(pieces(a), size))
+}
+define function size_all(ch: Channel[list[str]]) -> int: {
+   let n := 0
+   for const l in ch do: { n += size(l) }
+   return n
+}

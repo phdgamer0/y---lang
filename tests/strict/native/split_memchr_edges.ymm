@@ -1,0 +1,24 @@
+#mode=strict
+define function show(const parts: list[str]) -> None: { println(f"{length(parts)} {parts}") }
+define function main() -> None: {
+   show("".split(","))
+   show(",".split(","))
+   show("a,b".split(","))
+   show(",a,,b,".split(","))
+   show("abc".split(","))
+   show(",,,".split(","))
+   show("a\nb\n".split("\n"))
+   show("a--b----c".split("--"))
+   let const t := "x;y;z"
+   let ps := t.split(";")
+   ps[1] += "!"
+   show(ps)
+   println(t)
+   let xs := "1,2,3".split(",")
+   let total := 0
+   for const x in xs do: { total += int(x) }
+   println(total)
+   show("a b  c".split(" "))
+   show("é,ü".split(","))
+   show("a\0b,c".split(","))
+}

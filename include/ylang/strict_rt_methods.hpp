@@ -89,8 +89,7 @@ template <class T> std::vector<T> split_as(const std::string &s, const std::stri
 	for (const char *q = p; q < end; q++) n += *q == c;
 	std::vector<T> r;
 	r.reserve(n);
-	for (const char *q = p; q < end; q++)
-		if (*q == c) { r.push_back(a_piece<T>(p, q)); p = q + 1; }
+	for (const char *q; p < end && (q = (const char *)memchr(p, c, end - p)); p = q + 1) r.push_back(a_piece<T>(p, q)); // (the library's memchr is vectorised)
 	r.push_back(a_piece<T>(p, end));
 	return r;
 }
