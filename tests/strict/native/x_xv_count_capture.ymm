@@ -1,0 +1,23 @@
+#mode=strict
+define function f(n: int) -> int: {
+   let zero := define lambda function<<@n>>() -> None: { n = 0 }
+   let total := 0
+   for const i in 0..n do: {
+      zero()
+      total += 1000 // n + i * 7
+   }
+   return total
+}
+define function g(n: int) -> int: {
+   let grow := define lambda function<<@n>>() -> None: { n = 4611686018427387904 }
+   let total := 0
+   for const i in 0..n do: {
+      grow()
+      total += n * 8388607 + i
+   }
+   return total
+}
+define function main() -> None: {
+   try: { println(f(3)) } catch Error as e do: { println(e.message) }
+   try: { println(g(3)) } catch Error as e do: { println(e.message) }
+}

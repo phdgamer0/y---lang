@@ -1,6 +1,7 @@
 #pragma once
 #include "msvc_compat.hpp" // the GCC builtins used below
 #include "ylang/strict_rt_core.hpp"
+#include "ylang/lib_typed.hpp"
 #include <functional>
 namespace ys {
 // ---------------------------------------------------------------------------------------------------- the bridge lock (N2, D197)
@@ -97,6 +98,8 @@ V call_func(const char *name, std::initializer_list<V> args, int line, int col);
 std::string input_line(const std::string &prompt, int line, int col); // `input()` / `input(prompt)`: the built-in without the call_func detour while no task runs
 // N9 (report D206): int(str), float(str), f-string format specs, round: the VM's own rules on plain values, no bridge lock (src/strict_rt.cpp)
 I bi_int_str(const std::string &s, int line, int col);
+I bigint_str(const std::string &s, int line, int col); // bigint(str): up to 18 digits are the int itself, anything else is the VM's bigint()
+I bi_int_grp(const ylt::RxM &m, long long k, int il, int ic, int line, int col); // int(m[k]) of an in-place match: up to 18 digits are read from the subject, anything else goes through bi_int_str
 double bi_float_str(const std::string &s, int line, int col);
 std::string bi_fmt_i(i64 n, const std::string &spec, int line, int col);
 std::string bi_fmt_f(double d, const std::string &spec, int line, int col);
@@ -120,6 +123,12 @@ inline std::vector<ys::Cp<std::string>> strvec(std::vector<std::string> &&v) {
 	std::vector<ys::Cp<std::string>> r;
 	r.reserve(v.size());
 	for (auto &s : v) r.push_back(ys::mkcell<std::string>(std::move(s)));
+	return r;
+}
+inline std::vector<ys::Cp<std::vector<ys::Cp<std::string>>>> striter(std::vector<std::vector<std::string>> &&v) { // list[list[str]] from Regex.find_iter
+	std::vector<ys::Cp<std::vector<ys::Cp<std::string>>>> r;
+	r.reserve(v.size());
+	for (auto &g : v) r.push_back(ys::mkcell<std::vector<ys::Cp<std::string>>>(strvec(std::move(g))));
 	return r;
 }
 inline V tup_el(const ys::Cp<std::string> &x) { return V::s(*x); }

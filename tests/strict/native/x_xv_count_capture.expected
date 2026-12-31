@@ -1,0 +1,23 @@
+warning[W0044 never-changed]: 'zero' is never changed
+ --> x_xv_count_capture.Y:3:8
+  |
+3 |    let zero := define lambda function<<@n>>() -> None: { n = 0 }
+  |        ^^^^ only read
+  = help: a variable that is only read can be `let const zero = ...`; a later write is then an error
+  = suggestion: make it const: `let const zero`
+3 ~    let const zero := define lambda function<<@n>>() -> None: { n = 0 }
+
+warning[W0044 never-changed]: 'grow' is never changed
+  --> x_xv_count_capture.Y:12:8
+   |
+12 |    let grow := define lambda function<<@n>>() -> None: { n = 4611686018427387904 }
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const grow = ...`; a later write is then an error
+   = suggestion: make it const: `let const grow`
+12 ~    let const grow := define lambda function<<@n>>() -> None: { n = 4611686018427387904 }
+
+warning: x_xv_count_capture.Y (2 warnings)
+Division by zero
+Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+Program finished successfully in X seconds with code 0
+rc=0

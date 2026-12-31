@@ -1,0 +1,51 @@
+#mode=strict
+
+~ i * K // n in a loop over 0..n: a test on n in front keeps the arithmetic in 64 bits; everything else keeps its checks
+define function stamps(const count: int) -> str: {
+   let out: list[str] = []
+   for const i in 0..count do: {
+      let const second := i * 86400 // count
+      out.append(f"{second // 3600:02}:{second // 60 % 60:02}:{second % 60:02}")
+   }
+   return out.join(" ")
+}
+
+define function big_factor(const count: int) -> str: {
+   let out: list[str] = []
+   for const i in 0..count do: {
+      let const x := i * 4611686018427387904 // count
+      out.append(string(x))
+   }
+   return out.join(" ")
+}
+
+define function other_divisor(const n: int, const d: int) -> int: {
+   let total := 0
+   for const i in 0..n do: { total += i * 86400 // d }
+   return total
+}
+
+define function bumped(count: int) -> int: {
+   let total := 0
+   for const i in 0..count do: {
+      count += 1
+      total += i * 3 // count
+   }
+   return total
+}
+
+define function from_one(const count: int) -> int: {
+   let total := 0
+   for const i in 1..count do: { total += i * 1000 // count }
+   return total
+}
+
+define function main() -> None: {
+   println(stamps(0), stamps(-3), stamps(1), stamps(7))
+   println(length(stamps(5000)))
+   println(big_factor(5), big_factor(1))
+   println(other_divisor(4, 7), other_divisor(4, -7))
+   try: { println(other_divisor(3, 0)) } catch Error as e do: { println(e.message) }
+   println(other_divisor(0, 0))
+   println(bumped(6), from_one(10), from_one(0), from_one(1))
+}

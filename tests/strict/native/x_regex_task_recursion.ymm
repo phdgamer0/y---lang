@@ -1,0 +1,28 @@
+#mode=strict import Regex
+
+~ a recursive function that reads a regex match runs in a task as deep as the VM runs it (a task has 64 KB of stack: the match must not sit in every frame)
+define function rec(const n: int) -> int: {
+   let const m := Regex.search("(\\d+)(x)", "12x")
+   if n === 0: { return length(m[1]) }
+   return rec(n - 1) + length(m[2])
+}
+
+define function mutual_a(const n: int) -> int: {
+   if n === 0: { return 0 }
+   return mutual_b(n - 1) + 1
+}
+
+define function mutual_b(const n: int) -> int: {
+   let const m := Regex.search("(x)", "x")
+   return mutual_a(n) + length(m[1]) - 1
+}
+
+define function main() -> None: {
+   println(rec(10), rec(1000))
+   for const d in [10, 100, 300] do: {
+      let const t := spawn rec(d)
+      println(d, t.join())
+   }
+   let const u := spawn mutual_a(40)
+   println(u.join())
+}

@@ -1,0 +1,36 @@
+warning[W0025 unused-import]: 'Regex' is imported but never used
+ --> x_xv_bigint_text.Y:1:21
+  |
+1 | #mode=strict import Regex
+  |                     ^^^^^
+  = help: remove the import, or use the name
+
+warning: x_xv_bigint_text.Y (1 warning)
+Invalid literal for bigint(): ''
+0
+0
+0
+7
+7
+7
+123456789012345678
+999999999999999999
+1000000000000000000
+1234567890123456789
+9223372036854775807
+9223372036854775808
+-5
+Invalid literal for bigint(): '1_0'
+Invalid literal for bigint(): 'abc'
+Invalid literal for bigint(): '12abc'
+Invalid literal for bigint(): '0x1f'
+Invalid literal for bigint(): '1e5'
+7
+7
+12
+Invalid literal for bigint(): '٣'
+Invalid literal for bigint(): '1.5'
+5
+999999999999999999000000 6 15241578753238836527968299765279684
+Program finished successfully in X seconds with code 0
+rc=0

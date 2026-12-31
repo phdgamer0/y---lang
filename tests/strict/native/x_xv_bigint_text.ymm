@@ -1,0 +1,8 @@
+#mode=strict import Regex
+define function f(const s: str) -> str: {
+   try: { return string(bigint(s)) } catch Error as e do: { return e.message }
+}
+define function main() -> None: {
+   for const s in ["", "0", "000", "-0", "+7", " 7", "7 ", "123456789012345678", "999999999999999999", "1000000000000000000", "1234567890123456789", "9223372036854775807", "9223372036854775808", "-5", "1_0", "abc", "12abc", "0x1f", "1e5", "007", "00000000000000000007", "000000000000000000000000000000000012", "٣", "1.5", "\n5"] do: { println(f(s)) }
+   println(bigint("999999999999999999") * 1000000, bigint("5") + 1, bigint("123456789012345678") * bigint("123456789012345678"))
+}

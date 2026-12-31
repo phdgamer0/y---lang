@@ -7,7 +7,9 @@
 #endif
 #include <cmath>
 #include <ctime>
+#include <cstring>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -102,6 +104,37 @@ long long RegexCount(const std::string &pattern, const std::string &subject, int
 std::vector<std::string> RegexSplit(const std::string &pattern, const std::string &subject, long long maxsplit, int l, int c);
 std::string RegexReplaceWith(const std::string &pattern, const std::string &subject, const std::function<std::string(const std::vector<std::string> &)> &f, int l, int c);
 std::string RegexEscape(const std::string &s);
+
+// A call site of Regex.match / search / replace / find_all: it keeps the compiled pattern (one per site and thread) while the pattern text is the same.
+struct RxSite { std::shared_ptr<void> code; };
+template <int N> inline RxSite &rxSite() { static thread_local RxSite s; return s; }
+// The first match of Regex.search read in place: the offsets of the groups into a copy of the subject (nothing else is built).
+struct RxM {
+	static constexpr size_t Inline = 192, MaxG = 16;
+	size_t n = 0; // groups + 1 of the match; 0: no match
+	size_t ov[2 * MaxG];
+	const char *base = nullptr;
+	char buf[Inline];
+	std::string heap; // the subject when it is longer than buf
+	bool spill = false; // a pattern with MaxG groups or more: the texts are in `all`
+	std::vector<std::string> all;
+	RxM() = default;
+	RxM(const RxM &) = delete;
+	RxM &operator=(const RxM &) = delete;
+	size_t size() const { return spill ? all.size() : n; }
+	// the index of m[i] (a negative one counts from the end), -1 when it is out of range
+	long long idx(long long i) const { const size_t k = size(); return (unsigned long long)i < k ? i : i < 0 && (unsigned long long)(i + (long long)k) < k ? i + (long long)k : -1; }
+	std::string at(long long i, int l, int c) const {
+		const long long k = idx(i);
+		if (k < 0) fail("IndexError", "List index out of range", l, c);
+		return spill ? all[(size_t)k] : std::string(base + ov[2 * k], ov[2 * k + 1] - ov[2 * k]);
+	}
+};
+bool RegexMatchAt(RxSite &s, const std::string &pattern, const std::string &subject, int l, int c);
+std::string RegexReplaceAt(RxSite &s, const std::string &pattern, const std::string &subject, const std::string &repl, int l, int c);
+std::vector<std::vector<std::string>> RegexFindIterAt(RxSite &s, const std::string &pattern, const std::string &subject, int l, int c);
+std::vector<std::string> RegexFindAllAt(RxSite &s, const std::string &pattern, const std::string &subject, int l, int c);
+void RegexSearchAt(RxSite &s, const std::string &pattern, const std::string &subject, RxM &out, int l, int c);
 
 // ---- Random: one generator, seeded from std::random_device (the library has no seed function)
 double RandFloat();

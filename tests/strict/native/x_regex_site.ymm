@@ -1,0 +1,86 @@
+#mode=strict import Regex
+
+~ a group of the first match, read in place (call-site pattern, groups as offsets); every use that is not m[<number>] or length(m) keeps the list
+define function nest(const s: str, const depth: int) -> str: {
+   let const m := Regex.search("^(\\w)(\\w*)$", s)
+   if length(m) === 0: { return "-" }
+   let const inner := nest(m[2], depth + 1) if depth < 2 else "."
+   return m[1] + "[" + inner + "]" + m[2]
+}
+
+define function groups(const s: str) -> str: {
+   let const m := Regex.search("(a)(b)?(c)", s)
+   if length(m) === 0: { return "none" }
+   return f"{length(m)}|{m[0]}|{m[1]}|{m[2]}|{m[3]}|{m[-1]}"
+}
+
+define function groups2(const s: str) -> str: {
+   let const m := Regex.search("(a)(b)?(c)", s)
+   if length(m) === 0: { return "none" }
+   return f"{length(m)}|{m[0]}|{m[1]}|{m[2]}|{m[3]}"
+}
+
+define function many(const s: str) -> str: {
+   let const m := Regex.search("(1)(2)(3)(4)(5)(6)(7)(8)(9)(a)(b)(c)(d)(e)(f)(g)(h)", s)
+   return f"{length(m)} {m[17]} {m[-1]} {m[0]}"
+}
+
+define function out_of_range(const s: str) -> str: {
+   let const m := Regex.search("(\\d)", s)
+   try: { return m[1] } catch IndexError as e do: { return e.message }
+}
+
+define function number(const s: str) -> str: {
+   let const m := Regex.search("^x(\\S*)$", s)
+   return string(int(m[1]))
+}
+
+define function changed(s: str) -> str: {
+   let var_s := s
+   let const m := Regex.search("(\\w+) (\\w+)", var_s)
+   var_s = "other text"
+   return m[2] + " " + m[1]
+}
+
+define function lengthy(const n: int) -> str: {
+   let const m := Regex.search("^(x*)(y)$", "x" * n + "y")
+   return f"{length(m[1])}{m[2]}"
+}
+
+define function shared(const m: list[str]) -> int: { return length(m) }
+
+define function passed(const s: str) -> int: {
+   let const m := Regex.search("(\\d+)", s)
+   return shared(m)
+}
+
+define function utf(const s: str) -> str: {
+   let const m := Regex.search("(*UTF)(\\w+)", s)
+   return m[1]
+}
+
+define function fresh(const p: str) -> bool: { return Regex.match(p, "abc") }
+
+define function main() -> None: {
+   println(nest("abcd", 0))
+   println(nest("!", 0))
+   println(groups("abc"), groups("ac"), groups("zz"), groups2("abc"), groups2("ac"), groups2("zz"))
+   println(many("123456789abcdefgh"))
+   println(out_of_range("a1"), out_of_range("zz"))
+   println(number("x42"), number("x007"), number("x-5"), number("x+5"), number("x123456789012345678"), number("x1234567890123456789"), number("x99999999999999999999"))
+   for const w in ["x", "x4 2", "xabc", "x١٢"] do: { try: { println(number(w)) } catch Error as e do: { println(e.message) } }
+   println(changed("hello world"))
+   println(lengthy(300), lengthy(0))
+   println(passed("ab 12 cd"))
+   println(utf("héllo wörld"))
+   ~ the pattern at one call site changes
+   for const p in ["a", "b", "a+b?c", "^abc$", "a|"] do: { println(p, fresh(p), Regex.replace(p, "abcabc", "-"), Regex.find_all(p, "abcabc")) }
+   for const p in ["a", "(", "b"] do: { try: { println(Regex.match(p, "ab")) } catch Error as e do: { println(e.message) } }
+   for const p in ["(\\d)", "(", "(\\d)(\\d)"] do: {
+      try: {
+         let const q := Regex.search(p, "12")
+         println(length(q))
+      } catch Error as e do: { println(e.message) }
+   }
+   println(Regex.search("(a)", "b"), Regex.replace("\\d+", "a1b22", "<$0>"), Regex.replace("\\d+", "a1b22", "<$&>"))
+}

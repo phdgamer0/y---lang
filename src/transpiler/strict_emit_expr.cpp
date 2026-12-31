@@ -1584,6 +1584,8 @@ bool Emitter::splitPiece(Expr *x, double *at) {
 }
 
 Em Emitter::indexExpr(IndexExpr *ix) {
+	if (ix->base->type == ExprType::VAR && ix->index->type == ExprType::NUMBER) // a group of an in-place regex match (rxLet proved every use has this form)
+		if (VarInfo *mv = find(static_cast<VarExpr *>(ix->base)->name); mv && mv->rx) return Em{mv->cpp + ".at(" + std::to_string((long long)static_cast<NumberExpr *>(ix->index)->val) + ", " + loc(ix) + ")", K::S};
 	if (double k = 0; splitPiece(ix, &k) && !rawEm.count(ix->base)) {
 		auto *m = static_cast<MethodCallExpr *>(ix->base);
 		gUsesMeth = true;

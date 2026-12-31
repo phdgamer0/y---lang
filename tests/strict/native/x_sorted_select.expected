@@ -1,0 +1,13 @@
+3 9 1 9 0 4
+1 5 9 1 1 1 [5, 3, 9, 3, 1, 9, 7, 2, 8, 3]
+1 9 9
+List index out of range
+List index out of range
+List index out of range
+List index out of range
+List index out of range
+List index out of range
+2 [3, 1, 2, -100]
+305 1 [1, 2, 3, 3, 3, 5, 7, 8, 9, 9] fig 1.5 [5, 3, 9, 3, 1, 9, 7, 2, 8, 3] ["pear", "fig", "apple", "fig", "kiwi"]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,23 @@
+#mode=strict
+define function f(const n: int, const k: int) -> int: {
+   let total := 0
+   for const i in n - 2..n do: { total += i * k // n }
+   return total
+}
+define function g(const n: int) -> int: {
+   let total := 0
+   for const i in n - 2..n do: { total += i * 8388608 // n }
+   return total
+}
+define function h(const n: int) -> int: {
+   let total := 0
+   for const i in n - 2..n do: { total += i * 8388609 // n }
+   return total
+}
+define function main() -> None: {
+   for const n in [1099511627774, 1099511627775, 1099511627776, 1099511627777, 1099511627778, 9223372036854775807] do: {
+      try: { println(n, g(n)) } catch Error as e do: { println(e.message) }
+      try: { println(n, h(n)) } catch Error as e do: { println(e.message) }
+      try: { println(n, f(n, 8388607), f(n, 4194304 * 4096)) } catch Error as e do: { println(e.message) }
+   }
+}

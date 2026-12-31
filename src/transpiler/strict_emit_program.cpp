@@ -1912,11 +1912,22 @@ void Emitter::computeFacts(FuncStmt *f, const std::set<const void *> *assume, rn
 std::string Emitter::entryGuard(FuncStmt *f, FnInfo &fi, rng::Facts &got) {
 		std::set<long long> highs = {0};
 		rng::maskHighs(f->body, highs);
-		if (highs.size() == 1) return ""; // (without a mask test no range is known to assume)
+		// without a mask test: an int parameter that ends a counted loop (`for i in 0..n`) is assumed in [1, 2^40], which keeps `i * K` and a division by n in 64 bits for any K below 2^23
+		const bool counts = highs.size() == 1;
+		if (counts) highs.insert(1LL << 40);
+		std::set<std::string> bounds;
+		std::set<const void *> heavy; // the `*`, `//`, `%` inside such loops: the second copy only pays when it frees one of them (a checked `+` is not worth a second copy of the function)
+		if (counts) visitStmts(f->body, [&](Stmt *st) {
+			if (st->type != StmtType::FOR_EACH) return;
+			bool bound = false;
+			for (Expr *c : static_cast<ForEachStmt *>(st)->collections)
+				if (c->type == ExprType::RANGE && static_cast<RangeExpr *>(c)->end && static_cast<RangeExpr *>(c)->end->type == ExprType::VAR) { bounds.insert(static_cast<VarExpr *>(static_cast<RangeExpr *>(c)->end)->name); bound = true; }
+			if (bound) visitStmt(st, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::BINARY && (static_cast<BinExpr *>(x)->op == TokenType::STAR || static_cast<BinExpr *>(x)->op == TokenType::FLOOR_DIV || static_cast<BinExpr *>(x)->op == TokenType::MOD)) heavy.insert(x); });
+		}, [](Expr *) {});
 		std::vector<std::string> params, fields;
 		std::map<std::string, std::string> fieldC;
-		for (auto &p : f->params) if (p.sty && p.sty->k == TK::Int && !bigT(p.sty) && p.mode != CopyMode::REF && !p.isVariadic && !p.isKwargs) params.push_back(p.name);
-		if (fi.cls) {
+		for (auto &p : f->params) if (p.sty && p.sty->k == TK::Int && !bigT(p.sty) && p.mode != CopyMode::REF && !p.isVariadic && !p.isKwargs && (!counts || bounds.count(p.name))) params.push_back(p.name);
+		if (fi.cls && !counts) {
 			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
 				if (x->type != ExprType::INDEX) return;
 				Expr *b = static_cast<IndexExpr *>(x)->base;
@@ -1935,12 +1946,12 @@ std::string Emitter::entryGuard(FuncStmt *f, FnInfo &fi, rng::Facts &got) {
 		visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::WHILE || st->type == StmtType::DO_WHILE || st->type == StmtType::FOR || st->type == StmtType::FOR_EACH) looped = true; },
 			[&](Expr *x) { if ((x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && x->res && x->res->decl == f) recursive = true; });
 		if (!looped || recursive) return "";
-		auto arith = [&](const rng::Facts &g) { size_t n = 0; for (auto *k : g.safe) n += !rf.safe.count(k); for (auto *k : g.nonneg) n += !rf.nonneg.count(k); return n; };
+		auto arith = [&](const rng::Facts &g) { size_t n = 0; for (auto *k : g.safe) n += !rf.safe.count(k) && (!counts || heavy.count(k)); for (auto *k : g.nonneg) n += !rf.nonneg.count(k) && (!counts || heavy.count(k)); return n; };
 		auto gain = [&](const rng::Facts &g) { size_t n = arith(g); for (auto *k : g.inb) n += !rf.inb.count(k); return n; };
 		std::map<std::string, long long> len; // the length each field is assumed to have
 		auto run = [&](long long h, const std::vector<std::string> &ps, const std::vector<std::string> &fs, rng::Facts &out) {
 			rng::Entry en;
-			if (h > 0) for (auto &n : ps) en.params[n] = rng::mk(0, h - 1);
+			if (h > 0) for (auto &n : ps) en.params[n] = counts ? rng::mk(1, h) : rng::mk(0, h - 1);
 			for (auto &n : fs) en.fields[n] = len.count(n) ? len[n] : 1 << 16;
 			computeFacts(f, nullptr, &out, &en);
 			return gain(out);
@@ -1959,7 +1970,7 @@ std::string Emitter::entryGuard(FuncStmt *f, FnInfo &fi, rng::Facts &got) {
 				if (run(bestH, ps, fs, g) >= best) { list->erase(list->begin() + i); got = std::move(g); } else i++;
 			}
 		std::string cond;
-		if (bestH > 0) for (auto &n : params) cond += (cond.empty() ? "" : " && ") + std::string("(uint64_t)") + VN(n) + " < " + std::to_string(bestH) + "ULL";
+		if (bestH > 0) for (auto &n : params) cond += (cond.empty() ? "" : " && ") + (counts ? "(uint64_t)" + VN(n) + " - 1ULL < " : "(uint64_t)" + VN(n) + " < ") + std::to_string(bestH) + "ULL";
 		for (auto &n : fields) if (len.count(n)) cond += (cond.empty() ? "" : " && ") + fieldC[n] + ".size() >= " + std::to_string(len[n]) + "ULL";
 		return cond;
 	}

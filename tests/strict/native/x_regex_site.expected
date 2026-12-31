@@ -1,0 +1,28 @@
+a[b[c[.]d]cd]bcd
+-
+4|abc|a|b|c|c 4|ac|a||c|c none 4|abc|a|b|c 4|ac|a||c none
+18 h h 123456789abcdefgh
+1 List index out of range
+42 7 -5 5 123456789012345678 1234567890123456789 99999999999999999999
+Invalid literal for int(): ''
+List index out of range
+Invalid literal for int(): 'abc'
+Invalid literal for int(): '١٢'
+world hello
+300y 0y
+2
+h
+a false -bc-bc ["a", "a"]
+b false a-ca-c ["b", "b"]
+a+b?c true -- ["abc", "abc"]
+^abc$ true abcabc []
+a| false --b-c--b-c- ["a", "", "", "a", "", "", ""]
+false
+Regex error: missing closing parenthesis at position 1 of '('
+false
+2
+Regex error: missing closing parenthesis at position 1 of '('
+3
+[] a<$0>b<$0> a<1>b<22>
+Program finished successfully in X seconds with code 0
+rc=0
