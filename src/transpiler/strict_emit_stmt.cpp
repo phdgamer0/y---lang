@@ -1000,7 +1000,8 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				if (a->op != TokenType::ASSIGN || !fresh) unsup(std::string("a ") + (fk == K::D ? "dict" : "set") + " field assigned a " + (fk == K::D ? "dict" : "set") + " that something else holds (the VM shares it)", a->line, a->col);
 			}
 			bool cellStore = false;
-			if (a->op == TokenType::ASSIGN && (isList(fk) || fk == K::G || fk == K::LO || fk == K::LX) && !freshListExpr(a->value)) { // the VM stores the very list: both places see later changes
+			const bool constStore = a->op == TokenType::ASSIGN && fieldConst(g->name) && cellField(g->name, tg->sty) && fieldSrc(a->value); // the field takes a value the VM keeps const: the cell carries the bit
+			if (a->op == TokenType::ASSIGN && (isList(fk) || fk == K::G || fk == K::LO || fk == K::LX) && (!freshListExpr(a->value) || constStore)) { // the VM stores the very list: both places see later changes
 				if (cellField(g->name, tg->sty) && !trackedF(g->object->sty, g->name) && (a->value->type == ExprType::VAR || a->value->type == ExprType::GET || a->value->type == ExprType::METHOD_CALL || a->value->type == ExprType::CALL || a->value->type == ExprType::TERNARY || a->value->type == ExprType::BINARY)) { cellStore = true; if (constTags && srcCont(a->value)) { if (classOfType(g->object->sty) && fieldNeverMutated(classOfType(g->object->sty)->name, g->name)) markDone.insert(a->value); else if (!taggedCont(a->value->sty)) unsup("a const list stored whole into a field that the program writes through (the VM keeps the list const)", a->line, a->col); } } /* a const list stored whole: when nothing writes through that field its const mark cannot show */ // N5 (D202): the field is an FCell: it takes the cell of a shared list
 				else unsup("a list field assigned a list that something else holds (the VM shares the list)", a->line, a->col);
 			}
@@ -1018,7 +1019,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				else { Em cur2{"ys::num_I(" + place + ")", K::I, true, tg->sty}; Em res = compound(a, cur2); out += I + (stored.empty() ? place : stored) + " = ys::Num(" + conv(res, fk, sk, a->line, a->col, tg->sty) + ");\n"; }
 				return;
 			}
-			if (cellStore) out += I + place + " = " + handle(a->value, a->value->sty) + ";\n";
+			if (cellStore) out += I + place + " = " + (constStore ? "ys::ctag(" + handle(a->value, a->value->sty) + ")" : handle(a->value, a->value->sty)) + ";\n";
 			else if (a->op == TokenType::ASSIGN) {
 				const std::string val = fk == K::O || fk == K::U ? ctagIf(a->value, convE(a->value, fk, sk, tg->sty)) : ctagCont(a->value, convE(a->value, fk, sk, tg->sty));
 				out += I + (cellField(g->name, tg->sty) ? place + " = " + val : rebindTo(place, fk, val)) + ";\n"; // (a store into a cell field leaves a held cell alone)
@@ -1031,7 +1032,9 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			else {
 				Em cur2{place, fk, false, tg->sty};
 				Em res = compound(a, cur2);
-				out += I + rebindTo(stored.empty() ? place : stored, fk, conv(res, fk, sk, a->line, a->col)) + ";\n";
+				const std::string to = stored.empty() ? place : stored;
+				if (cellField(g->name, tg->sty) && to.size() > 4 && to.compare(to.size() - 4, 4, ".r()") == 0) { out += I + to.substr(0, to.size() - 4) + " = " + conv(res, fk, sk, a->line, a->col) + ";\n"; return; } // `l += m` makes a new list: the cell that others share is left alone
+				out += I + rebindTo(to, fk, conv(res, fk, sk, a->line, a->col)) + ";\n";
 			}
 			return;
 		}

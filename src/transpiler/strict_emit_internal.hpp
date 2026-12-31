@@ -423,6 +423,11 @@ public:
 	void checkConstFlows(const std::vector<Stmt *> &program); // 27 Dec 2026: an object taken out of a const container by a loop or an unpacking stays const in the VM: refused where the native variable cannot carry the mark
 	void computeConstTags(const std::vector<Stmt *> &program); // D190: does the program store or return a const source (then references carry a const bit and writes check it)
 	bool constTags = false;
+	void computeFieldConst(const std::vector<Stmt *> &program); // the fields (by name) that may hold a const list, dict, set or text: a write through one raises ConstError, the cell of a list field carries the bit
+	std::set<std::string> fieldConstNames;
+	std::set<std::string> fieldHeldFns; // the functions and methods that may hand back something const (sw::heldTextFns)
+	bool fieldSrc(Expr *v); // a value that carries the const mark into a field
+	bool fieldConst(const std::string &name) { return !fieldConstNames.empty() && fieldConstNames.count(name) > 0; }
 	std::set<std::string> constCls; // the classes a const object can have at run time (its own, the subclasses, those its fields hold)
 	bool constAnyCls = false;		  // a const value of an open type
 	bool mayBeConst(TypeP t);
