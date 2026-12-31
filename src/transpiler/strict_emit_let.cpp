@@ -1775,6 +1775,16 @@ void Emitter::finishLet(const std::string &name, K k, bool locked, const std::st
 				globals += "static constexpr " + arr.substr(0, arr.find('{')) + " " + vi.table + arr.substr(arr.find('{')) + ";\n";
 			}
 		}
+		if (global && !dyn && !vi.boxed && sty && isStackArray(sty) && sty->args.size() >= 1 && sty->args[0]->k == TK::Int && isConstName(name) && binds.count(name) && binds[name].n == 1 && binds[name].isConst && proofsOn && val.rfind("ys::SA<long long,", 0) == 0) { // a constant stack_array[int, N] written out: the same table as for a list (reads by index and loops know the range of the numbers)
+			rng::Table t;
+			const size_t lp = val.find(">(");
+			const std::string arr = lp == std::string::npos || val.back() != ')' ? "" : numTable("std::vector<int64_t>{" + val.substr(lp + 2, val.size() - lp - 3) + "}", K::LI, t);
+			if (!arr.empty()) {
+				vi.table = tmp((name + "_table").c_str());
+				vi.tab = t;
+				globals += "static constexpr " + arr.substr(0, arr.find('{')) + " " + vi.table + arr.substr(arr.find('{')) + ";\n";
+			}
+		}
 		if (litConst) {
 			globals += "static constexpr " + ty + " " + vi.cpp + " = " + val + ";\n";
 		} else if (global) {
