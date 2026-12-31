@@ -329,7 +329,9 @@ bool rxScanBuild(const std::string &pattern, const std::string &name, std::strin
 	if (q.empty() || all.eos || all.end || !decidable(q, after)) return false; // (the pattern could match the empty text)
 	int groups = ps.caps;
 	Gen g;
-	g.line(0, "// the scanner of the pattern " + pattern + " "); // (the space: a pattern that ends in a backslash must not join the next line)
+	std::string shown = pattern; // quotes are shown as ~: lowerStmtExprs reads a quote in a comment as the start of a literal
+	for (char &ch : shown) if (ch == '"' || ch == '\'') ch = '~';
+	g.line(0, "// the scanner of the pattern " + shown + " "); // (the space: a pattern that ends in a backslash must not join the next line)
 	g.line(0, "struct " + name + " {");
 	g.line(1, "static constexpr const char *pattern = " + lit(pattern) + ";");
 	g.line(1, "static constexpr size_t patternLen = " + std::to_string(pattern.size()) + ";");
