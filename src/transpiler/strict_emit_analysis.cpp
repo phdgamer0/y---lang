@@ -798,7 +798,7 @@ bool Emitter::fieldSrc(Expr *v) {
 	if (v->type == ExprType::CALL && !static_cast<CallExpr *>(v)->callee) return fieldHeldFns.count(static_cast<CallExpr *>(v)->name) > 0;
 	if (v->type == ExprType::METHOD_CALL) return fieldHeldFns.count(static_cast<MethodCallExpr *>(v)->method) > 0;
 	for (Expr *x = v; x && (x->type == ExprType::INDEX || x->type == ExprType::GET); x = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x)->base : static_cast<GetExpr *>(x)->object)
-		if (x->type == ExprType::GET && fieldConstNames.count(static_cast<GetExpr *>(x)->name)) return true;
+		if (x->type == ExprType::GET && fieldConst(static_cast<GetExpr *>(x)->object->sty, static_cast<GetExpr *>(x)->name)) return true;
 	return false;
 }
 
@@ -846,17 +846,25 @@ void Emitter::computeFieldConst(const std::vector<Stmt *> &program) {
 	for (bool changed = true; changed;) {
 		changed = false;
 		for (auto &st : stores)
-			if (holds(st.first->sty) && !fieldConstNames.count(st.first->name) && fieldSrc(st.second)) { fieldConstNames.insert(st.first->name); changed = true; }
+			if (holds(st.first->sty) && !fieldConst(st.first->object->sty, st.first->name) && fieldSrc(st.second)) { fieldConstKeys.insert(fieldKey(st.first->object->sty, st.first->name)); changed = true; }
 	}
-	for (auto it = fieldConstNames.begin(); it != fieldConstNames.end();) { // a field that no code changes in place cannot show the mark
-		bool mutated = false;
-		for (auto &kv : classes) for (LetStmt *l : allFields(kv.second)) if (l->name == "self." + *it && (through.count(*it) || !fieldNeverMutated(kv.first, *it))) mutated = true;
-		it = mutated ? std::next(it) : fieldConstNames.erase(it);
+	for (auto it = fieldConstKeys.begin(); it != fieldConstKeys.end();) { // a field that no code changes in place cannot show the mark
+		const std::string cls = it->substr(0, it->find('.')), name = it->substr(it->find('.') + 1);
+		bool mutated = through.count(name) > 0;
+		for (auto &kv : classes) for (LetStmt *l : allFields(kv.second)) if (l->name == "self." + name && (cls == "*" || cls == kv.first) && !mutated && !fieldNeverMutated(kv.first, name)) mutated = true;
+		it = mutated ? std::next(it) : fieldConstKeys.erase(it);
 	}
-	if (fieldConstNames.empty()) return;
+	if (fieldConstKeys.empty()) return;
 	constTags = true;
 	for (auto &st : stores) // a list field that takes such a value is a cell, so that the cell carries the bit
-		if (fieldConstNames.count(st.first->name) && st.first->sty && isCellKind(kindOf(st.first->sty)) && kindOf(st.first->sty) != K::S) cellFieldNames.insert(st.first->name);
+		if (fieldConst(st.first->object->sty, st.first->name) && st.first->sty && isCellKind(kindOf(st.first->sty)) && kindOf(st.first->sty) != K::S) cellFieldNames.insert(st.first->name);
+}
+
+std::string Emitter::fieldKey(TypeP objTy, const std::string &name) {
+	const SType *ct = objTy ? classOfType(objTy) : nullptr;
+	if (ct && classes.count(ct->name))
+		for (CInfo *x : classes[ct->name].mro) for (LetStmt *l : allFields(*x)) if (l->name == "self." + name) return x->name + "." + name;
+	return "*." + name;
 }
 
 // can a value of type t be, or hold, an object that is const at run time?

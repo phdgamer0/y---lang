@@ -2259,6 +2259,17 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (!m->res->sig.empty() && m->res->sig[0] == '!') twinW = WCtx{true, m->method, m->line, m->col, false};
 		return withTwinRecv(m->object, [&] { return methodCall(m); });
 	} // generics v5 (5a): `first(xs).append(3)` changes the element
+	if (constTags && m->res && m->res->kind == Resolved::BuiltinMethod && !m->res->sig.empty() && m->res->sig[0] == '!' && fieldHeld(m->object) && std::any_of(m->args.begin(), m->args.end(), [&](Expr *x) { return runsCode(x); })) {
+		// a write through a field that may hold a const value: the VM works out the arguments first and raises at the write, so the arguments go into temporaries before the test
+		std::string bind;
+		std::vector<std::pair<Expr **, Expr *>> saved;
+		push();
+		struct Back { Emitter *e; std::vector<std::pair<Expr **, Expr *>> &s; ~Back() { for (auto &p : s) *p.first = p.second; e->pop(); } } back{this, saved};
+		for (Expr *&x : m->args) { Expr *was = x; bind += hoist(x); if (x != was) saved.push_back({&x, was}); }
+		Em r = methodCall(m);
+		r.c = "\001 " + bind + r.c + "; })";
+		return r;
+	}
 	if (m->res && m->res->kind == Resolved::BuiltinMethod && !m->args.empty()) {
 		Em held;
 		std::string bind;

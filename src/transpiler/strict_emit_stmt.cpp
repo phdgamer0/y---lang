@@ -1000,7 +1000,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				if (a->op != TokenType::ASSIGN || !fresh) unsup(std::string("a ") + (fk == K::D ? "dict" : "set") + " field assigned a " + (fk == K::D ? "dict" : "set") + " that something else holds (the VM shares it)", a->line, a->col);
 			}
 			bool cellStore = false;
-			const bool constStore = a->op == TokenType::ASSIGN && fieldConst(g->name) && cellField(g->name, tg->sty) && fieldSrc(a->value); // the field takes a value the VM keeps const: the cell carries the bit
+			const bool constStore = a->op == TokenType::ASSIGN && fieldConst(g->object->sty, g->name) && cellField(g->name, tg->sty) && fieldSrc(a->value); // the field takes a value the VM keeps const: the cell carries the bit
 			if (a->op == TokenType::ASSIGN && (isList(fk) || fk == K::G || fk == K::LO || fk == K::LX) && (!freshListExpr(a->value) || constStore)) { // the VM stores the very list: both places see later changes
 				if (cellField(g->name, tg->sty) && !trackedF(g->object->sty, g->name) && (a->value->type == ExprType::VAR || a->value->type == ExprType::GET || a->value->type == ExprType::METHOD_CALL || a->value->type == ExprType::CALL || a->value->type == ExprType::TERNARY || a->value->type == ExprType::BINARY)) { cellStore = true; if (constTags && srcCont(a->value)) { if (classOfType(g->object->sty) && fieldNeverMutated(classOfType(g->object->sty)->name, g->name)) markDone.insert(a->value); else if (!taggedCont(a->value->sty)) unsup("a const list stored whole into a field that the program writes through (the VM keeps the list const)", a->line, a->col); } } /* a const list stored whole: when nothing writes through that field its const mark cannot show */ // N5 (D202): the field is an FCell: it takes the cell of a shared list
 				else unsup("a list field assigned a list that something else holds (the VM shares the list)", a->line, a->col);
@@ -1072,6 +1072,8 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			}
 			Em base;
 			{ WCtx wsv = wctx; if (constTags) wctx = WCtx{true, "", a->line, a->col, true}; base = ex(ix->base); wctx = wsv; } // D190
+			std::string baseRd = base.c; // the read of `l[i] += v` is no write: a const field raises at the store, after the value was worked out
+			if (a->op != TokenType::ASSIGN && constTags && fieldHeld(ix->base)) baseRd = ex(ix->base).c;
 			if (ix->index->type == ExprType::RANGE && a->op == TokenType::ASSIGN && (base.k == K::LI || base.k == K::LF || base.k == K::LB) && ix->base->type == ExprType::VAR && loops.empty()) {
 				// LT2: `xs[a..b] = ys` / `xs[a...b] = ys` with literal non-negative bounds on a local list of scalars: the elements [a, b) (clamped to the length; an empty or
 				// reversed span inserts at a) are replaced by those of ys (probed: negative bounds and a step behave otherwise and stay refused)
@@ -1366,7 +1368,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				} else {
 					std::string iv = tmp(); // old value by copy, the store looks the slot up again after the value was evaluated
 					out += I + "    long long " + iv + " = " + idx.c + ";\n";
-					out += I + "    " + T + " " + ref + " = " + atR(base.c, iv, where2, ix, false) + ";\n";
+					out += I + "    " + T + " " + ref + " = " + atR(baseRd, iv, where2, ix, false) + ";\n";
 					Em cur2{"((" + T + ")(" + ref + "))", K::FX, false, et};
 					Em res = compound(a, cur2);
 					out += I + "    " + atW(base.c, iv, where2, ix) + " = " + conv(res, K::FX, sk, a->line, a->col, et) + ";\n";
@@ -1408,7 +1410,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				} else out += I + "    auto " + vv + " = " + conv(val, ek, sk, a->value->line, a->value->col) + ";\n";
 				out += I + "    " + atW(base.c, iv, where, ix) + " = " + vv + ";\n";
 			} else {
-				out += I + "    auto " + ref + " = " + atR(base.c, iv, where, ix, idx.big) + ";\n";
+				out += I + "    auto " + ref + " = " + atR(baseRd, iv, where, ix, idx.big) + ";\n";
 				Em cur2{ek == K::B ? "(bool)" + ref : ref, ek, false};
 				Em res = compound(a, cur2);
 				out += I + "    " + atW(base.c, iv, where, ix) + " = " + conv(res, ek, sk, a->line, a->col) + ";\n";
