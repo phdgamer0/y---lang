@@ -1,0 +1,24 @@
+#mode=strict
+define class Big: {
+   #public:
+      define function __construct__(x: int) -> object: {
+         let self.x: int = x
+         let self.c: list[int] = [1] * 1024
+         let self.d: list[int] = [2] * 1024
+         let self.e: list[int] = [3] * 1024
+         let self.f: list[int] = [4] * 1024
+      }
+      define function g() -> int: { return self.x + self.c[3] + self.d[4] + self.e[5] + self.f[6] }
+   #protected:
+   #private:
+}
+define function dive(n: int) -> int: {
+   let b := Big(n)
+   if n === 0: { return 0 }
+   return dive(n - 1) + b.g()
+}
+define function main() -> None: {
+   println(dive(15000))
+   let t := spawn dive(100)
+   println(t.join())
+}

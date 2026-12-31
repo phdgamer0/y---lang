@@ -3761,6 +3761,9 @@ std::set<std::string> Emitter::stackObjects(FuncStmt *f) {
 			if (C.fam || C.par || !C.parents.empty() || C.mro.size() != 1 || isErrC(&C) || !C.errRoot.empty() || !C.decl) return;
 			for (FuncStmt *m : C.methods) if (m->name.compare(0, 2, "__") == 0 && m->name != "__construct__") return;
 			if (!C.statics.empty()) return;
+			long long arrBytes = 0; // a big array field in a frame that can reach itself ends the 64 KB stack of a task (same cap as stackListLocals)
+			for (LetStmt *fl : allFields(C)) if (fl->sty && isStackArray(fl->sty)) arrBytes += nativeBytes(fl->sty);
+			if (arrBytes > 512) return;
 			FuncStmt *d = const_cast<FuncStmt *>(c->res->decl);
 			if (d) { // a public constructor of this class (a private one from inside the class is left alone)
 				bool pub = false;
@@ -3955,6 +3958,22 @@ void Emitter::stackFields(const std::vector<Stmt *> &program) {
 			return (long long)els.size() <= 1024 ? (long long)els.size() : 0;
 		};
 		std::set<const Expr *> allowed;
+		// a `let self.F` is only safe as a statement of the constructor body that nothing which can see `self` (or super()) precedes: else a read of F before the let
+		// is an AttributeError in the VM and a zero array natively
+		std::set<const Stmt *> firstLets;
+		for (Stmt *st : program) {
+			if (st->type != StmtType::CLASS) continue;
+			auto *cs = static_cast<ClassStmt *>(st);
+			for (auto *bd : {&cs->publicBody, &cs->privateBody, &cs->protectedBody})
+				for (Stmt *mb : *bd) {
+					if (mb->type != StmtType::FUNC || static_cast<FuncStmt *>(mb)->name != "__construct__") continue;
+					bool seen = false;
+					for (Stmt *b : static_cast<FuncStmt *>(mb)->body) {
+						if (b->type == StmtType::LET && static_cast<LetStmt *>(b)->name.compare(0, 5, "self.") == 0 && !seen) firstLets.insert(b);
+						visitStmts({b}, [&](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::LAMBDA || (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == "self") || (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->name == "super")) seen = true; });
+					}
+				}
+		}
 		std::function<void(const std::vector<Stmt *> &)> scan;
 		auto fieldOf = [&](Expr *x) -> Cand * { // the candidate a field read names, or null; a read on a class that is not the owner (or a descendant) spoils it
 			if (!x || x->type != ExprType::GET) return nullptr;
@@ -3974,7 +3993,7 @@ void Emitter::stackFields(const std::vector<Stmt *> &program) {
 				if (it == cands.end()) break;
 				Cand &c = it->second;
 				long long n = fixedLen(l->value, c);
-				if (!n || (c.n && c.n != n) || l->isConst || l->asNarrow) { c.ok = false; break; }
+				if (!n || (c.n && c.n != n) || l->isConst || l->asNarrow || !firstLets.count(l)) { c.ok = false; break; }
 				c.n = n; c.decls++; c.lets.push_back(l); c.vals.push_back(l->value);
 				break;
 			}

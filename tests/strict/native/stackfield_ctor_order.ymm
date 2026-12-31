@@ -1,0 +1,34 @@
+#mode=strict
+define class Late: {
+   #public:
+      define function __construct__(n: int) -> object: {
+         let self.n: int = n
+         self.n += 1
+         let self.c: list[int] = [n] * 3
+         self.c[1] = self.n
+      }
+      define function total() -> int: { return self.c[0] + self.c[1] + self.c[2] }
+   #protected:
+   #private:
+}
+define class Base: {
+   #public:
+      define function __construct__() -> object: { let self.kv: int = 2 }
+      define function k() -> int: { return self.kv }
+   #protected:
+   #private:
+}
+define class Kid: inherits Base: {
+   #public:
+      define function __construct__() -> object: { super().__construct__() let self.c: list[int] = [5] * 2 }
+      define function total() -> int: { return self.c[0] + self.c[1] + self.k() }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let l := Late(4)
+   println(l.total())
+   let k := Kid()
+   k.c[1] = 9
+   println(k.total())
+}
