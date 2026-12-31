@@ -1,0 +1,31 @@
+#mode=strict
+define class C: {
+   #public:
+      let obj.sh: list[int] = [1]
+      define function __construct__() -> object: { let self.f: list[int] = [1, 2]
+         let self.g: list[int] = [5]
+         let self.rows: list[list[int]] = [[1], [2]] }
+      define function get() -> list[int]: { return self.f }
+      define function put(const x: list[int]) -> None: { self.f = x }
+   #protected:
+   #private:
+}
+define class K: {
+   #public:
+      define function __construct__(const x: list[int]) -> object: { let self.f: list[int] = x }
+      define function add(a: int) -> None: { self.f.append(a) }
+   #protected:
+   #private:
+}
+define function wrk(o: C) -> None: { o.f.append(3) }
+define function main() -> None: {
+   let const k: list[int] = [7, 8]
+   let v: list[int] = [4, 5]
+   let o := C()
+   let o2 := C()
+   o.put(k)
+   try: { o.f += [1] } catch ConstError as e do: { println(e.message) }
+   try: { o.f = o.f + [1] } catch ConstError as e do: { println(e.message) }
+   o.f.append(3)
+   println("end", o.f, o.g, o.rows, o2.f, k, v)
+}

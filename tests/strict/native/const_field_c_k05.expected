@@ -1,0 +1,15 @@
+warning[W0044 never-changed]: 'free' is never changed
+  --> const_field_c_k05.Y:27:8
+   |
+27 |    let free := P()
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const free = ...`; a later write is then an error
+   = suggestion: make it const: `let const free`
+27 ~    let const free := P()
+
+warning: const_field_c_k05.Y (1 warning)
+Cannot change property 'x' of a const object
+Cannot change property 'x' of a const object
+end 0 [1] 0 0 0 [1] 0 [1]
+Program finished successfully in X seconds with code 0
+rc=0

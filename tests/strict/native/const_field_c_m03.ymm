@@ -1,0 +1,29 @@
+#mode=strict
+define class F: {
+   #public:
+      define function __construct__() -> object: { let self.f: list[int] = [0]
+         let self.g: list[int] = [3] }
+      define function putc(const x: list[int]) -> None: { self.f = x }
+      define function w() -> None: { self.f.append(1) }
+      define function get() -> list[int]: { return self.f }
+      define function getc() -> list[int]: { return self.f.copy() }
+   #protected:
+   #private:
+}
+define function mut(x: list[int]) -> None: { x.append(1) }
+define function mut2(x: list[int]) -> int: { x[0] = 5
+   return length(x) }
+define function rd(const x: list[int]) -> int: { return length(x) }
+define function main() -> None: {
+   let const k: list[int] = [7, 8, 9]
+   let o := F()
+   o.putc(k)
+   o.f.copy().append(1)
+   println(o.f.sorted(), [x for x in o.f], o.f + [1], o.f.copy())
+   let g := o.getc()
+   g.append(5)
+   let h := o.get()
+   h.append(6)
+   println(g, h)
+   println("end", o.f, o.g, k)
+}
