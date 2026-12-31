@@ -1,0 +1,27 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n: int = n }
+   #protected:
+   #private:
+}
+define class G: {
+   #public:
+      define function __construct__() -> object: { let self.l: list[Box] = [Box(1), Box(2)] }
+      define function h() -> int: {
+         let g: list[Box] = self.l
+         g[0].n = 9
+         return g[0].n + self.l[0].n
+      }
+   #protected:
+   #private:
+}
+define function viaconst(const q: G) -> None: {
+   try: { println("obj", q.h()) } catch Error as e do: { println("obj", e.message) }
+}
+define function main() -> None: {
+   let o := G()
+   println(o.h())
+   let p := G()
+   viaconst(p)
+}

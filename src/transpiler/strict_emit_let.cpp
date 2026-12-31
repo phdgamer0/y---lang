@@ -793,7 +793,6 @@ std::string Emitter::rootName(Expr *x) {
 bool Emitter::sharesInner(TypeP t) {
 	if (!t) return false;
 	auto inner = [](TypeP e) { return e && (e->k == TK::List || e->k == TK::Dict || e->k == TK::Set || e->k == TK::Class); };
-	if (t->k == TK::Class) return true;
 	if (t->k == TK::List || t->k == TK::Vector) return !t->args.empty() && inner(t->args[0]);
 	if (t->k == TK::Dict) return t->args.size() > 1 && inner(t->args[1]);
 	return false;
