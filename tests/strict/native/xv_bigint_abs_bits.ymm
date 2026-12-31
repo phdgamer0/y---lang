@@ -1,0 +1,8 @@
+#mode=strict
+
+define function main() -> None: {
+   let m: bigint = bigint(-9223372036854775807) - bigint(1)
+   println(abs(m), -m, abs(bigint(-3)), abs(bigint(0)), -bigint(0), m + bigint(1), abs(m + bigint(1)))
+   println(!!bigint(5), !!bigint(0), !!bigint(-1), bigint(7) && bigint(3), bigint(7) || bigint(8), bigint(7) ^^ bigint(7))
+   println(bigint(5) && 3, 5 && bigint(3), bigint(-8) && bigint(7), bigint(-1) || bigint(1 << 62))
+}

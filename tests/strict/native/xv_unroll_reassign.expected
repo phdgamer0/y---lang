@@ -1,0 +1,6 @@
+1001002 1001002 1001002 1001002
+1 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+2 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+5 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+Program finished successfully in X seconds with code 0
+rc=0

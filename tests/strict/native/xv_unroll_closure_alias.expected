@@ -1,0 +1,13 @@
+warning[W0044 never-changed]: 'add' is never changed
+ --> xv_unroll_closure_alias.Y:4:8
+  |
+4 |    let add := define lambda function<<@xs>>() -> None: { xs.append(1) }
+  |        ^^^ only read
+  = help: a variable that is only read can be `let const add = ...`; a later write is then an error
+  = suggestion: make it const: `let const add`
+4 ~    let const add := define lambda function<<@xs>>() -> None: { xs.append(1) }
+
+warning: xv_unroll_closure_alias.Y (1 warning)
+Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+Program finished successfully in X seconds with code 0
+rc=0

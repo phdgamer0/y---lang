@@ -1,0 +1,26 @@
+warning[W0044 never-changed]: 'd' is never changed
+  --> xv_enum_in_containers.Y:22:8
+   |
+22 |    let d: dict[str, E] = {"a": E.B}
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; a later write is then an error
+   = suggestion: make it const: `let const d`
+22 ~    let const d: dict[str, E] = {"a": E.B}
+
+warning[W0044 never-changed]: 't' is never changed
+  --> xv_enum_in_containers.Y:24:8
+   |
+24 |    let t: tuple[E, E] = (E.A, E.B)
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; a later write is then an error
+   = suggestion: make it const: `let const t`
+24 ~    let const t: tuple[E, E] = (E.A, E.B)
+
+warning: xv_enum_in_containers.Y (2 warnings)
+5000000000000000000
+Return type mismatch in 'p': expected int(), got bigint()
+12000000000000000000
+4000000000000000000000000000
+8000000000000000000000000000
+Program finished successfully in X seconds with code 0
+rc=0

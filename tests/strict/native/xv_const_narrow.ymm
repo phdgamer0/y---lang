@@ -1,0 +1,16 @@
+#mode=strict
+
+let const K: int = 3
+define function f(const u: int | str) -> int: {
+   if u is int as K: { return K * K }
+   return 0
+}
+define function g(const u: int | str) -> int: {
+   if u is int: { let K := u return K * K }
+   return 0
+}
+define function main() -> None: {
+   try: { println(f(3037000500)) } catch Error as e do: { println(e.message) }
+   try: { println(g(3037000500)) } catch Error as e do: { println(e.message) }
+   println(f(2), f("a"))
+}

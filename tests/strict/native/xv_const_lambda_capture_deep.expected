@@ -1,0 +1,24 @@
+warning[W0044 never-changed]: 'f' is never changed
+ --> xv_const_lambda_capture_deep.Y:5:8
+  |
+5 |    let f := define lambda function<<K>>() -> function[() -> int]: {
+  |        ^ only read
+  = help: a variable that is only read can be `let const f = ...`; a later write is then an error
+  = suggestion: make it const: `let const f`
+5 ~    let const f := define lambda function<<K>>() -> function[() -> int]: {
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> xv_const_lambda_capture_deep.Y:14:11
+   |
+14 |       let f := define lambda function<<K>>(const x: int) -> int: { return K * x }
+   |           ^ only read
+   = help: a variable that is only read can be `let const f = ...`; a later write is then an error
+   = suggestion: make it const: `let const f`
+14 ~       let const f := define lambda function<<K>>(const x: int) -> int: { return K * x }
+
+warning: xv_const_lambda_capture_deep.Y (2 warnings)
+25 12148002002
+Return type mismatch in '': expected int(), got bigint()
+Return type mismatch in '': expected int(), got bigint()
+Program finished successfully in X seconds with code 0
+rc=0

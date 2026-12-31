@@ -1,0 +1,10 @@
+#mode=strict
+
+define function main() -> None: {
+   let a: bigint = bigint(5)
+   println(a << 3, a >> 1, a << 62, a << 63, a << 64, bigint(-5) >> 1, bigint(-5) << 62, bigint(1) >> 70)
+   let b: bigint = bigint(9223372036854775807)
+   println(b << 1, b >> 62, bigint(-9223372036854775807) - bigint(1), (bigint(-9223372036854775807) - bigint(1)) >> 3)
+   try: { println(a << -1) } catch Error as e do: { println(e.message) }
+   try: { println(a >> -1) } catch Error as e do: { println(e.message) }
+}

@@ -1,0 +1,14 @@
+#mode=strict
+define function sumit(const xs: list[int]) -> int: {
+   let t := 1
+   for const x in xs do: { t = t * 1000 + x }
+   return t
+}
+define function viaA() -> int: { return sumit([1, 2, 3]) }
+define function viaB() -> int: { return sumit([1, 2, 3, 4, 5, 6]) }
+define function main() -> None: {
+   println(viaA())
+   try: { println(viaB()) } catch Error as e do: { println(e.message) }
+   let f: function[(list[int]) -> int] = sumit
+   try: { println(f([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])) } catch Error as e do: { println(e.message) }
+}

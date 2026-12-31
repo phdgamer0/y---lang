@@ -1,0 +1,5 @@
+27
+Return type mismatch in 'g': expected int(), got bigint()
+Return type mismatch in 'f': expected int(), got bigint()
+Program finished successfully in X seconds with code 0
+rc=0

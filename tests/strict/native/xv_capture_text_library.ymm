@@ -1,0 +1,24 @@
+#mode=strict
+
+import Regex
+import Hash
+import Strings
+import Os
+import Json
+import Encoding
+define function main() -> None: {
+   let s: str = "Hello, World 123"
+   let f := define lambda function<<s>>() -> str: {
+      let a := Regex.find_all("[0-9]+", s)
+      let b := Hash.sha256(s)
+      let c := s.split(",")
+      let d := s.trimmed().lowered()
+      let e := Strings.replace_many(s, {"o": "0"})
+      let g := Encoding.base64_encode(s)
+      let h := s.sorted()
+      return f"{a}|{length(b)}|{c}|{d}|{e}|{g}|{h}|{s[0]}|{s[1:4]}|{s.contains("W")}|{s.find("W")}|{"x" is in s}|{s.startswith("He")}|{Os.Exists(s)}|{s.count("l")}"
+   }
+   println(f())
+   s += "!"
+   println(f(), s)
+}

@@ -1,0 +1,41 @@
+#mode=strict
+
+define class P: {
+   #public:
+      define function __construct__(const x: int, const y: int) -> object: {
+         if y < 0: { throw ValueError("neg " + string(x)) }
+         let self.x: int = x
+         let self.y: int = y
+         let self.f: float = x * 0.5
+      }
+      define function total() -> int: { return self.x + self.y }
+   #protected:
+   #private:
+}
+define function mk(const i: int) -> P | None: { if i % 3 === 0: { return None } return P(i, i * 2) }
+define function show(const p: P | None) -> str: { if p === None: { return "-" } return string(p.x) + "/" + string(p.y) }
+
+define function main() -> None: {
+   let xs: list[P | None] = []
+   for const i in 0..12 do: { xs.append(mk(i)) }
+   println([show(x) for x in xs])
+   xs.insert(2, mk(7))
+   xs.insert(0, None)
+   println(show(xs.pop()), show(xs.pop(1)), length(xs))
+   xs.reverse()
+   println([show(x) for x in xs])
+   println([show(x) for x in xs])
+   let ys := xs[2:6]
+   xs[3] = None
+   println([show(y) for y in ys], [show(x) for x in xs])
+   let zs := xs + ys
+   println(length(zs), show(zs[length(zs) - 1]))
+   xs.clear()
+   println(length(xs), length(ys))
+   let ws: list[P | None] = [mk(1)] * 4
+   ws[1] = None
+   println([show(w) for w in ws])
+   xs.extend(ws)
+   xs.extend(ws)
+   println([show(x) for x in xs])
+}

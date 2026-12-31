@@ -1,0 +1,24 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> xv_bigint_neg_wrap.Y:4:8
+  |
+4 |    let a: bigint = bigint(-9223372036854775807) - bigint(1)
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; a later write is then an error
+  = suggestion: make it const: `let const a`
+4 ~    let const a: bigint = bigint(-9223372036854775807) - bigint(1)
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> xv_bigint_neg_wrap.Y:6:8
+  |
+6 |    let b: bigint = bigint(9223372036854775807)
+  |        ^ only read
+  = help: a variable that is only read can be `let const b = ...`; a later write is then an error
+  = suggestion: make it const: `let const b`
+6 ~    let const b: bigint = bigint(9223372036854775807)
+
+warning: xv_bigint_neg_wrap.Y (2 warnings)
+-9223372036854775808 9223372036854775808 -9223372036854775809 -9223372036854775809 9223372036854775808 -18446744073709551616 -9223372036854775808 9223372036854775808
+18446744073709551614 85070591730234615847396907784232501249 -9223372036854775809 18446744073709551614 9223372036854775807
+integer
+Program finished successfully in X seconds with code 0
+rc=0

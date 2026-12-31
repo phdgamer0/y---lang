@@ -1,0 +1,12 @@
+warning[W0024 unused-parameter]: parameter 'n' is never read
+ --> xv_const_nested_fn.Y:8:30
+  |
+8 | define function outer2(const n: int) -> int: {
+  |                              ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning: xv_const_nested_fn.Y (1 warning)
+Return type mismatch in 'inner': expected int(), got bigint()
+9
+Program finished successfully in X seconds with code 0
+rc=0

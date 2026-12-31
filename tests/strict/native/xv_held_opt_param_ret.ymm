@@ -1,0 +1,26 @@
+#mode=strict
+
+define class P: {
+   #public:
+      define function __construct__(const x: int, const y: int) -> object: {
+         if y < 0: { throw ValueError("neg " + string(x)) }
+         let self.x: int = x
+         let self.y: int = y
+         let self.f: float = x * 0.5
+      }
+      define function total() -> int: { return self.x + self.y }
+   #protected:
+   #private:
+}
+define function mk(const i: int) -> P | None: { if i % 3 === 0: { return None } return P(i, i * 2) }
+define function show(const p: P | None) -> str: { if p === None: { return "-" } return string(p.x) + "/" + string(p.y) }
+
+define function pass1(const p: P | None) -> P | None: { return p }
+define function pass2(p: P | None) -> P | None: { if p === None: { return P(0, 0) } return None }
+define function pick(const a: P | None, const b: P | None) -> P | None: { if a === None: { return b } return a }
+define function rec(const n: int, const acc: P | None) -> P | None: { if n === 0: { return acc } return rec(n - 1, mk(n) if acc === None else acc) }
+define function main() -> None: {
+   println(show(pass1(mk(1))), show(pass1(None)), show(pass2(None)), show(pass2(mk(1))))
+   println(show(pick(None, mk(1))), show(pick(mk(2), mk(1))), show(pick(None, None)))
+   println(show(rec(5, None)), show(rec(3, None)), show(rec(0, None)))
+}

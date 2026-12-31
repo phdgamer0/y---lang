@@ -1,0 +1,15 @@
+warning[W0044 never-changed]: 'K' is never changed
+ --> xv_const_switch_while.Y:6:29
+  |
+6 |       case 1 then do: { let K := 3037000500 return K * K }
+  |                             ^ only read
+  = help: a variable that is only read can be `let const K = ...`; a later write is then an error
+  = suggestion: make it const: `let const K`
+6 ~       case 1 then do: { let const K := 3037000500 return K * K }
+
+warning: xv_const_switch_while.Y (1 warning)
+Return type mismatch in 'f': expected int(), got bigint()
+9
+Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+Program finished successfully in X seconds with code 0
+rc=0

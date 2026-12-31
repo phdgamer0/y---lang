@@ -1,0 +1,16 @@
+warning[W0044 never-changed]: 'y' is never changed
+  --> xv_enum_auto_wrap.Y:17:15
+   |
+17 |    try: { let y: E = E.NEXT println(y * 2) } catch Error as e do: { println(e.message) }
+   |               ^ only read
+   = help: a variable that is only read can be `let const y = ...`; a later write is then an error
+   = suggestion: make it const: `let const y`
+17 ~    try: { let const y: E = E.NEXT println(y * 2) } catch Error as e do: { println(e.message) }
+
+warning: xv_enum_auto_wrap.Y (1 warning)
+9223372036854775807 -9223372036854775808 -9223372036854775807
+Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+-9223372036854775807
+-18446744073709551616
+Program finished successfully in X seconds with code 0
+rc=0

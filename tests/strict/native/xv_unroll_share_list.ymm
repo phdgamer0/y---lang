@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+   let xs: list[int] = [1, 2, 3]
+   let h: list[list[int]] = [xs]
+   let t := 1
+   try: {
+      for const x in xs do: {
+         t = t * 1000000 + x
+         if length(xs) < 12: { h[0].append(x) }
+      }
+      println(t, length(xs))
+   } catch Error as e do: { println(e.message) }
+}

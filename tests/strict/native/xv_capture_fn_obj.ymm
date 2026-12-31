@@ -1,0 +1,21 @@
+#mode=strict
+
+define class C: {
+   #public:
+      let self.n: int = 0
+      define function get() -> int: { return self.n }
+      define function inc() -> None: { self.n += 1 }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let c := C()
+   let fn: function[(int) -> int] = define lambda function<<>>(x: int) -> int: { return x + 1 }
+   let f := define lambda function<<c, fn>>() -> int: { return fn(c.get()) }
+   let g := define lambda function<<c>>() -> int: { c.inc() return c.get() }
+   println(f(), g(), g(), f(), c.get())
+   let h := define lambda function<<c>>() -> int: { let d := c d.inc() return d.get() }
+   println(h(), h(), c.get())
+   let k := define lambda function<<$c>>() -> int: { c.inc() return c.get() }
+   println(k(), k(), c.get())
+}

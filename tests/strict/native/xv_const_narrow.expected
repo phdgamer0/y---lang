@@ -1,0 +1,24 @@
+warning[W0044 never-changed]: 'K' is never changed
+ --> xv_const_narrow.Y:5:19
+  |
+5 |    if u is int as K: { return K * K }
+  |                   ^ only read
+  = help: bind it with `as const K`
+  = suggestion: make it const: `const K`
+5 ~    if u is int as const K: { return K * K }
+
+warning[W0044 never-changed]: 'K' is never changed
+ --> xv_const_narrow.Y:9:23
+  |
+9 |    if u is int: { let K := u return K * K }
+  |                       ^ only read
+  = help: a variable that is only read can be `let const K = ...`; a later write is then an error
+  = suggestion: make it const: `let const K`
+9 ~    if u is int: { let const K := u return K * K }
+
+warning: xv_const_narrow.Y (2 warnings)
+Return type mismatch in 'f': expected int(), got bigint()
+Return type mismatch in 'g': expected int(), got bigint()
+4 0
+Program finished successfully in X seconds with code 0
+rc=0

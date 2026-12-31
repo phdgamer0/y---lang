@@ -1,0 +1,18 @@
+#mode=strict
+
+define class E: inherits Enum: {
+   #public:
+      let HUGE = 9223372036854775807
+      let NEXT
+      let AFTER
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(E.HUGE, E.NEXT, E.AFTER)
+   let xs: list[E] = [E.NEXT, E.AFTER]
+   let t := 0
+   try: { for const x in xs do: { t = t * 2 + x } println(t) } catch Error as e do: { println(e.message) }
+   try: { println(E.NEXT + 1) } catch Error as e do: { println(e.message) }
+   try: { let y: E = E.NEXT println(y * 2) } catch Error as e do: { println(e.message) }
+}

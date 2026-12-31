@@ -1,0 +1,20 @@
+#mode=strict
+
+let const K: int = 3
+define function f(const n: int) -> int: {
+   switch n: {
+      case 1 then do: { let K := 3037000500 return K * K }
+      default do: { return K * K }
+   }
+}
+define function w(const n: int) -> int: {
+   let t := 0
+   let K := n
+   while K > 0 do: { t += K * K K -= 1000000000 }
+   return t
+}
+define function main() -> None: {
+   try: { println(f(1)) } catch Error as e do: { println(e.message) }
+   println(f(2))
+   try: { println(w(4000000000)) } catch Error as e do: { println(e.message) }
+}

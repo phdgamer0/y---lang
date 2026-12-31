@@ -1,0 +1,6 @@
+I2 I2 F2.5 B18446744073709551616 I3
+8 49 integer false integer
+5 integer false
+[1, 2, 1180591620717411303424] ["integer", "integer", "integer"] 1180591620717411303426
+Program finished successfully in X seconds with code 0
+rc=0
