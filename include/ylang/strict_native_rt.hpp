@@ -238,5 +238,7 @@ template <size_t N> inline size_t khash(const BS<N> &v) { return std::hash<std::
 template <class K, class V> inline OM<K, V> dcopy(const OM<K, V> &d) { return d; }
 template <class T, size_t N> inline void sa_swap(SA<T, N> &v, i64 i, i64 j, int line, int col) { std::swap(v[at_idx(i, N, line, col)], v[at_idx(j, N, line, col)]); }
 
+inline i64 bit_length_i(i64 v) { unsigned long long u = v < 0 ? 0ULL - (unsigned long long)v : (unsigned long long)v; return u ? 64 - __builtin_clzll(u) : 0; } // int.bit_length()
+
 } // namespace ys
 #endif
