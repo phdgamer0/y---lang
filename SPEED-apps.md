@@ -120,3 +120,24 @@ Where the base spends time (perf): `heuristic` 39 %, `refill` (board copy, alrea
 What the retype has to rewrite (each is an idiom of this program, not of the emitter): `out.append(...)` in a loop over 4 rows and `while length(out) < 4: append(0)` become stores at an index; `tuple[list[int], int]` results (a stack_array is not a tuple element, S0069) become an out parameter; `row.reversed()`, `[... for r in 0..4]` comprehensions and `for const row in g` give arrays; the field must be copied with `$` (a const `self` makes `let g = self.cells` const in the VM but not natively: a difference between VM and native for stack_array found on the way, 50cde52d).
 Not built here: it needs (1) the interval of the length of every list in the flow (appends in loops over a known number of turns, padding loops, results of calls, parameters with the same shape at every call site) and (2) the rewrite above. The alternative that costs nothing in the compiler is to write the app with `stack_array` (the language has it for this).
 What separates B (1940 M instr / 661 M cycles) from the hand version (1296 M / 441 M), not measured separately, the profile is one inlined `expect`: the call frame (`ys::Frame`: count and stack test) in `expect`, `moved`, `heuristic`; overflow-checked `+` and `*` (`addk`, `mulk`) where the hand version uses plain ints; `free_cells` builds a list of tuples (one counted cell per free cell) and the hand version an int array; `dir` is compared as a text on every `moved`; each child board is a counted object from `ys::Spare`. None of these was tried alone.
+
+## 1 January: glimmer, tarn, wordle (branch speed/three-apps, base bc32152b, no compiler change)
+
+Same method as above (emitted C++ compiled with the flags of `ymm -t`, best of 3-5, `perf stat` on user cycles / instructions). Native / hand:
+
+| app | instructions | cycles |
+|---|---|---|
+| wordle | 397 M / 391 M = 1.01x | 236 M / 211 M = 1.12x (0.050 s runs: the 1.35x of the table was noise or an older state) |
+| tarn | 2887 M / 1926 M = 1.50x | 1022-1087 M / 736-759 M = 1.38-1.45x |
+| glimmer | 9477 M / 6909 M = 1.37x | 5830 M / 4113 M = 1.42x |
+
+wordle is inside 1.2x. Where tarn and glimmer stand (perf, instructions:u):
+* **glimmer**: `Tree::hit` (met test plus the loops) is 5.4 G of ours against 5.15 G for the hand `Tree::hit` that has the shape tests inlined; the loop code is the same divisions and min/max. The rest of the gap is calls the hand version does not make: `Sphere::hit` 0.9 G (about 42 M calls, 21 instructions each, of which about 8 are `ys::Frame` and the prologue), `Plane::hit` 0.43 G, `Triangle::hit` 0.30 G, `Scene::first_hit` 0.32 G, `Scene::row` 0.27 G, and the start-up of `import Raylib` / `Hash` (156 M instructions, 1.6 %, 1.9 % of the cycles; the hand version has none of it). `Vec`, `Hit`, `Box` are already held by value (storage A), so no allocation is left in the hit tests.
+* **tarn**: `Machine::loop` is 1.70 G instructions against 1.13 G; half of its instructions are the head of the loop (about 50 per step: `steps` with overflow test, `f->code->ops/lines` size tests, the const bit of `f`, jump table). The hand version has no checks there.
+
+Measured on edited emitted C++, **did not pay** (do not try again):
+* tarn, one test for `ops[at*2]`, `ops[at*2+1]`, `lines[at]` (`(uint64)at < ops.size()/2 && at < lines.size()`, slow path keeps the original code): 2886.5 M to 2884.9 M instructions, cycles inside the noise. GCC already merges the three tests after `ixFacts`.
+* glimmer, devirtualise `s->hit(...)` in `Tree::hit` and `Scene::first_hit` by a chain of `typeid(*p) == typeid(Sphere)` ... with qualified non-virtual calls: 9477 M to 10092 M instructions (+6.5 %), cycles +9 %. The type tests cost more than the indirect call saves and GCC did not inline the targets.
+* Not built, estimated from the earlier measurements above: `steps++` of a field with the counter rule (one `jo` of about 85 instructions per step, about 1 %); a frame that tests `frames_left > K` for a cluster of known depth K and does not count (about 2 %, glimmer, the leaf calls are virtual so twins cannot take them).
+
+Nothing reaches the 4 % line with a proof the compiler can make, so the emitter and the run time are unchanged in this branch.
