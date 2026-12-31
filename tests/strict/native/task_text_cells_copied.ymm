@@ -13,7 +13,7 @@ define function pieces(const a: list[str]) -> list[list[str]]: { return [a[:2], 
 define function main() -> None: {
    let a := ["ab", "cde", "ab", "f"]
    let b := [a[0], a[0], a[1]]
-   let const groups := [a, b]
+   let groups := [a, b]
    println(Task.map(groups, size))
    let t := spawn grow(a)
    a[0] += "?"

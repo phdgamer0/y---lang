@@ -1,11 +1,18 @@
 warning[W0049 copied-task-items]: 'items' is deeply copied for Task.map: the tasks get their own copy of every element
+  --> task_text_cells_copied.Y:17:21
+   |
+17 |    println(Task.map(groups, size))
+   |                     ^^^^^^ list[list[str]]
+   = help: declare it `let const` to share it without a copy
+
+warning[W0049 copied-task-items]: 'items' is deeply copied for Task.map: the tasks get their own copy of every element
   --> task_text_cells_copied.Y:36:21
    |
 36 |    println(Task.map(pieces(a), size))
    |                     ^^^^^^ list[list[str]]
    = help: declare it `let const` to share it without a copy
 
-warning: task_text_cells_copied.Y (1 warning)
+warning: task_text_cells_copied.Y (2 warnings)
 [8, 7]
 ["ab+", "cde", "ab", "f", "new"]
 ["ab?", "cde", "ab", "f"]
