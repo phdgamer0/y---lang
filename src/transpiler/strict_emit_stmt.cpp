@@ -2097,10 +2097,22 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		out += I + "{\n";
 		std::string ref = plainVar ? c.c : cc;
 		const bool once = !plainVar && kindOf(et) == K::T && !compBodies.count(f) && constCellList(col); // the variables are copies: nothing can change the list, so it is built once
-		if (!plainVar) out += I + "    " + (once ? "static const " : "") + cppK(c.k, c.ty) + " " + cc + " = " + c.c + ";\n";
-		out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + ref + ".size(); ++" + ii + ") {\n";
+		// a literal list of tuples of numbers that is only read: a constexpr array of plain values, no cells and no guard variable
+		std::string arr;
+		if (once && col->type == ExprType::LIST && kindOf(et) == K::T && cppT(et).find("ys::") == std::string::npos && cppT(et).find("std::string") == std::string::npos) {
+			bool ok = true;
+			for (Expr *x : static_cast<ListExpr *>(col)->elements) { // the text of each tuple must be a plain brace list
+				const std::string t = x->type == ExprType::TUPLE ? ex(x).c : std::string("ys::");
+				if (t.find("ys::") != std::string::npos || t.find("std::string") != std::string::npos || t.compare(0, 11, "std::tuple<") != 0) { ok = false; break; }
+				arr += (arr.empty() ? "" : ", ") + t;
+			}
+			if (!ok || static_cast<ListExpr *>(col)->elements.size() > 64) arr.clear();
+		}
+		if (!arr.empty()) out += I + "    static constexpr " + cppT(et) + " " + cc + "[" + std::to_string(static_cast<ListExpr *>(col)->elements.size()) + "] = {" + arr + "};\n";
+		else if (!plainVar) out += I + "    " + (once ? "static const " : "") + cppK(c.k, c.ty) + " " + cc + " = " + c.c + ";\n";
+		out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + (arr.empty() ? ref + ".size()" : std::to_string(static_cast<ListExpr *>(col)->elements.size())) + "; ++" + ii + ") {\n";
 		const bool hold = !once && kindOf(et) == K::T && !gSpawnTicks && !compBodies.count(f); // the list is a copy, or nothing changes it: its cells stay, and a tuple never changes
-		out += I + "        " + (once || hold ? "const auto &" : cppT(et) + " ") + tt + " = ys::dr(" + ref + "[" + ii + "]);\n";
+		out += I + "        " + (once || hold ? "const auto &" : cppT(et) + " ") + tt + " = " + (arr.empty() ? "ys::dr(" + ref + "[" + ii + "])" : ref + "[" + ii + "]") + ";\n";
 		push();
 		for (size_t i = 0; i < f->loopVars.size(); i++) {
 			TypeP want = et->args[i];
