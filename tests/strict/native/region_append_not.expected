@@ -1,0 +1,14 @@
+[1, 2, 3, 4, 6, 7, 8, 9, 10, 11]
+8 [0.0, 1.0, 2.0, 3.0, 0.5, 1.5, 2.5, 3.5, 1.0, 2.0, 3.0, 4.0]
+[3, 13, 22, 23, 31, 32, 33] 0
+[0, 11, 22] 3
+[] []
+IndexError List index out of range
+10 12
+TypeError Cannot put bigint() into list()[int()]
+8 9
+[1, 2, 3, 4, 5, 6, 7, 8, 9]
+7 [7, 1, 2, 3, 5, 6, 7]
+[false, true, true, false, true, true]
+Program finished successfully in X seconds with code 0
+rc=0

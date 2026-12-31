@@ -1220,6 +1220,7 @@ public:
 	std::set<const void *> verCalc; // D236: the int operations of that copy that run unchecked: the results stay in 64 bits, the operands of `% //` are not negative
 	std::set<const void *> verSafe, verDiv; // D235: the arithmetic of the indexes of that copy: `+ - *` that stay in 64 bits, `% //` by a positive divisor
 	bool inNest = false;
+	std::vector<Expr *> hoistFields(Stmt *f, std::string &out, int d);
 	void nestPlan(Stmt *f, std::string &out, int d);
 	std::map<const FuncStmt *, bool> helperFns;
 	bool helperFn(FnInfo &fi);

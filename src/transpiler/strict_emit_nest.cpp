@@ -29,6 +29,8 @@ struct Pure {
 	bool ret = false; // a function body: `return x` is allowed, a store into a list is not
 	const std::function<bool(CallExpr *)> *helper = nullptr; // a call of a small function that only computes (D236)
 	const std::function<bool(GetExpr *)> *field = nullptr; // is this the plain member of an object (no hook, no effect)?
+	std::set<std::string> grown; // the lists it appends to: named nowhere else in it (Planner::region)
+	const std::function<bool(MethodCallExpr *)> *append = nullptr; // `xs.append(v)` of a number to a list that shares its storage with no other name
 	const std::function<bool(Expr *)> *quiet = nullptr; // a call of a user's function or method that stores nothing outside its own variables: what it gives is not known
 };
 
@@ -61,7 +63,7 @@ bool pureExpr(Expr *e, Pure &p) { // an expression of a scalar type that touches
 	case ExprType::BINARY: {
 		auto *b = static_cast<BinExpr *>(e);
 		if (b->bar || b->res || b->argForm || b->rowRepeat || !b->right) return false;
-		return (b->unary || pureExpr(b->left, p)) && pureExpr(b->right, p);
+		return (b->unary || (b->op == TokenType::NOT && !b->left) || pureExpr(b->left, p)) && pureExpr(b->right, p); // (`not x` has no left side)
 	}
 	case ExprType::METHOD_CALL:
 		if (!p.quiet || !(*p.quiet)(e)) return false;
@@ -109,6 +111,11 @@ bool pureStmt(Stmt *s, Pure &p) {
 	}
 	case StmtType::EXPR: {
 		Expr *x = static_cast<ExprStmt *>(s)->expr;
+		if (x && x->type == ExprType::METHOD_CALL && p.append && (*p.append)(static_cast<MethodCallExpr *>(x))) {
+			auto *m = static_cast<MethodCallExpr *>(x);
+			p.grown.insert(static_cast<VarExpr *>(m->object)->name);
+			return pureExpr(m->args[0], p);
+		}
 		if (!x || x->type != ExprType::INC_DEC) return false;
 		Expr *t = static_cast<IncDecExpr *>(x)->expr;
 		if (t->type != ExprType::VAR || t->sty == nullptr || t->sty->k != TK::Int) return false;
@@ -173,6 +180,8 @@ struct Planner {
 	std::function<bool(GetExpr *)> field;
 	std::function<bool(CallExpr *)> helper;
 	std::function<bool(Expr *)> quiet;
+	std::function<bool(MethodCallExpr *)> append;
+	bool deepFields = false; // `self.opt.w` counts as a field too (a region reads it once, in front of its loops: hoistFields)
 	// the body of a helper, walked at each call with the caller's intervals (frame > 0): its names are its own, `bind`: its list parameters -> the caller's lists
 	int frame = 0, frames = 0;
 	std::map<std::string, Expr *> bind;
@@ -207,6 +216,34 @@ struct Planner {
 		p.helper = &helper;
 		quiet = [this](Expr *x) { return isQuiet(x); };
 		p.quiet = &quiet;
+	}
+	void asRegion() {
+		append = [this](MethodCallExpr *m) {
+			if (m->method != "append" || m->args.size() != 1 || !m->res || m->res->kind != Resolved::BuiltinMethod || m->object->type != ExprType::VAR || !m->object->sty) return false;
+			const K k = kindOf(m->object->sty);
+			return (k == K::LI || k == K::LF || k == K::LB) && !isStackArray(m->object->sty) && listVar(static_cast<VarExpr *>(m->object)->name) && own(m->object);
+		};
+		p.append = &append;
+		deepFields = true;
+	}
+	bool region(Stmt *root) { // fills p; is it one?
+		if (!pureStmt(root, p) || !p.hasLoop) return false;
+		if (p.grown.empty()) return true;
+		size_t named = 0, grows = 0;
+		Emitter::visitStmts({root}, [](Stmt *) {}, [&](Expr *x) {
+			if (x->type == ExprType::VAR && p.grown.count(static_cast<VarExpr *>(x)->name)) named++;
+			if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->object->type == ExprType::VAR && p.grown.count(static_cast<VarExpr *>(static_cast<MethodCallExpr *>(x)->object)->name)) grows++;
+		});
+		for (const std::string &n : p.grown) if (p.assigned.count(n)) return false;
+		return named == grows;
+	}
+	bool plainNames() { // every outer name the region assigns is a variable of its own: no store of a scalar reaches a field or an element
+		for (const std::string &n : p.targets) {
+			if (p.lets.count(n)) continue;
+			VarInfo *v = e.find(n);
+			if (!v || v->boxed || v->global || v->viaRef || v->isAlias || v->capBoxed || v->borrowed || v->refElem || v->eref || v->vref || !v->alive.empty() || e.refNames.count(n)) return false;
+		}
+		return true;
 	}
 	bool isQuiet(Expr *x) {
 		if (!x->res || !x->res->decl || bigT(x->sty)) return false;
@@ -245,6 +282,7 @@ struct Planner {
 
 	// ---- names, places
 	bool plainField(GetExpr *g) {
+		if (deepFields && g->object && g->object->type == ExprType::GET && scalarT(g->sty) && !bigT(g->sty)) return deepField(g);
 		if (!g->sty || !g->object || g->object->type != ExprType::VAR || !g->object->sty || g->object->sty->k != TK::Class || !classOfType(g->object->sty)) return false;
 		const std::string &on = static_cast<VarExpr *>(g->object)->name;
 		if (on == "self" ? !(e.cur && e.cur->cls) : !objVar(on)) return false;
@@ -253,6 +291,20 @@ struct Planner {
 		for (CInfo *x : e.classes[classOfType(g->object->sty)->name].mro) // a declared field, not a property, class variable or reflection name
 			for (LetStmt *l : e.allFields(*x)) if (l->name == "self." + g->name) return true;
 		return false;
+	}
+	bool declared(const SType *cls, const std::string &name) {
+		for (CInfo *x : e.classes[cls->name].mro) for (LetStmt *l : e.allFields(*x)) if (l->name == "self." + name) return true;
+		return false;
+	}
+	bool deepField(GetExpr *g) { // `self.opt.w`: a scalar field of an object that a field holds. A region stores no object, so `self.opt` stays the same one
+		auto *o = static_cast<GetExpr *>(g->object);
+		if (g->res || o->res || !o->object || o->object->type != ExprType::VAR || !o->sty || o->sty->k != TK::Class || !classOfType(o->sty) || !o->object->sty || o->object->sty->k != TK::Class || !classOfType(o->object->sty)) return false;
+		const std::string &on = static_cast<VarExpr *>(o->object)->name;
+		if (on == "self" ? !(e.cur && e.cur->cls) : !objVar(on) || p.assigned.count(on)) return false;
+		const SType *oc = classOfType(o->object->sty), *gc = classOfType(o->sty);
+		if (!e.classes.count(oc->name) || !e.classes.count(gc->name) || e.mayBeNull(o->object) || kindOf(o->sty) != K::O) return false;
+		if (e.trackedF(o->object->sty, o->name) || e.trackedF(o->sty, g->name) || e.weakF(o->object->sty, o->name)) return false;
+		return declared(oc, o->name) && declared(gc, g->name);
 	}
 	bool objVar(const std::string &n) {
 		VarInfo *v = e.find(n);
@@ -365,6 +417,7 @@ struct Planner {
 		case ExprType::GET: {
 			auto *g = static_cast<GetExpr *>(x);
 			if (!plainField(g) || p.fields.count(g->name) || !plainTargets) return {}; // (a store through a reference could be this field)
+			if (g->object->type == ExprType::GET && !e.rawEm.count(g)) return {}; // (not read in front of the region)
 			Em v = e.ex(g);
 			return v.k == K::I && !v.big ? of("ys::rg_at(" + v.c + ")") : RgV{};
 		}
@@ -856,7 +909,8 @@ struct Planner {
 			set(n, v);
 			return;
 		}
-		case StmtType::EXPR: { // `k++`
+		case StmtType::EXPR: { // `k++`, `xs.append(v)`
+			if (static_cast<ExprStmt *>(s)->expr->type == ExprType::METHOD_CALL) { expr(static_cast<MethodCallExpr *>(static_cast<ExprStmt *>(s)->expr)->args[0]); return; }
 			auto *i = static_cast<IncDecExpr *>(static_cast<ExprStmt *>(s)->expr);
 			const std::string &n = static_cast<VarExpr *>(i->expr)->name;
 			nodes[n] = i->expr;
@@ -1091,7 +1145,8 @@ struct Planner {
 		return known ? std::max(b - a + 1, 1LL) * in : 0;
 	}
 	bool run(Stmt *root) {
-		if (!pureStmt(root, p) || !p.hasLoop) return false;
+		asRegion();
+		if (!region(root)) return false;
 		Emitter::visitStmts({root}, [](Stmt *) {}, [&](Expr *x) { if (!intTy && intE(x) && x->sty->k == TK::Int) intTy = x->sty; });
 		if (const long long t = literalTurns(root)) { // few turns: only worth it when each of them reads several elements
 			long long reads = 0;
@@ -1105,11 +1160,7 @@ struct Planner {
 			stores.push_back(t);
 			elemStores = true;
 		}, [](Expr *) {});
-		for (const std::string &n : p.targets) {
-			if (p.lets.count(n)) continue;
-			VarInfo *v = e.find(n);
-			if (!v || v->boxed || v->global || v->viaRef || v->isAlias || v->capBoxed || v->borrowed || v->refElem || v->eref || v->vref || !v->alive.empty() || e.refNames.count(n)) plainTargets = false;
-		}
+		plainTargets = plainNames();
 		for (Expr *t : stores) if (!rootPlace(t)) return false; // (a store the walk does not understand: `stable` could not judge it)
 		Emitter::visitStmts({root}, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR) nodes.emplace(static_cast<VarExpr *>(x)->name, x); });
 		findPools({root});
@@ -1220,6 +1271,7 @@ void Emitter::versioned(Stmt *f, std::string &out, int d, const std::function<vo
 	if (inNest) { versionedInner(f, out, d, emit); return; }
 	NestGuard g(this);
 	std::string pre;
+	struct Reads { Emitter *e; std::vector<Expr *> v; ~Reads() { for (Expr *x : v) e->rawEm.erase(x); } } reads{this, hoistFields(f, pre, d)};
 	nestPlan(f, pre, d);
 	if (pre.empty()) { versionedInner(f, out, d, emit); return; }
 	out += ind(d) + "{\n" + pre;
@@ -1266,6 +1318,41 @@ void Emitter::versionedInner(Stmt *f, std::string &out, int d, const std::functi
 	out += I + "} else {\n";
 	emit(out, d + 1);
 	out += I + "}\n";
+}
+
+// The scalar fields a region reads and stores nowhere: read once in front of it. For C++ a store into a list of numbers could be such a field, so it would read them again in every turn;
+// `self.opt.w` also gets an interval this way. The object of such a chain is looked at first: a loop without a turn must not trip over a field that is not set yet
+std::vector<Expr *> Emitter::hoistFields(Stmt *f, std::string &out, int d) {
+	std::vector<Expr *> got;
+	if (f->type == StmtType::FOR_EACH && compBodies.count(static_cast<ForEachStmt *>(f))) return got;
+	Planner pn(*this);
+	pn.asRegion();
+	if (!pn.region(f) || !pn.plainNames()) return got;
+	bool stores = !pn.p.grown.empty() || !pn.p.fields.empty();
+	visitStmts({f}, [&](Stmt *s) { if (s->type == StmtType::ASSIGN && static_cast<AssignStmt *>(s)->target->type == ExprType::INDEX) stores = true; }, [](Expr *) {});
+	std::map<std::string, std::string> names;
+	std::map<Expr *, Em> reads; // (handed over at the end: `ex` can give up)
+	visitStmts({f}, [](Stmt *) {}, [&](Expr *x) {
+		if (x->type != ExprType::GET || !scalarT(x->sty) || rawEm.count(x)) return;
+		auto *g = static_cast<GetExpr *>(x);
+		const bool two = g->object->type == ExprType::GET;
+		if (!pn.plainField(g) || pn.p.fields.count(g->name) || (!two && !stores)) return;
+		if (g->object->type == ExprType::VAR && pn.p.assigned.count(static_cast<VarExpr *>(g->object)->name)) return;
+		Em v = ex(g);
+		if (v.big || v.c.empty() || v.c[0] == '\001') return;
+		auto &n = names[v.c];
+		if (n.empty()) {
+			n = tmp(g->name.c_str());
+			const std::string t = cppT(g->sty);
+			out += ind(d + 1) + "const " + t + " " + n + " = " + (two ? ex(g->object).c + " ? " + v.c + " : " + t + "()" : v.c) + ";\n";
+		}
+		v.c = n;
+		v.ft = nullptr;
+		v.ftc.clear();
+		reads[x] = v;
+	});
+	for (auto &r : reads) { rawEm[r.first] = r.second; got.push_back(r.first); }
+	return got;
 }
 
 // plans the region that starts at `f` (if it is one) and writes the questions in front of it

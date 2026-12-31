@@ -1,0 +1,138 @@
+#mode=strict
+~ Loops that contain `not`, append numbers to a local list or read `self.opt.w`: their questions are asked once in front of them.
+~ Every case that a question answers with no must still raise where the VM raises.
+define class Opt: {
+	#protected:
+	#private:
+	#public:
+		define function __construct__(const w: int, const h: int) -> object: {
+			let self.w: int = w
+			let self.h: int = h
+			let self.scale: float = 0.5
+		}
+}
+
+define class Board: {
+	#protected:
+	#private:
+	#public:
+		define function __construct__(o: Opt) -> object: {
+			let self.opt: Opt = o
+			let self.taken: list[bool] = [false] * (o.w * o.h)
+			let self.hits: int = 0
+		}
+
+		define function free_cells() -> list[int]: {
+			let free: list[int] = []
+			for const y in 0..self.opt.h do: {
+				for const x in 0..self.opt.w do: { if not self.taken[y * self.opt.w + x]: { free.append(y * self.opt.w + x) } }
+			}
+			return free
+		}
+
+		~ the width changes inside the loop, through the same object and through another name
+		define function shrink() -> list[int]: {
+			let seen: list[int] = []
+			for const y in 0..4 do: {
+				for const x in 0..4 do: {
+					if not (x < self.opt.w): { seen.append(y * 10 + x) }
+					if x === 2: { self.opt.w -= 1 }
+				}
+			}
+			return seen
+		}
+
+		define function shrink_other(o: Opt) -> list[int]: {
+			let seen: list[int] = []
+			for const y in 0..3 do: {
+				for const x in 0..5 do: {
+					if x === self.opt.w: { seen.append(y * 10 + x) }
+					if x === 4: { o.w = o.w + 1 }
+				}
+			}
+			return seen
+		}
+
+		~ a field of its own that the loop also writes
+		define function count(const xs: list[int]) -> int: {
+			for const y in 0..self.opt.h do: {
+				for const x in 0..length(xs) do: { if not (xs[x] === y): { self.hits += 1 } }
+			}
+			return self.hits
+		}
+
+		define function scaled() -> list[float]: {
+			let out: list[float] = []
+			for const y in 0..self.opt.h do: {
+				for const x in 0..self.opt.w do: { out.append(float(y) * self.opt.scale + float(x)) }
+			}
+			return out
+		}
+}
+
+~ the last row lies outside of the list: the error comes after the appends of the rows before it
+define function too_far(const grid: list[bool], const w: int, const h: int) -> int: {
+	let free: list[int] = []
+	try: {
+		for const y in 0..h do: {
+			for const x in 0..w do: { if not grid[y * w + x]: { free.append(y * w + x) } }
+		}
+	} catch Error as e do: { println(e.__class_name__, e.message) }
+	return length(free)
+}
+
+~ what is appended leaves 64 bits in the last turns
+define function too_big(const base: int, const n: int) -> int: {
+	let out: list[int] = []
+	try: {
+		for const y in 0..n do: {
+			for const x in 0..n do: { out.append(base + y * n + x) }
+		}
+	} catch Error as e do: { println(e.__class_name__, e.message) }
+	return length(out)
+}
+
+~ the list that grows is also read: its length changes under the loop
+define function chase(const n: int) -> list[int]: {
+	let xs: list[int] = [1]
+	let i := 0
+	while i < length(xs) and length(xs) < n do: {
+		for const k in 0..2 do: { xs.append(xs[i] * 2 + k) }
+		i += 1
+	}
+	return xs
+}
+
+~ two names of one list, and a list the caller keeps
+define function shared(@xs: list[int], const n: int) -> int: {
+	for const y in 0..n do: {
+		for const x in 0..n do: { if not (x === y): { xs.append(y * n + x) } }
+	}
+	return length(xs)
+}
+
+define function flags(const xs: list[int]) -> list[bool]: {
+	let out: list[bool] = []
+	for const i in 0..length(xs) do: {
+		for const k in 0..2 do: { out.append(not (xs[i] === k)) }
+	}
+	return out
+}
+
+define function main() -> None: {
+	let o := Opt(4, 3)
+	let b := Board(o)
+	b.taken[5] = true
+	b.taken[0] = true
+	println(b.free_cells())
+	println(b.count([0, 1, 2, 2]), b.scaled())
+	println(b.shrink(), b.opt.w)
+	println(b.shrink_other(b.opt), b.opt.w)
+	println(Board(Opt(0, 5)).free_cells(), Board(Opt(5, 0)).free_cells())
+	println(too_far([false] * 10, 4, 3), too_far([false] * 12, 4, 3))
+	println(too_big(9223372036854775800, 3), too_big(9223372036854775790, 3))
+	println(chase(9))
+	let ys: list[int] = [7]
+	println(shared(@ys, 3), ys)
+	println(flags([0, 1, 5]))
+}
