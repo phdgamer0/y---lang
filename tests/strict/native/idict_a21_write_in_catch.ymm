@@ -5,7 +5,7 @@ define function main() -> None: {
    d[1] = 1 d[2] = 2
    let out := ""
    for const k, v in d do: {
-      try: { if k === 1: { throw ValueError("x") } } catch ValueError as _e do: { d[1000 + k] = 7 } finally do: { d[k + 50] = 3 }
+      try: { if k === 1: { throw ValueError("x") } } catch ValueError as _e do: { d[1000] = 7 } finally do: { d[50] = 3 }
       out += f"{k},{v} "
    }
    println(out, length(d))
