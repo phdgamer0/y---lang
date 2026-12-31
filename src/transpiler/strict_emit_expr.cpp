@@ -1,6 +1,7 @@
 // Emitter expressions: `ex0`, indexing, binary operators, fixed-width arithmetic, tuples and vectors.
 // Part of the native backend emitter for `#mode=strict` files (see strict_emit_internal.hpp for the split).
 #include "strict_emit_internal.hpp"
+#include <regex>
 
 namespace ysemit {
 
@@ -375,6 +376,7 @@ std::shared_ptr<FT> Emitter::ftBind(const FT &f, std::string &pre, std::vector<s
 				divs->clear();
 			}
 			std::string n = isTemp(f.leaf) ? tmp() : tmp("operand");
+			if (auto it = ixFacts.find(f.leaf); it != ixFacts.end()) { const rng::W b = it->second; ixFacts[n] = b; } // (the temporary holds the value the fact is about)
 			ftLastAt = pre.size();
 			pre += "long long " + n + " = " + f.leaf + "; ";
 			r->leaf = n;
@@ -422,6 +424,8 @@ std::string Emitter::ftGen(const FT &f) {
 std::string Emitter::ftFast(const FT &f) {
 		if (!f.op) return f.leaf;
 		if (f.op == '>' || f.op == '<') return std::string("ys::Ext<") + (f.op == '>' ? "true" : "false") + ", int64_t, 2>{{" + ftFast(*f.a) + ", " + ftFast(*f.b) + "}}.get()";
+		if (rng::W lo, hi; !ixFacts.empty() && (f.op == '+' || f.op == '-' || f.op == '*') && ftIv(f, lo, hi) && lo >= rng::MINI && hi <= rng::MAXI) // the facts keep it inside 64 bits
+			return "(" + ftFast(*f.a) + " " + f.op + " " + ftFast(*f.b) + ")";
 		if ((f.op == '%' || f.op == '/') && !f.b->op && litVal(f.b->leaf)) // floor % and // by a positive literal: no zero / -1 case, no overflow (A5)
 			return std::string(f.op == '%' ? "ys::modc<" : "ys::fdivc<") + f.b->leaf + ">(" + ftFast(*f.a) + ")";
 		if (f.op == '*') { // a literal factor in 2..2**31: one range compare instead of imul + jo (A6)
@@ -432,6 +436,43 @@ std::string Emitter::ftFast(const FT &f) {
 		}
 		const char *fn = f.op == '+' ? "ys::addo" : f.op == '-' ? "ys::subo" : f.op == '*' ? "ys::mulo" : f.op == '%' ? "ys::modo" : "ys::fdivo";
 		return std::string(fn) + "(" + ftFast(*f.a) + ", " + ftFast(*f.b) + ", _ovf)";
+	}
+
+// the interval of an FT when its leaves are literals or leaves with a fact; false when some leaf is unknown or an operation is not + - *
+bool Emitter::ftIv(const FT &f, rng::W &lo, rng::W &hi) {
+		if (!f.op) {
+			if (long long v = litVal(f.leaf)) { lo = hi = (rng::W)v; return true; }
+			auto it = ixFacts.find(f.leaf);
+			if (it == ixFacts.end()) return false;
+			lo = -it->second; hi = it->second;
+			return true;
+		}
+		rng::W al, ah, bl, bh;
+		if ((f.op != '+' && f.op != '-' && f.op != '*') || !ftIv(*f.a, al, ah) || !ftIv(*f.b, bl, bh)) return false;
+		if (f.op == '+') { lo = al + bl; hi = ah + bh; }
+		else if (f.op == '-') { lo = al - bh; hi = ah - bl; }
+		else {
+			const rng::W c[4] = {al * bl, al * bh, ah * bl, ah * bh};
+			lo = hi = c[0];
+			for (int i = 1; i < 4; i++) { if (c[i] < lo) lo = c[i]; if (c[i] > hi) hi = c[i]; }
+		}
+		return true;
+	}
+
+// `leaf`, `leaf * k`, `leaf + c`, `c - leaf` ...: with |f| <= bound, the single plain leaf is bounded as well
+void Emitter::ixNote(const FT &f, rng::W bound) {
+		if (!f.op) {
+			static const std::regex plain("\\(?[$A-Za-z_][$A-Za-z0-9_]*\\)?(->[$A-Za-z_][$A-Za-z0-9_]*)*");
+			if (!litVal(f.leaf) && std::regex_match(f.leaf, plain)) ixPending.push_back({f.leaf, bound});
+			return;
+		}
+		if (f.op == '-' && !f.a->op && litVal(f.a->leaf)) { ixNote(*f.b, bound + (rng::W)litVal(f.a->leaf)); return; } // `c - x`
+		const FT *x = f.a.get(), *k = f.b.get();
+		long long c = litVal(k->leaf);
+		if (!c && (f.op == '+' || f.op == '*') && !x->op) { std::swap(x, k); c = litVal(k->leaf); } // (`2 * x`, `1 + x`)
+		if (!c || k->op) return;
+		if (f.op == '+' || f.op == '-') ixNote(*x, bound + (rng::W)c);
+		else if (f.op == '*') ixNote(*x, bound / (rng::W)c);
 	}
 
 std::string Emitter::ftUse(const std::vector<const Em *> &es, const std::function<std::string(const std::vector<std::string> &)> &finFast, const std::function<std::string(const std::vector<std::string> &)> &finGen) {
@@ -483,6 +524,7 @@ std::string Emitter::ftSink(const Em &e, const Sink &sk) {
 			if (fast.find("_ovf") == std::string::npos) return wrap(fast);
 			return "\001 " + pre + "bool _ovf = false; long long _fr0 = " + fast + "; __builtin_expect(_ovf, 0) ? " + cold(gen()) + " : (_fr0); })";
 		}
+		if (rng::W lo, hi; !ixFacts.empty() && ftIv(*f, lo, hi) && lo >= rng::MINI && hi <= rng::MAXI) return wrap(ftFast(*f)); // the facts keep it inside 64 bits: nothing to check
 		std::string xa = ftFast(*f->a), xb = ftFast(*f->b);
 		const bool lit = litVal(xb) != 0; // see ys::addk_c
 		const char *ck = f->op == '+' ? (lit ? "ys::addk_c<" : "ys::addk<") : f->op == '-' ? (lit ? "ys::subk_c<" : "ys::subk<") : "ys::mulk<";
@@ -492,6 +534,31 @@ std::string Emitter::ftSink(const Em &e, const Sink &sk) {
 		const bool la = xa.find("_ovf") != std::string::npos, lb = xb.find("_ovf") != std::string::npos; // an operand that sets the flag runs before the check; a plain one can stay in the call
 		std::string fa = la ? tmp("lhs") : xa, fb = lb ? tmp("rhs") : xb;
 		return "\001 " + pre + "bool _ovf = false; " + (la ? "long long " + fa + " = " + xa + "; " : "") + (lb ? "long long " + fb + " = " + xb + "; " : "") + "__builtin_expect(_ovf, 0) ? " + cold(gen()) + " : (" + tail(fa, fb) + "); })";
+	}
+
+// reading it runs no code of the program and changes nothing: numbers, variables, fields, list elements and + - * of ints and floats (no hook, no call, no short circuit)
+bool Emitter::plainFactExpr(Expr *e) {
+		if (!e) return false;
+		auto scalar = [](Expr *x) { return x->sty && (x->sty->k == TK::Int || x->sty->k == TK::Float || x->sty->k == TK::Bool); };
+		switch (e->type) {
+		case ExprType::NUMBER: return true;
+		case ExprType::VAR: return true;
+		case ExprType::GET: return plainFactExpr(static_cast<GetExpr *>(e)->object);
+		case ExprType::INDEX: { auto *ix = static_cast<IndexExpr *>(e); return ix->base->sty && ix->base->sty->k == TK::List && scalar(e) && plainFactExpr(ix->base) && plainFactExpr(ix->index); }
+		case ExprType::BINARY: {
+			auto *b = static_cast<BinExpr *>(e);
+			return !e->res && (b->op == TokenType::PLUS || b->op == TokenType::MINUS || b->op == TokenType::STAR) && scalar(b->left) && scalar(b->right) && plainFactExpr(b->left) && plainFactExpr(b->right);
+		}
+		default: return false;
+		}
+	}
+
+// a `let` of a scalar from such an expression keeps the facts; so does nothing else (the `a++` after it uses them and ends them)
+bool Emitter::plainFactStmt(Stmt *s) {
+		if (blkPos.empty() || s->type != StmtType::LET) return false;
+		auto *l = static_cast<LetStmt *>(s);
+		if (!l->value || !l->sty || !(l->sty->k == TK::Int || l->sty->k == TK::Float || l->sty->k == TK::Bool) || !plainFactExpr(l->value)) return false;
+		return !guardBefore.count(s) && !refHookStmts.count(s) && !rebindHold.count(s) && !rebindList.count(s) && !bumpAfter.count(s);
 	}
 
 // `xs[i * n + j]`: the index worked out in 64 bits; only when an operation overflows the generic way runs, and a BigInt becomes a number no list has an element for
@@ -1775,7 +1842,11 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 	}
 	if (idx.k == K::B) unsup("bool index", ix->line, ix->col);
 	if (idx.k != K::I) unsup("index of this type", ix->line, ix->col);
-	if (base.k != K::S) idx = ixNative(idx);
+	if (base.k != K::S) {
+		if (ftOk(idx)) ixNote(*idx.ft, rng::MAXLEN); // (the statement decides whether the index counts as proven)
+		else if (idx.k == K::I && !idx.big) { FT leaf; leaf.leaf = idx.c; ixNote(leaf, rng::MAXLEN); }
+		idx = ixNative(idx);
+	}
 	std::string iv = idx.c;
 	if ((runsCode(ix->base) && (runsCode(ix->index) || laterWrites(ix->index, ix->base))) || (runsCode(ix->index) && laterWrites(ix->base, ix->index) == 1)) { // C++ leaves the order of two arguments open, a braced list does not
 		if (base.k == K::S) {

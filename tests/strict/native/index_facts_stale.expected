@@ -1,0 +1,29 @@
+warning[W0009 constant-condition]: this if condition is always true
+  --> index_facts_stale.Y:58:7
+   |
+58 |    if true: {
+   |       ^^^^
+   = help: the condition does nothing; remove it and keep the body
+
+warning[W0026 shadowed-variable]: 'z' hides the variable of the same name
+  --> index_facts_stale.Y:59:17
+   |
+59 |       let const z := 4611686018427387905
+   |                 ^
+   = help: the outer 'z' (line 56) is untouched and comes back when this block ends; assign with `z = ...` to change it, or pick another name
+
+warning: index_facts_stale.Y (2 warnings)
+30 9223372036854775810
+30 9223372036854775811
+30 9223372036854775810
+30 9223372036854775810
+inc: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+30 9223372036854775810
+7 b 9223372036854775810
+10 9223372036854775800
+30 9223372036854775801
+50 9223372036854775802
+index: List index out of range
+9223372036854775810
+Program finished successfully in X seconds with code 0
+rc=0

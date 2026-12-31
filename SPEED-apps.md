@@ -55,6 +55,8 @@ Native / hand for the heavy case, both sides built with the flags of `ymm -t`, b
 
 * Frame-free twins of call clusters (functions below a hot function without recursion, one test at the entry: free levels and stack room; the callees of a twin are twins; hooks, destructors, lambdas, spawn and function values keep a function out). Built and sound, but glimmer gains 0.7 % cycles (5783 M to 5729 M, instructions 9477 M to 9422 M), ledger and ydb nothing, bourse and chess have no cluster. The hot small functions of glimmer were already cheap; what costs is the frame of the recursive `Tree::hit` and `Scene::color_`: no frame at all anywhere is 5100 M (-12.8 %). The cost sits in the destructor of `ys::Frame` (a cleanup on every exception edge keeps the count in memory), which a cluster cannot take away from a recursive function.
 
+* The call frame without a destructor (a function gives its level back only on its normal ways out, the one that catches puts the count back), measured on the emitted C++ of glimmer: a wrapper form (`FrameND` plus `++frames_left` before the return) is 0 % to +2 % in cycles and +0.7 % in instructions; the upper bound (the count and the stack test kept, the destructor empty, depth limit 5,000,000 so the drift cannot trip) is -1.9 % cycles, -2.8 % instructions. Under the 3 % line, not built. Where the 10 % of the frames sit (glimmer, same machine): the count alone -5.6 %, the stack test alone -6.9 %, both gone -8.3 %; every Frame of the non-recursive hot functions (Vec, Ray, Box, Sphere, Plane, Triangle, color_at) as a bare `leaf_check` -6.2 %.
+
 ## What is in the way
 
 * **twenty48**: a grid is `list[list[int]]`, so every board is five blocks of memory; the hand version uses one fixed array. Needs grids stored as one block, where it can be proved that no row is shared and changed (approved, not started).
@@ -76,6 +78,7 @@ tarn 1.59x to 1.56x (`int_v`), wordle 1.46x to 1.26x (enum / global constant / s
 `ops[at * 2 + 1]` (tarn), the inline `whole(a op b)` (tarn), the small-int dict (wordle).
 
 * **Did not pay:** skipping the variant destructor when a cell is freed (`cell_kill`): GCC already switches on the index there; instructions equal.
+* **Index facts (tarn):** after `let op := ops[at * 2]` the field `at` is below 2^39 in size, so `ops[at * 2 + 1]` and `at++` in the next plain statements need no overflow test (`ixFacts`; only `let`s of scalars that run no code keep them, the first read keeps its test). tarn 3032 M to 2887 M instructions, cycles -1 % to -3 % (noisy); no other app's C++ changes. Not done: `ys::wo(f, "at")` of that `at++` (needs a proof that `f` is not const), the pair guard `(uint64)at < size / 2` (-3 % alone), `steps++` (no proof), the inline `whole(a op b)` (about 2 % of the instructions, shape too narrow).
 * **Trap:** an inline tag test at every `big_free` site moved sudoku by 9 % in cycles with identical C++ (+0.4 % instructions). Only `IT`, `IOwn` and `drop` test inline now.
 
 ## 31 December: grids (twenty48, branch speed/z-flatgrid)

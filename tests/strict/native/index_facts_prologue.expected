@@ -1,0 +1,13 @@
+30 40 2 2
+50 60 0
+first: List index out of range
+second: List index out of range
+after call: List index out of range
+other object: List index out of range
+written between: List index out of range
+30
+70
+110
+inc: Cannot change type of locked field 'at': it holds int(), got bigint()
+Program finished successfully in X seconds with code 0
+rc=0

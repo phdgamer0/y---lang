@@ -1,0 +1,76 @@
+#mode=strict
+define class Frame: {
+   #public:
+      define function __construct__(const at: int) -> object: {
+         let self.at: int = at
+         let self.base: int = 0
+      }
+      define function bump() -> None: { self.at = self.at + 4611686018427387904 }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let ops: list[int] = [10, 20, 30, 40, 50, 60]
+   let lines: list[int] = [1, 2, 3]
+   let f := Frame(1)
+   ~ a straight run: the index of the first read proves f.at small for the rest
+   let const op := ops[f.at * 2]
+   let const arg := ops[f.at * 2 + 1]
+   let const line := lines[f.at]
+   f.at++
+   println(op, arg, line, f.at)
+   ~ a negative index counts from the end
+   f.at = -1
+   let const o2 := ops[f.at * 2]
+   let const a2 := ops[f.at * 2 + 1]
+   f.at++
+   println(o2, a2, f.at)
+   ~ the first read of an index that overflows is still checked
+   f.at = -9223372036854775807 - 1
+   try: {
+      let const bad := ops[f.at * 2]
+      println(bad)
+   } catch IndexError as e do: { println("first:", e.message) }
+   f.at = 4611686018427387904
+   try: {
+      let const bad := ops[f.at * 2 + 1]
+      println(bad)
+   } catch IndexError as e do: { println("second:", e.message) }
+   ~ a call between the reads can change the field: nothing is known after it
+   f.at = 1
+   let const p := ops[f.at * 2]
+   f.bump()
+   try: {
+      let const q := ops[f.at * 2 + 1]
+      println(p, q)
+   } catch IndexError as e do: { println("after call:", e.message) }
+   ~ another object's field, and a field written between the reads, are not covered
+   let g := Frame(2)
+   f.at = 1
+   g.at = 4611686018427387904
+   let const r := ops[f.at * 2]
+   try: {
+      let const q := ops[g.at * 2 + 1]
+      println(r, q)
+   } catch IndexError as e do: { println("other object:", e.message) }
+   let const r2 := ops[f.at * 2]
+   f.at = 4611686018427387904
+   try: {
+      let const q := ops[f.at * 2 + 1]
+      println(r2, q)
+   } catch IndexError as e do: { println("written between:", e.message) }
+   ~ a local index in a loop: the run starts again in every pass
+   let i := 0
+   while i < 3 do: {
+      let const a := ops[i * 2]
+      let const b := ops[i * 2 + 1]
+      println(a + b)
+      i++
+   }
+   ~ an increment that nothing proved still checks
+   f.at = 9223372036854775807
+   try: {
+      f.at++
+      println(f.at)
+   } catch Error as e do: { println("inc:", e.message) }
+}
