@@ -1,0 +1,34 @@
+define function main() -> None: {
+   let xs = [5, 6]
+   let gs = [define lambda function<<@x>>() -> int: {
+      x += 1
+      return x
+   } for x in xs]
+   for const g in gs do: { try: { println(g(), g()) } catch Error as e do: { println(e.message) } }
+   println(xs)
+   let hs = [define lambda function<<x>>() -> int: {
+      x += 1
+      return x
+   } for x in xs if x > 5]
+   for const g in hs do: { try: { println(g(), g()) } catch Error as e do: { println(e.message) } }
+   let ks = {n: define lambda function<<@n>>() -> int: {
+      n += 1
+      return n
+   } for n in xs}
+   for const k, g in ks do: { try: { println(k, g(), g()) } catch Error as e do: { println(e.message) } }
+   more()
+}
+define function bump(@x) -> int: {
+   x += 1
+   return x
+}
+define function more() -> None: {
+   let xs = [5, 6]
+   println([bump(@x) for x in xs], xs)
+   println([bump(@x) * 10 for x in 0..3 if bump(@x) > 1])
+   let ys = [[1], [2]]
+   println([bump(@y[0]) for y in ys], ys)
+   println({bump(@x): x for x in xs})
+   println([(bump(@a), bump(@b), a, b) for a, b in [(1, 2), (3, 4)]])
+   println([bump(@a) + b for a in xs for b in xs])
+}

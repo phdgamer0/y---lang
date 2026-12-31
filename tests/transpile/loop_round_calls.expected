@@ -1,0 +1,43 @@
+warning[W0044 never-changed]: 'a' is never changed
+  --> loop_round_calls.Y:13:21
+   |
+13 | define function two(a, @x) -> int: {
+   |                     ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+13 ~ define function two(const a, @x) -> int: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> loop_round_calls.Y:18:8
+   |
+18 |    for i in range(3) do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+18 ~    for const i in range(3) do: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> loop_round_calls.Y:30:8
+   |
+30 |    for i in range(3) do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+30 ~    for const i in range(3) do: {
+
+warning: loop_round_calls.Y (3 warnings)
+11
+21
+31
+1001 1002
+1002 1003
+1003 1004
+51
+the reference is dead: the element, field, key or variable it pointed to no longer exists
+52
+the reference is dead: the element, field, key or variable it pointed to no longer exists
+53
+the reference is dead: the element, field, key or variable it pointed to no longer exists
+[2, 3] [4, 5] [7]
+Program finished successfully in X seconds with code 0
+rc=0

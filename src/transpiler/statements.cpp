@@ -665,7 +665,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		output += "    {\n";
 		output += beginScope("env_restorer_loop");
 		output += "        while (" + transpileCond(wStmt->condition) + ") {\n";
-		const bool _bs = programHasDelete || bodyNeedsScope(wStmt->body); // a locked or const `let` of the body must not survive into the next iteration
+		const bool _bs = programHasDelete || bodyNeedsScope(this, wStmt->body); // a locked or const `let` of the body must not survive into the next iteration
 		output += beginScope(_bs ? "env_restorer_body" : "");
 		for (auto stmt : wStmt->body)
 			transpileStmt(stmt);
@@ -683,7 +683,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		output += "    {\n";
 		output += beginScope("env_restorer_loop");
 		output += "        do {\n";
-		const bool _bs = programHasDelete || bodyNeedsScope(dw->body); // a locked or const `let` of the body must not survive into the next iteration
+		const bool _bs = programHasDelete || bodyNeedsScope(this, dw->body); // a locked or const `let` of the body must not survive into the next iteration
 		output += beginScope(_bs ? "env_restorer_body" : "");
 		for (auto stmt : dw->body)
 			transpileStmt(stmt);
@@ -712,7 +712,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			output += "        }()";
 		}
 		output += ") {\n";
-		const bool _bs = programHasDelete || bodyNeedsScope(fStmt->body); // a locked or const `let` of the body must not survive into the next iteration
+		const bool _bs = programHasDelete || bodyNeedsScope(this, fStmt->body); // a locked or const `let` of the body must not survive into the next iteration
 		output += beginScope(_bs ? "env_restorer_body" : "");
 		for (auto stmt : fStmt->body)
 			transpileStmt(stmt);
@@ -746,7 +746,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			output += "        for (;; " + idx + "++) {\n";
 			output += "            Value " + cpp + ";\n";
 			output += "            if (!_rl_" + id + ".next(" + idx + ", " + cpp + ")) break;\n";
-			const bool _bs = programHasDelete || bodyNeedsScope(fe->body); // a locked or const `let` of the body must not survive into the next iteration
+			const bool _bs = programHasDelete || bodyNeedsScope(this, fe->body, fe->loopVars); // a locked or const `let` of the body must not survive into the next iteration
 			output += beginScope(_bs ? "env_restorer_body" : "");
 			nativeScopes.back()[fe->loopVars[0]] = {"Value", false, false, cpp};
 			shadowConst(fe->loopVars[0]);
@@ -784,7 +784,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			output += "            long long _cur_" + id + ";\n";
 			output += "            if (!__y_range_at(_rs_" + id + ", _rt_" + id + ", " + idx + ", _re_" + id + ", _cur_" + id + ")) break;\n";
 			output += std::string("            ") + (d.kind == LocalDecl::NATIVE ? "long long " + cpp + " = _cur_" + id : "Value " + cpp + " = Value::Int(_cur_" + id + ")") + ";\n";
-			const bool _bs = programHasDelete || bodyNeedsScope(fe->body); // a locked or const `let` of the body must not survive into the next iteration
+			const bool _bs = programHasDelete || bodyNeedsScope(this, fe->body, fe->loopVars); // a locked or const `let` of the body must not survive into the next iteration
 			output += beginScope(_bs ? "env_restorer_body" : "");
 			nativeScopes.back()[fe->loopVars[0]] = {d.kind == LocalDecl::NATIVE ? d.type : "Value", false, false, cpp};
 			shadowConst(fe->loopVars[0]);
@@ -802,7 +802,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
  		auto vl = letDecl.find(s);
 		bool valueVar = vl != letDecl.end() && decls[vl->second].kind == LocalDecl::VALUE;
 		std::string valueCpp = valueVar ? getUniqueVar("y_" + fe->loopVars[0]) : "";
-		if (!valueVar)
+		const bool _bs = programHasDelete || bodyNeedsScope(this, fe->body, fe->loopVars); // a locked or const `let` of the body must not survive into the next iteration
+		if (!valueVar && !_bs)
 			for (const auto &lv : fe->loopVars)
 				shadowWithEnv(lv);
 		output += "        long long _iter_idx_" + std::to_string(loopId) + " = 0;\n";
@@ -826,8 +827,10 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			output += "        __YLoop " + lp + "(std::vector<Value>{" + cols + "}, " + std::to_string(refMask) + "u, " + std::to_string(constMask) + "u);\n";
 		}
 		output += "        for (; " + lp + ".next(" + idxVar + "); " + idxVar + "++) {\n";
-		const bool _bs = programHasDelete || bodyNeedsScope(fe->body); // a locked or const `let` of the body must not survive into the next iteration
 		output += beginScope(_bs ? "env_restorer_body" : "");
+		if (!valueVar && _bs)
+			for (const auto &lv : fe->loopVars)
+				shadowWithEnv(lv); // the variables of the loop live in the scope of the round
 		if (valueVar) {
 			output += "            Value " + valueCpp + " = " + lp + ".v[0];\n";
 			nativeScopes.back()[fe->loopVars[0]] = {"Value", false, false, valueCpp};

@@ -1,0 +1,41 @@
+warning[W0044 never-changed]: 'i' is never changed
+  --> loop_round_captures.Y:39:8
+   |
+39 |    for i in 0..4 do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+39 ~    for const i in 0..4 do: {
+
+warning[W0046 unmutated-ref-capture]: 'w' captured by `@*` but the closure never changes it
+  --> loop_round_captures.Y:58:41
+   |
+58 |       fs.append(define lambda function<<@*>>() -> str: {
+   |                                         ^ only read in the body
+   = help: list the names and capture the unchanged ones with `@const`: `<<@const w>>`
+
+warning: loop_round_captures.Y (2 warnings)
+a!2 a!!3
+b!3 b!!4
+{"a" : 3, "b" : 4}
+1101 2202
+1303 2404
+1141 2242
+1343 2444
+x6 x7
+y6 y7
+1 2
+2 3
+1 2
+8 9
+4 -1
+round 0
+~ 0  round 1
+~ 1  
+1 1 1
+2 2 2
+3 3 3
+6
+7
+Program finished successfully in X seconds with code 0
+rc=0

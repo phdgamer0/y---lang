@@ -1,0 +1,104 @@
+define class D: {
+   #public:
+      define function __construct__(n) -> object: { let self.n = n }
+      define function __destruct__(): { print("~", self.n, " ") }
+   #protected:
+   #private:
+}
+define function bump(@x) -> int: {
+   x += 1
+   return x
+}
+define function first_big(xs) -> function: {
+   for x in xs do: {
+      let hits = 0
+      let f = define lambda function<<@x, @hits>>() -> int: {
+         hits += 1
+         x += hits
+         return x
+      }
+      if x > 2: { return f }
+   }
+   return define lambda function() -> int: { return -1 }
+}
+define function main() -> None: {
+   let fs = []
+   ~ dict, value by reference
+   let d = {"a": 1, "b": 2}
+   for k, @v in d do: {
+      fs.append(define lambda function<<@k, @v>>() -> str: {
+         v += 1
+         k += "!"
+         return k + string(v)
+      })
+   }
+   for const f in fs do: { println(f(), f()) }
+   println(d)
+   ~ nested loops, skip and break
+   fs = []
+   for i in 0..4 do: {
+      if i === 1: { continue }
+      if i === 3: { break }
+      let row = i * 10
+      for j in 0..2 do: {
+         let cell = row + j
+         fs.append(define lambda function<<@row, @cell, @j>>() -> int: {
+            row += 100
+            cell += 1000
+            j += 1
+            return row + cell + j
+         })
+      }
+   }
+   for const f in fs do: { println(f(), f()) }
+   ~ every name with a wildcard
+   fs = []
+   for w in ["x", "y"] do: {
+      let n = 0
+      fs.append(define lambda function<<@*>>() -> str: {
+         n += 1
+         return w + string(n)
+      })
+      n = 5
+   }
+   for const f in fs do: { println(f(), f()) }
+   ~ do while, C-style
+   fs = []
+   let c = 0
+   do: {
+      let m = c
+      fs.append(define lambda function<<@m>>() -> int: {
+         m += 1
+         return m
+      })
+      c += 1
+   } while c < 2
+   for let i = 0 if i < 2 then i++ do: {
+      let m = i * 7
+      fs.append(define lambda function<<@m>>() -> int: {
+         m += 1
+         return m
+      })
+   }
+   for const f in fs do: { println(f(), f()) }
+   println(first_big([1, 2, 3, 4])(), first_big([])())
+   ~ destructors run at the end of each round
+   for i in 0..2 do: {
+      let o = D(i)
+      let r = @o
+      println("round", r.n)
+   }
+   println("")
+   ~ a reference argument does not outlive the call
+   for i in 0..3 do: {
+      let t = i
+      bump(@t)
+      println(t, bump(@i), i)
+   }
+   ~ comprehension
+   let gs = [define lambda function<<@x>>() -> int: {
+      x += 1
+      return x
+   } for x in [5, 6]]
+   for const g in gs do: { try: { println(g()) } catch Error as e do: { println(e.message) } }
+}

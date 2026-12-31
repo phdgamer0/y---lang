@@ -1,0 +1,23 @@
+define function main() -> None: {
+   let z = 7
+   let r = @z
+   for a in [1, 2, 3] do: {
+      if a > 1: {
+         try: { println("before", r) } catch Error as e do: { println(e.message) }
+      }
+      let c = a * 10
+      r = @c
+      println(r)
+   }
+   try: { println("after", r) } catch Error as e do: { println(e.message) }
+   let n = 0
+   let q = @z
+   while n < 3 do: {
+      if n > 0: { try: { println("w", q) } catch Error as e do: { println(e.message) } }
+      let w = n + 100
+      q = @w
+      q += 1
+      println(w)
+      n += 1
+   }
+}

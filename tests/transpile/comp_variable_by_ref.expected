@@ -1,0 +1,60 @@
+warning[W0003 shadowed-builtin]: 'pair' hides the built-in of the same name
+  --> comp_variable_by_ref.Y:16:17
+   |
+16 | define function pair() -> None: {
+   |                 ^^^^
+   = help: rename it; while it exists, calls to 'pair' that fit its parameters reach this function, only the others reach the built-in
+
+warning: comp_variable_by_ref.Y (1 warning)
+pair [5, 9][(1, 2), (3, 4)]
+pair_c [5, 9][(1, 2), (3, 4)]
+lpair [5, 9][[1, 2], [3, 4]]
+lpair_c [5, 9][[1, 2], [3, 4]]
+tup [2, 3](1, 2)
+tup_c [2, 3](1, 2)
+lst [2, 3][1, 2]
+lst_c [2, 3][1, 2]
+dct [2]{"a" : 1}
+dct_c [2]{"a" : 1}
+key [2]{1 : 1}
+key_c [2]{1 : 1}
+keys [2]{1 : 1}
+keys_c [2]{1 : 1}
+sset [4]{3}
+sset_c [4]{3}
+enu [7, 9][5, 6]
+enu_c [7, 9][5, 6]
+big Return type mismatch in 'bump': expected int(), got bigint()
+big_c Return type mismatch in 'bump': expected int(), got bigint()
+flt Return type mismatch in 'bump': expected int(), got float()
+flt_c Return type mismatch in 'bump': expected int(), got float()
+nest [[2, 2], [2, 3]][1, 2]
+nest_c [[2, 2], [2, 3]][1, 2]
+two [8, 5, 9, 7][1, 2]
+two_c [8, 5, 9, 7][1, 2]
+txl ["ax", "bx"]["a", "b"]
+txl_c ["ax", "bx"]["a", "b"]
+txt Cannot assign to const reference
+txt_c Cannot assign to const reference
+txp Cannot assign to const reference
+txp_c Cannot assign to const reference
+txd ["ax"]{"k" : "a"}
+txd_c ["ax"]{"k" : "a"}
+lil [2, 2][[1, 9], [2, 9]]
+lil_c [2, 2][[1, 9], [2, 9]]
+lit Cannot call mutating method 'append' on const object
+lit_c Cannot call mutating method 'append' on const object
+lip Cannot call mutating method 'append' on const object
+lip_c Cannot call mutating method 'append' on const object
+obj [2][2]
+obj_c Cannot change property 'n' of a const object
+obt Cannot change property 'n' of a const object
+obt_c Cannot change property 'n' of a const object
+obp [2][(2, 1)]
+obp_c Cannot change property 'n' of a const object
+obr Cannot assign to const reference
+obr_c Cannot assign to const reference
+uni ["w", "w", "w", "w"][1, "a", 2.5, None]
+uni_c ["w", "w", "w", "w"][1, "a", 2.5, None]
+Program finished successfully in X seconds with code 0
+rc=0

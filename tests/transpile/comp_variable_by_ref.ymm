@@ -1,0 +1,365 @@
+define class P: {
+   #public:
+      define function __construct__(n) -> object: { let self.n = n }
+      define function __display__() -> str: { return string(self.n) }
+   #protected:
+   #private:
+}
+define function bump(@x) -> int: {
+   x += 1
+   return x
+}
+define function setn(p) -> int: {
+   p.n += 1
+   return p.n
+}
+define function pair() -> None: {
+   let l = [(1, 2), (3, 4)]
+   try: { println(string([bump(@a) + bump(@b) for a, b in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function pair_c() -> None: {
+   let const l = [(1, 2), (3, 4)]
+   try: { println(string([bump(@a) + bump(@b) for a, b in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function lpair() -> None: {
+   let l = [[1, 2], [3, 4]]
+   try: { println(string([bump(@a) + bump(@b) for a, b in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function lpair_c() -> None: {
+   let const l = [[1, 2], [3, 4]]
+   try: { println(string([bump(@a) + bump(@b) for a, b in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function tup() -> None: {
+   let l = (1, 2)
+   try: { println(string([bump(@a) for a in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function tup_c() -> None: {
+   let const l = (1, 2)
+   try: { println(string([bump(@a) for a in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function lst() -> None: {
+   let l = [1, 2]
+   try: { println(string([bump(@a) for a in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function lst_c() -> None: {
+   let const l = [1, 2]
+   try: { println(string([bump(@a) for a in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function dct() -> None: {
+   let l = {"a": 1}
+   try: { println(string([bump(@a) for k, a in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function dct_c() -> None: {
+   let const l = {"a": 1}
+   try: { println(string([bump(@a) for k, a in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function key() -> None: {
+   let l = {1: 1}
+   try: { println(string([bump(@k) for k in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function key_c() -> None: {
+   let const l = {1: 1}
+   try: { println(string([bump(@k) for k in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function keys() -> None: {
+   let l = {1: 1}
+   try: { println(string([bump(@k) for k, v in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function keys_c() -> None: {
+   let const l = {1: 1}
+   try: { println(string([bump(@k) for k, v in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function sset() -> None: {
+   let l = {3}
+   try: { println(string([bump(@k) for k in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function sset_c() -> None: {
+   let const l = {3}
+   try: { println(string([bump(@k) for k in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function enu() -> None: {
+   let l = [5, 6]
+   try: { println(string([bump(@i) + bump(@x) for i, x in enumerate(l)]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function enu_c() -> None: {
+   let const l = [5, 6]
+   try: { println(string([bump(@i) + bump(@x) for i, x in enumerate(l)]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function big() -> None: {
+   let l = (2 ** 70, 1)
+   try: { println(string([bump(@x) - 2 ** 70 for x in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function big_c() -> None: {
+   let const l = (2 ** 70, 1)
+   try: { println(string([bump(@x) - 2 ** 70 for x in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function flt() -> None: {
+   let l = (1.5, 2)
+   try: { println(string([bump(@x) for x in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function flt_c() -> None: {
+   let const l = (1.5, 2)
+   try: { println(string([bump(@x) for x in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function nest() -> None: {
+   let l = [1, 2]
+   try: { println(string([[bump(@a) for a in (1, b)] for b in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function nest_c() -> None: {
+   let const l = [1, 2]
+   try: { println(string([[bump(@a) for a in (1, b)] for b in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function two() -> None: {
+   let l = [1, 2]
+   try: { println(string([bump(@a) + bump(@b) for a in l for b in (5, a)]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function two_c() -> None: {
+   let const l = [1, 2]
+   try: { println(string([bump(@a) + bump(@b) for a in l for b in (5, a)]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function txl() -> None: {
+   let l = ["a", "b"]
+   try: { println(string([(define lambda function<<@s>>() -> str: {
+      s += "x"
+      return s
+   })() for s in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function txl_c() -> None: {
+   let const l = ["a", "b"]
+   try: { println(string([(define lambda function<<@s>>() -> str: {
+      s += "x"
+      return s
+   })() for s in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function txt() -> None: {
+   let l = ("a", "b")
+   try: { println(string([(define lambda function<<@s>>() -> str: {
+      s += "x"
+      return s
+   })() for s in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function txt_c() -> None: {
+   let const l = ("a", "b")
+   try: { println(string([(define lambda function<<@s>>() -> str: {
+      s += "x"
+      return s
+   })() for s in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function txp() -> None: {
+   let l = [("a", 1)]
+   try: { println(string([(define lambda function<<@s>>() -> str: {
+      s += "x"
+      return s
+   })() for s, i in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function txp_c() -> None: {
+   let const l = [("a", 1)]
+   try: { println(string([(define lambda function<<@s>>() -> str: {
+      s += "x"
+      return s
+   })() for s, i in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function txd() -> None: {
+   let l = {"k": "a"}
+   try: { println(string([(define lambda function<<@s>>() -> str: {
+      s += "x"
+      return s
+   })() for k, s in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function txd_c() -> None: {
+   let const l = {"k": "a"}
+   try: { println(string([(define lambda function<<@s>>() -> str: {
+      s += "x"
+      return s
+   })() for k, s in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function lil() -> None: {
+   let l = [[1], [2]]
+   try: { println(string([(define lambda function<<@s>>() -> int: {
+      s.append(9)
+      return length(s)
+   })() for s in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function lil_c() -> None: {
+   let const l = [[1], [2]]
+   try: { println(string([(define lambda function<<@s>>() -> int: {
+      s.append(9)
+      return length(s)
+   })() for s in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function lit() -> None: {
+   let l = ([1], [2])
+   try: { println(string([(define lambda function<<@s>>() -> int: {
+      s.append(9)
+      return length(s)
+   })() for s in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function lit_c() -> None: {
+   let const l = ([1], [2])
+   try: { println(string([(define lambda function<<@s>>() -> int: {
+      s.append(9)
+      return length(s)
+   })() for s in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function lip() -> None: {
+   let l = [([1], 1)]
+   try: { println(string([(define lambda function<<@s>>() -> int: {
+      s.append(9)
+      return length(s)
+   })() for s, i in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function lip_c() -> None: {
+   let const l = [([1], 1)]
+   try: { println(string([(define lambda function<<@s>>() -> int: {
+      s.append(9)
+      return length(s)
+   })() for s, i in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function obj() -> None: {
+   let l = [P(1)]
+   try: { println(string([setn(p) for p in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function obj_c() -> None: {
+   let const l = [P(1)]
+   try: { println(string([setn(p) for p in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function obt() -> None: {
+   let l = (P(1), P(2))
+   try: { println(string([setn(p) for p in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function obt_c() -> None: {
+   let const l = (P(1), P(2))
+   try: { println(string([setn(p) for p in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function obp() -> None: {
+   let l = [(P(1), 1)]
+   try: { println(string([setn(p) for p, i in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function obp_c() -> None: {
+   let const l = [(P(1), 1)]
+   try: { println(string([setn(p) for p, i in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function obr() -> None: {
+   let l = (P(1), P(2))
+   try: { println(string([bump(@p.n) for p in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function obr_c() -> None: {
+   let const l = (P(1), P(2))
+   try: { println(string([bump(@p.n) for p in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function uni() -> None: {
+   let l = [1, "a", 2.5, None]
+   try: { println(string([(define lambda function<<@s>>() -> str: {
+      s = 1
+      return "w"
+   })() for s in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function uni_c() -> None: {
+   let const l = [1, "a", 2.5, None]
+   try: { println(string([(define lambda function<<@s>>() -> str: {
+      s = 1
+      return "w"
+   })() for s in l]) + string(l)) } catch Error as e do: { println(e.message) }
+}
+define function main() -> None: {
+   print("pair ")
+   pair()
+   print("pair_c ")
+   pair_c()
+   print("lpair ")
+   lpair()
+   print("lpair_c ")
+   lpair_c()
+   print("tup ")
+   tup()
+   print("tup_c ")
+   tup_c()
+   print("lst ")
+   lst()
+   print("lst_c ")
+   lst_c()
+   print("dct ")
+   dct()
+   print("dct_c ")
+   dct_c()
+   print("key ")
+   key()
+   print("key_c ")
+   key_c()
+   print("keys ")
+   keys()
+   print("keys_c ")
+   keys_c()
+   print("sset ")
+   sset()
+   print("sset_c ")
+   sset_c()
+   print("enu ")
+   enu()
+   print("enu_c ")
+   enu_c()
+   print("big ")
+   big()
+   print("big_c ")
+   big_c()
+   print("flt ")
+   flt()
+   print("flt_c ")
+   flt_c()
+   print("nest ")
+   nest()
+   print("nest_c ")
+   nest_c()
+   print("two ")
+   two()
+   print("two_c ")
+   two_c()
+   print("txl ")
+   txl()
+   print("txl_c ")
+   txl_c()
+   print("txt ")
+   txt()
+   print("txt_c ")
+   txt_c()
+   print("txp ")
+   txp()
+   print("txp_c ")
+   txp_c()
+   print("txd ")
+   txd()
+   print("txd_c ")
+   txd_c()
+   print("lil ")
+   lil()
+   print("lil_c ")
+   lil_c()
+   print("lit ")
+   lit()
+   print("lit_c ")
+   lit_c()
+   print("lip ")
+   lip()
+   print("lip_c ")
+   lip_c()
+   print("obj ")
+   obj()
+   print("obj_c ")
+   obj_c()
+   print("obt ")
+   obt()
+   print("obt_c ")
+   obt_c()
+   print("obp ")
+   obp()
+   print("obp_c ")
+   obp_c()
+   print("obr ")
+   obr()
+   print("obr_c ")
+   obr_c()
+   print("uni ")
+   uni()
+   print("uni_c ")
+   uni_c()
+}

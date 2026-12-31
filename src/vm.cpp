@@ -4437,7 +4437,7 @@ void VM::run(Chunk &chunk) {
 									DISPATCH();
 								}
 								const Value &el = list->elements[stepCount];
-								if (!el.ref && el.type != ValueType::REFERENCE && !(refMask & 0x80)) { // a scalar: nothing to copy but the value
+								if (!el.ref && el.type != ValueType::REFERENCE) { // a scalar: nothing to copy but the value (and nothing to share: it never brings the const mark of its tuple)
 									indexVal.iVal++;
 									Value &v = stack.emplace_back(el);
 									v.isLocked = false;
@@ -4606,6 +4606,8 @@ void VM::run(Chunk &chunk) {
 											goto keepConstDone;
 									}
 								}
+								else if ((refMask & 0x80) && (!v.ref || v.type == ValueType::BIGINT) && v.type != ValueType::REFERENCE)
+									v.isConst = v.isLocked = false; // a comprehension shares lists and texts with their place; a number is a value of its own
 								if (keepConst && v.type == ValueType::INSTANCE)
 									v.frozen = true;
 							keepConstDone:;

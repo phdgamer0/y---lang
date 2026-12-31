@@ -1,4 +1,5 @@
 #include "internal.hpp"
+#include "../strict_walk.hpp"
 
 // a C++ string literal with the same bytes as s
 std::string cppStr(const std::string &s) {
@@ -518,17 +519,51 @@ void inheritRefSpec(CppTranspiler *t, LetStmt *let) {
 }
 bool mayHaveEffects(Expr *e) { return hasCall(e); }
 
-// does a loop body directly declare a locked (`:=`) or const variable? (it needs a scope per iteration: the lock must not meet itself on the next one)
-bool bodyNeedsScope(const std::vector<Stmt *> &body) {
+// is this expression itself `@x` or a closure that captures `@x`, for one of the names? (calls: also for a call that drops the reference when it returns)
+static bool takesRefOf(CppTranspiler *t, Expr *e, const std::unordered_set<std::string> &names, bool calls) {
+	if (e->type == ExprType::OWNERSHIP) {
+		auto o = static_cast<OwnershipExpr *>(e);
+		return o->mode == CopyMode::REF && o->expr && o->expr->type == ExprType::VAR && names.count(static_cast<VarExpr *>(o->expr)->name);
+	}
+	if (e->type == ExprType::LAMBDA)
+		for (const auto &c : static_cast<LambdaExpr *>(e)->captures)
+			if (c.mode == CopyMode::REF && (c.wildcard || names.count(c.name))) return true;
+	if (e->type == ExprType::CALL) { // `f(@x)`: the mode stands beside the argument; a parameter declared `@x` takes a reference without it
+		auto c = static_cast<CallExpr *>(e);
+		auto it = c->callee || t->reassignedFuncs.count(c->name) ? t->userFunctions.end() : t->findUserFn(c->name);
+		const UserFunctionInfo *f = it == t->userFunctions.end() ? nullptr : &it->second;
+		for (Expr *a : c->args)
+			if (a && (a->type == ExprType::SPREAD || (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON))) f = nullptr; // argument i need not be parameter i
+		for (size_t i = 0; i < c->args.size(); i++) {
+			if (!c->args[i] || c->args[i]->type != ExprType::VAR || !names.count(static_cast<VarExpr *>(c->args[i])->name)) continue;
+			if (!(i < c->modes.size() && c->modes[i] == CopyMode::REF) && !(f && i < f->params.size() && f->params[i].mode == CopyMode::REF)) continue;
+			if (calls || !f || i >= f->refEscapes.size() || f->refEscapes[i]) return true; // else the reference ends with the call
+		}
+	}
+	return false;
+}
+bool compTakesRef(CppTranspiler *t, const CompExpr *c) {
+	bool taken = false;
+	for (Expr *part : {c->expression, c->valueExpr, c->filter})
+		sw::visit(part, [&](Expr *e) { taken |= takesRefOf(t, e, {c->varName}, true); });
+	return taken;
+}
+
+// does a loop body need a scope per iteration? It does when it directly declares a locked (`:=`) or const variable (the lock must not meet itself on the
+// next round), and when `@` is taken of a variable of the round (a closure keeps the variable of its own round; a reference dies with it)
+bool bodyNeedsScope(CppTranspiler *t, const std::vector<Stmt *> &body, const std::vector<std::string> &loopVars) {
+	std::unordered_set<std::string> own(loopVars.begin(), loopVars.end());
 	for (Stmt *st : body) {
 		if (!st)
 			continue;
 		if (st->type == StmtType::LET) {
 			auto l = static_cast<LetStmt *>(st);
+			own.insert(l->name);
 			if ((l->isLocked || l->isConst) && l->name.find('.') == std::string::npos)
 				return true;
 		} else if (st->type == StmtType::MULTI_LET) {
 			auto m = static_cast<MultiLetStmt *>(st);
+			own.insert(m->names.begin(), m->names.end());
 			bool any = m->isLocked;
 			for (bool c : m->isConsts)
 				any |= c;
@@ -536,7 +571,10 @@ bool bodyNeedsScope(const std::vector<Stmt *> &body) {
 				return true;
 		}
 	}
-	return false;
+	bool taken = false;
+	if (!own.empty())
+		sw::visitStmts(body, [](Stmt *) {}, [&](Expr *e) { taken |= takesRefOf(t, e, own, false); });
+	return taken;
 }
 
 // a default that needs no scope of its own: a literal, possibly negative (`-1` is `0 - 1`)

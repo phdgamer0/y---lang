@@ -1158,7 +1158,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			}
 			clauses.insert(clauses.end(), c->rest.begin(), c->rest.end());
 		}
-		const bool simpleComp = c->rest.empty() && c->varName.find(',') == std::string::npos; // one variable, at most one `if`: the variable is a C++ local
+		const bool simpleComp = c->rest.empty() && c->varName.find(',') == std::string::npos && !compTakesRef(this, c); // one variable, at most one `if`, no `@` of it: the variable is a C++ local
 		// `[f(i) for i in range(a, b, c)]`: no range list. Native int bounds: a counted loop on a native int; any other bounds: __YRangeLoop (which looks `range` up
 		// and calls it when it is not the built-in or an argument is not an int). The arguments are evaluated once, in order, before the first element, as the call would.
 		std::string rngA0, rngA1, rngA2;
@@ -1235,12 +1235,12 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 					} else if (comma == std::string::npos) {
 						code += "        __YLoop " + lpv + "(std::vector<Value>{__y_val(" + transpileExpr(cl.iterable) + ")}, 0u, 0u); " + lpv + ".noCopy = true; long long " + ixv + " = 0;\n        for (; " + lpv + ".next(" + ixv + "); " + ixv + "++) {\n";
 						code += "        EnvRestorer _comp_env" + it + "(current_env);\n";
-						code += "        current_env->set(" + cppStr(cl.var) + ", " + lpv + ".v[0], false, false);\n";
+						code += "        current_env->set(" + cppStr(cl.var) + ", " + lpv + ".v[0], false, " + lpv + ".v[0].isConst);\n";
 				} else {
 					code += "        for (const auto &" + it + " : __y_pair_items(__y_val(" + transpileExpr(cl.iterable) + "))) {\n";
 					code += "        EnvRestorer _comp_env" + it + "(current_env);\n";
-					code += "        current_env->set(" + cppStr(cl.var.substr(0, comma)) + ", " + it + ".first, false, false);\n";
-					code += "        current_env->set(" + cppStr(cl.var.substr(comma + 1)) + ", " + it + ".second, false, false);\n";
+					code += "        current_env->set(" + cppStr(cl.var.substr(0, comma)) + ", " + it + ".first, false, " + it + ".first.isConst);\n";
+					code += "        current_env->set(" + cppStr(cl.var.substr(comma + 1)) + ", " + it + ".second, false, " + it + ".second.isConst);\n";
 				}
 				closes += "        }\n";
 			} else {

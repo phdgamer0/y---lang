@@ -1032,6 +1032,7 @@ struct __YLoop {
                 v[k].isConst = false;
             }
             if (keepConst && v[k].type == ValueType::INSTANCE) v[k].frozen = true;
+            if (noCopy && (!v[k].ref || v[k].type == ValueType::BIGINT) && v[k].type != ValueType::REFERENCE) v[k].isConst = v[k].isLocked = false; // as OP_FOR_ITER: a number is a value of its own
             if (constMask & (1u << k)) v[k].isConst = true;
         }
         return true;
@@ -3212,6 +3213,10 @@ inline std::vector<std::pair<Value, Value>> __y_pair_items(const Value &x0) {
             if (!pr) throw TypeError("Cannot unpack " + std::string(typeName(el.type)) + "() into two variables (expected pairs)", 0, 0);
             if (pr->size() != 2) throw TypeError("Cannot unpack a " + std::to_string(pr->size()) + "-element pair into two variables", 0, 0);
             out.push_back({(*pr)[0], (*pr)[1]});
+            for (Value *e : {&out.back().first, &out.back().second}) {
+                if (e->type == ValueType::INSTANCE) { if (el.type == ValueType::TUPLE) e->isConst = false; if (x.isConst || x.frozen) e->frozen = true; } // `frozen`: the object is const, not only its place in the tuple
+                else if (!e->ref || e->type == ValueType::BIGINT) e->isConst = false;
+            }
         }
     } else {
         throw TypeError("Cannot unpack a " + std::string(typeName(x.type)) + "() into two variables (needs a dict or a list of pairs)", 0, 0);

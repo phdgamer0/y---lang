@@ -1,0 +1,23 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> loop_round_dead_refs.Y:4:8
+  |
+4 |    for a in [1, 2, 3] do: {
+  |        ^ only read
+  = help: write `for const a in ...`
+  = suggestion: make it const: `for const`
+4 ~    for const a in [1, 2, 3] do: {
+
+warning: loop_round_dead_refs.Y (1 warning)
+10
+the reference is dead: the element, field, key or variable it pointed to no longer exists
+20
+the reference is dead: the element, field, key or variable it pointed to no longer exists
+30
+the reference is dead: the element, field, key or variable it pointed to no longer exists
+101
+the reference is dead: the element, field, key or variable it pointed to no longer exists
+102
+the reference is dead: the element, field, key or variable it pointed to no longer exists
+103
+Program finished successfully in X seconds with code 0
+rc=0

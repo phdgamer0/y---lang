@@ -1,0 +1,39 @@
+~ which calls keep a reference to a variable of the round
+let kept = []
+define function bump(@x) -> int: {
+   x += 1
+   return x
+}
+define function pass_on(@x) -> int: { return bump(@x) }
+define function keep(@x) -> None: { kept.append(define lambda function<<@x>>() -> int: {
+   x += 1
+   return x
+}) }
+define function pick(@x) -> @int: { return @x }
+define function two(a, @x) -> int: {
+   x += a
+   return x
+}
+define function main() -> None: {
+   for i in range(3) do: {
+      let t = i * 10
+      keep(@t)
+      pass_on(@t)
+      two(5, @t)
+      two(5, t)
+      println(t)
+      t = 1000 + i
+   }
+   for const f in kept do: { try: { println(f(), f()) } catch Error as e do: { println(e.message) } }
+   let z = 1
+   let r = @z
+   for i in range(3) do: {
+      if i > 0: { try: { println(r) } catch Error as e do: { println(e.message) } }
+      let u = i + 50
+      r = pick(@u)
+      r += 1
+      println(u)
+   }
+   try: { println(r) } catch Error as e do: { println(e.message) }
+   println([bump(x) for x in (1, 2)], [two(3, x) for x in [1, 2]], [two(3, @x) for x in {4}])
+}
