@@ -158,6 +158,9 @@ bool foldConst(Expr *e, Value &out);
 
 std::string intLit(long long v);
 
+// strict_emit_rxscan.cpp: the C++ struct `name` that scans for `pattern` exactly as PCRE2 does; false when the pattern is not in the class that can be scanned without backtracking
+bool rxScanBuild(const std::string &pattern, const std::string &name, std::string &out);
+
 // the shape of an int expression built from + - * % // over native ints: it can be evaluated in plain 64-bit arithmetic with an overflow flag, and only
 // when the flag is set (a BigInt appears somewhere) through the generic ys::I code (docs/longtail.md, native speed 2)
 struct FT {
@@ -1465,6 +1468,9 @@ public:
 	bool nthLet(LetStmt *l, std::string &out);
 	bool onlyIndexLen(LetStmt *l, bool lit, int *idx, int *len);
 	bool rxLib(Expr *e, const char *fn, std::vector<Expr *> &args, const Resolved *&rs);
+	std::map<std::string, std::string> constStrs;  // `let const NAME = "text"` (a plain literal), by name: a name bound once in the program is that text everywhere
+	std::map<std::string, std::string> rxScans;	  // Regex pattern text -> the name of its scanner struct, empty when PCRE2 keeps it
+	std::string rxScanFor(Expr *pat);			  // the scanner of a pattern known at compile time (a literal or a global const text), or empty
 	Em libCall0(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col);
 	// FFI (docs/ffi.md): `extern` functions are direct calls through function pointers that are resolved when the program starts (src/transpiler/ffi_emit.inc)
 	std::set<uint64_t> ffiDeclared;

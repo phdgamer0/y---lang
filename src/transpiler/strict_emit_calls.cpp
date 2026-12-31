@@ -1392,6 +1392,26 @@ bool Emitter::onlyIndexLen(LetStmt *l, bool lit, int *idx, int *len) {
 	if (len) *len = allowedLen;
 	return !bad && decls == 1 && uses == allowedIdx + allowedLen;
 }
+std::string Emitter::rxScanFor(Expr *a) {
+	const std::string *pat = nullptr;
+	if (a->type == ExprType::STRING) pat = &static_cast<StringExpr *>(a)->val;
+	else if (a->type == ExprType::VAR) {
+		const std::string &n = static_cast<VarExpr *>(a)->name;
+		VarInfo *v = find(n);
+		auto b = binds.find(n);
+		auto k = constStrs.find(n);
+		if (v && v->global && b != binds.end() && b->second.n == 1 && b->second.isConst && k != constStrs.end()) pat = &k->second;
+	}
+	if (!pat || getenv("YMM_STRICT_BOXED_LIB")) return "";
+	auto it = rxScans.find(*pat);
+	if (it != rxScans.end()) return it->second;
+	const std::string name = tmp("rxs");
+	std::string code;
+	if (!rxScanBuild(*pat, name, code)) return rxScans[*pat] = "";
+	globals += code;
+	return rxScans[*pat] = name;
+}
+
 // `let const m := Regex.search(p, s)` in a function, where m is only read as m[<int literal>] and length(m): the groups stay offsets into a copy of s (ylt::RxM),
 // no vector of strings is built. The pattern's compiled form is kept at the call site. The old path (a vector) runs for every other use of m.
 bool Emitter::rxLet(LetStmt *l, std::string &out) {
@@ -1432,7 +1452,8 @@ bool Emitter::rxLet(LetStmt *l, std::string &out) {
 	VarInfo &vi = declare(n, K::G, true, l->line, l->col, l->sty);
 	vi.rx = true;
 	out += ind(1) + "ylt::RxM " + vi.cpp + ";\n";
-	out += ind(1) + "ylt::RegexSearchAt(ylt::rxSite<" + std::to_string(++uniq) + ">(), " + pat.c + ", " + sub.c + ", " + vi.cpp + ", " + std::to_string(l->value->line) + ", " + std::to_string(l->value->col) + ");\n";
+	if (const std::string sc = rxScanFor(args[0]); !sc.empty()) out += ind(1) + "ylt::rxSearchM<" + sc + ">(" + sub.c + ", " + vi.cpp + ");\n";
+	else out += ind(1) + "ylt::RegexSearchAt(ylt::rxSite<" + std::to_string(++uniq) + ">(), " + pat.c + ", " + sub.c + ", " + vi.cpp + ", " + std::to_string(l->value->line) + ", " + std::to_string(l->value->col) + ");\n";
 	return true;
 }
 
@@ -1540,6 +1561,13 @@ Em Emitter::libCall0(const std::string &owner, const std::string &name, const st
 		if (t.pos) list += std::string(list.empty() ? "" : ", ") + where;
 		std::string call = std::string(t.fn) + "(" + list + ")";
 		if (key == "Regex.match" || key == "Regex.replace" || key == "Regex.find_all" || key == "Regex.find_iter") call = std::string(t.fn) + "At(ylt::rxSite<" + std::to_string(++uniq) + ">(), " + list + ")"; // the compiled pattern is kept at the call site
+		if (const std::string sc = (key.compare(0, 6, "Regex.") == 0 && tv.size() >= 2) ? rxScanFor(args[0]) : std::string(); !sc.empty()) { // a pattern known now: a scanner in the program, not PCRE2
+			if (key == "Regex.match") call = "ylt::rxMatch<" + sc + ">(" + tv[1] + ")";
+			else if (key == "Regex.search") call = "ylt::rxSearch<" + sc + ">(" + tv[1] + ")";
+			else if (key == "Regex.find_all") call = "ylt::rxFindAll<" + sc + ">(" + tv[1] + ")";
+			else if (key == "Regex.find_iter") call = "ylt::rxFindIter<" + sc + ">(" + tv[1] + ")";
+			else if (key == "Regex.replace" && tv.size() == 3) call = "ylt::rxReplace<" + sc + ">(ylt::rxSite<" + std::to_string(++uniq) + ">(), " + tv[1] + ", " + tv[2] + ", " + where + ")";
+		}
 		Em r;
 		switch (t.ret) {
 		case 'F': r.k = K::F; r.c = call; break;
