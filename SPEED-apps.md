@@ -22,6 +22,38 @@ Native / hand for the heavy case, both sides built with the flags of `ymm -t`, b
 | snake | 5.42x | 2.49x | 1.78x | 1.46x | 4.04x | 2.26x | 2.02x | the list of free cells: 16 bytes for a point, 4 bytes in the hand version |
 | twenty48 | 8.44x | 3.72x | 2.88x | 2.88x | 5.20x | 3.16x | 3.13x | nothing since 1 Jan (the board is a fixed array: an app change, see the last section) |
 
+## 1 January, later: the apps rewritten
+
+Ten apps were rewritten for speed and the faster version of each was kept. Where the rewrite changed the algorithm (sudoku, snake, glimmer) the handwritten C++ got the same algorithm, so the ratio says something about the language and not about the algorithm. Best of 5 to 11 runs, the three programs alternate, quiet machine. Millions; "before" is the app and the compiler of the night before.
+
+| app | instructions: before / now / C++ | cycles: before / now / C++ | before / C++ | now / C++ | what changed |
+|---|---|---|---|---|---|
+| sudoku | 4009 / 3106 / 2302 | 2006 / 1293 / 1197 | 1.68x | 1.08x | table of set bits; the C++ got it too |
+| wordle | 397 / 397 / 385 | 233 / 236 / 202 | 1.15x | 1.16x | unchanged |
+| sweeper | 1193 / 1072 / 1236 | 416 / 360 / 373 | 1.11x | 0.96x | a cell is one number |
+| chess | 4791 / 4750 / 4278 | 1711 / 1677 / 1502 | 1.14x | 1.12x | move ordering by numbers |
+| glimmer | 9476 / 8138 / 5513 | 5597 / 5222 / 3590 | 1.56x | 1.45x | flat tree, distances instead of hit objects, shadow rays stop at the first hit; the C++ got the same |
+| bourse | 1763 / 1763 / 790 | 820 / 820 / 1756 | 0.47x | 0.47x | unchanged |
+| tarn | 2880 / 2591 / 1923 | 894 / 837 / 672 | 1.33x | 1.25x | one packed number per instruction, shared cells for None and the bools |
+| calc | 2064 / 2064 / 2633 | 1049 / 1046 / 1006 | 1.04x | 1.04x | unchanged |
+| snake | 3105 / 173 / 77 | 1042 / 52 / 23 | 46.30x | 2.31x | free cells counted per row; the C++ got the same |
+| twenty48 | 1298 / 1298 / 1296 | 485 / 485 / 435 | 1.11x | 1.12x | unchanged |
+| topview | 622 / 623 / 719 | 341 / 321 / 312 | 1.10x | 1.03x | a file is opened once |
+| logmill | 4591 / 3580 / 3538 | 2568 / 2016 / 2013 | 1.28x | 1.00x | no object per line, text chunks, one look-up per line; hosts are only collected, not counted (the C++ counts them) |
+| cavern | 3312 / 3312 / 2510 | 1718 / 1704 / 1703 | 1.01x | 1.00x | unchanged |
+| ledger | 3082 / 2300 / 2479 | 1623 / 1280 / 1415 | 1.15x | 0.90x | balances as two short lists, scaling only when needed, posting lines split by hand |
+| ydb | 2892 / 2320 / 2123 | 1441 / 1215 / 1029 | 1.40x | 1.18x | number codes for operators and keywords, int keys for indexes, rows are not copied |
+
+Twelve of the fifteen are within 1.2x. The others:
+
+* glimmer (1.45x): no single cause. Measured one at a time by leaving it out of the emitted C++: counting the call depth 9 %, the task tick of every loop turn 3.5 %, the range checks of short loops 3 %, index checks 3 %. A cheaper depth count (skipped while more levels are free than the function can use) gave 5 to 9 % here and 0 to 2 % in chess and ydb: not built.
+* tarn (1.25x): every value on the stack has a counted cell of its own. Values stored in place in the lists were measured by hand: 35 % more instructions, because a mixed value is dearer to copy than a count.
+* snake (2.31x): the whole run takes about 15 ms now (before: about 0.3 s), a third of it draws the board twice.
+
+What the compiler learned on the way: operands that are texts or collections are read in place again (the evaluation order fixes of 31 December had made them copies), locals that name a text field or an object that a list keeps are references (`ys::Lent`), `ord()` is inline, an `@` parameter no longer takes the in-place storage of the classes of the other arguments.
+
+Refuted: the row layout is not what makes ydb slow. It was the parser (texts compared for every token) and the copied rows of a SELECT.
+
 ## 1 January, quiet machine: all 15 apps
 
 Best of 5 to 9 runs, runs of the three programs alternate, nothing else running, flags of `ymm -t`. "31 Dec" is the program built by the compiler of that day, measured in the same run. Millions of instructions and cycles.
