@@ -1278,6 +1278,20 @@ struct NestGuard { // the state of one region, reset also when emission throws
 };
 
 void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
+	if (f->collections.size() == 1 && f->collections[0]->type == ExprType::METHOD_CALL) { // `for x in xs.sort()`: the loop runs over xs itself, a change of xs in the body shows
+		Expr *in = f->collections[0];
+		MethodCallExpr reads(in, "", {});
+		if (Expr *root = chainRoot(&reads)) {
+			struct Back { Expr *&at, *was; ~Back() { at = was; } } back{f->collections[0], in};
+			auto *first = new ExprStmt(in);
+			first->line = f->line;
+			first->col = f->col;
+			stmt(first, out, d);
+			f->collections[0] = root;
+			forEach(f, out, d);
+			return;
+		}
+	}
 	const LoopBox lb(*this, f);
 	std::string pre;
 	const std::vector<std::string> views = setViews(f, pre);

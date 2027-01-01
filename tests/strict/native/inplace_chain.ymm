@@ -7,6 +7,23 @@ define class H: {
 		define function __construct__() -> object: { let self.f: list[int] = [3, 1, 2] let self.s: list[str] = ["ab", "c"] let self.t: str = "ab" }
 }
 define function two(@xs: list[int]) -> None: { xs.append(4).sort().reverse() }
+~ a loop over the result runs over the receiver: what the body appends is visited as well
+define function loops() -> None: {
+	let xs: list[int] = [2, 1]
+	for x in xs.sort().append(5) do: { if x === 1: { xs.append(9) } print(x, "") }
+	println(xs)
+	for x in xs.reverse() do: { if x === 9: { xs = [7, 8] } print(x, "") }
+	let ys: list[int] = [3, 4]
+	for @x in ys.reverse() do: { x += 1 }
+	println(xs, ys)
+	let h := H()
+	for x in h.f.sort() do: { if x === 1: { h.f.append(4) } print(x, "") }
+	let ss: list[str] = ["b", "a"]
+	for c in ss.sort() do: { if c === "a": { ss.append("z") } print(c, "") }
+	let g: list[list[int]] = [[2, 1], [0]]
+	for x in g[0].sort() do: { if x === 1: { g[0].append(9) } print(x, "") }
+	println(h.f, ss, g)
+}
 define function main() -> None: {
 	let m: list[int] = [3, 1, 2]
 	println(m.append(1).clear(), m)
@@ -48,4 +65,5 @@ define function main() -> None: {
 	let t: list[str] = ["ab", "cd"]
 	t[0].append("x").upper()
 	println(t[1].trim().append("y").reverse(), t)
+	loops()
 }

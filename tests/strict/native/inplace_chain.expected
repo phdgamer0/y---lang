@@ -1,3 +1,49 @@
+warning[W0044 never-changed]: 'x' is never changed
+  --> inplace_chain.Y:13:6
+   |
+13 |  for x in xs.sort().append(5) do: { if x === 1: { xs.append(9) } print(x, "") }
+   |      ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+13 ~  for const x in xs.sort().append(5) do: { if x === 1: { xs.append(9) } print(x, "") }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> inplace_chain.Y:15:6
+   |
+15 |  for x in xs.reverse() do: { if x === 9: { xs = [7, 8] } print(x, "") }
+   |      ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+15 ~  for const x in xs.reverse() do: { if x === 9: { xs = [7, 8] } print(x, "") }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> inplace_chain.Y:20:6
+   |
+20 |  for x in h.f.sort() do: { if x === 1: { h.f.append(4) } print(x, "") }
+   |      ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+20 ~  for const x in h.f.sort() do: { if x === 1: { h.f.append(4) } print(x, "") }
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> inplace_chain.Y:22:6
+   |
+22 |  for c in ss.sort() do: { if c === "a": { ss.append("z") } print(c, "") }
+   |      ^ only read
+   = help: write `for const c in ...`
+   = suggestion: make it const: `for const`
+22 ~  for const c in ss.sort() do: { if c === "a": { ss.append("z") } print(c, "") }
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> inplace_chain.Y:24:6
+   |
+24 |  for x in g[0].sort() do: { if x === 1: { g[0].append(9) } print(x, "") }
+   |      ^ only read
+   = help: write `for const x in ...`
+   = suggestion: make it const: `for const`
+24 ~  for const x in g[0].sort() do: { if x === 1: { g[0].append(9) } print(x, "") }
+
+warning: inplace_chain.Y (5 warnings)
 [] []
 [1, 3, 5] 7 1 [1, 3, 5]
 [1, 1, 3, 5, 9] [1, 1, 3, 5]
@@ -9,5 +55,8 @@
 [] ["z", "c", "ab"] !BA [3, 1, 2]
 [[4], [6, 6, 1], [6, 5]]
 ydc ["ABX", "ydc"]
+1 2 5 9 [1, 2, 5, 9]
+9 5 2 1 [7, 8] [5, 4]
+1 2 3 4 a b z 1 2 9 [1, 2, 3, 4] ["a", "b", "z"] [[1, 2, 9], [0]]
 Program finished successfully in X seconds with code 0
 rc=0
