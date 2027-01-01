@@ -31,5 +31,8 @@ define function main(): {
 	t(define lambda function<<tw, obs>>(): { return obs[0].nofield.count(tw[7]) })
 	t(define lambda function<<fs, z>>(): { return fs[9](7 // z) })
 	t(define lambda function<<fs, tw, z>>(): { return fs[7 // z](tw[7]) })
+	t(define lambda function<<tw, z>>(): { tw[7][7 // z]++ return 1 })
+	t(define lambda function<<tw, z>>(): { delete tw[7 // z][tw[7][0]] return 1 })
+	t(define lambda function<<tw, z>>(): { delete tw[7][7 % z] return 1 })
 	t(define lambda function<<ss, tw>>(): { return ss[0].count("a") + tw[0].count(1) })
 }

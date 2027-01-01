@@ -1626,7 +1626,9 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			output += "    __y_kill_var(current_env, " + cppStr(v->name) + ");\n";
 		} else if (auto ix = dynamic_cast<IndexExpr *>(d->target)) { // the same as pop(i) / pop(k)
 			std::string op = newOp("OP_INVOKE", 2, "__delete__", "1", s->line, s->col);
-			output += "    __y_invoke(" + op + ", __y_val(" + transpileExpr(ix->base) + "), {__y_val(" + transpileExpr(ix->index) + ")});\n";
+			std::vector<std::string> codes{"__y_val(" + transpileExpr(ix->base) + ")", "__y_val(" + transpileExpr(ix->index) + ")"};
+			const std::string pre = hoistValues({ix->base, ix->index}, codes); // base, then index
+			output += "    " + (pre.empty() ? "" : "{ " + pre) + "__y_invoke(" + op + ", " + codes[0] + ", {" + codes[1] + "});" + (pre.empty() ? "" : " }") + "\n";
 		} else if (auto g = dynamic_cast<GetExpr *>(d->target)) { // the field must exist (the \x01 mark)
 			std::string ref = newOp("OP_REF_PROPERTY", 1, "\x01" + g->name, "", s->line, s->col);
 			output += "    __y_delete(" + del + ", __y_get_prop(" + ref + ", __y_val(" + transpileExpr(g->object) + ")));\n";

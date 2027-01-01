@@ -910,7 +910,10 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		if (incDec->expr->type == ExprType::INDEX) { // xs[i]++ : the VM's OP_INC_INDEX
 			auto ix = static_cast<IndexExpr *>(incDec->expr);
 			std::string op = newOp("OP_INC_INDEX", 2, "", std::string(incDec->isIncrement ? "1" : "0") + ", " + (incDec->isPrefix ? "1" : "0"), e->line, e->col);
-			return "__y_op2(" + op + ", __y_val(" + transpileExpr(ix->base) + "), __y_val(" + transpileExpr(ix->index) + "))";
+			std::vector<std::string> codes{"__y_val(" + transpileExpr(ix->base) + ")", "__y_val(" + transpileExpr(ix->index) + ")"};
+			const std::string pre = hoistValues({ix->base, ix->index}, codes); // base, then index
+			const std::string inc = "__y_op2(" + op + ", " + codes[0] + ", " + codes[1] + ")";
+			return pre.empty() ? inc : "[&]() -> Value { " + pre + "return " + inc + "; }()";
 		}
 		return "Value::None() /* Unsupported IncDec expr */";
 	}

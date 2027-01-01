@@ -52,6 +52,9 @@ DivisionByZeroError Division by zero
 AttributeError Instance of 'Box' has no attribute 'nofield'
 DivisionByZeroError Division by zero
 IndexError List index out of range
+IndexError List index out of range
+DivisionByZeroError Division by zero
+IndexError List index out of range
 2
 Program finished successfully in X seconds with code 0
 rc=0
