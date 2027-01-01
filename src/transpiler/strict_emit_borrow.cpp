@@ -133,7 +133,7 @@ bool Emitter::lentPath(Expr *x, const std::vector<Stmt *> &rest) {
 	const std::string &n = static_cast<VarExpr *>(x)->name;
 	if (n == "self") return cur->cls != nullptr && cur->f->name != "__construct__";
 	VarInfo *vi = find(n);
-	return vi && vi->k == K::O && !vi->global && !vi->boxed && !vi->dyn && !vi->eref && !vi->capBoxed && !vi->viaRef && !vi->refElem && !refNames.count(n) && !handleRebound(rest, n);
+	return vi && vi->k == K::O && !vi->global && !vi->isAlias && !vi->boxed && !vi->dyn && !vi->eref && !vi->capBoxed && !vi->viaRef && !vi->refElem && !refNames.count(n) && !handleRebound(rest, n);
 }
 
 // `let n = xs[i]` / `let n = self.f.g`: n can name the object without counting it: nothing that the rest of the block runs takes the object out of the list (loopElemStable: the rule of

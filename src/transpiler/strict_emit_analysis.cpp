@@ -3550,7 +3550,7 @@ bool Emitter::liveList(Expr *col, const std::vector<Stmt *> &body, const std::st
 			std::string o = c.c.substr(0, c.c.size() - tail.size());
 			if (o != "this") { // the object stays alive and the same through the loop
 				const std::string k = tmp();
-				out += I + "const auto " + k + " = " + ex(g->object).c + ";\n";
+				out += I + (lentPath(g->object, body) ? "const auto &" : "const auto ") + k + " = " + ex(g->object).c + ";\n"; // (no count when nothing in the body replaces it)
 				o = k;
 			}
 			c.c = o + tail;

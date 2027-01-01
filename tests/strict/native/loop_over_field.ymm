@@ -1,0 +1,75 @@
+#mode=strict
+~ `for x in o.items`: the loop holds `o` only when the body can give the variable `o` another object
+define class Item: {
+	#public:
+		define function __construct__(const n: int) -> object: { let const self.n: int = n }
+	#protected:
+	#private:
+}
+define class Bag: {
+	#public:
+		define function __construct__(const from_n: int) -> object: {
+			let self.items: list[Item] = [Item(from_n + k) for k in 0..4]
+			let const self.names: list[str] = [f"a name that does not fit into the text itself {from_n + k}" for k in 0..2]
+			let self.inner: Bag | None = None
+		}
+		define function add(const n: int) -> None: { self.items.append(Item(n)) }
+	#protected:
+	#private:
+}
+define function plain(const b: Bag) -> int: {
+	let all_of: int = 0
+	for const it in b.items do: { all_of += it.n }
+	for const s in b.names do: { all_of += length(s) }
+	return all_of
+}
+define function replaced() -> list[int]: {
+	let b := Bag(0)
+	let out: list[int] = []
+	for const it in b.items do: {
+		out.append(it.n)
+		b = Bag(100 * length(out))
+	}
+	for const it in b.items do: { out.append(it.n) }
+	return out
+}
+define function grows() -> list[int]: {
+	let b := Bag(0)
+	let out: list[int] = []
+	for const it in b.items do: {
+		out.append(it.n)
+		if length(b.items) < 7: { b.add(50 + it.n) }
+	}
+	return out
+}
+define function other(@b: Bag) -> None: { b = Bag(1000) }
+define function by_ref() -> list[int]: {
+	let b := Bag(0)
+	let out: list[int] = []
+	for const it in b.items do: {
+		out.append(it.n)
+		other(@b)
+		out.append(b.items[0].n)
+	}
+	return out
+}
+define function deep() -> list[int]: {
+	let outer := Bag(0)
+	outer.inner = Bag(10)
+	let out: list[int] = []
+	let const inner: Bag | None = outer.inner
+	if inner is not None: {
+		for const it in inner.items do: {
+			out.append(it.n)
+			outer.inner = None
+		}
+	}
+	return out
+}
+define function main() -> None: {
+	println(plain(Bag(3)))
+	println(replaced())
+	println(grows())
+	println(by_ref())
+	println(deep())
+}
