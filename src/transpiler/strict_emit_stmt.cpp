@@ -750,11 +750,13 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 		Expr *tg = a->target;
 		if (tg->type == ExprType::INDEX) constResult(static_cast<IndexExpr *>(tg)->base);
 		if (a->op == TokenType::ASSIGN && (tg->type == ExprType::INDEX || tg->type == ExprType::GET)) aliasStore(a->value); // N9
+		if (a->op == TokenType::ASSIGN && tg->type == ExprType::GET && sharedResult(a->value) && aliasOf(a->value).key != aliasKey(tg)) unsup("the result of a method that hands out a list, dict or set something else holds, stored in a field (the VM shares it)", a->line, a->col); // (`self.xs = self.xs.sort()` is fine)
 		IndexExpr *callIx = tg->type == ExprType::INDEX ? static_cast<IndexExpr *>(tg) : nullptr; // the index whose base is a call: `f()[0] = v`, and the `f()[0]` of `f()[0][1] = v`
 		while (callIx && callIx->base->type == ExprType::INDEX) callIx = static_cast<IndexExpr *>(callIx->base);
 		if (callIx && callIx != tg && kindOf(callIx->base->sty) != K::G) callIx = static_cast<IndexExpr *>(tg);
 		const bool callBase = callIx && (callIx->base->type == ExprType::CALL || callIx->base->type == ExprType::METHOD_CALL), twinBase = callIx && (twinCallOf(callIx->base, false) || cellShape(callIx->base));
-		if (callBase && !twinBase && kindOf(callIx->base->sty) == K::G) unsup("a store into a list that a call made and nothing holds", callIx->base->line, callIx->base->col);
+		if (callBase && !twinBase && (isList(kindOf(callIx->base->sty)) || kindOf(callIx->base->sty) == K::G || handsOut(callIx->base))) unsup("a store into a list that a call made and nothing holds", callIx->base->line, callIx->base->col);
+		if (tg->type == ExprType::INDEX && !callBase && handsOut(static_cast<IndexExpr *>(tg)->base)) unsup("a store into a value that something else holds (`(xs if c else ys)[0] = 1`: the VM changes that very object)", a->line, a->col);
 		if (twinBase && static_cast<IndexExpr *>(tg)->index->type != ExprType::RANGE && static_cast<IndexExpr *>(tg)->index->type != ExprType::SLICE) { // generics v5 (5a): `first(xs)[0] = 5` stores into the element the call hands back
 			auto *ix = callIx;
 			Expr *tc = ix->base;

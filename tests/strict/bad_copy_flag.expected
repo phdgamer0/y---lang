@@ -1,0 +1,42 @@
+error[S0026 const-write]: list[int].sort() changes its receiver, which is const (ConstError at run time)
+ --> bad_copy_flag.Y:7:12
+  |
+7 |  println(xs.sort(false))
+  |            ^ const
+  = help: work on a copy: `$x`, or drop `const`
+
+error[S0026 const-write]: list[int].sort() changes its receiver, which is const (ConstError at run time)
+ --> bad_copy_flag.Y:8:12
+  |
+8 |  println(xs.sort(true, true))
+  |            ^ const
+  = help: work on a copy: `$x`, or drop `const`
+
+error[S0026 const-write]: 'sort' changes its receiver, which is const (ConstError at run time)
+ --> bad_copy_flag.Y:9:12
+  |
+9 |  println(s.sort(false))
+  |            ^^^^ const
+  = help: 's' is const: use `sorted()`, which returns a new string and leaves 's' alone
+
+error[S0026 const-write]: 'sort' changes its receiver, which is const (ConstError at run time)
+  --> bad_copy_flag.Y:10:12
+   |
+10 |  println(s.sort(%reverse = false))
+   |            ^^^^ const
+   = help: 's' is const: use `sorted()`, which returns a new string and leaves 's' alone
+
+error[S0020 no-such-member]: a bool has no method 'swap'
+  --> bad_copy_flag.Y:11:19
+   |
+11 |  println(xs.any().swap(1, 0))
+   |                   ^^^^ bool
+
+error[S0020 no-such-member]: a bool has no method 'upper'
+  --> bad_copy_flag.Y:12:26
+   |
+12 |  println((length(s) > 2).upper(false))
+   |                          ^^^^^ bool
+
+error: could not compile bad_copy_flag.Y (6 errors)
+rc=1

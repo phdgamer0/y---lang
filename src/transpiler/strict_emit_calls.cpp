@@ -2291,6 +2291,17 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		r.c = "\001 " + owner.pre + r.c + "; })";
 		return r;
 	}
+	if (m->res && m->res->kind == Resolved::BuiltinMethod)
+		if (Expr *root = chainRoot(m)) {
+			struct Back { Emitter *e; MethodCallExpr *m; Expr *in, *disc; ~Back() { m->object = in; e->discardExpr = disc; } } back{this, m, m->object, discardExpr};
+			discardExpr = m->object;
+			const Em first = ex(m->object);
+			discardExpr = back.disc;
+			m->object = root;
+			Em r = methodCall(m);
+			r.c = r.c[0] == '\001' ? "\001 (void)(" + first.c + "); " + r.c + "; })" : "(" + first.c + ", " + r.c + ")";
+			return r;
+		}
 	if ((twinCallOf(m->object, false) || cellShape(m->object)) && m->res && m->res->kind == Resolved::BuiltinMethod) {
 		if (!m->res->sig.empty() && m->res->sig[0] == '!') twinW = WCtx{true, m->method, m->line, m->col, false};
 		return withTwinRecv(m->object, [&] { return methodCall(m); });
@@ -2556,7 +2567,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	if (m->object->type == ExprType::VAR && m->res && !m->res->sig.empty()) { // S23: a method that changes a const reference raises ConstError
 		VarInfo *cr = find(static_cast<VarExpr *>(m->object)->name);
 		if (cr && cr->constRef) {
-			bool inPlace = m->res->sig[0] == '!' || (m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && !(!m->args.empty() && m->args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(m->args[0])->value));
+			bool inPlace = m->res->sig[0] == '!' || (m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && !copyAsked(m));
 			if (inPlace) {
 				K rk2 = m->sty ? kindOf(m->sty) : K::N;
 				std::string rz = "ys::raise(\"ConstError\", " + quote("Cannot call mutating method '" + m->method + "' on const object") + ", " + std::to_string(m->line) + ", " + std::to_string(m->col) + ")";
@@ -2568,36 +2579,13 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		}
 	}
 	if (m->res && !m->res->sig.empty() && m->res->sig[0] == '!' && m->object->type == ExprType::VAR && isConstName(static_cast<VarExpr *>(m->object)->name)) unsup("in-place method on a const variable (the VM raises ConstError)", m->line, m->col);
-	if (m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && m->object->type == ExprType::VAR && isConstName(static_cast<VarExpr *>(m->object)->name) && !(!m->args.empty() && m->args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(m->args[0])->value))
+	if (m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && m->object->type == ExprType::VAR && isConstName(static_cast<VarExpr *>(m->object)->name) && !copyAsked(m))
 		unsup("string method on a const variable that is not a copy (most string methods work in place and the VM raises ConstError)", m->line, m->col);
 	if (m->object->type == ExprType::INDEX && static_cast<IndexExpr *>(m->object)->base->sty && kindOf(static_cast<IndexExpr *>(m->object)->base->sty) == K::TL && m->res && !m->res->sig.empty() && m->res->sig[0] == '!') return tlMutCall(m);
-	if (m == discardExpr && m->object->type == ExprType::METHOD_CALL && m->res->kind == Resolved::BuiltinMethod) { // `s.add(1).add(2)`: every add / remove / discard of a set gives the set back; run as statements, innermost first
-		auto setOp = [](Expr *x) { auto *c = x->type == ExprType::METHOD_CALL ? static_cast<MethodCallExpr *>(x) : nullptr; return c && c->args.size() == 1 && c->res && c->res->kind == Resolved::BuiltinMethod && (c->method == "add" || c->method == "remove" || c->method == "discard") ? c : nullptr; };
-		std::vector<MethodCallExpr *> chain;
-		Expr *o = m;
-		while (setOp(o)) { chain.push_back(setOp(o)); o = setOp(o)->object; }
-		if (chain.size() > 1 && isPlace(o) && o->sty && kindOf(o->sty) == K::SE) {
-			Em recv = ex(o);
-			TypeP et = recv.ty->args[0];
-			K ek = kindOf(et);
-			std::string r = "(";
-			for (size_t i = chain.size(); i-- > 0;) {
-				MethodCallExpr *c = chain[i];
-				Em a = ex(c->args[0]);
-				if (a.k != ek) unsup("set element of this kind", c->line, c->col);
-				Sink sk{"ys::S_TYPED", "", c->line, c->col};
-				std::string v = conv(a, ek, sk, c->line, c->col, et);
-				if (c->method == "add") r += recv.c + ".insert(" + v + "), ";
-				else if (c->method == "discard") r += recv.c + ".erase(" + v + "), ";
-				else r += "ys::sremove(" + recv.c + ", " + v + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + "), ";
-			}
-			return Em{r + "0)", K::N};
-		}
-	}
 	Em recv;
 	{ // D190: an in-place method: the chain of the receiver is checked for the const bit
 		WCtx wsv = wctx;
-		const bool strInPlace = m->res && m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && !(!m->args.empty() && m->args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(m->args[0])->value); // D217: `s.upper()` changes s (the VM raises on a const one)
+		const bool strInPlace = m->res && m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && !copyAsked(m); // D217: `s.upper()` changes s (the VM raises on a const one)
 		if (constTags && m->res && ((!m->res->sig.empty() && m->res->sig[0] == '!') || strInPlace)) wctx = WCtx{true, m->method, m->line, m->col, false};
 		const bool joinComp = m->method == "join" && m->args.size() <= 1 && m->object->type == ExprType::COMPREHENSION && (m->args.empty() || m->args[0]->type == ExprType::STRING) && m->res && m->res->kind != Resolved::Method && !getenv("YMM_NO_METHODS");
 		if (joinComp) { // sp3: the comprehension of strings is joined as it runs: one string, no list of strings
@@ -2927,18 +2915,6 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	bool disc = m == discardExpr;
 	if (recv.k == K::S && m->object->type == ExprType::VAR && !m->args.empty() && aliasMutKind(m) && (recv.c.rfind("ys::unopt(", 0) == 0 || recv.c.rfind("std::get<", 0) == 0) && rebinds(effOf(m->args), m->object, true, true))
 		unsup("a string of a union variable changed in place while its arguments give the variable a new value", m->line, m->col);
-	if (recv.k == K::S && !lvalue && m->object->type == ExprType::METHOD_CALL) { // `t.trim().title()`: the VM's string method returns the receiver itself, so the next method edits `t` too
-		auto *in = static_cast<MethodCallExpr *>(m->object);
-		bool chain = in->res && in->res->kind != Resolved::Method && m->object->sty && m->object->sty->k == TK::Str;
-		while (chain && in->object->type == ExprType::METHOD_CALL) { // a longer chain: down to the variable
-			in = static_cast<MethodCallExpr *>(in->object);
-			chain = in->res && in->res->kind != Resolved::Method && in->sty && in->sty->k == TK::Str;
-		}
-		if (chain && ((in->object->type == ExprType::VAR && in->object->sty && in->object->sty->k == TK::Str && isPlace(in->object)) || strField(in->object))) {
-			Em base = ex(in->object);
-			if (base.k == K::S) { recv.c = "(" + recv.c + ", " + base.c + ")"; lvalue = true; }
-		}
-	}
 	if (recv.k == K::G) {
 		const std::string &mn = m->method;
 		TypeP et = recv.ty->args[0];
@@ -3018,6 +2994,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		std::string list;
 		if (noVmForm(recv.ty)) unsup("list method " + mn + " on a list of functions, bitsets or ordered maps", m->line, m->col);
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
+		if (ek == K::SE) unsup("list method " + mn + " on a list of sets", m->line, m->col); // (a set does not cross the bridge)
 		std::string call = mcallText(m, mutating ? "" : "ys::cv(", recv.c, mutating ? "" : ")", list, where);
 		if (m->sty && m->sty->k == TK::None) return Em{tpre.empty() ? "((void)" + call + ")" : "\001 " + tpre + "(void)" + call + "; })", K::N};
 		if (!tpre.empty()) { Em r = fromV(call, m->sty, m->line, m->col); r.c = "\001 " + tpre + r.c + "; })"; return r; }

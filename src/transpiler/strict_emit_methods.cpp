@@ -287,7 +287,7 @@ bool Emitter::listMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, b
 	} else if (mn == "average" && n == 0 && (isLI || isLF)) {
 		c.tmpl = isLI ? "ys::sm::l_average_i($R, " + wh + ")" : "ys::sm::l_average_f($R)";
 		rk = K::F;
-	} else if ((mn == "min" || mn == "max") && n == 0) {
+	} else if ((mn == "min" || mn == "max") && n == 0 && recv.ty->args[0]->k != TK::Set && recv.ty->args[0]->k != TK::Dict) {
 		c.tmpl = std::string("ys::sm::l_") + mn + "($R, " + wh + ")";
 	} else if (mn == "insert" && n == 2 && mutator && !isGS && isTy(0, TK::Int)) {
 		I(0);

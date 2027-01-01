@@ -702,7 +702,7 @@ void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 				if (x->type == ExprType::LAMBDA) scanM(static_cast<LambdaExpr *>(x)->body);
 				if (x->type != ExprType::METHOD_CALL) return;
 				auto *m = static_cast<MethodCallExpr *>(x);
-				if (m->object->type == ExprType::INDEX && m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && !(!m->args.empty() && m->args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(m->args[0])->value)) {
+				if (m->object->type == ExprType::INDEX && m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && !copyAsked(m)) {
 					Expr *b = static_cast<IndexExpr *>(m->object)->base;
 					if (b->sty) idxStrMutTypes.insert(b->sty->str()); else idxStrMut = true;
 				}

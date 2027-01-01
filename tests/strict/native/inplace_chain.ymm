@@ -1,0 +1,51 @@
+#mode=strict
+~ an in-place method hands its receiver on: every method of a chain works on the same list, dict, set or text (the native code ran the second one on a copy)
+define class H: {
+	#protected:
+	#private:
+	#public:
+		define function __construct__() -> object: { let self.f: list[int] = [3, 1, 2] let self.s: list[str] = ["ab", "c"] let self.t: str = "ab" }
+}
+define function two(@xs: list[int]) -> None: { xs.append(4).sort().reverse() }
+define function main() -> None: {
+	let m: list[int] = [3, 1, 2]
+	println(m.append(1).clear(), m)
+	m.append(1).append(5).append(3)
+	m.sort().reverse()
+	println(m, m.append(7).pop(), m.sort().first(), m)
+	let w := m.append(1).rotate(1)
+	w.append(9)
+	println(w, m)
+	two(@m)
+	println(m, m.sort(true, false).MinHeapPop(), m.reverse(false).append(0), m)
+	let s: list[str] = ["b", "a"]
+	s.append("r").sort()
+	s.append("s").append("t")
+	println(s, s.sort().reverse().first(), s, s.append("q").pop(), s)
+	let f: list[float] = [1.5, 0.5]
+	f.append(7.5).sort()
+	let b: list[bool] = [true]
+	b.append(false).reverse()
+	println(f, b)
+	let d: dict[str, int] = {"a": 1}
+	d.update({"b": 2}).clear()
+	let e: set[int] = {1}
+	e.add(2).add(3).remove(1)
+	println(d, e)
+	e.add(5).clear()
+	println(e)
+	let const h := H()
+	let g := H()
+	g.f.append(1).clear()
+	g.s.append("z").reverse()
+	g.t.append("!").reverse().upper()
+	println(g.f, g.s, g.t, h.f)
+	let q: list[list[int]] = [[3, 1, 2], [1]]
+	q[0].append(1).clear()
+	for let i := 0 if i < 2 then i++ do: { q[i].append(5 + i).append(6).reverse() }
+	q.append([4]).reverse()
+	println(q)
+	let t: list[str] = ["ab", "cd"]
+	t[0].append("x").upper()
+	println(t[1].trim().append("y").reverse(), t)
+}

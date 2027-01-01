@@ -1129,7 +1129,8 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 		}
 	}
 	if (chosen->mutating && constRecv) {
-		bool copyFlag = !args.empty() && !chosen->params.empty() && chosen->params[0]->k == TK::Bool && args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(args[0])->value;
+		const size_t at = std::find(chosen->names.begin(), chosen->names.end(), "mutate") - chosen->names.begin(); // `xs.sort(true, false)`: a sorted copy
+		const bool copyFlag = at < args.size() && args[at]->type == ExprType::BOOL && !static_cast<BoolExpr *>(args[at])->value;
 		if (!copyFlag)
 			err("const-write", shown + " changes its receiver, which is const (ConstError at run time)", node->line, node->col, "", "const")
 				.helps.push_back("work on a copy: `$x`, or drop `const`");
@@ -1822,7 +1823,7 @@ TypeP StrictTc::builtinMethod(MethodCallExpr *m, TypeP recv, TypeP) {
 			bool copyFlag = false; // `s.upper(false)`: the flag asks for a copy
 			for (auto *a0 : m->args) {
 				Expr *a = isPctArg(a0) && argNameOf(a0) == "mutate" ? static_cast<BinExpr *>(a0)->right : a0; // `%mutate = false` asks for a copy as well
-				if (a->type == ExprType::BOOL && !static_cast<BoolExpr *>(a)->value)
+				if (a->type == ExprType::BOOL && !static_cast<BoolExpr *>(a)->value && (a != a0 || m->method != "sort" || a0 != m->args[0])) // (the first argument of sort is `reverse`)
 					copyFlag = true;
 			}
 			if (!copyFlag && isConstTarget(m->object, &cw0, true)) {
@@ -1832,6 +1833,12 @@ TypeP StrictTc::builtinMethod(MethodCallExpr *m, TypeP recv, TypeP) {
 					d.helps.push_back("'" + cw0 + "' is const: use `" + twin + "()`, which returns a new string and leaves '" + cw0 + "' alone");
 			}
 		}
+	}
+	if (key.empty()) { // a bool, an enum ...: no methods (the rows without a scope are the built-in functions)
+		for (auto *x : m->args)
+			expr(isNamedArg(x) ? static_cast<BinExpr *>(x)->right : x);
+		err("no-such-member", "a " + recv->str() + " has no method '" + m->method + "'", m->line, m->col, m->method, recv->str());
+		return tInvalid();
 	}
 	std::string cw;
 	bool constRecv = isConstTarget(m->object, &cw, true);
@@ -1843,10 +1850,6 @@ TypeP StrictTc::builtinMethod(MethodCallExpr *m, TypeP recv, TypeP) {
 		if (key == "channel" && (m->method == "send" || m->method == "try_send") && !m->args.empty())
 			concTransfer(m->args[0], "sent through a channel");
 		return r;
-	}
-	if (key.empty()) {
-		err("no-such-member", "a " + recv->str() + " has no method '" + m->method + "'", m->line, m->col, m->method, recv->str());
-		return tInvalid();
 	}
 	// does the VM have such a method at all?
 	static const char *vmKind[][2] = {{"str", "string"}, {"list", "list"}, {"tuple", "tuple"}, {"set", "set"}, {"dict", "dict"}, {"num", "int"}, {"range", "range"}, {"vector", "vector"}};

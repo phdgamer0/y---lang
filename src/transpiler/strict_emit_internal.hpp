@@ -1274,6 +1274,10 @@ public:
 	std::set<Expr *> aliasBusy;
 	std::string aliasKey(Expr *x);
 	int aliasMutKind(MethodCallExpr *m);
+	static bool copyAsked(MethodCallExpr *m);
+	Expr *chainRoot(MethodCallExpr *m);
+	bool handsOut(Expr *x);
+	bool sharedResult(Expr *x);
 	AliasIn aliasOf(Expr *c);
 	void aliasMuts(Expr *c, std::vector<std::string> &out);
 	std::vector<Expr *> aliasKids(Expr *x);

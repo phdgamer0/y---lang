@@ -1556,6 +1556,7 @@ std::string Emitter::handleRaw(Expr *x, TypeP et) {
 	std::string T = cppT(et);
 	if (!constTags && gConstShared.count(x)) unsup("a list, dict or set reached through a const value, put where the VM shares it and keeps it const (ConstError on a later change)", x->line, x->col);
 	if ((x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && x->res && x->res->decl && returnsConstParam(x->res->decl)) unsup("a call that returns a const value (a const parameter, field or an element of one), put where the VM shares it and keeps it const", x->line, x->col);
+	if (sharedResult(x)) unsup("the result of a method that hands out a list, dict or set something else holds, stored where the VM shares it", x->line, x->col);
 	if (kindOf(et) == K::T) {
 		Em v = ex(x);
 		if (v.k != K::T || !v.ty || cppT(v.ty) != T) unsup("list element tuple of another type", x->line, x->col);

@@ -61,24 +61,107 @@ std::string Emitter::aliasKey(Expr *x) {
 	}
 }
 
+// the `mutate` argument of an in-place method of a string or a list, null when the call has none (`s.sort(false)`: that one is `reverse`)
+static Expr *mutateArg(MethodCallExpr *m) {
+	if (m->args.empty() || (m->object->sty && m->object->sty->k != TK::Str && m->method != "sort" && m->method != "reverse")) return nullptr;
+	Expr *a = m->method == "sort" ? (m->args.size() > 1 ? m->args[1] : nullptr) : m->args.back();
+	return a && a->sty && a->sty->k == TK::Bool ? a : nullptr;
+}
+
+// `s.upper(false)`, `s.strip("a", false)`, `xs.sort(true, false)`: a method that is told to make a copy
+bool Emitter::copyAsked(MethodCallExpr *m) {
+	Expr *a = mutateArg(m);
+	return a && a->type == ExprType::BOOL && !static_cast<BoolExpr *>(a)->value;
+}
+
 // 0 no change of the receiver, 1 changes it and returns it, 2 changes it and returns something else, 3 the same as 1 but only a flag at run time decides (`modify_original`)
 int Emitter::aliasMutKind(MethodCallExpr *m) {
 	if (!m->res || m->res->kind != Resolved::BuiltinMethod || !m->object->sty) return 0;
 	switch (m->object->sty->k) {
 	case TK::Str: {
 		if (!strInPlace().count(m->method)) return 0;
-		if (strFlagged().count(m->method) && !m->args.empty() && m->args.back()->sty && m->args.back()->sty->k == TK::Bool) {
-			if (m->args.back()->type != ExprType::BOOL) return 3;
-			if (!static_cast<BoolExpr *>(m->args.back())->value) return 0;
-		}
+		if (strFlagged().count(m->method))
+			if (Expr *a = mutateArg(m)) return a->type != ExprType::BOOL ? 3 : copyAsked(m) ? 0 : 1;
 		return 1;
 	}
 	case TK::List: case TK::Dict: case TK::Set: {
 		const std::string &sg = m->res->sig;
 		if (sg.empty() || sg[0] != '!') return 0;
+		if (m->object->sty->k == TK::List)
+			if (Expr *a = mutateArg(m)) return a->type != ExprType::BOOL ? 3 : copyAsked(m) ? 0 : 1;
 		return sg.find("-> self") != std::string::npos ? 1 : 2;
 	}
 	default: return 0;
+	}
+}
+
+// `xs.sort().reverse()`, `t.trim().upper()`: in the VM an in-place method hands its receiver on, so the next method works on xs itself. Returns xs when the chain in front of m is
+// such a one (methodCall runs it as a statement, then calls m on xs), null when m works on a value of its own.
+Expr *Emitter::chainRoot(MethodCallExpr *m) {
+	Expr *x = m->object;
+	bool flag = false, plain = true;
+	while (x->type == ExprType::METHOD_CALL) {
+		auto *in = static_cast<MethodCallExpr *>(x);
+		const int k = aliasMutKind(in);
+		if (!(k & 1)) break;
+		flag |= k == 3; // `t.upper(f)`: only f says at run time whether that is t itself
+		x = in->object;
+	}
+	const bool writes = aliasMutKind(m);
+	if (x == m->object) { // `xs.first().append("!")`: the very element of xs
+		if (writes && handsOut(x)) unsup("an in-place method on a value that something else holds (the VM changes that very object)", m->line, m->col);
+		return nullptr;
+	}
+	if (x->type != ExprType::VAR && x->type != ExprType::GET && x->type != ExprType::INDEX) return nullptr; // a temporary
+	if (x->type == ExprType::INDEX && (static_cast<IndexExpr *>(x)->index->type == ExprType::RANGE || static_cast<IndexExpr *>(x)->index->type == ExprType::SLICE || !static_cast<IndexExpr *>(x)->base->sty || static_cast<IndexExpr *>(x)->base->sty->k == TK::Str)) return nullptr;
+	if (!simpleObj(x)) { // evaluated twice
+		plain = !runsCode(x);
+		for (Expr *y = m; plain && y != x; y = static_cast<MethodCallExpr *>(y)->object) for (Expr *a : static_cast<MethodCallExpr *>(y)->args) plain = !effectful(a);
+	}
+	const bool str = x->sty && x->sty->k == TK::Str;
+	if (!flag && plain && (isPlace(x) || (str && (strPlace(x) || x->type == ExprType::INDEX))) && !(str && rebinds(effOf(m->args), x, true, true))) return x;
+	if (writes) unsup("an in-place method on the result of another one, on a receiver of this kind", m->line, m->col);
+	return nullptr;
+}
+
+// x is no place, but its value may be the very object that a variable, a field or a collection holds: `a if c else b`, `xs.first()`, `max(xs)`, `sorted(xs)[0]`. A change of it shows there.
+bool Emitter::handsOut(Expr *x) {
+	auto element = [](Expr *c) { // the signature says that the result is an element (`-> T`, `-> V | None`), not a new value
+		const size_t at = c->res->sig.rfind("-> ");
+		const std::string r = at == std::string::npos ? "" : c->res->sig.substr(at + 3);
+		return !r.empty() && std::string("TKV").find(r[0]) != std::string::npos && (r.size() == 1 || r[1] == ' ');
+	};
+	auto shares = [&](Expr *c) { // a collection that is no place: its elements can be those of another one
+		while (c->type == ExprType::METHOD_CALL && c->res && c->res->kind == Resolved::BuiltinMethod && c->sty && static_cast<MethodCallExpr *>(c)->object->sty) {
+			c = static_cast<MethodCallExpr *>(c)->object;
+			if (c->sty->k == TK::Str) return false; // `"a b".split(" ")`
+		}
+		return true;
+	};
+	switch (x->type) {
+	case ExprType::TERNARY: case ExprType::BINARY: {
+		if (x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->op != TokenType::AND && static_cast<BinExpr *>(x)->op != TokenType::OR) return false;
+		Expr *a = x->type == ExprType::TERNARY ? static_cast<TernaryExpr *>(x)->trueBranch : static_cast<BinExpr *>(x)->left, *b = x->type == ExprType::TERNARY ? static_cast<TernaryExpr *>(x)->falseBranch : static_cast<BinExpr *>(x)->right;
+		return aliasOf(x).kind || handsOut(a) || handsOut(b);
+	}
+	case ExprType::METHOD_CALL: {
+		auto *m = static_cast<MethodCallExpr *>(x);
+		if (!m->res || m->res->kind != Resolved::BuiltinMethod || !element(m) || m->method.find("op") != std::string::npos) return false; // (pop, MaxHeapPop, MinHeapPop take it out)
+		const TK k = m->object->sty ? m->object->sty->k : TK::Invalid;
+		return (k == TK::List || k == TK::Tuple || k == TK::Dict || k == TK::Set) && shares(x);
+	}
+	case ExprType::CALL: return x->res && !x->res->decl && (static_cast<CallExpr *>(x)->name == "max" || static_cast<CallExpr *>(x)->name == "min" || static_cast<CallExpr *>(x)->name == "RandChoice");
+	case ExprType::INDEX: {
+		Expr *b = x;
+		while (b->type == ExprType::INDEX) {
+			auto *ix = static_cast<IndexExpr *>(b);
+			if (!ix->base->sty || ix->base->sty->k == TK::Str) return false;
+			if (ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) return b != x; // `xs[0..2]` itself is a new list, `xs[0..2][0]` is an element of xs
+			b = ix->base;
+		}
+		return b->type != ExprType::VAR && b->type != ExprType::GET && !(b->res && b->res->decl) && shares(b); // (`f()[0]`: twinCallOf and cellShape know what f hands back)
+	}
+	default: return false;
 	}
 }
 
@@ -330,7 +413,7 @@ Em Emitter::aliasEmit(Expr *x, bool discard) {
 			Em v = ex(c);
 			if (v.k == K::N) unsup("operand without a value next to a change of the same variable", c->line, c->col);
 			pre += (v.big ? "ys::IT " : "auto ") + t + " = " + v.c + "; ";
-			rawEm[c] = Em{t, v.k, v.big, v.ty ? v.ty : c->sty};
+			rawEm[c] = Em{v.big ? "ys::clone(" + t + ")" : t, v.k, v.big, v.ty ? v.ty : c->sty};
 		}
 		set.push_back(c);
 	}
@@ -382,6 +465,12 @@ bool Emitter::aliasChangedAfter(const std::string &key, Expr *v, const std::vect
 
 // a result that is the receiver itself, stored where the VM keeps it as that very object (a list / tuple / dict element, an element or field assigned): the native
 // store copies, so a later change of the receiver would show in the VM only. Refused when the function changes the same place twice or in a loop.
+// `xs.sort()`, `rows.first()`, `sorted(rows)[0]`: a list, dict or set that something else holds as well
+bool Emitter::sharedResult(Expr *x) {
+	if (!x->sty || (x->sty->k != TK::List && x->sty->k != TK::Dict && x->sty->k != TK::Set)) return false;
+	return (x->type == ExprType::METHOD_CALL && aliasOf(x).kind) || ((x->type == ExprType::METHOD_CALL || x->type == ExprType::INDEX) && handsOut(x));
+}
+
 void Emitter::aliasStore(Expr *v) {
 	if (!v || v->type != ExprType::METHOD_CALL) return;
 	AliasIn a = aliasOf(v);

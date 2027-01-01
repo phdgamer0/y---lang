@@ -1,0 +1,31 @@
+-1 abc
+true 1 2 abc
+true true abc
+0 false abc
+0 0 abc
+0 0 abc
+2 2 abc
+0 BC abc
+CBA abc
+["A", "C"] abc
+zBC abc
+0 abc
+6 abc
+0 ABC
+0 abc
+0 cba
+3 cbad
+cbad
+cbad
+CBAD!
+0 false ["abc", "b"]
+CBA ["abc", "b"]
+1.0
+ABCabc
+1 ABC
+A-C ABC
+1 abc
+A-C abc
+1 false xyz
+Program finished successfully in X seconds with code 0
+rc=0

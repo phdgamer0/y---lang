@@ -1,0 +1,51 @@
+#mode=strict
+~ a method after a string method: the one that changes its receiver hands that text on, the one that makes a copy hands on the copy
+define class H: {
+	#protected:
+	#private:
+	#public:
+		define function __construct__() -> object: { let self.s: str = "abc" }
+		define function look() -> float: { return self.s.upper(false).find("B") }
+		define function look2() -> str: { return self.s.upper(false).trim() + self.s }
+}
+define function flagged(const f: bool) -> None: {
+	let m: str = "abc"
+	println(m.upper(f).find("B"), m)
+	println(m.upper(f).replaced("B", "-"), m)
+}
+define function main() -> None: {
+	let m: str = "abc"
+	println(m.capitalize(false).find("a"), m)
+	println(m.upper(false).contains("A"), m.upper(false).count("B"), m.reverse(false).find("a"), m)
+	println(m.upper(false).startswith("A"), m.upper(false).endswith("C"), m)
+	println(m.replaced("a", "x").find("x"), m.replaced("a", "x").contains("a"), m)
+	println(m.uppered().find("A"), m.reversed().find("c"), m)
+	println(m.upper(false).lower(false).find("a"), m.upper(false).lower().find("a"), m)
+	println(m.ljust(5, "-", false).count("-"), m.center(7, "*", false).find("a"), m)
+	println(m.strip("a", false).find("b"), m.strip("a", false).upper(), m)
+	println(m.upper(false).reverse(), m)
+	println(m.upper(false).split("B"), m)
+	println(m.upper(false).replace("A", "z"), m)
+	println(m.upper(false).reverse().find("C"), m)
+	println(length(m.upper(false).append("def")), m)
+	println(m.upper().lower(false).find("a"), m)
+	println(m.lower().upper(false).find("A"), m)
+	println(m.lower().reverse().find("c"), m)
+	println(m.append("d").upper(false).find("D"), m)
+	m.upper(false).reverse()
+	println(m)
+	m.lower(false)
+	println(m)
+	m.upper().append("!")
+	println(m)
+	let ss: list[str] = ["abc", "b"]
+	println(ss[0].upper(false).find("A"), ss[0].upper(false).contains("a"), ss)
+	println(ss[0].upper(false).reverse(), ss)
+	let const h := H()
+	println(h.look())
+	println(h.look2())
+	flagged(true)
+	flagged(false)
+	let const k: str = "xyz"
+	println(k.upper(false).find("Y"), k.uppered().contains("x"), k)
+}

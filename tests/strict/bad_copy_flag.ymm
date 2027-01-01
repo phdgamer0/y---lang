@@ -1,0 +1,13 @@
+#mode=strict
+~ `mutate` is the second argument of sort (the first one is `reverse`) and the first one of reverse; a bool has no methods
+define function main() -> None: {
+	let const xs: list[int] = [3, 1, 2]
+	let const s: str = "cab"
+	println(xs.sort(true, false), xs.sort(%mutate = false), xs.reverse(false), s.sort(true, false), s.strip("c", false))
+	println(xs.sort(false))
+	println(xs.sort(true, true))
+	println(s.sort(false))
+	println(s.sort(%reverse = false))
+	println(xs.any().swap(1, 0))
+	println((length(s) > 2).upper(false))
+}
