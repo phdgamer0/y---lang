@@ -54,7 +54,8 @@ define class View: {
          }
       }
       define function best() -> Move: {
-         let const ways := [(Move.UP, -self.width), (Move.LEFT, -1), (Move.RIGHT, 1), (Move.DOWN, self.width)]
+         let const up: int = -self.width
+         let const ways := [(Move.UP, up), (Move.LEFT, -1), (Move.RIGHT, 1), (Move.DOWN, self.width)]
          let first: dict[int, Move] = {self.here: Move.STAY}
          let queue := [self.here]
          let at := 0
@@ -63,7 +64,7 @@ define class View: {
             at++
             if cell is in self.goals: { return first[cell] }
             for const move, const by in ways do: {
-               let const next := cell + by
+               let const next: int = cell + by
                if self.walls[next] === "#" or next is in first: { skip }
                first[next] = move if cell === self.here else first[cell]
                queue.append(next)

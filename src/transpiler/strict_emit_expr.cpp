@@ -1490,6 +1490,11 @@ std::string body = pre + "ys::V d_ = ys::V::newdict(); ";
 			std::string rv = tmp();
 			return fromV("\001 ys::V " + rv + " = " + recv.c + "; ys::get_field(" + rv + ", " + quote(g->name) + ", " + std::to_string(g->line) + ", " + std::to_string(g->col) + "); })", e->sty, e->line, e->col);
 		}
+		if (libClassType(g->object->sty) && e->sty && e->sty->k == TK::Invalid) { // a property the library's signature file does not list (the checker types it `<error>`): the VM's own value, read by name
+			Em recv = ex(g->object);
+			std::string rv = tmp();
+			return Em{"\001 ys::V " + rv + " = " + recv.c + "; ys::get_field(" + rv + ", " + quote(g->name) + ", " + std::to_string(g->line) + ", " + std::to_string(g->col) + "); })", K::RG, false, nullptr};
+		}
 		if (g->object->sty && g->object->sty->k == TK::Union && kindOf(g->object->sty) == K::U && isClassUnion(g->object->sty) && e->sty) { // a field every class of the union has, with one type (checked): read through the variant
 			K fk = kindOf(e->sty);
 			bool simple = fk == K::I || fk == K::F || fk == K::B || fk == K::S;
@@ -1604,6 +1609,7 @@ std::string Emitter::handleRaw(Expr *x, TypeP et) {
 	switch (x->type) {
 	case ExprType::VAR: {
 		VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
+		if (kindOf(et) == K::HD && (!vi || !vi->boxed)) break; // a task / channel / lock handle is a counted reference: the list's cell holds the same one
 		if (kindOf(et) == K::FN && (!vi || !vi->boxed)) break; // a function value is a shared std::function (its captures are shared boxes): the list takes a copy in a cell of its own
 		if (!vi) unsup("name in a list", x->line, x->col);
 		if (!vi->boxed && kindOf(et) == K::D && retLit && fins.empty() && !vi->global && !vi->viaRef && !vi->capBoxed && !vi->eref && !vi->isAlias && !vi->dyn && !vi->borrowed) { // 8M: shortcut: only `return [.., d]` of a local or by-value dict: nothing can reach d after the return
@@ -3023,6 +3029,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			if (L.k == K::G) return std::string(neq ? "(!ys::deq(" : "(ys::deq(") + a + ", " + c + "))";
 			if (L.k == K::LF) return std::string(neq ? "(!ys::leq(" : "(ys::leq(") + a + ", " + c + "))";
 			if (L.k == K::S || L.k == K::I || L.k == K::F || L.k == K::B || isList(L.k)) return "(" + a + (neq ? " != " : " == ") + c + ")";
+			if (L.k == K::RG && R.k == K::RG && L.ty && R.ty && (libClassType(L.ty) || libValT(L.ty)) && cppT(L.ty) == cppT(R.ty)) return std::string(neq ? "(!ys::vm_streq(" : "(ys::vm_streq(") + a + ", " + c + "))"; // two library objects: the VM's own ===
 			unsup("=== on this type", line, col);
 		}), K::B};
 	}
@@ -3043,6 +3050,10 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		if (R.k == K::D || R.k == K::SE) {
 			if ((L.k == K::I || L.k == K::F || L.k == K::B || L.k == K::S) && L.k != kindOf(R.ty->args[0]) && (kindOf(R.ty->args[0]) == K::I || kindOf(R.ty->args[0]) == K::S)) // LT2: a key of another kind is never found (probed: 1.0 in {1}, true in {1}, 1 in {"a"})
 				return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return "((void)(" + a + "), (void)(" + c + "), " + (neg ? "true" : "false") + ")"; }), K::B};
+			if (L.big && L.k == K::I && kindOf(R.ty->args[0]) == K::I && !bigT(R.ty->args[0]) && !objKey(R.ty->args[0]) && !useView && isOrdered(R.ty) == false) { // a key that may have outgrown 64 bits is in no dict / set of ints
+				std::string r = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return "ys::has_bigkey(" + a + ", " + c + ")"; });
+				return Em{(neg ? "(!" : "(") + r + ")", K::B};
+			}
 			if (L.big || L.k != kindOf(R.ty->args[0])) unsup("`is in` a dict or set with this key", line, col);
 			fn = R.k == K::D ? "ys::dhas_key" : useView ? "ys::vhas" : "ys::shas";
 			if (objKey(R.ty->args[0])) { if (!L.ty || cppT(L.ty) != cppT(R.ty->args[0])) unsup("`is in` a set of objects with an object of another class", line, col); okeyIn = cppKey(R.ty->args[0]); }

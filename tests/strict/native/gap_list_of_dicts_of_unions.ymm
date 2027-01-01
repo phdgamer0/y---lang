@@ -1,0 +1,15 @@
+#mode=strict
+define function main() -> None: {
+   let const ids := ["a", "b"]
+   let rows: list[dict[str, int | str]] = [{"id": id, "n": 3} for id in ids]
+   println(rows)
+   let xs: list[dict[str, int | str]] = [{"id": "q", "n": 3}]
+   println(xs)
+   more()
+}
+define function more() -> None: {
+   let xs: list[dict[str, int | str]] = [{"id": "q", "n": 3}]
+   xs.append({"id": "r"})
+   for const d in xs do: { println(d["id"], length(d)) }
+   println(xs)
+}

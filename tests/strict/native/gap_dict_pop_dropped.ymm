@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let d: dict[str, list[int]] = {"a": [1]}
+   try: { d.pop("zz") } catch Error as e do: { println(e, e.line, e.col) }
+   d.pop("a")
+   println(d)
+   let e: dict[str, int] = {"a": 1}
+   try: { e.pop("zz") } catch Error as x do: { println(x, x.line, x.col) }
+}

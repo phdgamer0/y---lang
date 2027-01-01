@@ -400,6 +400,7 @@ std::string Emitter::conv(Em e, K want, const Sink &sk, int line, int col, TypeP
 			if (e.k != K::I) unsup("conversion to bigint", line, col);
 			return e.big ? e.c : "ys::mk(" + e.c + ")";
 		}
+		if (want == K::I && e.k == K::RG && (!e.ty || e.ty->k == TK::Invalid)) e = Em{"ys::as_I(" + e.c + ")", K::I, true, tInt()}; // a property the library does not list (`any`): the VM's value, taken as an int where an int is declared
 		if (want == K::I) {
 			if (e.k == K::B) return "(long long)(" + e.c + ")";
 			if (e.k == K::FX && e.ty && fxK(e.ty) != FW_NONE && !fwIsFloat(fxK(e.ty)) && fxK(e.ty) != FW_U64) return "(long long)(" + e.c + ")"; // a range bound of a fixed-width kind (the checker allows no other store of one into an int)
@@ -407,7 +408,7 @@ std::string Emitter::conv(Em e, K want, const Sink &sk, int line, int col, TypeP
 				return "((void)(" + e.c + "), ys::raise(\"TypeError\", \"Cannot put float() into list()[int()]\", " + std::to_string(line) + ", " + std::to_string(col) + "), 0LL)";
 			if (e.k == K::P && e.ty && optInner(e.ty) && optInner(e.ty)->k == TK::Float && std::string(sk.kind) == "ys::S_ELEM" && !e.c.empty() && e.c[0] != '\001') // `float | None` appended to a list[int]: the VM names the kind of the value (probed)
 				return "[&]() -> long long { auto o_ = " + e.c + "; ys::raise(\"TypeError\", o_ ? \"Cannot put float() into list()[int()]\" : \"Cannot put None() into list()[int()]\", " + std::to_string(line) + ", " + std::to_string(col) + "); }()";
-			if (e.k != K::I) unsup("conversion to int", line, col);
+			if (e.k != K::I) unsup("conversion to int (from kind " + std::to_string((int)e.k) + " " + (e.ty ? e.ty->str() : std::string("?")) + ")", line, col);
 			if (ftOk(e)) return ftSink(e, sk);
 			return e.big ? "ys::to_int(" + e.c + ", " + sk.args() + ")" : e.c;
 		}

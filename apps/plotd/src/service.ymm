@@ -45,7 +45,14 @@ define class Service: {
          self.server.post("/charts", define lambda function<<@self>>(req: Http.Request, res: Http.ServerResponse) -> None: { self.create(req, res) })
          self.server.get("/charts", define lambda function<<@self>>(_req: Http.Request, res: Http.ServerResponse) -> None: {
             let const shelf := self.shelf.lock()
-            res.set_json([{"id": id, "title": shelf.charts[id].title, "points": shelf.charts[id].points()} for id in shelf.charts.keys().sorted()])
+            let rows: list[dict[str, int | str]] = []
+            for const id in shelf.charts.keys().sorted() do: {
+               let const chart := shelf.charts[id]
+               let const n := chart.points()
+               let const title := chart.title
+               rows.append({"id": id, "title": title, "points": n})
+            }
+            res.set_json(rows)
          })
          self.server.get("/charts/:file", define lambda function<<@self>>(req: Http.Request, res: Http.ServerResponse) -> None: { self.show(req, res) })
          self.server.get("/stats", define lambda function<<@self>>(_req: Http.Request, res: Http.ServerResponse) -> None: {

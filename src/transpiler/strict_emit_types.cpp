@@ -280,7 +280,7 @@ K kindOf(TypeP t) {
 		{
 			auto enumKI = [&](TypeP a) { return a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S); }; // an enum member is its int / str at run time
 			if (t->args.size() == 2 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str || (isOrdered(t) && t->args[0]->k == TK::Float) || enumKI(t->args[0]) || tupKey(t->args[0]) || (t->args[0]->k == TK::Class && gHashCls.count(t->args[0]->name)) || keyUnion(t->args[0])) &&
-				(t->args[1]->k == TK::Int || t->args[1]->k == TK::BigInt || t->args[1]->k == TK::Float || t->args[1]->k == TK::Bool || t->args[1]->k == TK::Str || enumKI(t->args[1]) || dictCell(t->args[1]) || (t->args[1]->k == TK::Func && kindOf(t->args[1]) == K::FN) || isNumUnion(t->args[1]) || isScalarUnion(t->args[1]) || (t->args[1]->k == TK::Union && (isClassUnion(t->args[1]) || isGenUnion(t->args[1])) && kindOf(t->args[1]) == K::U) || (t->args[1]->k == TK::Class && (classOfType(t->args[1]) || kindOf(t->args[1]) == K::HD)) || (t->args[1]->k == TK::Union && kindOf(t->args[1]) == K::O) || (t->args[1]->k == TK::ClassObj && kindOf(t->args[1]) == K::CL) || (t->args[1]->k == TK::Tuple && kindOf(t->args[1]) == K::T))) return K::D; // (a dict of objects: the values are handles)
+				(t->args[1]->k == TK::Int || t->args[1]->k == TK::BigInt || t->args[1]->k == TK::Float || t->args[1]->k == TK::Bool || t->args[1]->k == TK::Str || enumKI(t->args[1]) || dictCell(t->args[1]) || (t->args[1]->k == TK::Func && kindOf(t->args[1]) == K::FN) || isNumUnion(t->args[1]) || isScalarUnion(t->args[1]) || (t->args[1]->k == TK::Union && (isClassUnion(t->args[1]) || isGenUnion(t->args[1])) && kindOf(t->args[1]) == K::U) || (t->args[1]->k == TK::Class && (classOfType(t->args[1]) || kindOf(t->args[1]) == K::HD || libClassType(t->args[1]))) || (t->args[1]->k == TK::Union && kindOf(t->args[1]) == K::O) || (t->args[1]->k == TK::ClassObj && kindOf(t->args[1]) == K::CL) || (t->args[1]->k == TK::Tuple && kindOf(t->args[1]) == K::T))) return K::D; // (a dict of objects: the values are handles)
 		}
 		return K::X;
 	case TK::List:
@@ -314,7 +314,7 @@ K kindOf(TypeP t) {
 
 bool flatCellElem(TypeP a) { // dict[int | str, int | float | bool | str] and set[int | str]: no object, no inner cell
 	auto sc = [](TypeP x) { return x->k == TK::Int || x->k == TK::Float || x->k == TK::Bool || x->k == TK::Str; };
-	if (a->k == TK::Dict) return a->args.size() == 2 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Str) && sc(a->args[1]);
+	if (a->k == TK::Dict) return a->args.size() == 2 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Str) && (sc(a->args[1]) || isScalarUnion(a->args[1]) || isNumUnion(a->args[1]));
 	return a->k == TK::Set && a->args.size() == 1 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Str);
 }
 

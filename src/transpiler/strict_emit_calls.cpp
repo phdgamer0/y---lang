@@ -523,6 +523,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				// measured: with a plain argument a scalar or string is a copy, a list / dict / set is shared by in-place changes but not by an assignment to the parameter
 				bool contParam = isList(ar.want) || ar.want == K::G || ar.want == K::D || ar.want == K::SE;
 				if (contParam && !reassigns(fd->body, p.name)) passRef = true;
+				if (ar.want == K::O && !reassigns(fd->body, p.name)) passRef = true; // an object handle is shared by in-place changes (measured: only an assignment to the parameter does not reach the caller)
 				bool atMark = x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF;
 				if (atMark) x = static_cast<OwnershipExpr *>(x)->expr;
 				bool scalarP = ar.want == K::I || ar.want == K::F || ar.want == K::S;
@@ -1082,7 +1083,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 		for (auto &w : want) {
 			VarInfo *vi = find(w.first);
 			VarInfo selfVi; // `<<self>>` in a method: the object's handle (the closure holds it, so the object lives as long as the closure)
-			if (!vi && w.first == "self" && cur && cur->cls && !taskBody && w.second != CopyMode::REF) { selfVi.k = K::O; selfVi.ty = tClass(cur->cls->name); selfVi.cpp = "self"; vi = &selfVi; }
+			if (!vi && w.first == "self" && cur && cur->cls && !taskBody) { selfVi.k = K::O; selfVi.ty = tClass(cur->cls->name); selfVi.cpp = "self"; vi = &selfVi; if (w.second == CopyMode::REF) w.second = CopyMode::SHALLOW; } // (`<<@self>>`: self cannot be rebound, so a reference to it and a copy of the handle are the same object)
 			if (!vi) unsup("capture of '" + w.first + "' (not a variable here)", l->line, l->col);
 			K k = vi->k;
 			bool xfCap = false; // N7: an object, a nested list, a dict ...: copied by ys::xfer in the spawner
@@ -2778,6 +2779,10 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		TypeP kt = recv.ty->args[0], vt = recv.ty->args[1];
 		K kk = kindOf(kt), vk = kindOf(vt);
 		if (bigT(vt)) unsup("dict method on a dict with bigint values", m->line, m->col);
+		if (mn == "pop" && m->args.size() == 1 && m == discardExpr && isPlace(m->object) && !isOrdered(recv.ty) && !bigT(kt) && (kk == K::I || kk == K::S)) { // `d.pop(k)` with the value dropped: the same as `del d[k]` (a missing key raises the same KeyError)
+			Em pk = ex(m->args[0]);
+			if (pk.k == kk && !pk.big) return Em{"(ys::dpop_drop(" + recv.c + ", " + pk.c + ", " + std::to_string(m->line) + ", " + std::to_string(m->col) + "), 0)", K::N};
+		}
 		if (dictCell(vt) && mn != "keys" && mn != "sorted_keys" && mn != "has_key" && mn != "is_empty") unsup("dict method " + mn + " on a dict of lists", m->line, m->col);
 		const bool unionVals = (vk == K::NM || vk == K::U) && !isClassUnion(vt); // 8L: the VM's own method on a dict of scalar unions (merge, invert, has_value ...)
 		if ((vk == K::NM || vk == K::U) && mn != "keys" && mn != "sorted_keys" && !(unionVals && mn != "get" && mn != "values" && mn != "items" && mn != "sorted_by_value" && mn != "clear")) unsup("dict method " + mn + " on a dict of unions", m->line, m->col);
@@ -2861,7 +2866,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			return Em{"((void)ys::V::push(" + recv.c + ", " + vOf(a, m->line, m->col) + "))", K::N};
 		}
 		if (mutating) unsup(libList(recv.ty) ? "in-place method on a list of file / Path objects (the list is the VM's own, shared by every copy)" : jsonT(recv.ty) || (recv.ty && recv.ty->k == TK::List) ? "in-place method on a list the VM holds (every copy of the variable is the same list)" : "in-place method on a number", m->line, m->col);
-		if (recv.k == K::RG && !(recv.ty && recv.ty->k == TK::Tuple) && !libClassType(recv.ty) && !rangeKnown(m->object)) unsup("method of a range of unknown element type", m->line, m->col);
+		if (recv.k == K::RG && !(recv.ty && recv.ty->k == TK::Tuple) && !libClassType(recv.ty) && !rangeKnown(m->object) && !(recv.ty && recv.ty->k == TK::Dict && jsonT(recv.ty))) unsup("method of a range of unknown element type", m->line, m->col);
 		if (recv.k == K::I && !recv.big && m->method == "bit_length" && m->args.empty()) return Em{"ys::bit_length_i((ys::i64)(" + recv.c + "))", K::I}; // the VM's value, no method call by name
 		std::string list;
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);

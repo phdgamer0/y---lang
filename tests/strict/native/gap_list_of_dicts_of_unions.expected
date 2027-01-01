@@ -1,0 +1,26 @@
+warning[W0044 never-changed]: 'rows' is never changed
+ --> gap_list_of_dicts_of_unions.Y:4:8
+  |
+4 |    let rows: list[dict[str, int | str]] = [{"id": id, "n": 3} for id in ids]
+  |        ^^^^ only read
+  = help: a variable that is only read can be `let const rows = ...`; a later write is then an error
+  = suggestion: make it const: `let const rows`
+4 ~    let const rows: list[dict[str, int | str]] = [{"id": id, "n": 3} for id in ids]
+
+warning[W0044 never-changed]: 'xs' is never changed
+ --> gap_list_of_dicts_of_unions.Y:6:8
+  |
+6 |    let xs: list[dict[str, int | str]] = [{"id": "q", "n": 3}]
+  |        ^^ only read
+  = help: a variable that is only read can be `let const xs = ...`; a later write is then an error
+  = suggestion: make it const: `let const xs`
+6 ~    let const xs: list[dict[str, int | str]] = [{"id": "q", "n": 3}]
+
+warning: gap_list_of_dicts_of_unions.Y (2 warnings)
+[{"id" : "a", "n" : 3}, {"id" : "b", "n" : 3}]
+[{"id" : "q", "n" : 3}]
+q 2
+r 1
+[{"id" : "q", "n" : 3}, {"id" : "r"}]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -23,10 +23,11 @@ define function local(const players: int, const turns: int, const seed: int, con
    let const gems := [t.join() for t in tasks]
    let const score := server.score()
    server.wait_end()
-   println(server.game.lock().world.picture())
+   let const shown := server.game.lock()
+   println(shown.world.picture())
    println(gems)
    println(Json.stringify(score, 1))
-   println("log:", Crypto.sha256(server.game.lock().log.join("\n"))[0:16])
+   println("log:", Crypto.sha256(shown.log.join("\n"))[0:16])
    eprintln(f"{players * turns / (Time.Now() - t0):.0f} requests/s")
 }
 define function rude() -> None: {

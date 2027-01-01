@@ -49,7 +49,7 @@ define class Canvas: {
                }
                line += " " if lit === 0 else "." if lit < 6 else "+" if lit < 20 else "#"
             }
-            lines.append(line.rstrip())
+            lines.append(($line).rstrip())
          }
          return lines.join("\n")
       }
