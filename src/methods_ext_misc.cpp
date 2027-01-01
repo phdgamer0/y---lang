@@ -160,7 +160,6 @@ static long long reqIntArg(XCtx &x, size_t i, const char *what) {
 		x.fail<TypeError>(x.recv() + " needs an int for '" + what + "', got " + tn(x.a[i]));
 	return x.a[i].iVal;
 }
-Value floorToInt(double q); // vm_ops.cpp
 static Value fromD(double d) { return std::fabs(d) < 9.2e18 ? Value::Int((long long)d) : floorToInt(d); } // beyond 64 bits a bigint, as round() and Math.Floor give
 static Value rounder(XCtx &x, double (*f)(double)) {
 	x.argc(0, 0);

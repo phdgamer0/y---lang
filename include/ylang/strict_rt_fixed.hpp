@@ -189,9 +189,7 @@ template <class T, class C> inline Arith<T> arith_shl(T a, C n, int l, int c) { 
 	o.over = cnt >= bits;
 	return o;
 }
-// a fixed-width number as the VM's Value (a library call), and back
-V vfx(uint8_t kind, int64_t bits);
-V vfxf(uint8_t kind, double d);
+// a fixed-width number as the VM's Value (a library call: vfx, vfxf in strict_rt_bridge.hpp), and back
 int64_t as_fx_bits(const V &v);
 double as_fx_d(const V &v);
 template <class T> inline V to_v(T x) { if constexpr (std::is_same_v<T, Ptr>) return vfx(FW_PTR, (int64_t)x.v); else if constexpr (isf<T>) return vfxf(kd<T>::v, (double)x); else return vfx(kd<T>::v, (int64_t)(uint64_t)(y_u128)(y_i128)x); }

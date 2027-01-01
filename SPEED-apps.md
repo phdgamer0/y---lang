@@ -42,8 +42,8 @@ Best of 5 to 9 runs, runs of the three programs alternate, nothing else running,
 | tarn | 2880 / 1923 = 1.50x | 936 | 894 | 676 | 1.38x | 1.32x |
 | glimmer | 9476 / 6909 = 1.37x | 5773 | 5803 | 4107 | 1.41x | 1.41x |
 | ydb | 2891 / 2123 = 1.36x | 1671 | 1447 | 1023 | 1.63x | 1.41x |
-| snake | 5444 / 3718 = 1.46x | 1729 | 1736 | 889 | 1.95x | 1.95x (1.17x on branch apps/snake-grid) |
-| geometric mean | | | | | 1.29x | 1.15x |
+| snake (app changed) | 5444 / 3718 = 1.46x | 1729 | 1736 | 889 | 1.95x | 1.17x (1.95x with the board as texts) |
+| geometric mean | | | | | 1.29x | 1.11x (1.15x before the change of snake) |
 
 topview needs its recording (`python3 hand/gen_rec.py /tmp/topview_heavy 15000`): it lies in /tmp and is gone after a reboot. Without it both programs only print an error, and the ratio is that of two start-ups.
 
