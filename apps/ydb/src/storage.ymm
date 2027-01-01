@@ -7,6 +7,14 @@ import Os
 import SqlError, key_of, show, store_as from "values.ymm"
 import ColumnDef from "parser.ymm"
 #public:
+~ an INT, or a REAL that is a whole number, shares one key (1 and 1.0 are the same number); other values are keyed by text
+define function as_int_key(const v: int | float | str | bool | None, @n: int) -> bool: {
+   if v is int as i: { n = i return true }
+   if v is float as f: {
+      if f >= -9223372036854775808.0 and f < 9223372036854775808.0 and f === float(int(f)): { n = int(f) return true }
+   }
+   return false
+}
 
 define class Row: {
    #public:
@@ -24,20 +32,35 @@ define class Index: {
          let self.name: str = name
          let self.column: int = column
          let self.unique: bool = unique
-         let self.map: dict[str, list[Row]] = {}
+         let self.by_int: dict[int, list[Row]] = {}
+         let self.by_text: dict[str, list[Row]] = {}
       }
       define function add(row: Row) -> None: {
          let const v: int | float | str | bool | None = row.values[self.column]
          if v === None: { return }
+         let n := 0
+         if as_int_key(v, @n): {
+            if n is not in self.by_int: { self.by_int[n] = [] }
+            self.by_int[n].append(row)
+            return
+         }
          let const k := key_of(v)
-         if k is not in self.map: { self.map[k] = [] }
-         self.map[k].append(row)
+         if k is not in self.by_text: { self.by_text[k] = [] }
+         self.by_text[k].append(row)
       }
       define function drop(const row: Row) -> None: {
-         let const k := key_of(row.values[self.column])
-         if k is not in self.map: { return }
-         self.map[k] = [r for r in self.map[k] if not (r is row)]
-         if length(self.map[k]) === 0: { delete self.map[k] }
+         let const v: int | float | str | bool | None = row.values[self.column]
+         let n := 0
+         if as_int_key(v, @n): {
+            if n is not in self.by_int: { return }
+            self.by_int[n] = [r for r in self.by_int[n] if not (r is row)]
+            if length(self.by_int[n]) === 0: { delete self.by_int[n] }
+            return
+         }
+         let const k := key_of(v)
+         if k is not in self.by_text: { return }
+         self.by_text[k] = [r for r in self.by_text[k] if not (r is row)]
+         if length(self.by_text[k]) === 0: { delete self.by_text[k] }
       }
       define function holds(const v: int | float | str | bool | None, const except: Row | None) -> bool: {
          if v === None: { return false }
@@ -45,8 +68,13 @@ define class Index: {
          return false
       }
       define function lookup(const v: int | float | str | bool | None) -> list[Row]: {
+         let n := 0
+         if as_int_key(v, @n): {
+            if n is in self.by_int: { return self.by_int[n] }
+            return []
+         }
          let const k := key_of(v)
-         if k is in self.map: { return self.map[k] }
+         if k is in self.by_text: { return self.by_text[k] }
          return []
       }
    #protected:
@@ -79,7 +107,7 @@ define class Table: {
       define function check(const values: list[int | float | str | bool | None], const except: Row | None) -> list[int | float | str | bool | None]: {
          let out: list[int | float | str | bool | None] = []
          for const i, c in enumerate(self.columns) do: {
-            let const v: int | float | str | bool | None = store_as(values[i], c.kind, f"{self.name}.{c.name}")
+            let const v: int | float | str | bool | None = store_as(values[i], c.kind, self.name, c.name)
             if v === None and c.not_null: { throw SqlError(f"{self.name}.{c.name} must not be NULL") }
             out.append(v)
          }

@@ -61,6 +61,7 @@ define class Snake: {
          let self.rng: Random.Generator = Random.Generator(opt.seed)
          let self.body: Deque[Point] = Deque[Point]()
          let self.occupied: list[bool] = [false] * (opt.w * opt.h)
+         let self.free: list[int] = [opt.w] * opt.h ~ how many cells of each row are free
          let self.heading: int = Heading.RIGHT
          let self.score: int = 0
          let self.ticks: int = 0
@@ -68,17 +69,28 @@ define class Snake: {
          let self.food: Point = self.__drop_food()
       }
       define function turn(const letter: str) -> None: {
-         let const wanted: int | None = {"u": Heading.UP, "r": Heading.RIGHT, "d": Heading.DOWN, "l": Heading.LEFT}.get(letter)
-         if wanted === None: { return }
+         let wanted: int = Heading.UP
+         switch letter: {
+            case "u" then do: { break }
+            case "r" then do: { wanted = Heading.RIGHT break }
+            case "d" then do: { wanted = Heading.DOWN break }
+            case "l" then do: { wanted = Heading.LEFT break }
+            default do: { return }
+         }
          if (wanted + 2) % 4 === self.heading: { return }        ~ no U-turn
          self.heading = wanted
       }
       define function tick() -> None: {
          self.ticks++
          let const head := self.body.peek_back()
-         let next := head + Point(STEP_X[self.heading], STEP_Y[self.heading])
-         if self.opt.wrap: { next = Point((next.x + self.opt.w) % self.opt.w, (next.y + self.opt.h) % self.opt.h) }
-         elif next.x < 0 or next.y < 0 or next.x >= self.opt.w or next.y >= self.opt.h: { throw GameOver("hit the wall", next) }
+         let x := head.x + STEP_X[self.heading]
+         let y := head.y + STEP_Y[self.heading]
+         if x < 0 or y < 0 or x >= self.opt.w or y >= self.opt.h: {
+            if not self.opt.wrap: { throw GameOver("hit the wall", Point(x, y)) }
+            x = (x + self.opt.w) % self.opt.w
+            y = (y + self.opt.h) % self.opt.h
+         }
+         let const next := Point(x, y)
          if next === self.food: {
             self.score += 10
             self.__grow(next)
@@ -86,6 +98,7 @@ define class Snake: {
             return
          }
          let const tail := self.body.pop_front()
+         if self.occupied[self.__cell(tail)]: { self.free[tail.y] += 1 }
          self.occupied[self.__cell(tail)] = false
          if self.occupied[self.__cell(next)]: { throw GameOver("bit itself", next) }
          self.__grow(next)
@@ -98,7 +111,7 @@ define class Snake: {
             for const x in 0..self.opt.w do: {
                if head.x === x and head.y === y: { row += "@" }
                elif self.occupied[y * self.opt.w + x]: { row += "o" }
-               elif self.food.key() === (x, y): { row += "*" }
+               elif self.food.x === x and self.food.y === y: { row += "*" }
                else: { row += " " }
             }
             rows.append(row + "|")
@@ -111,16 +124,23 @@ define class Snake: {
       define function __cell(const p: Point) -> int: { return p.y * self.opt.w + p.x }
       define function __grow(const p: Point) -> None: {
          self.body.push_back(p)
+         if not self.occupied[self.__cell(p)]: { self.free[p.y] -= 1 }
          self.occupied[self.__cell(p)] = true
       }
+      ~ a free cell picked with rng.below(number of free cells): the k-th free cell in row order, found with the counts of the rows, with no list of them
       define function __drop_food() -> Point: {
-         let free: list[int] = []
-         for const y in 0..self.opt.h do: {
-            for const x in 0..self.opt.w do: { if not self.occupied[y * self.opt.w + x]: { free.append(y * self.opt.w + x) } }
+         let const free := sum(self.free)
+         if free === 0: { throw GameOver("no room left", self.body.peek_back()) }
+         let k := self.rng.below(free)
+         let y := 0
+         while k >= self.free[y] do: { k -= self.free[y] y++ }
+         for const x in 0..self.opt.w do: {
+            if not self.occupied[y * self.opt.w + x]: {
+               if k === 0: { return Point(x, y) }
+               k--
+            }
          }
-         if length(free) === 0: { throw GameOver("no room left", self.body.peek_back()) }
-         let const c := free[self.rng.below(length(free))]
-         return Point(c % self.opt.w, c // self.opt.w)
+         throw GameOver("no room left", self.body.peek_back())
       }
 }
 
@@ -156,7 +176,9 @@ define function read_script(const path: str) -> str: {
    let const f := FileStream.open(path, FileStream.Direction.READ)
    let const text := f.read()
    f.close()
-   return [c for c in text if c is in "udlr."].join("")
+   let moves := ""
+   for const c in text do: { if c is in "udlr.": { moves += c } }
+   return moves
 }
 
 define function main() -> None: {

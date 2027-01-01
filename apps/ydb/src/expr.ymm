@@ -83,6 +83,7 @@ define class Binary: inherits Expr: {
    #public:
       define function __construct__(const op: str, left: Expr, right: Expr) -> object: {
          let self.op: str = op
+         let self.code: int = op_code(op)
          let self.left: Expr = left
          let self.right: Expr = right
       }
@@ -90,13 +91,13 @@ define class Binary: inherits Expr: {
       define function sql() -> str: { return f"({self.left.sql()} {self.op} {self.right.sql()})" }
       define function eval(const row: list[int | float | str | bool | None]) -> int | float | str | bool | None: {
          let const a: int | float | str | bool | None = self.left.eval(row)
-         if self.op === "AND": {
+         if self.code === OP_AND: {
             if a !== None and not truth(a): { return false }
             let const b: int | float | str | bool | None = self.right.eval(row)
             if b !== None and not truth(b): { return false }
             return None if a === None or b === None else true
          }
-         if self.op === "OR": {
+         if self.code === OP_OR: {
             if a !== None and truth(a): { return true }
             let const b: int | float | str | bool | None = self.right.eval(row)
             if b !== None and truth(b): { return true }
@@ -104,15 +105,15 @@ define class Binary: inherits Expr: {
          }
          let const b: int | float | str | bool | None = self.right.eval(row)
          if a === None or b === None: { return None }
-         switch self.op: {
-            case "=" then do: { return compare(a, b) === 0 }
-            case "<>" then do: { return compare(a, b) !== 0 }
-            case "<" then do: { return compare(a, b) < 0 }
-            case "<=" then do: { return compare(a, b) <= 0 }
-            case ">" then do: { return compare(a, b) > 0 }
-            case ">=" then do: { return compare(a, b) >= 0 }
-            case "||" then do: { return show(a) + show(b) }
-            case "LIKE" do: { return like(show(a).lowered(), show(b).lowered()) }
+         switch self.code: {
+            case OP_EQ then do: { return compare(a, b) === 0 }
+            case OP_NE then do: { return compare(a, b) !== 0 }
+            case OP_LT then do: { return compare(a, b) < 0 }
+            case OP_LE then do: { return compare(a, b) <= 0 }
+            case OP_GT then do: { return compare(a, b) > 0 }
+            case OP_GE then do: { return compare(a, b) >= 0 }
+            case OP_CONCAT then do: { return show(a) + show(b) }
+            case OP_LIKE do: { return like(show(a).lowered(), show(b).lowered()) }
             default do: { return arithmetic(self.op, a, b) }
          }
          return None
@@ -288,6 +289,34 @@ define class Aggregate: inherits Expr: {
 }
 
 #private:
+~ binary operators as int codes, so eval() does not compare texts
+let const OP_AND := 0
+let const OP_OR := 1
+let const OP_EQ := 2
+let const OP_NE := 3
+let const OP_LT := 4
+let const OP_LE := 5
+let const OP_GT := 6
+let const OP_GE := 7
+let const OP_CONCAT := 8
+let const OP_LIKE := 9
+let const OP_ARITH := 10
+define function op_code(const op: str) -> int: {
+   switch op: {
+      case "AND" then do: { return OP_AND }
+      case "OR" then do: { return OP_OR }
+      case "=" then do: { return OP_EQ }
+      case "<>" then do: { return OP_NE }
+      case "<" then do: { return OP_LT }
+      case "<=" then do: { return OP_LE }
+      case ">" then do: { return OP_GT }
+      case ">=" then do: { return OP_GE }
+      case "||" then do: { return OP_CONCAT }
+      case "LIKE" do: { return OP_LIKE }
+      default do: { return OP_ARITH }
+   }
+   return OP_ARITH
+}
 define function arithmetic(const op: str, const a: int | float | str | bool | None, const b: int | float | str | bool | None) -> int | float: {
    if a is int as i: {
       if b is int as j: {

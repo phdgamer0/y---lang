@@ -26,15 +26,15 @@ define function load(const path: str) -> str: {
 define function make(const count: int, const seed: int) -> str: {
    let random := Random.Generator(seed)
    let const paths := ["/", "/login", "/shop/{}", "/shop/{}/buy?ref=mail", "/api/users/{}", "/static/app.js", "/search?q=lamp"]
-   let out: list[str] = []
+   let out := ""
    for const i in 0..count do: {
-      if random.below(200) === 0: { out.append(f"-- worker {i} restarted --") continue }
+      if random.below(200) === 0: { out += f"-- worker {i} restarted --\n" continue }
       let const path := paths[random.below(length(paths))].replaced("{}", string(random.below(5000)))
       let const roll := random.below(100)
       let const status := 200 if roll < 88 else 302 if roll < 92 else 404 if roll < 97 else 500
       let const verb := "POST" if path.find("buy") >= 0 or path === "/login" else "GET"
       let const second := i * 86400 // count
-      out.append(f"10.0.{random.below(4)}.{random.below(250)} - - [26/Dec/2026:{second // 3600:02}:{second // 60 % 60:02}:{second % 60:02} +0000] \"{verb} {path} HTTP/1.1\" {status} {random.below(40000)} {3 + random.below(40) * random.below(30)}")
+      out += f"10.0.{random.below(4)}.{random.below(250)} - - [26/Dec/2026:{second // 3600:02}:{second // 60 % 60:02}:{second % 60:02} +0000] \"{verb} {path} HTTP/1.1\" {status} {random.below(40000)} {3 + random.below(40) * random.below(30)}\n"
    }
-   return out.join("\n") + "\n"
+   return out if length(out) > 0 else "\n"
 }

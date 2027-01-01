@@ -96,11 +96,14 @@ define function monthly(j: Journal, const o: Options) -> Table: {
    let const unit := main_unit(j) if o.into === "" else o.into
    let const names := months(j.entries[0].day, last_day(j))
    let cells: dict[str, dict[str, Decimal]] = {}
+   let seen_day := -1
+   let seen_month := ""
    for e in j.entries do: {
       for p in e.postings do: {
          if not q.takes(e, p): { skip }
-         let const n := j.convert(Balance().add(p.value()), unit, e.day).of(unit)
-         let const month := month_of(e.day)
+         let const n := j.value_in(p.value(), unit, e.day)
+         if e.day !== seen_day: { seen_month = month_of(e.day) seen_day = e.day }
+         let const month := seen_month
          if p.account is not in cells: { cells[p.account] = {} }
          cells[p.account][month] = cells[p.account].get(month, zero()) + n
       }
@@ -124,7 +127,7 @@ define function budget(j: Journal, const month: str) -> Table: {
          let spent := zero()
          for e in j.entries do: {
             if e.day < first or e.day >= stop: { skip }
-            for p in e.postings do: { if within(p.account, account): { spent = spent + j.convert(Balance().add(p.value()), planned.unit, e.day).of(planned.unit) } }
+            for p in e.postings do: { if within(p.account, account): { spent = spent + j.value_in(p.value(), planned.unit, e.day) } }
          }
          let const left := planned.n - spent
          let const used := int(round((spent.to_float() / planned.n.to_float()) * 100.0)) if not planned.n.is_zero() else 0

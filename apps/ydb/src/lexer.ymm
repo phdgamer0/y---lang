@@ -3,6 +3,77 @@
 import SqlError from "values.ymm"
 #public:
 
+~ every keyword and operator has an int code; the parser compares codes, not texts (0: anything else)
+let const K_AND: int = 1
+let const K_AS: int = 2
+let const K_ASC: int = 3
+let const K_BETWEEN: int = 4
+let const K_BY: int = 5
+let const K_CASE: int = 6
+let const K_CAST: int = 7
+let const K_DEFAULT: int = 8
+let const K_DESC: int = 9
+let const K_DISTINCT: int = 10
+let const K_ELSE: int = 11
+let const K_END: int = 12
+let const K_EXISTS: int = 13
+let const K_FALSE: int = 14
+let const K_FROM: int = 15
+let const K_GROUP: int = 16
+let const K_HAVING: int = 17
+let const K_IF: int = 18
+let const K_IN: int = 19
+let const K_INDEX: int = 20
+let const K_INNER: int = 21
+let const K_INTO: int = 22
+let const K_IS: int = 23
+let const K_JOIN: int = 24
+let const K_KEY: int = 25
+let const K_LEFT: int = 26
+let const K_LIKE: int = 27
+let const K_LIMIT: int = 28
+let const K_NOT: int = 29
+let const K_NULL: int = 30
+let const K_OFFSET: int = 31
+let const K_ON: int = 32
+let const K_OR: int = 33
+let const K_ORDER: int = 34
+let const K_OUTER: int = 35
+let const K_PRIMARY: int = 36
+let const K_SELECT: int = 37
+let const K_SET: int = 38
+let const K_TABLE: int = 39
+let const K_THEN: int = 40
+let const K_TRANSACTION: int = 41
+let const K_TRUE: int = 42
+let const K_UNION: int = 43
+let const K_UNIQUE: int = 44
+let const K_VALUES: int = 45
+let const K_WHEN: int = 46
+let const K_WHERE: int = 47
+let const K_LPAREN: int = 48
+let const K_RPAREN: int = 49
+let const K_STAR: int = 50
+let const K_PLUS: int = 51
+let const K_COMMA: int = 52
+let const K_MINUS: int = 53
+let const K_DOT: int = 54
+let const K_SEMI: int = 55
+let const K_EQ: int = 56
+let const K_NE: int = 57
+let const K_NE2: int = 58
+let const K_LE: int = 59
+let const K_GE: int = 60
+let const K_LT: int = 61
+let const K_GT: int = 62
+let const K_CONCAT: int = 63
+let const K_SLASH: int = 64
+let const K_PERCENT: int = 65
+let const KEY_TEXT: list[str] = ["", "AND", "AS", "ASC", "BETWEEN", "BY", "CASE", "CAST", "DEFAULT", "DESC", "DISTINCT", "ELSE", "END", "EXISTS", "FALSE", "FROM", "GROUP", "HAVING", "IF", "IN", "INDEX", "INNER", "INTO", "IS", "JOIN", "KEY", "LEFT", "LIKE", "LIMIT", "NOT", "NULL", "OFFSET", "ON", "OR", "ORDER", "OUTER", "PRIMARY", "SELECT", "SET", "TABLE", "THEN", "TRANSACTION", "TRUE", "UNION", "UNIQUE", "VALUES", "WHEN", "WHERE", "(", ")", "*", "+", ",", "-", ".", ";", "=", "<>", "!=", "<=", ">=", "<", ">", "||", "/", "%"]
+let const KEY_CODE: dict[str, int] = {"AND": K_AND, "AS": K_AS, "ASC": K_ASC, "BETWEEN": K_BETWEEN, "BY": K_BY, "CASE": K_CASE, "CAST": K_CAST, "DEFAULT": K_DEFAULT, "DESC": K_DESC, "DISTINCT": K_DISTINCT, "ELSE": K_ELSE, "END": K_END, "EXISTS": K_EXISTS, "FALSE": K_FALSE, "FROM": K_FROM, "GROUP": K_GROUP, "HAVING": K_HAVING, "IF": K_IF, "IN": K_IN, "INDEX": K_INDEX, "INNER": K_INNER, "INTO": K_INTO, "IS": K_IS, "JOIN": K_JOIN, "KEY": K_KEY, "LEFT": K_LEFT, "LIKE": K_LIKE, "LIMIT": K_LIMIT, "NOT": K_NOT, "NULL": K_NULL, "OFFSET": K_OFFSET, "ON": K_ON, "OR": K_OR, "ORDER": K_ORDER, "OUTER": K_OUTER, "PRIMARY": K_PRIMARY, "SELECT": K_SELECT, "SET": K_SET, "TABLE": K_TABLE, "THEN": K_THEN, "TRANSACTION": K_TRANSACTION, "TRUE": K_TRUE, "UNION": K_UNION, "UNIQUE": K_UNIQUE, "VALUES": K_VALUES, "WHEN": K_WHEN, "WHERE": K_WHERE, "(": K_LPAREN, ")": K_RPAREN, "*": K_STAR, "+": K_PLUS, ",": K_COMMA, "-": K_MINUS, ".": K_DOT, ";": K_SEMI, "=": K_EQ, "<>": K_NE, "!=": K_NE2, "<=": K_LE, ">=": K_GE, "<": K_LT, ">": K_GT, "||": K_CONCAT, "/": K_SLASH, "%": K_PERCENT}
+~ the words the parser cannot take as names, by code
+let const RESERVED_CODE: list[bool] = [false, true, true, true, true, true, false, false, false, true, false, true, true, false, false, true, true, true, false, true, false, true, false, true, true, false, true, true, true, true, false, true, true, true, true, false, false, true, true, false, true, false, false, true, false, true, true, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]
+
 define class T: inherits Enum: {
    #public:
       let WORD
@@ -22,6 +93,9 @@ define class Token: {
          let self.text: str = text
          let self.upper: str = text.uppered() if kind === T.WORD else ""
          let self.at: int = at
+         let self.code: int = 0
+         if kind === T.WORD: { self.code = KEY_CODE.get(self.upper, 0) } elif kind === T.OP: { self.code = KEY_CODE.get(text, 0) }
+         let self.reserved: bool = RESERVED_CODE[self.code]
       }
       define function describe() -> str: { return "the end" if self.kind === T.END else f"'{self.text}'" }
    #protected:

@@ -3,21 +3,30 @@
 ~ Three ways through the same work: one loop, a map over chunks, and workers that take chunks from a channel.
 import Stats, count_all from "stats.ymm"
 #public:
-define function chunks(const lines: list[str], const size: int) -> list[list[str]]: {
-   let out: list[list[str]] = []
-   for const start in 0..length(lines)..size do: { out.append(lines[start:start + size]) }
+~ pieces of about `size` bytes that end after a "\n" (the last one may not)
+define function chunks(const text: str, const size: int) -> list[str]: {
+   let out: list[str] = []
+   let const end := length(text)
+   let start := 0
+   while start < end do: {
+      let const probe: int = start + size
+      let const cut: int = text.find("\n", probe)
+      let const stop: int = end if cut < 0 else cut + 1
+      out.append(text[start:stop])
+      start = stop
+   }
    return out
 }
-define function alone(const lines: list[str]) -> Stats: { return count_all(lines) }
-define function mapped(const lines: list[str], const size: int) -> Stats: {
+define function alone(const text: str) -> Stats: { return count_all(text) }
+define function mapped(const text: str, const size: int) -> Stats: {
    let total := Stats()
-   for const part in Task.map(chunks(lines, size), count_all) do: { total.join(part) }
+   for const part in Task.map(chunks(text, size), count_all) do: { total.join(part) }
    return total
 }
-define function piped(const lines: list[str], const size: int, const workers: int) -> Stats: {
-   let work := Channel[tuple[int, list[str]]](4)
+define function piped(const text: str, const size: int, const workers: int) -> Stats: {
+   let work := Channel[tuple[int, str]](4)
    let done := Channel[tuple[int, Stats]](4)
-   let const parts := chunks(lines, size)
+   let const parts := chunks(text, size)
    let const feeder := spawn feed(parts, work)
    let const crew := [spawn worker(work, done) for _i in 0..workers]
    let const closer := spawn close_after(crew, done)
@@ -34,11 +43,11 @@ define function piped(const lines: list[str], const size: int, const workers: in
    return total
 }
 #private:
-define function feed(const parts: list[list[str]], work: Channel[tuple[int, list[str]]]) -> None: {
+define function feed(const parts: list[str], work: Channel[tuple[int, str]]) -> None: {
    for const i, const p in enumerate(parts) do: { work.send((i, p)) }
    work.close()
 }
-define function worker(work: Channel[tuple[int, list[str]]], done: Channel[tuple[int, Stats]]) -> None: {
+define function worker(work: Channel[tuple[int, str]], done: Channel[tuple[int, Stats]]) -> None: {
    for const item in work do: { done.send((item[0], count_all(item[1]))) }
 }
 define function close_after(crew: list[Task[None]], done: Channel[tuple[int, Stats]]) -> None: {

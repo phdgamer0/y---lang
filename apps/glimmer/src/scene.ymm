@@ -3,7 +3,7 @@
 ~ a scene from a text file, and the light in it
 import FileStream
 import Vec, Turn, Noise from "vec.ymm"
-import Ray, Material, Hit, Box, Shape, Sphere, Plane, Triangle, Tree from "shapes.ymm"
+import Ray, Material, Hit, Box, Shape, Sphere, Plane, Triangle, Tree, Bvh from "shapes.ymm"
 #public:
 define class SceneError: inherits Error: {
    #public:
@@ -27,7 +27,7 @@ define class Scene: {
          let self.depth: int = 4
          let self.lights: list[Light] = []
          let self.materials: dict[str, Material] = {}
-         let self.open: list[Shape] = [] ~ planes
+         let self.open: list[Plane] = [] ~ planes
          let self.shapes: list[Shape] = []
          for const i, const line in enumerate(text.split("\n")) do: {
             let const words := [w for w in line.split("~")[0].split(" ") if w !== ""]
@@ -39,19 +39,27 @@ define class Scene: {
             if b is not None: { boxes.append(b) }
          }
          let self.tree: Tree | None = Tree(self.shapes, boxes) if length(boxes) > 0 else None
+         let self.flat: Bvh | None = Bvh(self.tree) if self.tree is not None else None
       }
       define function first_hit(const r: Ray, const most: float) -> Hit | None: {
-         let best: Hit | None = None
          let near := most
-         for const s in self.open do: {
-            let const h: Hit | None = s.hit(r, near)
-            if h is not None: { best = h near = h.t }
+         let plane := -1
+         for const i, const s in enumerate(self.open) do: {
+            let const d := s.distance(r, near)
+            if not (d < 0.0): { plane = i near = d }
          }
-         if self.tree is not None as t: {
-            let const h: Hit | None = t.hit(r, near)
-            if h is not None: { best = h }
+         if self.flat is not None as f: {
+            let const h: Hit | None = f.nearest(r, near)
+            if h is not None: { return h }
          }
-         return best
+         if plane >= 0: { return self.open[plane].hit_at(r, near) }
+         return None
+      }
+      ~ is there anything between the ray's start and the distance `far`?
+      define function blocked(const r: Ray, const far: float) -> bool: {
+         for const s in self.open do: { if not (s.distance(r, far) < 0.0): { return true } }
+         if self.flat is not None as f: { return f.blocked(r, far) }
+         return false
       }
       define function color(const r: Ray, const left: int, noise: Noise) -> Vec: {
          let const h: Hit | None = self.first_hit(r, 1000000.0)
@@ -64,7 +72,7 @@ define class Scene: {
             let const far := to.size()
             let const way := to * (1.0 / far)
             let const slope := h.normal.dot(way)
-            if slope <= 0.0 or self.first_hit(Ray(h.point, way), far) is not None: { skip }
+            if slope <= 0.0 or self.blocked(Ray(h.point, way), far): { skip }
             sum_of = sum_of + base * (slope * l.power * (1.0 - m.shine)) + Vec(1.0, 1.0, 1.0) * (max(0.0, r.way.mirrored(h.normal).dot(way)) ** 40.0 * m.shine)
          }
          if left > 0 and m.shine > 0.0: {

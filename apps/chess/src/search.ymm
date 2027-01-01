@@ -96,17 +96,18 @@ define class Searcher: {
       }
       define function order(const pos: Position, const moves: list[int], const first: int, const ply: int) -> list[int]: {
          let const killer := self.killers[ply]
-         let keyed: list[tuple[int, int]] = []
+         ~ one int per move: the rank (best first) above the move itself, so sorting on ints gives the same order as on (rank, move) pairs
+         let keyed: list[int] = []
          for const m in moves do: {
             let rank := 0
             if m === first: { rank = 1000000 }
             elif (move_flags(m) && FLAG_CAPTURE) !== 0: { rank = 10000 + VALUES[pos.cells[move_to(m)] && 7] * 10 - VALUES[pos.cells[move_from(m)] && 7] }
             elif move_promo(m) !== 0: { rank = 9000 }
             elif m === killer: { rank = 8000 }
-            keyed.append((-rank, m))
+            keyed.append(((1000000 - rank) << 32) || m)
          }
          keyed.sort()
-         return [k[1] for k in keyed]
+         return [k && 4294967295 for k in keyed]
       }
       define function negamax(@pos: Position, const depth: int, const alpha_in: int, const beta: int, const ply: int) -> int: {
          self.nodes++

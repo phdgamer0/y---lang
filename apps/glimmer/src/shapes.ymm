@@ -69,7 +69,9 @@ define class Box: {
 define class Shape: {
    #public:
       define function __construct__(const material: Material) -> object: { let self.material: Material = material }
-      define function hit(const _r: Ray, const _most: float) -> Hit | None: { throw NotImplementedError("hit") }
+      ~ the distance of the hit, or -1.0 for a miss; `hit_at` then builds the hit for that distance
+      define function distance(const _r: Ray, const _most: float) -> float: { throw NotImplementedError("distance") }
+      define function hit_at(const _r: Ray, const _t: float) -> Hit: { throw NotImplementedError("hit_at") }
       define function box() -> Box | None: { return None } ~ None: without an end
    #protected:
    #private:
@@ -81,14 +83,17 @@ define class Sphere: inherits Shape: {
          let self.center: Vec = center
          let self.radius: float = radius
       }
-      define function hit(const r: Ray, const most: float) -> Hit | None: {
+      define function distance(const r: Ray, const most: float) -> float: {
          let const to := r.start - self.center
          let const b := to.dot(r.way)
          let const d := b * b - to.dot(to) + self.radius * self.radius
-         if d < 0.0: { return None }
+         if d < 0.0: { return -1.0 }
          let const root := Math.Sqrt(d)
          let const t := -b - root if -b - root > NEAR else -b + root
-         if t <= NEAR or t >= most: { return None }
+         if t <= NEAR or t >= most: { return -1.0 }
+         return t
+      }
+      define function hit_at(const r: Ray, const t: float) -> Hit: {
          let const p := r.at(t)
          return Hit(t, p, (p - self.center) * (1.0 / self.radius), self.material)
       }
@@ -106,12 +111,15 @@ define class Plane: inherits Shape: {
          let self.point: Vec = point
          let self.normal: Vec = normal.unit()
       }
-      define function hit(const r: Ray, const most: float) -> Hit | None: {
+      define function distance(const r: Ray, const most: float) -> float: {
          let const down := self.normal.dot(r.way)
-         if Math.Abs(down) < 0.000001: { return None }
+         if Math.Abs(down) < 0.000001: { return -1.0 }
          let const t := self.normal.dot(self.point - r.start) / down
-         if t <= NEAR or t >= most: { return None }
-         return Hit(t, r.at(t), self.normal if down < 0.0 else self.normal * -1.0, self.material)
+         if t <= NEAR or t >= most: { return -1.0 }
+         return t
+      }
+      define function hit_at(const r: Ray, const t: float) -> Hit: {
+         return Hit(t, r.at(t), self.normal if self.normal.dot(r.way) < 0.0 else self.normal * -1.0, self.material)
       }
    #protected:
    #private:
@@ -125,18 +133,21 @@ define class Triangle: inherits Shape: {
          let self.ac: Vec = c - a
          let self.normal: Vec = self.ab.cross(self.ac).unit()
       }
-      define function hit(const r: Ray, const most: float) -> Hit | None: {
+      define function distance(const r: Ray, const most: float) -> float: {
          let const p := r.way.cross(self.ac)
          let const det := self.ab.dot(p)
-         if Math.Abs(det) < 0.000000001: { return None }
+         if Math.Abs(det) < 0.000000001: { return -1.0 }
          let const s := r.start - self.a
          let const u := s.dot(p) / det
-         if u < 0.0 or u > 1.0: { return None }
+         if u < 0.0 or u > 1.0: { return -1.0 }
          let const q := s.cross(self.ab)
          let const v := r.way.dot(q) / det
-         if v < 0.0 or u + v > 1.0: { return None }
+         if v < 0.0 or u + v > 1.0: { return -1.0 }
          let const t := self.ac.dot(q) / det
-         if t <= NEAR or t >= most: { return None }
+         if t <= NEAR or t >= most: { return -1.0 }
+         return t
+      }
+      define function hit_at(const r: Ray, const t: float) -> Hit: {
          return Hit(t, r.at(t), self.normal if self.normal.dot(r.way) < 0.0 else self.normal * -1.0, self.material)
       }
       define function box() -> Box | None: {
@@ -163,21 +174,66 @@ define class Tree: inherits Shape: {
          let const half := length(order) // 2
          for const part in [order[0:half], order[half:length(order)]] do: { self.halves.append(Tree([shapes[i] for i in part], [bounds[i] for i in part], depth + 1)) }
       }
-      define function hit(const r: Ray, const most: float) -> Hit | None: {
-         if not self.bounds.met(r, most): { return None }
-         let best: Hit | None = None
-         let near := most
-         for const s in self.leaves do: {
-            let const h: Hit | None = s.hit(r, near)
-            if h is not None: { best = h near = h.t }
-         }
-         for const half in self.halves do: {
-            let const h: Hit | None = half.hit(r, near)
-            if h is not None: { best = h near = h.t }
-         }
-         return best
-      }
       define function count() -> int: { return 1 + sum([h.count() for h in self.halves]) }
    #protected:
    #private:
+}
+~ one box of the tree laid flat: the shapes first..last-1 are in it (none when it has two halves), `after` is the node that follows everything inside this box
+define class Node: {
+   #public:
+      define function __construct__(const box: Box, const first: int) -> object: {
+         let const self.box: Box = box
+         let const self.first: int = first
+         let self.last: int = first
+         let self.after: int = 0
+      }
+   #protected:
+   #private:
+}
+~ the tree of boxes in the order a walk visits them: the first half of node n is n + 1. A box the ray misses is left by going to `after`: no recursion and no stack
+define class Bvh: {
+   #public:
+      define function __construct__(const root: Tree) -> object: {
+         let self.nodes: list[Node] = []
+         let self.shapes: list[Shape] = []
+         self.add(root)
+      }
+      ~ the nearest hit below `most`
+      define function nearest(const r: Ray, const most: float) -> Hit | None: {
+         let near := most
+         let best := -1
+         let at := 0
+         while at < length(self.nodes) do: {
+            let const n := self.nodes[at]
+            if not n.box.met(r, near): { at = n.after skip }
+            for const i in n.first..n.last do: {
+               let const d := self.shapes[i].distance(r, near)
+               if not (d < 0.0): { best = i near = d }
+            }
+            at += 1
+         }
+         if best < 0: { return None }
+         return self.shapes[best].hit_at(r, near)
+      }
+      ~ is there any hit below `most`? (the same boxes and shapes as `nearest`, but the first hit is enough)
+      define function blocked(const r: Ray, const most: float) -> bool: {
+         let at := 0
+         while at < length(self.nodes) do: {
+            let const n := self.nodes[at]
+            if not n.box.met(r, most): { at = n.after skip }
+            for const i in n.first..n.last do: { if not (self.shapes[i].distance(r, most) < 0.0): { return true } }
+            at += 1
+         }
+         return false
+      }
+   #protected:
+   #private:
+      define function add(const tree: Tree) -> None: {
+         let n := Node(tree.bounds, length(self.shapes))
+         self.nodes.append(n)
+         for const s in tree.leaves do: { self.shapes.append(s) }
+         n.last = length(self.shapes)
+         for const half in tree.halves do: { self.add(half) }
+         n.after = length(self.nodes)
+      }
 }

@@ -4,7 +4,7 @@
 import SqlError, show, key_of, compare, truth, type_name from "values.ymm"
 import * from "expr.ymm"
 import * from "parser.ymm"
-import Database, Table, Row, Index from "storage.ymm"
+import Database, Table, Row, Index, as_int_key from "storage.ymm"
 #public:
 
 define class Result: {
@@ -178,21 +178,22 @@ define class Engine: {
       define function select(q: Select) -> Result: {
          self.plan = []
          let scope := Scope()
-         let rows: list[list[int | float | str | bool | None]] = [[]]
+         ~ a joined row is a new Row; a row of a single table is the stored Row itself (no copy of its values)
+         let rows: list[Row] = [Row([])]
          for const i, ref in enumerate(q.sources) do: {
-            let const table := self.db.table(ref.table)
+            let table := self.db.table(ref.table)
             let const width := length(scope.names)
             let const own := scope_of(table, ref.alias)
             for const name in own.names do: { scope.add(name[0], name[1]) }
             if i === 0: {
                let only: Expr | None = q.where if length(q.sources) === 1 else None
-               rows = [r.values for r in self.candidates(table, ref.alias, only) if not r.dead]
+               rows = [r for r in self.candidates(table, ref.alias, only) if not r.dead]
             } else: { rows = self.join(rows, width, table, ref, scope) }
          }
          if q.where is Expr as w: {
             w.bind(scope)
             if length(w_aggregates(w)) > 0: { throw SqlError("aggregates are not allowed in WHERE") }
-            rows = [r for r in rows if truth(w.eval(r))]
+            rows = [r for r in rows if truth(w.eval(r.values))]
          }
          let columns: list[OutColumn] = []
          for c in q.columns do: {
@@ -216,28 +217,33 @@ define class Engine: {
          let sort_keys: list[list[int | float | str | bool | None]] = []
          if length(q.groups) > 0 or length(aggregates) > 0: {
             for g in q.groups do: { g.bind(scope) }
-            let groups: dict[str, list[list[int | float | str | bool | None]]] = {}
-            for const r in rows do: {
-               let const k := [key_of(g.eval(r)) for g in q.groups].join("|")
+            ~ each group is the positions of its rows
+            let groups: dict[str, list[int]] = {}
+            for at, r in enumerate(rows) do: {
+               let const k := [key_of(g.eval(r.values)) for g in q.groups].join("|")
                if k is not in groups: { groups[k] = [] }
-               groups[k].append(r)
+               groups[k].append(at)
             }
             if length(q.groups) === 0 and length(groups) === 0: { groups[""] = [] }
             self.plan.append(f"group into {length(groups)}")
             for _k, members in groups do: {
                for a in aggregates do: {
                   a.reset()
-                  for const r in members do: { a.feed(r) }
+                  for const at in members do: {
+                     let member := rows[at]
+                     a.feed(member.values)
+                  }
                }
-               let const sample: list[int | float | str | bool | None] = members[0] if length(members) > 0 else [None for _n in scope.names]
+               let first: Row = rows[members[0]] if length(members) > 0 else Row([None for _n in scope.names])
+               let sample := first.values
                if q.having is Expr as h: { if not truth(h.eval(sample)): { continue } }
                out.append([c.expr.eval(sample) for c in columns])
                sort_keys.append([k.eval(sample) for k in keys])
             }
          } else: {
-            for const r in rows do: {
-               out.append([c.expr.eval(r) for c in columns])
-               if length(keys) > 0: { sort_keys.append([k.eval(r) for k in keys]) }
+            for r in rows do: {
+               out.append([c.expr.eval(r.values) for c in columns])
+               if length(keys) > 0: { sort_keys.append([k.eval(r.values) for k in keys]) }
             }
          }
          if length(keys) > 0: {
@@ -272,8 +278,8 @@ define class Engine: {
          return e
       }
 
-      define function join(const left: list[list[int | float | str | bool | None]], const width: int, const table: Table, ref: TableRef, const scope: Scope) -> list[list[int | float | str | bool | None]]: {
-         let out: list[list[int | float | str | bool | None]] = []
+      define function join(left: list[Row], const width: int, const table: Table, ref: TableRef, const scope: Scope) -> list[Row]: {
+         let out: list[Row] = []
          let const live := [r for r in table.rows if not r.dead]
          let const blank: list[int | float | str | bool | None] = [None for _c in table.columns]
          let on: Expr = Literal(true)
@@ -290,27 +296,42 @@ define class Engine: {
                }
             }
          }
-         let buckets: dict[str, list[Row]] = {}
+         let int_buckets: dict[int, list[Row]] = {}
+         let text_buckets: dict[str, list[Row]] = {}
          if probe >= 0: {
             for const r in live do: {
-               let const k := key_of(r.values[build])
-               if k is not in buckets: { buckets[k] = [] }
-               buckets[k].append(r)
+               let n := 0
+               if as_int_key(r.values[build], @n): {
+                  if n is not in int_buckets: { int_buckets[n] = [] }
+                  int_buckets[n].append(r)
+               } else: {
+                  let const k := key_of(r.values[build])
+                  if k is not in text_buckets: { text_buckets[k] = [] }
+                  text_buckets[k].append(r)
+               }
             }
          }
          self.plan.append(f"{"left " if ref.outer else ""}{"hash" if probe >= 0 else "loop"} join {ref.alias} ({length(live)} rows)")
-         for const l in left do: {
+         for l in left do: {
             let hit := false
             let partners := live
             if probe >= 0: {
-               let const k := key_of(l[probe])
-               partners = buckets[k] if k is in buckets and l[probe] !== None else []
+               let const key: int | float | str | bool | None = l.values[probe]
+               partners = []
+               if key !== None: {
+                  let n := 0
+                  if as_int_key(key, @n): { if n is in int_buckets: { partners = int_buckets[n] } }
+                  else: {
+                     let const k := key_of(key)
+                     if k is in text_buckets: { partners = text_buckets[k] }
+                  }
+               }
             }
             for const r in partners do: {
-               let both := l + r.values
-               if truth(on.eval(both)): { out.append(both) hit = true }
+               let both := l.values + r.values
+               if truth(on.eval(both)): { out.append(Row(both)) hit = true }
             }
-            if ref.outer and not hit: { out.append(l + blank) }
+            if ref.outer and not hit: { out.append(Row(l.values + blank)) }
          }
          return out
       }

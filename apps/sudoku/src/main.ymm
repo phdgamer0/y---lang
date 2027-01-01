@@ -12,12 +12,8 @@ let const ALL: int = 511
 
 define cached function box_of(const r: int, const c: int) -> int: { return r // 3 * 3 + c // 3 }
 
-define function bit_count(const m: int) -> int: {
-   let n := 0
-   let x := m
-   while x !== 0 do: { x = x && (x - 1) n++ }
-   return n
-}
+~ the number of set bits of every 9-bit mask
+let const BIT_COUNTS: list[int] = [sum([(m >> k) && 1 for k in 0..9]) for m in 0..512]
 
 define class Sudoku: {
    #public:
@@ -66,7 +62,7 @@ define class Sudoku: {
          for const i in 0..81 do: {
             if self.cells[i] !== 0: { continue }
             let const mask := self.candidates(i // 9, i % 9)
-            let const n := bit_count(mask)
+            let const n := BIT_COUNTS[mask]
             if n < fewest: {
                best = i
                best_mask = mask

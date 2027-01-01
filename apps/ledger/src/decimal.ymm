@@ -10,7 +10,8 @@ define class Decimal: {
       }
       ~ the same value with exactly `scale` digits; half goes to the even neighbour
       define function rounded(const scale: int) -> Decimal: {
-         if scale >= self.scale: { return Decimal(self.units * power(scale - self.scale), scale) }
+         if scale === self.scale: { return self }
+         if scale > self.scale: { return Decimal(self.units * power(scale - self.scale), scale) }
          let const step := power(self.scale - scale)
          let const whole := self.magnitude() // step
          let const twice := (self.magnitude() - whole * step) * bigint(2)
@@ -35,6 +36,7 @@ define class Decimal: {
       define function to_float() -> float: { return float(self.units) / float(power(self.scale)) }
       ~ -1, 0 or 1
       define function compare(const other: Decimal) -> int: {
+         if self.scale === other.scale: { return -1 if self.units < other.units else 1 if self.units > other.units else 0 }
          let const scale := max(self.scale, other.scale)
          let const a := self.units * power(scale - self.scale)
          let const b := other.units * power(scale - other.scale)
@@ -45,19 +47,21 @@ define class Decimal: {
          while length(digits) <= self.scale do: { digits = "0" + digits }
          let const cut := length(digits) - self.scale
          let whole := digits[0:cut]
-         if grouped: {
-            let parts: list[str] = []
-            while length(whole) > 3 do: {
-               parts.insert(0, whole[length(whole) - 3:length(whole)])
-               whole = whole[0:length(whole) - 3]
-            }
-            parts.insert(0, whole)
-            whole = parts.join(",")
+         if grouped and length(whole) > 3: {
+            ~ the first group is what is left over after the groups of three
+            let const size := length(whole)
+            let first := size % 3
+            if first === 0: { first = 3 }
+            let out := whole[0:first]
+            let at := first
+            while at < size do: { out += "," + whole[at:at + 3] at += 3 }
+            whole = out
          }
          let const sign := "-" if self.is_negative() else ""
          return sign + whole + ("." + digits[cut:length(digits)] if self.scale > 0 else "")
       }
       define function __plus__(const o: Decimal) -> Decimal: {
+         if self.scale === o.scale: { return Decimal(self.units + o.units, self.scale) }
          let const scale := max(self.scale, o.scale)
          return Decimal(self.units * power(scale - self.scale) + o.units * power(scale - o.scale), scale)
       }
@@ -91,8 +95,11 @@ define function parse_decimal(const text: str) -> Decimal: {
 }
 
 #private:
+~ 10 ** n for n below 25 (money needs a few)
+let const POWERS: list[bigint] = [bigint("1"), bigint("10"), bigint("100"), bigint("1000"), bigint("10000"), bigint("100000"), bigint("1000000"), bigint("10000000"), bigint("100000000"), bigint("1000000000"), bigint("10000000000"), bigint("100000000000"), bigint("1000000000000"), bigint("10000000000000"), bigint("100000000000000"), bigint("1000000000000000"), bigint("10000000000000000"), bigint("100000000000000000"), bigint("1000000000000000000"), bigint("10000000000000000000"), bigint("100000000000000000000"), bigint("1000000000000000000000"), bigint("10000000000000000000000"), bigint("100000000000000000000000"), bigint("1000000000000000000000000")]
 ~ not `bigint(10) ** n`: its type is `float | bigint`, and an exact small result becomes a float in it (NIGHT-apps.md 36)
 define function power(const n: int) -> bigint: {
+   if n < 25: { return POWERS[max(n, 0)] }
    let p := bigint(1)
    for const _i in 0..n do: { p *= bigint(10) }
    return p
