@@ -63,8 +63,9 @@ std::string Emitter::aliasKey(Expr *x) {
 
 // the `mutate` argument of an in-place method of a string or a list, null when the call has none (`s.sort(false)`: that one is `reverse`)
 static Expr *mutateArg(MethodCallExpr *m) {
-	if (m->args.empty() || (m->object->sty && m->object->sty->k != TK::Str && m->method != "sort" && m->method != "reverse")) return nullptr;
-	Expr *a = m->method == "sort" ? (m->args.size() > 1 ? m->args[1] : nullptr) : m->args.back();
+	const bool str = !m->object->sty || m->object->sty->k == TK::Str;
+	if (m->args.empty() || (!str && m->method != "sort" && m->method != "reverse")) return nullptr;
+	Expr *a = m->method == "sort" ? (m->args.size() > 1 ? m->args[1] : nullptr) : str ? m->args.back() : m->args[0]; // (`xs.reverse(true, fn)`)
 	return a && a->sty && a->sty->k == TK::Bool ? a : nullptr;
 }
 

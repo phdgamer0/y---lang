@@ -880,7 +880,7 @@ list[T].drop_while(fn: function[(T) -> bool]) -> list[T]
 !list[T].fill(value: T) -> self
 !list[T].reverse() -> self
 !list[T].reverse(mutate: bool = true) -> self
-list[T].reverse(mutate: bool = true, fn: function[(T) -> U]) -> list[U]
+!list[T].reverse(mutate: bool = true, fn: function[(T) -> U]) -> list[U]
 !list[T].append(value: T) -> self
 !list[T].sort() -> self
 !list[T].sort(reverse: bool = false) -> self

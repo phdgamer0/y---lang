@@ -38,5 +38,12 @@ error[S0020 no-such-member]: a bool has no method 'upper'
 12 |  println((length(s) > 2).upper(false))
    |                          ^^^^^ bool
 
-error: could not compile bad_copy_flag.Y (6 errors)
+error[S0026 const-write]: list[int].reverse() changes its receiver, which is const (ConstError at run time)
+  --> bad_copy_flag.Y:17:12
+   |
+17 |  println(xs.reverse(true, define lambda function(x: int) -> int: { return x * 10 }))
+   |            ^ const
+   = help: work on a copy: `$x`, or drop `const`
+
+error: could not compile bad_copy_flag.Y (7 errors)
 rc=1

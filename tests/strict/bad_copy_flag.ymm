@@ -11,3 +11,8 @@ define function main() -> None: {
 	println(xs.any().swap(1, 0))
 	println((length(s) > 2).upper(false))
 }
+define function second() -> None: {
+	let const xs: list[int] = [3, 1, 2]
+	println(xs.reverse(false, define lambda function(x: int) -> int: { return x * 10 }))
+	println(xs.reverse(true, define lambda function(x: int) -> int: { return x * 10 }))
+}
