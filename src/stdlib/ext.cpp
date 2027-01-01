@@ -357,7 +357,7 @@ void registerMathExt(const std::function<void(string, NativeFunc, const char *)>
 	define("Variance", [=](Args a, int l, int c) { return Value::Float(variance(a, "Math.Variance", l, c)); }, "items:a");
 	define("StdDev", [=](Args a, int l, int c) { return Value::Float(std::sqrt(variance(a, "Math.StdDev", l, c))); }, "items:a");
 	define("Product", [](Args a, int l, int c) {
-		Value acc = emptyFloatSeq(a[0]) ? Value::Float(1.0) : Value::Int(1);
+		Value acc = seqStart(a[0], 1);
 		for (auto &e : seqArg(a, 0, "Math.Product", l, c)) {
 			num(e, "Math.Product", l, c);
 			acc = numMul(acc, e);

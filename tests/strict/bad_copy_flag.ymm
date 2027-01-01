@@ -16,3 +16,8 @@ define function second() -> None: {
 	println(xs.reverse(false, define lambda function(x: int) -> int: { return x * 10 }))
 	println(xs.reverse(true, define lambda function(x: int) -> int: { return x * 10 }))
 }
+define function third() -> None: {
+	let const rows: list[list[int]] = [[3, 1], [2]]
+	println(rows.flatten())
+	println(($rows).flatten())
+}

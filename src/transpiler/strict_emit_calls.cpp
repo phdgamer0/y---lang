@@ -2050,6 +2050,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::T) return Em{"((void)(" + v.c + "), std::string(\"tuple\"))", K::S};
 			if (v.k == K::D) return Em{"((void)(" + v.c + "), std::string(\"dictionary\"))", K::S};
 			if (v.k == K::SE) return Em{"((void)(" + v.c + "), std::string(\"set\"))", K::S};
+			if (v.k == K::G) return Em{"((void)(" + v.c + "), std::string(\"list\"))", K::S};
 			if (v.k == K::FN) return Em{"ys::typeof_fn(" + v.c + ")", K::S};
 			if (v.k == K::VC) return Em{"((void)(" + v.c + "), std::string(\"vector\"))", K::S};
 			if (v.k == K::CL) return Em{"((void)(" + v.c + "), std::string(\"class\"))", K::S}; // 8F
@@ -2204,7 +2205,8 @@ Em Emitter::callExpr(CallExpr *c) {
 			}
 			list += (i ? ", " : "") + vOf(av, c->line, c->col);
 		}
-		return fromV("ys::call_func(" + quote(n) + ", {" + list + "}, " + where + ")", c->sty, c->line, c->col);
+		const std::string call = "ys::call_func(" + quote(n) + ", {" + list + "}, " + where + ")";
+		return fromV(n == "sum" && c->sty && c->sty->k == TK::List ? "ys::sum_list(" + call + ")" : call, c->sty, c->line, c->col);
 	}
 	case Resolved::ModuleFunction: { // `import Hypot, Gcd from Math` / `import * from Random`: the plain name calls the library function, as `Math.Hypot(...)` does
 		for (auto *a : c->args)
@@ -2361,7 +2363,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		for (const char *w : {"DeprecationWarning", "Warning", "Error"}) if (catchNames.count(w)) unsup("resize in a program with a catch of Warning (the VM raises a Warning)", m->line, m->col);
 		for (auto &n : catchNames) { std::vector<std::string> lin = errLineage(n); if (std::find(lin.begin(), lin.end(), "DeprecationWarning") != lin.end()) unsup("resize in a program with a catch of Warning (the VM raises a Warning)", m->line, m->col); }
 	}
-	if (m->method == "flatten" && m->res->kind == Resolved::BuiltinMethod && isPlace(m->object)) unsup("flatten() changes its receiver in place (and its type; S15 n18)", m->line, m->col);
+	if (m->method == "flatten" && m->res->kind == Resolved::BuiltinMethod && (isPlace(m->object) || handsOut(m->object))) unsup("flatten() changes its receiver in place (and its type; S15 n18)", m->line, m->col);
 	// float.clamp(lo, hi) with an int bound: the VM returns the bound itself (an int) when it clamps, the checker says float (S15, found by the manifest rerun)
 	if (m->method == "clamp" && m->res->kind == Resolved::BuiltinMethod && m->object->sty && m->object->sty->k == TK::Float && m->args.size() == 2 && m == printArg
 		&& ((m->args[0]->sty && m->args[0]->sty->k != TK::Float) || (m->args[1]->sty && m->args[1]->sty->k != TK::Float))) { // 8L: printed at once: the VM's own method, its result (the bound as it is, an int) formatted by the VM
@@ -2578,7 +2580,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			}
 		}
 	}
-	if (m->res && !m->res->sig.empty() && m->res->sig[0] == '!' && m->object->type == ExprType::VAR && isConstName(static_cast<VarExpr *>(m->object)->name)) unsup("in-place method on a const variable (the VM raises ConstError)", m->line, m->col);
+	if (m->res && !m->res->sig.empty() && m->res->sig[0] == '!' && m->object->type == ExprType::VAR && isConstName(static_cast<VarExpr *>(m->object)->name) && !copyAsked(m)) unsup("in-place method on a const variable (the VM raises ConstError)", m->line, m->col);
 	if (m->object->sty && m->object->sty->k == TK::Str && m->sty && m->sty->k == TK::Str && m->object->type == ExprType::VAR && isConstName(static_cast<VarExpr *>(m->object)->name) && !copyAsked(m))
 		unsup("string method on a const variable that is not a copy (most string methods work in place and the VM raises ConstError)", m->line, m->col);
 	if (m->object->type == ExprType::INDEX && static_cast<IndexExpr *>(m->object)->base->sty && kindOf(static_cast<IndexExpr *>(m->object)->base->sty) == K::TL && m->res && !m->res->sig.empty() && m->res->sig[0] == '!') return tlMutCall(m);
@@ -2728,6 +2730,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (mn == "to_list" && m->args.empty()) {
 			K rk = kindOf(m->sty);
 			if (!(rk == K::G || rk == K::LI)) unsup("set to_list() of this type", m->line, m->col);
+			if (isList(ek) || ek == K::G || ek == K::LX) unsup("to_list() of a set of lists (the VM's list holds the very lists of the set)", m->line, m->col);
 			return Em{"ys::set_to_list<" + cppT(m->sty) + ">(" + recv.c + ")", rk, false, m->sty};
 		}
 		if (mn == "clear" && m->args.empty() && isPlace(m->object)) return Em{"(ys::set_clear(" + recv.c + "), 0)", K::N}; // LT2: emptied the VM's way (moved out, then cleared: the table starts over)
@@ -2806,7 +2809,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		}
 		{ Em nr; if (dictMethodNative(m, recv, isPlace(m->object), m == discardExpr, nr)) return nr; } // N8
 		if ((kk == K::I || kk == K::S) && (vk == K::I || vk == K::F || vk == K::B || vk == K::S || unionVals) && !bigT(kt)) { // any other method of a dict of scalars: the VM's own, on a copy of the dict, read back when it changes the dict
-			bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!';
+			bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!' && !copyAsked(m);
 			if (mutating && !isPlace(m->object)) unsup("in-place dict method on a temporary", m->line, m->col);
 			std::string list;
 			for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
@@ -2823,7 +2826,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			Em slow = fromV("ys::call_method(ys_fv, " + quote(m->method) + ", {}, " + where + ")", m->sty, m->line, m->col);
 			return Em{"[&](double " + x + ") -> ys::I { if (__builtin_expect(std::fabs(" + x + ") < 9.0e18, 1)) return ys::mk((long long)std::" + m->method + "(" + x + ")); ys::V ys_fv = ys::V::of(" + x + "); return " + slow.c + "; }(" + recv.c + ")", K::I, true};
 		}
-		bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!';
+		bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!' && !copyAsked(m);
 		if (mutating && recv.k == K::RG && recv.ty && recv.ty->k == TK::Bytes) { // an in-place method of a bytes: the VM's own, on the object of the variable
 			if (!isPlace(m->object)) unsup("in-place bytes method on a temporary", m->line, m->col);
 			std::string list;
@@ -2847,7 +2850,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		std::string list;
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
 		std::string rv = tmp();
-		std::string call = "\001 ys::V " + rv + " = " + (recv.k == K::NM ? "ys::vof(" + recv.c + ")" : recv.k == K::RG ? recv.c : "ys::V::of(" + recv.c + ")") + "; ys::call_method(" + rv + ", " + quote(m->method) + ", {" + list + "}, " + where + "); })";
+		std::string call = "\001 ys::V " + rv + " = " + (recv.k == K::NM ? "ys::vof(" + recv.c + ")" : recv.k == K::RG ? recv.c : recv.k == K::T ? vOf(recv, m->line, m->col) : "ys::V::of(" + recv.c + ")") + "; ys::call_method(" + rv + ", " + quote(m->method) + ", {" + list + "}, " + where + "); })";
 		if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};
 		return fromV(call, m->sty, m->line, m->col);
 	}
@@ -2855,7 +2858,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		const std::string &mn = m->method;
 		TypeP et = recv.ty->args[0];
 		bool lv = isPlace(m->object), dc = m == discardExpr;
-		bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!';
+		bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!' && !copyAsked(m);
 		if (lv && dc && mn == "append" && m->args.size() == 1) {
 			Sink sk{"ys::S_ELEM", "", m->line, m->col};
 			return Em{"(" + recv.c + ".push_back(" + convE(m->args[0], K::FX, sk, et) + "), 0)", K::N};
@@ -2920,7 +2923,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		TypeP et = recv.ty->args[0];
 		K ek = kindOf(et);
 		{ Em nr; if (listMethodNative(m, recv, lvalue, disc, nr)) return nr; } // N8
-		bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!';
+		bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!' && !copyAsked(m);
 		if (lvalue && disc && mn == "append" && m->args.size() == 1) {
 			TupSink ts(*this, m->args[0], "Cannot put ", m->args[0]->type == ExprType::TUPLE && ek == K::T ? "list()[" + vmTypeWord(et) + "]" : "", m->line, m->col);
 			return Em{"(" + recv.c + ".push_back(" + handle(m->args[0], et) + "), 0)", K::N};

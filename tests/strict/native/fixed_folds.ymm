@@ -1,0 +1,20 @@
+#mode=strict
+import Collections
+~ sum(), product(), cumsum(), diff() and sum_by() of fixed-width numbers, and of no elements: a number of the declared element type.
+define function main() -> None: {
+	let const a: list[uint8] = [uint8(3), uint8(7), uint8(9)]
+	println(a.sum(), a.product(), a.cumsum(), a.diff(), typeof(a.sum()), typeof(a.product()))
+	println([1, 2].sum_by(define lambda function(x: int) -> uint8: { return uint8(x) }), [float32(1.5), float32(2)].product())
+	let const none: list[uint8] = []
+	println(typeof(sum(none)), typeof(none.sum()), typeof(none.product()), none.cumsum(), none.diff())
+	let const wide: list[float32] = []
+	println(sum(wide), typeof(sum(wide)), typeof(none.sum_by(define lambda function(x: uint8) -> int16: { return int16(x) })))
+	let rows: list[list[int]] = []
+	println(sum(rows), length(sum(rows)))
+	rows.append([4])
+	println(sum(rows))
+	try: { println([uint8(200), uint8(100)].cumsum()) } catch Error as e do: { println(e.__class_name__, e.message) }
+	try: { println(a.reverse(false).diff()) } catch Error as e do: { println(e.__class_name__, e.message) }
+	let const at: int = Collections.bisect_left(a, uint8(7)) ~ a position is an int, whatever the elements are
+	println(at, typeof(at), typeof(Collections.bisect_right(a, uint8(9))))
+}

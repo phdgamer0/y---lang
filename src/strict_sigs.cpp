@@ -1162,8 +1162,8 @@ fixed.overflowing_shl(bits: any) -> tuple[self, bool]
 fixed.abs() -> self
 fixed.to_string() -> str
 num.abs() -> self
-num.bit_count() -> int
-num.bit_length() -> int
+int.bit_count() -> int
+int.bit_length() -> int
 num.ceil() -> int
 num.floor() -> int
 num.trunc() -> int
@@ -1175,17 +1175,22 @@ bigint.round() -> bigint
 num.clamp(lo: self, hi: self) -> self
 num.degrees() -> float
 num.radians() -> float
-num.digit_sum() -> int
-num.digits() -> list[int]
-num.base(base: int) -> str
+int.digit_sum() -> int
+bigint.digit_sum() -> int
+int.digits() -> list[int]
+bigint.digits() -> list[int]
+int.base(base: int) -> str
+float.base(base: int) -> str
 int.divmod(other: int) -> tuple[int, int]
-num.factorial() -> int
-num.gcd(other: int) -> int
-num.lcm(other: int) -> int
+int.factorial() -> int
+int.gcd(other: int) -> int
+int.lcm(other: int) -> int
 num.is_between(lo: num, hi: num) -> bool
-num.is_even() -> bool
-num.is_odd() -> bool
-num.is_prime() -> bool
+int.is_even() -> bool
+bigint.is_even() -> bool
+int.is_odd() -> bool
+bigint.is_odd() -> bool
+int.is_prime() -> bool
 num.is_integer() -> bool
 num.is_inf() -> bool
 num.is_nan() -> bool
@@ -1196,10 +1201,10 @@ float.pow(exp: num) -> float
 num.sign() -> int
 num.sqrt() -> float
 int.times(fn: function[(int) -> None]) -> int
-num.to_base(base: int) -> str
-num.to_binary() -> str
-num.to_hex() -> str
-num.to_octal() -> str
+int.to_base(base: int) -> str
+int.to_binary() -> str
+int.to_hex() -> str
+int.to_octal() -> str
 num.to_string() -> str
 num.to_string(base: int) -> str
 
@@ -1893,7 +1898,7 @@ struct Tables {
 			RowParser sp(r->scope);
 			r->recv = sp.type();
 		}
-		r->needsNumeric = (r->scope.find("seq[T]") == 0 || r->scope.find("list[T]") == 0) && (r->name == "sum" || r->name == "average" || r->name == "median" || r->name == "stddev" || r->name == "variance" || r->name == "product" || r->name == "cumsum" || r->name == "diff");
+		r->needsNumeric = (r->scope.find("seq[T]") == 0 || r->scope.find("list[T]") == 0 || r->scope.find("tuple[T") == 0 || r->scope.find("set[T]") == 0) && (r->name == "sum" || r->name == "average" || r->name == "median" || r->name == "stddev" || r->name == "variance" || r->name == "product" || r->name == "cumsum" || r->name == "diff");
 		const SigRow *raw = r.get();
 		rows.push_back(std::move(r));
 		const std::string &sc = raw->scope;

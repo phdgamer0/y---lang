@@ -1,0 +1,11 @@
+19 189 [3, 10, 19] [4, 2] uint8 uint8
+3 3.0
+uint8 uint8 uint8 [] []
+0.0 float32 int16
+[] 0
+[4]
+OverflowError uint8 overflow: 200 (8 bits) + 100 (7 bits) needs 9 bits, uint8 holds 8 (unsigned)
+OverflowError uint8 overflow: 7 (3 bits) - 9 (4 bits) needs 2 bits, uint8 holds 8 (unsigned)
+1 integer integer
+Program finished successfully in X seconds with code 0
+rc=0

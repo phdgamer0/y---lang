@@ -1,0 +1,31 @@
+#mode=strict
+~ Fixed-width numbers inside tuples keep their type on the way into the library: a uint8 was handed over as a bool (sum((uint8(255), uint8(1))) gave 2), an int64 as an int.
+define function shows() -> None: {
+	let const t: tuple[uint8, uint8] = (uint8(9), uint8(3))
+	println(t, list(t), sum(t), max(t), min(t), sorted(t), reversed(t), string(t))
+	println([(uint8(255), uint8(1))], [[(uint8(7), uint8(200))]], ((uint8(7), true), 1))
+	println(enumerate([uint8(7), uint8(1)]), zip([uint8(7), uint8(0)], [true, false]), zip([int8(-7)], [float32(1.5)]))
+	println(bytes((uint8(255), uint8(0))), any((uint8(0), uint8(0))), all((uint8(2), uint8(1))))
+	println(t.map(define lambda function(x: uint8) -> int: { return int(x) + 1 }))
+	let const d: dict[str, tuple[uint8, int8]] = {"a": (uint8(9), int8(-1))}
+	println(d, d.values())
+	for i, x in enumerate([int64(5), int64(6)]) do: { println(i, x, typeof(x)) }
+	let const p: list[tuple[int64, float64]] = [(int64(2), float64(0.5)), (int64(1), float64(1))]
+	println(sorted(p), p.map(define lambda function(q: tuple[int64, float64]) -> tuple[int64, int]: { return (q[0] + int64(1), 7) }))
+}
+define function overflows() -> None: {
+	try: { println(sum((uint8(255), uint8(1)))) } catch Error as e do: { println(e.__class_name__, e.message) }
+	try: { println(sum((int64(9223372036854775807), int64(1)))) } catch Error as e do: { println(e.__class_name__, e.message) }
+	println(uint8(1).wrapping_shl(2), uint8(129).overflowing_shl(1), int8(1).checked_shl(8))
+	try: { println(byte("x")) } catch Error as e do: { println(e.message) }
+	try: { println(uint8("x")) } catch Error as e do: { println(e.message) }
+}
+define function kinds() -> None: {
+	let const parts: list[set[int]] = {1, 2, 3}.partition(define lambda function(x: int) -> bool: { return x > 1 })
+	println(typeof(parts), typeof([{1}, {2}]), typeof([[1], [2]]))
+}
+define function main() -> None: {
+	shows()
+	overflows()
+	kinds()
+}

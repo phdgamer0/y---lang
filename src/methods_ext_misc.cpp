@@ -96,11 +96,11 @@ static Value setExtreme(XCtx &x, int what) { // 0 min, 1 max, 2 sum
 	auto &s = x.set();
 	if (s.empty() && what != 2)
 		x.fail<EmptyContainerError>(x.recv() + " on an empty set");
-	Value acc = emptyFloatSeq(x.self) ? Value::Float(0.0) : Value::Int(0);
+	Value acc = seqStart(x.self, 0);
 	const Value *best = nullptr;
 	for (auto &e : s) {
 		if (what == 2) {
-			if (!isNum(e))
+			if (!isNumEl(e))
 				x.fail<TypeError>(x.recv() + " needs numeric elements, got " + tn(e));
 			acc = numAdd(acc, e);
 		} else if (!best || (what == 0 ? x.less(e, *best) : x.less(*best, e)))

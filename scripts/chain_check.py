@@ -7,6 +7,7 @@ printed with the receiver after them: the VM against strict native code. Chains 
 import argparse, collections, os, random, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import transpile_check as tc  # its -O0 build with a precompiled header, cached by the emitted C++
 from strict_sigcheck import rows, sample, split
 
 KINDS = {  # type -> (value, row prefixes, element, kind for strict_sigcheck.sample, a change made later to the receiver)
@@ -17,7 +18,7 @@ KINDS = {  # type -> (value, row prefixes, element, kind for strict_sigcheck.sam
     "dict[str, int]": ('{"b": 2, "a": 1}', ("dict[K, V]", "!dict[K, V]"), None, "dict", 'update({"z": 7})'),
     "set[int]": ("{3, 1, 2}", ("set[T]", "!set[T]"), "int", "set", "add(7)"),
 }
-SKIP = {"shuffle", "sample", "reserve", "pop", "before", "after", "between"}  # random results; an order of its own; `str` in the table, but None when the text is not there
+SKIP = {"shuffle", "sample", "reserve", "pop", "before", "after", "between", "ascii"}  # random results; an order of its own; `str` in the table, but None when the text is not there
 
 
 def arg(r, pat, kind, elem):
@@ -82,22 +83,19 @@ def program(cs):
     return "\n".join(out + ["define function main() -> None: {"] + [f"\t{f}()" for f in fn] + ["}"]) + "\n"
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--ymm", required=True); ap.add_argument("-j", type=int, default=6); ap.add_argument("--count", type=int, default=4000); ap.add_argument("--seed", type=int, default=1); ap.add_argument("--out")
-    o = ap.parse_args()
-    y, d, r = os.path.abspath(o.ymm), o.out or tempfile.mkdtemp(prefix="chain_"), random.Random(o.seed)
+def compare(o, y, cs, prog, what):
+    d = o.out or tempfile.mkdtemp(prefix=what + "_")
     os.makedirs(d, exist_ok=True)
-    ms = {t: methods(t) for t in KINDS}
-    cs = list(dict.fromkeys(c for c in (case(r, ms) for _ in range(o.count)) if c))
     files = max(o.j, len(cs) // 150)
+    os.environ.setdefault("YLANG_HOME", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    env = tc.Env(y, tc.default_scratch(y))
 
     def run(i):
-        part, left, p = cs[i::files], collections.Counter(), f"{d}/c{i}.ymm"
+        part, left, p, cpp = cs[i::files], collections.Counter(), f"{d}/c{i}.ymm", f"{d}/c{i}.cpp"
         while part:
-            src = program(part)
+            src = prog(part)
             open(p, "w").write(src)
-            g = subprocess.run([y, "--emit-cpp", "--strict-report", f"c{i}.ymm", "-o", os.devnull], cwd=d, capture_output=True, text=True)
+            g = subprocess.run([y, "--emit-cpp", "--strict-report", f"c{i}.ymm", "-o", cpp], cwd=d, capture_output=True, text=True, errors="backslashreplace")
             t = g.stdout + g.stderr
             if re.search(r"^strict-native: yes", t, re.M): break
             m = re.search(r"^strict-native: no: (.*?) at (\d+):", t, re.M)
@@ -108,11 +106,12 @@ def main():
             left[m.group(1)[:100] if m else "checker"] += len(gone)
             part = [c for c in part if c not in gone]
         if not part: return 0, left, []
-        vm = subprocess.run([y, "--quiet", p], capture_output=True, text=True).stdout.split("@\n")[1:]
-        g = subprocess.run([y, "-t", "--quiet", p, "-o", p + ".bin"], capture_output=True, text=True, env=dict(os.environ, YMM_NO_FALLBACK="1"))
-        if g.returncode: return 0, left, [f"c{i}.ymm does not build: {(g.stdout + g.stderr)[-400:]}"]
-        nat = subprocess.run([p + ".bin"], capture_output=True, text=True).stdout.split("@\n")[1:]
-        os.remove(p + ".bin")
+        vm = subprocess.run([y, "--quiet", p], capture_output=True, text=True, errors="backslashreplace").stdout.split("@\n")[1:]
+        if not os.path.exists(cpp): return 0, left, [f"c{i}.ymm is not emitted"]
+        exe, why = tc.compile_cpp(env, cpp, open(cpp).read())
+        if not exe: return 0, left, [f"c{i}.ymm does not build: {why}"]
+        nat = subprocess.run([exe], capture_output=True, text=True, errors="backslashreplace").stdout.split("@\n")[1:]
+        vm, nat = ([re.sub(r" at 0x[0-9a-f]+>", ">", x) for x in v] for v in (vm, nat))  # an object's address
         bad = [f"{c}\n    VM:     {a!r}\n    native: {b!r}" for c, a, b in zip(part, vm, nat) if a != b]
         if not len(part) == len(vm) == len(nat): bad.append(f"c{i}.ymm: {len(part)} cases, {len(vm)} answers of the VM, {len(nat)} native")
         return len(part), left, bad
@@ -122,8 +121,16 @@ def main():
     left = sum((l for _, l, _ in res), collections.Counter())
     for why, n in left.most_common(12): print(f"  left out {n:4}  {why}")
     bad = sum(len(b) for _, _, b in res)
-    print(f"{sum(n for n, _, _ in res)} chains compared, {sum(left.values())} left out, {bad} different")
-    sys.exit(bad > 0)
+    print(f"{sum(n for n, _, _ in res)} {what} compared, {sum(left.values())} left out, {bad} different")
+    return bad > 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ymm", required=True); ap.add_argument("-j", type=int, default=6); ap.add_argument("--count", type=int, default=4000); ap.add_argument("--seed", type=int, default=1); ap.add_argument("--out")
+    o = ap.parse_args()
+    r, ms = random.Random(o.seed), {t: methods(t) for t in KINDS}
+    sys.exit(compare(o, os.path.abspath(o.ymm), list(dict.fromkeys(c for c in (case(r, ms) for _ in range(o.count)) if c)), program, "chains"))
 
 
 if __name__ == "__main__":

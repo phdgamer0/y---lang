@@ -1372,8 +1372,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			return target;
 		}
 		if (m->method == "sum") {
-			if (emptyFloatSeq(target))
-				return Value::Float(0.0); // N9: a list typed list[float] sums to a float even when empty (the checker says float)
+			if (elems.empty())
+				return seqStart(target, 0); // N9: a list typed list[float] sums to a float even when empty (the checker says float)
 			Value total = Value::Int(0); // exact: int overflow becomes a BigInt, a float makes the result a float
 			total.fw = 0x40; // FW_LITERAL: the seed adopts the first fixed-width element silently
 			for (const auto &el : elems) {

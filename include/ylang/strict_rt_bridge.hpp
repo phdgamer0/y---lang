@@ -2,6 +2,7 @@
 #include "msvc_compat.hpp" // the GCC builtins used below
 #include "ylang/strict_rt_core.hpp"
 #include "ylang/lib_typed.hpp"
+#include "ylang/fixed_kinds.hpp"
 #include <functional>
 namespace ys {
 // ---------------------------------------------------------------------------------------------------- the bridge lock (N2, D197)
@@ -36,6 +37,11 @@ struct Release {
 } // namespace bridge
 #define YS_BRIDGE ::ys::bridge::Guard ys_bridge_guard_
 // ---------------------------------------------------------------------------------------------------- boxed values (the VM's own library, for everything that is not worth a native version)
+class V;
+namespace fx { V vfx(uint8_t kind, int64_t bits); V vfxf(uint8_t kind, double d); }
+// the FW_* kind of a fixed-width type inside a std::tuple, -1 for any other: a bool is a C++ `bool` there (the `unsigned char` that is an element of a list[bool] is a uint8 in a tuple). An int64 or
+// a float64 has the C++ type of a plain int or float: the emitter, which knows the y-- type, boxes those (Emitter::vOf)
+template <class T> constexpr int fw_of = std::is_same_v<T, int8_t> ? FW_I8 : std::is_same_v<T, int16_t> ? FW_I16 : std::is_same_v<T, int32_t> ? FW_I32 : std::is_same_v<T, uint8_t> ? FW_U8 : std::is_same_v<T, uint16_t> ? FW_U16 : std::is_same_v<T, uint32_t> ? FW_U32 : std::is_same_v<T, uint64_t> ? FW_U64 : std::is_same_v<T, float> ? FW_F32 : -1;
 class V {
 public:
 	void *p = nullptr;
@@ -72,7 +78,12 @@ public:
 	static bool is_none(const V &v);
 	static int tag(const V &v); // 0 None, 1 int, 2 BigInt, 3 float, 4 bool, 5 string, -1 anything else
 	static V tup(const std::vector<V> &e); // a tuple value
-	template <class... Ts> static V of(const std::tuple<Ts...> &t) { std::vector<V> e; std::apply([&](const auto &...x) { (e.push_back(of(x)), ...); }, t); return tup(e); } // a native tuple as the VM's
+	template <class T> static V el(const T &x) { // an element of a tuple
+		if constexpr (std::is_same_v<T, float>) return fx::vfxf(FW_F32, (double)x);
+		else if constexpr (fw_of<T> >= 0) return fx::vfx((uint8_t)fw_of<T>, (int64_t)x);
+		else return of(x);
+	}
+	template <class... Ts> static V of(const std::tuple<Ts...> &t) { std::vector<V> e; std::apply([&](const auto &...x) { (e.push_back(el(x)), ...); }, t); return tup(e); } // a native tuple as the VM's
 	static size_t tlen(const V &t);
 	static V tat(const V &t, size_t i);
 	static void push(V &list, const V &e);

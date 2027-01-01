@@ -22,6 +22,7 @@ long long gcdLL(long long a, long long b) { // negative when a or b is the small
 	return a;
 }
 Value numAdd(const Value &a, const Value &b) {
+	if (a.type == ValueType::FIXED || b.type == ValueType::FIXED) return EvaluateConstBinary(TokenType::PLUS, a, b);
 	if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT)
 		return Value::Float(a.asFloat() + b.asFloat());
 	if (a.type == ValueType::INT && b.type == ValueType::INT) {
@@ -59,6 +60,7 @@ Value roundIntDigits(const Value &v, long long k) {
 	return Value::BigInt(out);
 }
 Value numSub(const Value &a, const Value &b) {
+	if (a.type == ValueType::FIXED || b.type == ValueType::FIXED) return EvaluateConstBinary(TokenType::MINUS, a, b);
 	if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT)
 		return Value::Float(a.asFloat() - b.asFloat());
 	if (a.type == ValueType::INT && b.type == ValueType::INT) {
@@ -70,6 +72,7 @@ Value numSub(const Value &a, const Value &b) {
 	return BigIntObject::sub(a, b);
 }
 Value numMul(const Value &a, const Value &b) {
+	if (a.type == ValueType::FIXED || b.type == ValueType::FIXED) return EvaluateConstBinary(TokenType::STAR, a, b);
 	if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT)
 		return Value::Float(a.asFloat() * b.asFloat());
 	if (a.type == ValueType::INT && b.type == ValueType::INT) {
@@ -391,11 +394,12 @@ static XTable seqCommon() {
 		{"min_by", XF(return pickBy(x, false);)},
 		{"max_by", XF(return pickBy(x, true);)},
 		{"sum_by", XF(x.argc(1, 1); Value f = x.fnArg(0);
-			Value acc = x.seq().empty() && f.type == ValueType::FUNCTION && static_cast<FunctionObject *>(f.ref.get())->returnType == ValueType::FLOAT && !static_cast<FunctionObject *>(f.ref.get())->returnSpec ? Value::Float(0.0) : Value::Int(0);
-			for (auto &e : vector<Value>(x.seq())) { Value k = x.call(f, {e}); if (!isNum(k)) x.fail<TypeError>(x.recv() + " needs the function to return numbers, got " + tn(k)); acc = numAdd(acc, k); }
+			auto *fo = f.type == ValueType::FUNCTION ? static_cast<FunctionObject *>(f.ref.get()) : nullptr;
+			Value acc = !x.seq().empty() ? numSeed(0) : fo && fo->returnSpec ? zeroOf(fo->returnSpec, 0) : fo && fo->returnType == ValueType::FLOAT ? Value::Float(0.0) : Value::Int(0);
+			for (auto &e : vector<Value>(x.seq())) { Value k = x.call(f, {e}); if (!isNumEl(k)) x.fail<TypeError>(x.recv() + " needs the function to return numbers, got " + tn(k)); acc = numAdd(acc, k); }
 			return acc;)},
-		{"product", XF(x.argc(0, 0); Value acc = emptyFloatSeq(x.self) ? Value::Float(1.0) : Value::Int(1);
-			for (auto &e : x.seq()) { if (!isNum(e)) x.fail<TypeError>(x.recv() + " needs numeric elements, got " + tn(e)); acc = numMul(acc, e); }
+		{"product", XF(x.argc(0, 0); Value acc = seqStart(x.self, 1);
+			for (auto &e : x.seq()) { if (!isNumEl(e)) x.fail<TypeError>(x.recv() + " needs numeric elements, got " + tn(e)); acc = numMul(acc, e); }
 			return acc;)},
 		{"group_by", XF(x.argc(1, 1); Value f = x.fnArg(0); ValueMap out;
 			for (auto &e : vector<Value>(x.seq())) { Value k = x.call(f, {e}); auto it = out.find(k);
@@ -452,11 +456,11 @@ static XTable seqCommon() {
 			std::unordered_map<Value, long long, ValueHash, ValueEqual> cnt; for (auto &e : s) cnt[e]++;
 			size_t best = 0; long long bc = 0; for (size_t i = 0; i < s.size(); i++) if (cnt[s[i]] > bc) { bc = cnt[s[i]]; best = i; }
 			return s[best];)},
-		{"cumsum", XF(x.argc(0, 0); vector<Value> out; Value acc = Value::Int(0);
-			for (auto &e : x.seq()) { if (!isNum(e)) x.fail<TypeError>(x.recv() + " needs numeric elements, got " + tn(e)); acc = numAdd(acc, e); out.push_back(acc); }
+		{"cumsum", XF(x.argc(0, 0); vector<Value> out; Value acc = numSeed(0);
+			for (auto &e : x.seq()) { if (!isNumEl(e)) x.fail<TypeError>(x.recv() + " needs numeric elements, got " + tn(e)); acc = numAdd(acc, e); out.push_back(acc); }
 			return x.same(out);)},
 		{"diff", XF(x.argc(0, 0); vector<Value> out; auto &s = x.seq();
-			for (size_t i = 0; i < s.size(); i++) { if (!isNum(s[i])) x.fail<TypeError>(x.recv() + " needs numeric elements, got " + tn(s[i])); if (i) out.push_back(numSub(s[i], s[i - 1])); }
+			for (size_t i = 0; i < s.size(); i++) { if (!isNumEl(s[i])) x.fail<TypeError>(x.recv() + " needs numeric elements, got " + tn(s[i])); if (i) out.push_back(numSub(s[i], s[i - 1])); }
 			return x.same(out);)},
 		{"minmax", XF(x.argc(0, 0); auto &s = x.seq(); if (s.empty()) x.fail<EmptyContainerError>(x.recv() + " on an empty " + typeName(x.self.type));
 			Value lo = s[0], hi = s[0]; for (auto &e : s) { if (x.less(e, lo)) lo = e; if (x.less(hi, e)) hi = e; } return Value::Tuple({lo, hi});)},

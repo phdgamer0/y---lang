@@ -627,21 +627,36 @@ bool noVmForm(TypeP t) { // a function value (the VM tells two of them apart by 
 	return std::any_of(t->args.begin(), t->args.end(), [](TypeP a) { return noVmForm(a); });
 }
 
+static bool fixedTuple(TypeP t, bool in = false) { // a tuple with a fixed-width type in it: its C++ type does not tell an int64 from an int
+	if (!t || t->k == TK::Func) return false;
+	in = in || t->k == TK::Tuple;
+	return (in && kindOf(t) == K::FX) || std::any_of(t->args.begin(), t->args.end(), [&](TypeP a) { return fixedTuple(a, in); });
+}
+static bool setInside(TypeP t) { return t && t->k != TK::Func && std::any_of(t->args.begin(), t->args.end(), [](TypeP a) { return kindOf(a) == K::SE || setInside(a); }); }
+
 std::string Emitter::vOf(const Em &v, int line, int col) {
 		if (v.k == K::FN && v.ty ? noVmForm(v.ty->ret) || std::any_of(v.ty->args.begin(), v.ty->args.end(), [](TypeP a) { return noVmForm(a); }) : noVmForm(v.ty)) unsup("a function, bitset or ordered map that the VM's own code would work on", line, col);
 		switch (v.k) {
 		case K::I: case K::F: case K::B: case K::S: case K::LI: case K::LF: case K::LB: return "ys::V::of(" + v.c + ")";
 		case K::FX: return "ys::fx::to_v<" + cppT(v.ty) + ">(" + v.c + ")";
 		case K::LX: return "ys::vof(" + v.c + ")";
-		case K::G: return "ys::vof(" + v.c + ")";
-		case K::T: return "ys::vof(" + v.c + ")";
+		case K::G: case K::T: {
+			if (setInside(v.ty)) unsup("argument of this type for a library call", line, col);
+			if (!fixedTuple(v.ty)) return "ys::vof(" + v.c + ")";
+			const std::string x = tmp();
+			auto part = [&](const std::string &c, TypeP t) { return kindOf(t) == K::FX || fixedTuple(t) || kindOf(t) == K::T ? vOf(Em{c, kindOf(t), false, t}, line, col) : "ys::vof(" + c + ")"; };
+			if (v.k == K::G) return "ys::vlist(" + v.c + ", [&](const auto &" + x + ") { return " + part(x, v.ty->args[0]) + "; })";
+			std::string parts;
+			for (size_t i = 0; i < v.ty->args.size(); i++) parts += (i ? ", " : "") + part("std::get<" + std::to_string(i) + ">(" + x + ")", v.ty->args[i]);
+			return "[&](const auto &" + x + ") { return ys::V::tup({" + parts + "}); }(" + v.c + ")";
+		}
 		case K::FN: {
 			auto fixed = [](TypeP t) { return kindOf(t) == K::FX; };
-			if (!v.ty || !(fixed(v.ty->ret) || std::any_of(v.ty->args.begin(), v.ty->args.end(), fixed))) return "ys::vfn(" + v.c + ")";
+			if (!v.ty || !(fixed(v.ty->ret) || fixedTuple(v.ty->ret) || std::any_of(v.ty->args.begin(), v.ty->args.end(), fixed))) return "ys::vfn(" + v.c + ")";
 			std::string as; // an int64 is a plain int64_t in C++: only the type written here says that the VM's value is a fixed-width one
 			for (size_t i = 0; i < v.ty->args.size(); i++) as += (i ? ", " : "") + std::string(fixed(v.ty->args[i]) ? "ys::fx::from_v<" : "ys::from<") + cppT(v.ty->args[i]) + ">(a[" + std::to_string(i) + "])";
 			const std::string call = "f.f(" + as + ")";
-			return "ys::V::native([f = " + v.c + "](const std::vector<ys::V> &a) -> ys::V { " + (kindOf(v.ty->ret) == K::N ? call + "; return ys::V::none();" : "return " + std::string(fixed(v.ty->ret) ? "ys::fx::to_v<" + cppT(v.ty->ret) + ">(" : "ys::vof(") + call + ");") + " })";
+			return "ys::V::native([f = " + v.c + "](const std::vector<ys::V> &a) -> ys::V { " + (kindOf(v.ty->ret) == K::N ? call + "; return ys::V::none();" : "return " + (fixed(v.ty->ret) || fixedTuple(v.ty->ret) ? vOf(Em{call, kindOf(v.ty->ret), false, v.ty->ret}, line, col) : "ys::vof(" + call + ")") + ";") + " })";
 		}
 		case K::D: { K dk = kindOf(v.ty->args[0]), dv = kindOf(v.ty->args[1]); if (!(dk == K::I || dk == K::S) || !(dv == K::I || dv == K::F || dv == K::B || dv == K::S || dv == K::LI || dv == K::LF || dv == K::LB) || bigT(v.ty->args[0]) || bigT(v.ty->args[1])) unsup("argument of this type for a library call", line, col); return "ys::vof(" + v.c + ")"; }
 		case K::NL: return "((void)(" + v.c + "), ys::V::none())";
@@ -650,7 +665,7 @@ std::string Emitter::vOf(const Em &v, int line, int col) {
 		case K::RG: return v.c;
 		case K::VC: return "(" + v.c + ").v";
 		case K::TL: return v.c;
-		case K::NM: case K::U: if (isClassUnion(v.ty)) unsup("a union of objects as a library argument", line, col); return "ys::vof(" + v.c + ")";
+		case K::NM: case K::U: if (isClassUnion(v.ty)) unsup("a union of objects as a library argument", line, col); if (fixedTuple(v.ty) || setInside(v.ty)) unsup("argument of this type for a library call", line, col); return "ys::vof(" + v.c + ")";
 		default: unsup("argument of this type for a library call", line, col);
 		}
 	}
@@ -2384,11 +2399,11 @@ Em Emitter::fxCall(CallExpr *c, uint8_t k) {
 		if (cppT(v.ty) == T) return Em{v.c, K::FX, false, rt};
 		return Em{"ys::fx::ctor<" + T + ", " + cppT(v.ty) + ">(" + v.c + ", " + where + ")", K::FX, false, rt};
 	}
-	if (v.k == K::RG && (isFxUnion(c->args[0]->sty) || isWideUnion(c->args[0]->sty))) return Em{"ys::fx::from_v<" + T + ">(ys::call_func(\"" + fwName(k) + "\", {" + v.c + "}, " + where + "))", K::FX, false, rt}; // a union value: converted by the VM
+	if (v.k == K::RG && (isFxUnion(c->args[0]->sty) || isWideUnion(c->args[0]->sty))) return Em{"ys::fx::from_v<" + T + ">(ys::call_func(\"" + c->name + "\", {" + v.c + "}, " + where + "))", K::FX, false, rt}; // a union value: converted by the VM
 	if (v.k == K::I) return Em{"ys::fx::ctor<" + T + ", long long>(" + v.c + ", " + where + ")", K::FX, false, rt};
 	if (v.k == K::B) return Em{"ys::fx::ctor<" + T + ", long long>((long long)(" + v.c + "), " + where + ")", K::FX, false, rt};
 	if (v.k == K::F) return Em{"ys::fx::ctor<" + T + ", double>(" + v.c + ", " + where + ")", K::FX, false, rt};
-	if (v.k == K::S) return Em{"ys::fx::from_v<" + T + ">(ys::call_func(\"" + fwName(k) + "\", {ys::V::of(" + v.c + ")}, " + where + "))", K::FX, false, rt}; // parsed by the VM
+	if (v.k == K::S) return Em{"ys::fx::from_v<" + T + ">(ys::call_func(\"" + c->name + "\", {ys::V::of(" + v.c + ")}, " + where + "))", K::FX, false, rt}; // parsed by the VM
 	unsup("fixed-width constructor of this argument", c->line, c->col);
 }
 

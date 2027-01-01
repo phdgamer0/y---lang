@@ -361,6 +361,8 @@ Value fixedResult(const std::string &fn, uint8_t k, const Value &r) {
 	static const std::set<std::string> keep = {"abs", "round", "floor", "ceil", "trunc", "min", "max", "clamp"};
 	if (r.type != ValueType::INT && r.type != ValueType::FLOAT)
 		return r; // bigint, containers, bools, strings stay as they are
+	if (base == "bisect_left" || base == "bisect_right")
+		return r; // a position in a list, as the one of `index()`: an int whatever the elements are
 	if (keep.count(base)) {
 		if (fwIsFloat(k))
 			return Value::FixedFloat(k, r.asFloat());

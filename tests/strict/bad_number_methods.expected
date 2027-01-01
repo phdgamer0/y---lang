@@ -1,0 +1,81 @@
+error[S0028 overload-resolution]: no signature of float.is_even() takes () on a float
+ --> bad_number_methods.Y:5:11
+  |
+5 |  println(f.is_even(), f.is_prime(), f.to_hex(), f.digits(), f.gcd(2))
+  |           ^
+  = help: the signatures are:
+  int.is_even() -> bool
+  bigint.is_even() -> bool
+
+error[S0028 overload-resolution]: no signature of float.is_prime() takes () on a float
+ --> bad_number_methods.Y:5:24
+  |
+5 |  println(f.is_even(), f.is_prime(), f.to_hex(), f.digits(), f.gcd(2))
+  |                        ^
+  = help: the signatures are:
+  int.is_prime() -> bool
+
+error[S0028 overload-resolution]: no signature of float.to_hex() takes () on a float
+ --> bad_number_methods.Y:5:38
+  |
+5 |  println(f.is_even(), f.is_prime(), f.to_hex(), f.digits(), f.gcd(2))
+  |                                      ^
+  = help: the signatures are:
+  int.to_hex() -> str
+
+error[S0028 overload-resolution]: no signature of float.digits() takes () on a float
+ --> bad_number_methods.Y:5:50
+  |
+5 |  println(f.is_even(), f.is_prime(), f.to_hex(), f.digits(), f.gcd(2))
+  |                                                  ^
+  = help: the signatures are:
+  int.digits() -> list[int]
+  bigint.digits() -> list[int]
+
+error[S0028 overload-resolution]: no signature of float.gcd() takes (int) on a float
+ --> bad_number_methods.Y:5:62
+  |
+5 |  println(f.is_even(), f.is_prime(), f.to_hex(), f.digits(), f.gcd(2))
+  |                                                              ^
+  = help: the signatures are:
+  int.gcd(other: int) -> int
+
+error[S0022 operator-type]: uint8.wrapping_shl() needs an int count, found str
+ --> bad_number_methods.Y:6:32
+  |
+6 |  println(uint8(1).wrapping_shl("2"), uint8(1).wrapping_shl(true), uint8(1).wrapping_shl(2))
+  |                                ^^^ str
+
+error[S0022 operator-type]: uint8.wrapping_shl() needs an int count, found bool
+ --> bad_number_methods.Y:6:60
+  |
+6 |  println(uint8(1).wrapping_shl("2"), uint8(1).wrapping_shl(true), uint8(1).wrapping_shl(2))
+  |                                                            ^^^^ bool
+
+error[S0022 operator-type]: set[str].sum() needs a collection of numbers, found set[str]
+ --> bad_number_methods.Y:7:20
+  |
+7 |  println({"a", "b"}.sum(), ("a", "b").cumsum())
+  |                    ^ set[str]
+
+error[S0022 operator-type]: tuple[str, str].cumsum() needs a collection of numbers, found tuple[str, str]
+ --> bad_number_methods.Y:7:38
+  |
+7 |  println({"a", "b"}.sum(), ("a", "b").cumsum())
+  |                                      ^ tuple[str, str]
+
+error[S0022 operator-type]: list[int].sum_by() needs a function that returns numbers, found str
+ --> bad_number_methods.Y:8:16
+  |
+8 |  println([1, 2].sum_by(define lambda function(x: int) -> str: { return string(x) }))
+  |                ^ str
+
+error[S0017 type-mismatch]: list[int].reverse() stores what the function returns in the list itself: it returns str, the list holds int (TypeError at run time)
+  --> bad_number_methods.Y:10:12
+   |
+10 |  println(xs.reverse(true, define lambda function(x: int) -> str: { return string(x) }))
+   |            ^ str
+   = help: `reverse(false, fn)` gives a new list and leaves this one alone
+
+error: could not compile bad_number_methods.Y (11 errors)
+rc=1

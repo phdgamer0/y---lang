@@ -5,6 +5,7 @@
 #include "ylang/diagnostics.hpp"
 #include "objects.hpp"
 #include "types.hpp"
+#include "ylang/fixed.hpp"
 #include <unordered_map>
 
 inline const char *fwNameOf(const Value &v) {
@@ -67,14 +68,31 @@ bool extDispatch(Interpreter &in, MethodCallExpr *m, Value &target, bool constVi
 
 // numeric helpers shared with the Math module and the built-in functions
 bool isNum(const Value &v); // int, bigint or float
-// an empty list or set typed `list[float]` / `set[float]`: its sum and product are floats (the checker says float)
-inline bool emptyFloatSeq(const Value &v) {
+inline bool isNumEl(const Value &v) { return isNum(v) || (v.type == ValueType::FIXED && fwKind(v) != FW_PTR); } // an element that sum(), product(), cumsum() take
+inline Value numSeed(int n) { Value v = Value::Int(n); v.fw = 0x40; return v; } // FW_LITERAL: an int literal, which takes the type of the first fixed-width number added to it
+// the sum (n = 0) or product (n = 1) of no elements of the type `e`: a number of that type (`float`, `uint8`), an empty list for a list, an int for any other
+inline Value zeroOf(const std::shared_ptr<TypeSpec> &e, int n) {
+	if (!e || !e->alts.empty()) return Value::Int(n);
+	if (e->base == ValueType::FIXED && e->fw != FW_PTR) return fwIsFloat(e->fw) ? Value::FixedFloat(e->fw, n) : Value::Fixed(e->fw, n);
+	if (e->base == ValueType::LIST && n == 0) {
+		Value r = Value::List({});
+		static_cast<ListObject *>(r.ref.get())->elemSpec = e;
+		return r;
+	}
+	return e->base == ValueType::FLOAT ? Value::Float(n) : Value::Int(n);
+}
+// what the sum or product of a list, set or tuple starts from; without elements it is the result
+inline Value seqStart(const Value &v, int n) {
 	const TypeSpec *t = nullptr;
-	if (v.type == ValueType::LIST && static_cast<ListObject *>(v.ref.get())->elements.empty())
-		t = static_cast<ListObject *>(v.ref.get())->elemSpec.get();
-	else if (v.type == ValueType::SET && static_cast<SetObject *>(v.ref.get())->elements.empty())
-		t = static_cast<SetObject *>(v.ref.get())->elemSpec.get();
-	return t && t->args.size() == 1 && t->args[0]->base == ValueType::FLOAT && t->args[0]->alts.empty();
+	bool empty = true;
+	if (v.type == ValueType::LIST) {
+		auto *o = static_cast<ListObject *>(v.ref.get());
+		empty = o->elements.empty(), t = o->elemSpec.get();
+	} else if (v.type == ValueType::SET) {
+		auto *o = static_cast<SetObject *>(v.ref.get());
+		empty = o->elements.empty(), t = o->elemSpec.get();
+	} else if (v.type == ValueType::TUPLE) empty = static_cast<TupleObject *>(v.ref.get())->elements.empty();
+	return !empty ? numSeed(n) : t && t->args.size() == 1 ? zeroOf(t->args[0], n) : Value::Int(n);
 }
 Value numAdd(const Value &a, const Value &b);
 Value roundIntDigits(const Value &v, long long k); // an int or BigInt rounded to k digits left of the point, half away from zero

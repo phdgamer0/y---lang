@@ -482,24 +482,29 @@ mutex[T].try_lock() -> T | None
 
 ```
 num.abs() -> self
-num.bit_count() -> int
-num.bit_length() -> int
+int.bit_count() -> int
+int.bit_length() -> int
 num.ceil() -> int
 num.floor() -> int
 num.trunc() -> int
 num.clamp(lo: self, hi: self) -> self
 num.degrees() -> float
 num.radians() -> float
-num.digit_sum() -> int
-num.digits() -> list[int]
-num.base(base: int) -> str
-num.factorial() -> int
-num.gcd(other: int) -> int
-num.lcm(other: int) -> int
+int.digit_sum() -> int
+bigint.digit_sum() -> int
+int.digits() -> list[int]
+bigint.digits() -> list[int]
+int.base(base: int) -> str
+float.base(base: int) -> str
+int.factorial() -> int
+int.gcd(other: int) -> int
+int.lcm(other: int) -> int
 num.is_between(lo: num, hi: num) -> bool
-num.is_even() -> bool
-num.is_odd() -> bool
-num.is_prime() -> bool
+int.is_even() -> bool
+bigint.is_even() -> bool
+int.is_odd() -> bool
+bigint.is_odd() -> bool
+int.is_prime() -> bool
 num.is_integer() -> bool
 num.is_inf() -> bool
 num.is_nan() -> bool
@@ -507,10 +512,10 @@ num.lerp(a: num, b: num) -> float
 num.percent_of(total: num) -> float
 num.sign() -> int
 num.sqrt() -> float
-num.to_base(base: int) -> str
-num.to_binary() -> str
-num.to_hex() -> str
-num.to_octal() -> str
+int.to_base(base: int) -> str
+int.to_binary() -> str
+int.to_hex() -> str
+int.to_octal() -> str
 num.to_string() -> str
 num.to_string(base: int) -> str
 ```

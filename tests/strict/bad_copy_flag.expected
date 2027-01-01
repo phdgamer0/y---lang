@@ -45,5 +45,12 @@ error[S0026 const-write]: list[int].reverse() changes its receiver, which is con
    |            ^ const
    = help: work on a copy: `$x`, or drop `const`
 
-error: could not compile bad_copy_flag.Y (7 errors)
+error[S0026 const-write]: list[list[int]].flatten() changes its receiver, which is const (ConstError at run time)
+  --> bad_copy_flag.Y:21:14
+   |
+21 |  println(rows.flatten())
+   |              ^ const
+   = help: work on a copy: `$x`, or drop `const`
+
+error: could not compile bad_copy_flag.Y (8 errors)
 rc=1

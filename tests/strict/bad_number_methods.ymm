@@ -1,0 +1,13 @@
+#mode=strict
+~ Calls that could only end in a TypeError at run time.
+define function main() -> None: {
+	let const f: float = 6.0
+	println(f.is_even(), f.is_prime(), f.to_hex(), f.digits(), f.gcd(2))
+	println(uint8(1).wrapping_shl("2"), uint8(1).wrapping_shl(true), uint8(1).wrapping_shl(2))
+	println({"a", "b"}.sum(), ("a", "b").cumsum())
+	println([1, 2].sum_by(define lambda function(x: int) -> str: { return string(x) }))
+	let xs: list[int] = [1, 2]
+	println(xs.reverse(true, define lambda function(x: int) -> str: { return string(x) }))
+	println(xs.reverse(false, define lambda function(x: int) -> str: { return string(x) }))
+	println(bigint(8).is_even(), 8.is_even(), 8.to_hex(), f.sign())
+}

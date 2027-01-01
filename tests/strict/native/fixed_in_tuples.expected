@@ -1,0 +1,17 @@
+(9, 3) [9, 3] 12 9 3 [3, 9] [3, 9] (9, 3)
+[(255, 1)] [[(7, 200)]] ((7, true), 1)
+[(0, 7), (1, 1)] [(7, true), (0, false)] [(-7, 1.5)]
+bytes([255, 0]) false true
+(10, 4)
+{"a" : (9, -1)} [(9, -1)]
+0 5 int64
+1 6 int64
+[(1, 1.0), (2, 0.5)] [(3, 7), (2, 7)]
+OverflowError uint8 overflow: 255 (8 bits) + 1 (1 bit) needs 9 bits, uint8 holds 8 (unsigned)
+OverflowError int64 overflow: 9223372036854775807 (63 bits) + 1 (1 bit) needs 65 bits, int64 holds 64 (signed: 63+sign)
+4 (2, false) None
+Invalid literal for byte(): 'x'
+Invalid literal for uint8(): 'x'
+list list list
+Program finished successfully in X seconds with code 0
+rc=0

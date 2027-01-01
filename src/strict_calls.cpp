@@ -1119,7 +1119,8 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 		}
 	if (chosen->needsNumeric) {
 		auto it = chosenB.v.find("T");
-		if (it != chosenB.v.end() && it->second->k != TK::Invalid && !it->second->isNum() && !(it->second->k == TK::Union && !it->second->hasNone())) {
+		const bool fixed = it != chosenB.v.end() && it->second->k == TK::Fixed && it->second->name != "ptr" && (name == "sum" || name == "product" || name == "cumsum" || name == "diff"); // (the others work with floats)
+		if (it != chosenB.v.end() && it->second->k != TK::Invalid && !it->second->isNum() && !fixed && !(it->second->k == TK::Union && !it->second->hasNone())) {
 			err("operator-type", shown + " needs a collection of numbers, found " + recv->str(), node->line, node->col, "", recv->str());
 			return tInvalid();
 		}
@@ -1128,7 +1129,15 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 			return tInvalid();
 		}
 	}
-	if (chosen->mutating && constRecv) {
+	auto bound = [&](const char *v) { auto it = chosenB.v.find(v); return it == chosenB.v.end() ? nullptr : it->second; };
+	if (TypeP n = recv && recv->k == TK::Fixed && name.find("_shl") != std::string::npos && !types.empty() ? types[0] : nullptr; n && n->k != TK::Int && n->k != TK::Invalid && !(n->k == TK::Fixed && n->name != "ptr" && n->name.compare(0, 5, "float") != 0))
+		err("operator-type", shown + " needs an int count, found " + n->str(), args[0]->line, args[0]->col, "", n->str());
+	if (TypeP u = name == "sum_by" ? bound("U") : nullptr; u && !u->isNum() && u->k != TK::Fixed && u->k != TK::Invalid && u->k != TK::Union)
+		err("operator-type", shown + " needs a function that returns numbers, found " + u->str(), node->line, node->col, "", u->str());
+	if (TypeP t = bound("T"), u = recv && recv->k == TK::List && name == "reverse" && args.size() == 2 ? bound("U") : nullptr; t && u && t->str() != u->str() && !(args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(args[0])->value))
+		err("type-mismatch", shown + " stores what the function returns in the list itself: it returns " + u->str() + ", the list holds " + t->str() + " (TypeError at run time)", node->line, node->col, "", u->str())
+			.helps.push_back("`reverse(false, fn)` gives a new list and leaves this one alone");
+	if ((chosen->mutating || (name == "flatten" && recv && recv->k == TK::List)) && constRecv) { // (flatten() is not marked in the table: the list takes another type)
 		const size_t at = std::find(chosen->names.begin(), chosen->names.end(), "mutate") - chosen->names.begin(); // `xs.sort(true, false)`: a sorted copy
 		const bool copyFlag = at < args.size() && args[at]->type == ExprType::BOOL && !static_cast<BoolExpr *>(args[at])->value;
 		if (!copyFlag)

@@ -1017,7 +1017,7 @@ void Interpreter::registerBuiltins() {
 	env->set("sum", Value::Native([](const vector<Value> &args, int l, int c) {
 		checkArgs("sum", args, 1, -1, l, c);
 		Value total = Value::Int(0);
-		bool have = false, emptyFloats = false; // N9: an empty list typed list[float] sums to a float (the checker says float)
+		bool have = false; // N9: an empty list typed list[float] sums to a float (the checker says float)
 		// elements are added with the language's own `+`: int overflow becomes BigInt, a float makes a float, vectors add up to a vector,
 		// lists concatenate. Only the argument itself is unpacked (list, tuple, set, range, or a lone vector), never its elements.
 		auto add = [&](Value v) {
@@ -1048,7 +1048,7 @@ void Interpreter::registerBuiltins() {
 				break;
 			case ValueType::LIST: {
 				auto *lo = static_cast<ListObject *>(v.ref.get());
-				emptyFloats |= emptyFloatSeq(v);
+				if (!have && total.type == ValueType::INT) total = seqStart(v, 0);
 				for (const auto &e : lo->elements)
 					add(e);
 				break;
@@ -1058,7 +1058,7 @@ void Interpreter::registerBuiltins() {
 					add(e);
 				break;
 			case ValueType::SET:
-				emptyFloats |= emptyFloatSeq(v);
+				if (!have && total.type == ValueType::INT) total = seqStart(v, 0);
 				for (const auto &e : static_cast<SetObject *>(v.ref.get())->elements)
 					add(e);
 				break;
@@ -1083,7 +1083,7 @@ void Interpreter::registerBuiltins() {
 				add(v);
 			}
 		}
-		return !have && emptyFloats ? Value::Float(0.0) : total;
+		return total;
 	}),
 		false);
 	env->set("__forref_check", Value::Native([](const vector<Value> &args, int l, int c) {

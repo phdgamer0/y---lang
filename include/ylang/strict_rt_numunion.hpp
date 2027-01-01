@@ -42,7 +42,10 @@ inline double num_tof(const Num &a) { return a.isF ? a.f : tof(clone(a.i)); } //
 inline I num_I(const Num &a) { if (__builtin_expect(a.isF, 0)) raise("TypeError", "internal: a float where an int was expected", 0, 0); return clone(a.i); }
 inline int64_t num_ll(const Num &a) { if (__builtin_expect(a.isF || a.i.b, 0)) raise("TypeError", "internal: not a small int", 0, 0); return a.i.v; }
 template <class T> inline V vof(const T &x) { return V::of(x); }
-template <class... T> inline V vof(const std::tuple<T...> &t) { std::vector<V> e; std::apply([&](const auto &...x) { (e.push_back(vof(x)), ...); }, t); return V::tup(e); }
+template <class T> inline V vel(const T &x) { if constexpr (fw_of<T> >= 0) return V::el(x); else return vof(x); } // an element of a tuple
+template <class... T> inline V vof(const std::tuple<T...> &t) { std::vector<V> e; std::apply([&](const auto &...x) { (e.push_back(vel(x)), ...); }, t); return V::tup(e); }
+inline V sum_list(V v) { return V::tag(v) == 1 ? V::newlist() : v; } // sum() of a list of lists: the VM knows that an empty one is a list from its declared type, which a boxed list has not
+template <class L, class F> inline V vlist(const L &x, F f) { V r = V::newlist(); for (auto &e : x) V::push(r, f(*e)); return r; } // a list of cells, every element boxed by f
 inline V vof(const Num &n) { return n.isF ? V::f(n.f) : V::I_(clone(n.i)); }
 // a union of scalars that has no cheaper kind (`int | str`, `int | bool`, `int | float | str`, `int | str | None`): one std::variant per union type, the alternatives in the checker's
 // fixed order (None = std::monostate), so `int | str` and `str | int` are one C++ type. Every operation is the VM's (through V for the rare pairs, direct for the same-kind pairs).
