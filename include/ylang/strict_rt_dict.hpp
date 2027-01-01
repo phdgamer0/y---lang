@@ -87,6 +87,7 @@ template <class K> inline void sremove(Set<K> &s, const K &k, int line, int col)
 template <class K, class V> __attribute__((always_inline)) inline bool vhas(const K &k, V &v) { return v.has(k); } // `k is in s` through a look-up view of s (Set::view)
 template <class K> inline bool shas(const K &k, const Set<K> &s) { return s.find(k) != s.end(); }
 inline std::string dfmt(std::monostate) { return "None"; }
+inline std::string dfmt(const Bytes &b) { return V::str(b.v); } // a bytes member of a union inside a collection
 template <class... T> inline std::string dfmt(const std::variant<T...> &u) { return std::visit([](const auto &x) { return dfmt(x); }, u); }
 inline std::string dfmt(const ys::Cp<std::vector<i64>> &p) { return fmt_li(*p); } // a list held by a dict
 inline std::string dfmt(const ys::Cp<std::vector<double>> &p) { return fmt_lf(*p); }

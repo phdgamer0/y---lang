@@ -41,7 +41,9 @@ inline double num_f(const Num &a) { if (__builtin_expect(!a.isF, 0)) raise("Type
 inline double num_tof(const Num &a) { return a.isF ? a.f : tof(clone(a.i)); } // an `int | float` stored into a float place
 inline I num_I(const Num &a) { if (__builtin_expect(a.isF, 0)) raise("TypeError", "internal: a float where an int was expected", 0, 0); return clone(a.i); }
 inline int64_t num_ll(const Num &a) { if (__builtin_expect(a.isF || a.i.b, 0)) raise("TypeError", "internal: not a small int", 0, 0); return a.i.v; }
-template <class T> inline V vof(const T &x) { return V::of(x); }
+template <class T> inline V vof(const T &x) { if constexpr (fw_of<T> >= 0) return V::el(x); else return V::of(x); } // (a fixed-width number is the VM's fixed-width value)
+inline V vof(const Bytes &b) { return b.v; }
+inline V vof(const V &v) { return v; } // a library object held in a union (the VM's own value)
 template <class T> inline V vel(const T &x) { if constexpr (fw_of<T> >= 0) return V::el(x); else return vof(x); } // an element of a tuple
 template <class... T> inline V vof(const std::tuple<T...> &t) { std::vector<V> e; std::apply([&](const auto &...x) { (e.push_back(vel(x)), ...); }, t); return V::tup(e); }
 inline V sum_list(V v) { return V::tag(v) == 1 ? V::newlist() : v; } // sum() of a list of lists: the VM knows that an empty one is a list from its declared type, which a boxed list has not
@@ -59,7 +61,11 @@ inline bool utruthy_x(i64 x) { return x != 0; }
 inline bool utruthy_x(const Num &x) { return ntruthy(x); }
 inline bool utruthy_x(double x) { return x != 0.0; }
 inline bool utruthy_x(bool x) { return x; }
-template <class T> inline bool utruthy_x(const ys::Cp<T> &x) { return !x->empty(); } // LT8B: a list, dict or set member of a union
+template <class T> inline bool utruthy_x(const ys::Cp<T> &x) { return !x->empty(); }
+inline bool utruthy_x(const Bytes &x) { return bytes_truthy(x.v); }
+inline bool utruthy_x(const V &x) { return !V::is_none(x); }
+template <class T> inline std::enable_if_t<(fw_of<T> >= 0), bool> utruthy_x(const T &x) { return x != 0; } // a fixed-width member
+ // LT8B: a list, dict or set member of a union
 template <class... T> inline bool utruthy_x(const std::tuple<T...> &) { return sizeof...(T) != 0; }
 template <class... T> inline bool utruthy(const std::variant<T...> &u) { return std::visit([](const auto &x) { return utruthy_x(x); }, u); }
 inline std::string fmt_ux(std::monostate) { return "None"; }
@@ -70,6 +76,10 @@ inline std::string fmt_ux(double x) { return fmt_f(x); }
 inline std::string fmt_ux(bool x) { return x ? "true" : "false"; }
 template <class T> struct CellFmt; // the text of a list / dict / set member of a union (specialised after fmt_set and fmt_d)
 template <class T> inline std::string fmt_ux(const ys::Cp<T> &x) { return CellFmt<T>::f(*x); }
+inline std::string fmt_ux(const Bytes &x) { return V::str(x.v); }
+inline std::string fmt_ux(const V &x) { return V::str(x); }
+template <class T> inline std::enable_if_t<(fw_of<T> >= 0), std::string> fmt_ux(const T &x) { return fx::fmt<T>(x); } // a fixed-width member
+
 template <class... T> inline std::string fmt_ux(const std::tuple<T...> &x) { return V::str(vof(x)); } // LT8E: a tuple member of a union
 template <class T> inline std::string fmt_o(const op<T> &p); // defined below
 template <class T> inline std::string fmt_ux(const op<T> &x) { return fmt_o(x); } // LT8K: an object member of a union (a null handle is None)
@@ -81,7 +91,9 @@ template <class A, class B> inline bool ucmp(int tok, const A &a, const B &b, in
 // `==` is the truthiness of both (the VM's rule). Every other operator goes through the VM's own (ucmp).
 template <class T> struct is_var : std::false_type {};
 template <class... T> struct is_var<std::variant<T...>> : std::true_type {};
-template <class T> inline bool ueq_val(const T &a, const T &b) { return a == b; }
+template <class T, class = void> struct has_eq : std::false_type {};
+template <class T> struct has_eq<T, std::void_t<decltype(std::declval<const T &>() == std::declval<const T &>())>> : std::true_type {};
+template <class T> inline bool ueq_val(const T &a, const T &b) { if constexpr (has_eq<T>::value) return a == b; else return feq(a, b); } // (bytes, functions, handles: the runtime's own `===`)
 template <class T> inline bool ueq_val(const ys::Cp<std::vector<T>> &a, const ys::Cp<std::vector<T>> &b) { return *a == *b; } // a list member: by value
 inline bool ueq_cross(const Num &n, i64 v) { return !n.isF && !n.i.b && n.i.v == v; } // 8L: a bigint member holding a small value is `===` to the int of the same value (the VM's BigInt and Int compare by value)
 template <class X, class B> inline bool ueq_one(const X &x, const B &b) {
@@ -117,7 +129,7 @@ template <class... T> inline void read_back(const V &v, std::variant<T...> &dst)
 template <class Dst, class X> inline Dst to_un(const X &x) { return Dst(std::in_place_type<X>, x); }
 template <class Dst, class T> inline Dst to_un(const std::optional<T> &o) { if (o) return Dst(std::in_place_type<T>, *o); return Dst(std::in_place_type<std::monostate>); }
 template <class Dst, class... T> inline Dst to_un(const std::variant<T...> &u) { return std::visit([](const auto &x) { return Dst(std::in_place_type<std::decay_t<decltype(x)>>, x); }, u); }
-template <class Dst, class... T> inline Dst un_narrow(const std::variant<T...> &u) { return std::visit([](const auto &x) -> Dst { using X = std::decay_t<decltype(x)>; if constexpr (std::is_constructible_v<Dst, std::in_place_type_t<X>, const X &>) return Dst(std::in_place_type<X>, x); else raise("TypeError", "internal: a narrowed union holds another kind", 0, 0); }, u); }
+template <class Dst, class... T> inline Dst un_narrow(const std::variant<T...> &u) { return std::visit([](const auto &x) -> Dst { using X = std::decay_t<decltype(x)>; if constexpr (std::is_constructible_v<Dst, std::in_place_type_t<X>, const X &>) return Dst(std::in_place_type<X>, x); else if constexpr (std::is_same_v<X, Num> && std::is_constructible_v<Dst, std::in_place_type_t<std::monostate>>) return Dst(std::in_place_type<std::monostate>); /* a small value of a `bigint` member (`is bigint` is false for it) that the checker narrowed away: it matches no other member */ else raise("TypeError", "internal: a narrowed union holds another kind", 0, 0); }, u); }
 template <class P, class... T> inline P un_opt_obj(const std::variant<T...> &u) { if (auto *p = std::get_if<P>(&u)) return *p; return P(); } // a union of objects narrowed to one class and None: the handle, or null
 // a number stored into a union that has a float member: a BigInt turned into a float already (num_store), a small int stays an int (or becomes the float member when there is no int member)
 template <class Dst> inline Dst to_un_num(const Num &n) {
@@ -127,7 +139,10 @@ template <class Dst> inline Dst to_un_num(const Num &n) {
 }
 // an int expression that may hold a BigInt stored into a union with a bigint member: a boxed value is the bigint member; a small one the int member, else the bigint member
 template <class Dst> inline Dst to_un_int(I x) {
-	if (!x.b && std::is_constructible_v<Dst, std::in_place_type_t<int64_t>, int64_t>) { if constexpr (std::is_constructible_v<Dst, std::in_place_type_t<int64_t>, int64_t>) return Dst(std::in_place_type<int64_t>, x.v); }
+	if (!x.b) {
+		if constexpr (std::is_constructible_v<Dst, std::in_place_type_t<int64_t>, int64_t>) return Dst(std::in_place_type<int64_t>, x.v);
+		else if constexpr (std::is_constructible_v<Dst, std::in_place_type_t<double>, double>) return Dst(std::in_place_type<double>, (double)x.v); // `bigint | float`: a small value is the float (the VM's store)
+	}
 	return Dst(std::in_place_type<Num>, Num(x));
 }
 template <class Dst> inline Dst to_un_none() { return Dst(std::in_place_type<std::monostate>); }

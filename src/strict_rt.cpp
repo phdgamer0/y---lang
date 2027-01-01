@@ -1337,6 +1337,11 @@ V range_v(std::initializer_list<V> se, bool si, bool ei, int line, int col) {
 	});
 	return V();
 }
+int v_fwk(const V &v) { // the fixed-width kind (FW_*) of a value, -1 when it is not a fixed-width number
+	const Value *x = vp(v);
+	if (x->type == ValueType::REFERENCE && x->get_ptr_safe()) x = x->get_ptr_safe();
+	return x->type == ValueType::FIXED ? (int)(x->fw & FW_KIND_MASK) : -1;
+}
 int json_kind(const V &v) {
 	switch (V::tag(v)) {
 	case 0: return 0;
