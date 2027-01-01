@@ -64,17 +64,17 @@ public:
 
 static inline int box_of(int r, int c) { return r / 3 * 3 + c / 3; }
 
-// the y-- program clears the lowest bit in a loop; -DHAND_POPCOUNT uses the instruction instead (measured separately)
+// the number of set bits of every 9-bit mask, as the y-- program keeps it; -DHAND_POPCOUNT uses the instruction instead (measured separately)
+static const std::array<int, 512> BIT_COUNTS = [] {
+	std::array<int, 512> t{};
+	for (int m = 0; m < 512; m++) for (int k = 0; k < 9; k++) t[m] += m >> k & 1;
+	return t;
+}();
 static inline int bit_count(int m) {
 #ifdef HAND_POPCOUNT
 	return __builtin_popcount(m);
 #else
-	int n = 0;
-	while (m != 0) {
-		m &= m - 1;
-		n++;
-	}
-	return n;
+	return BIT_COUNTS[m];
 #endif
 }
 

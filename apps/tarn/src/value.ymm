@@ -8,8 +8,7 @@ define class Code: {
       define function __construct__(const name: str, const arity: int) -> object: {
          let self.name: str = name
          let self.arity: int = arity
-         let self.ops: list[int] = []
-         let self.lines: list[int] = []
+         let self.words: list[int] = []     ~ one word per instruction: the line in bits 40 up, the argument in bits 8 to 39, the operation in bits 0 to 7
          let self.constants: list[int | float | str | bool | None] = []
          let self.inner: list[Code] = []
          let self.captures: list[tuple[bool, int]] = []     ~ (a local of the function around it, its slot) or (false, a capture of that function)

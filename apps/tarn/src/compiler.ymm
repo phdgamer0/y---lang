@@ -76,9 +76,9 @@ define function compile(tree: Block, globals: Globals) -> Code: {
 ~ `12 LOAD 3`, one line per instruction, inner functions after their owner
 define function disassemble(const code: Code) -> str: {
    let out: list[str] = [f"fn {code.name}/{code.arity} slots={code.slots} captures={length(code.captures)}"]
-   for const i in 0..length(code.ops) // 2 do: {
-      let const op := code.ops[i * 2]
-      out.append(f"{i:4} {string(code.lines[i]).padded_left(4)} {Op.name(op).padded_right(16)} {code.ops[i * 2 + 1]}".trimmed_right())
+   for const i in 0..length(code.words) do: {
+      let const w := code.words[i]
+      out.append(f"{i:4} {string(w >> 40).padded_left(4)} {Op.name(w && 255).padded_right(16)} {(w >> 8) && 4294967295}".trimmed_right())
    }
    for const c in code.inner do: { out.append(disassemble(c)) }
    return out.join("\n")
@@ -145,13 +145,12 @@ define class FnCompiler: {
    #protected:
    #private:
       define function emit(const op: Op, const arg: int, const line: int) -> int: {
-         self.code.ops.append(op)
-         self.code.ops.append(arg)
-         self.code.lines.append(line)
-         return length(self.code.lines) - 1
+         if arg < 0 or arg > 4294967295 or line < 0 or line > 8388607: { throw TarnError("the program is too large", line) }
+         self.code.words.append((line << 40) || (arg << 8) || op)
+         return length(self.code.words) - 1
       }
-      define function here() -> int: { return length(self.code.lines) }
-      define function patch(const at: int) -> None: { self.code.ops[at * 2 + 1] = self.here() }
+      define function here() -> int: { return length(self.code.words) }
+      define function patch(const at: int) -> None: { let const w := self.code.words[at] self.code.words[at] = (w && -1099511627521) || (self.here() << 8) }
       define function constant(const v: int | float | str | bool | None) -> int: {
          self.code.constants.append(v)
          return length(self.code.constants) - 1

@@ -1,7 +1,7 @@
 #mode=strict
 #module journal
 ~ the data: entries with postings, prices, budgets, declared accounts
-import Decimal from "decimal.ymm"
+import Decimal, zero from "decimal.ymm"
 import Amount, Balance from "money.ymm"
 #public:
 define class Place: { ~ where something was written
@@ -121,6 +121,17 @@ define class Journal: {
          if best is not None as const b: { return b.each.n }
          if turned is not None as const t: { return one().over(t.each.n, 8) }
          return None
+      }
+      ~ what `convert(Balance().add(a), into, day).of(into)` gives, without the balances
+      define function value_in(const a: Amount, const into: str, const day: int) -> Decimal: {
+         let held := a.n
+         if a.unit !== into: {
+            let const rate: Decimal | None = self.rate(a.unit, into, day)
+            if rate is None: { return zero() }
+            held = a.n * rate
+         }
+         if held.is_zero(): { return zero() }
+         return held.rounded(self.places.get(into, 2))
       }
       define function convert(const b: Balance, const into: str, const day: int) -> Balance: {
          let r := Balance()

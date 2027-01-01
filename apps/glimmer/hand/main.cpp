@@ -131,24 +131,27 @@ struct Shape {
 	const Material *material;
 	explicit Shape(const Material *m) : material(m) {}
 	virtual ~Shape() = default;
-	virtual bool hit(const Ray &r, double most, Hit &out) const = 0;
+	virtual double distance(const Ray &r, double most) const = 0; // or -1.0 for a miss; hit_at then builds the hit for that distance
+	virtual Hit hit_at(const Ray &r, double t) const = 0;
 	virtual std::optional<Box> box() const { return std::nullopt; }
 };
 struct Sphere : Shape {
 	Vec center;
 	double radius;
 	Sphere(Vec c, double r, const Material *m) : Shape(m), center(c), radius(r) {}
-	bool hit(const Ray &r, double most, Hit &out) const override {
+	double distance(const Ray &r, double most) const override {
 		Vec to = r.start - center;
 		double b = to.dot(r.way);
 		double d = b * b - to.dot(to) + radius * radius;
-		if (d < 0.0) return false;
+		if (d < 0.0) return -1.0;
 		double root = std::sqrt(d);
 		double t = -b - root > NEAR ? -b - root : -b + root;
-		if (t <= NEAR || t >= most) return false;
+		if (t <= NEAR || t >= most) return -1.0;
+		return t;
+	}
+	Hit hit_at(const Ray &r, double t) const override {
 		Vec p = r.at(t);
-		out = {t, p, (p - center) * (1.0 / radius), material};
-		return true;
+		return {t, p, (p - center) * (1.0 / radius), material};
 	}
 	std::optional<Box> box() const override {
 		Vec r{radius, radius, radius};
@@ -158,33 +161,33 @@ struct Sphere : Shape {
 struct Plane : Shape {
 	Vec point, normal;
 	Plane(Vec p, Vec n, const Material *m) : Shape(m), point(p), normal(n.unit()) {}
-	bool hit(const Ray &r, double most, Hit &out) const override {
+	double distance(const Ray &r, double most) const override {
 		double down = normal.dot(r.way);
-		if (std::fabs(down) < 0.000001) return false;
+		if (std::fabs(down) < 0.000001) return -1.0;
 		double t = normal.dot(point - r.start) / down;
-		if (t <= NEAR || t >= most) return false;
-		out = {t, r.at(t), down < 0.0 ? normal : normal * -1.0, material};
-		return true;
+		if (t <= NEAR || t >= most) return -1.0;
+		return t;
 	}
+	Hit hit_at(const Ray &r, double t) const override { return {t, r.at(t), normal.dot(r.way) < 0.0 ? normal : normal * -1.0, material}; }
 };
 struct Triangle : Shape {
 	Vec a, ab, ac, normal;
 	Triangle(Vec a_, Vec b, Vec c, const Material *m) : Shape(m), a(a_), ab(b - a_), ac(c - a_), normal(ab.cross(ac).unit()) {}
-	bool hit(const Ray &r, double most, Hit &out) const override {
+	double distance(const Ray &r, double most) const override {
 		Vec p = r.way.cross(ac);
 		double det = ab.dot(p);
-		if (std::fabs(det) < 0.000000001) return false;
+		if (std::fabs(det) < 0.000000001) return -1.0;
 		Vec s = r.start - a;
 		double u = s.dot(p) / det;
-		if (u < 0.0 || u > 1.0) return false;
+		if (u < 0.0 || u > 1.0) return -1.0;
 		Vec q = s.cross(ab);
 		double v = r.way.dot(q) / det;
-		if (v < 0.0 || u + v > 1.0) return false;
+		if (v < 0.0 || u + v > 1.0) return -1.0;
 		double t = ac.dot(q) / det;
-		if (t <= NEAR || t >= most) return false;
-		out = {t, r.at(t), normal.dot(r.way) < 0.0 ? normal : normal * -1.0, material};
-		return true;
+		if (t <= NEAR || t >= most) return -1.0;
+		return t;
 	}
+	Hit hit_at(const Ray &r, double t) const override { return {t, r.at(t), normal.dot(r.way) < 0.0 ? normal : normal * -1.0, material}; }
 	std::optional<Box> box() const override {
 		Vec e{NEAR, NEAR, NEAR};
 		Box b = Box{a, a} + Box{a + ab, a + ab} + Box{a + ac, a + ac};
@@ -219,21 +222,56 @@ struct Tree {
 			halves.push_back(std::make_unique<Tree>(ss, bs, depth + 1));
 		}
 	}
-	bool hit(const Ray &r, double most, Hit &best) const {
-		if (!bounds.met(r, most)) return false;
-		bool found = false;
-		double near_t = most;
-		Hit h;
-		for (const Shape *s : leaves)
-			if (s->hit(r, near_t, h)) best = h, near_t = h.t, found = true;
-		for (const auto &half : halves)
-			if (half->hit(r, near_t, h)) best = h, near_t = h.t, found = true;
-		return found;
-	}
 	int count() const {
 		int n = 1;
 		for (const auto &h : halves) n += h->count();
 		return n;
+	}
+};
+
+// the tree of boxes in the order a walk visits them: the first half of node n is n + 1; a box the ray misses is left by going to `after` (no recursion)
+struct Flat {
+	struct Node {
+		Box box;
+		size_t first, last, after;
+	};
+	std::vector<Node> nodes;
+	std::vector<const Shape *> shapes;
+	explicit Flat(const Tree &root) { add(root); }
+	bool nearest(const Ray &r, double most, Hit &best) const {
+		double near_t = most;
+		const Shape *s = nullptr;
+		for (size_t at = 0; at < nodes.size();) {
+			const Node &n = nodes[at];
+			if (!n.box.met(r, near_t)) { at = n.after; continue; }
+			for (size_t i = n.first; i < n.last; i++) {
+				double d = shapes[i]->distance(r, near_t);
+				if (!(d < 0.0)) s = shapes[i], near_t = d;
+			}
+			at++;
+		}
+		if (!s) return false;
+		best = s->hit_at(r, near_t);
+		return true;
+	}
+	bool blocked(const Ray &r, double most) const {
+		for (size_t at = 0; at < nodes.size();) {
+			const Node &n = nodes[at];
+			if (!n.box.met(r, most)) { at = n.after; continue; }
+			for (size_t i = n.first; i < n.last; i++) if (!(shapes[i]->distance(r, most) < 0.0)) return true;
+			at++;
+		}
+		return false;
+	}
+
+private:
+	void add(const Tree &t) {
+		const size_t at = nodes.size();
+		nodes.push_back({t.bounds, shapes.size(), 0, 0});
+		shapes.insert(shapes.end(), t.leaves.begin(), t.leaves.end());
+		nodes[at].last = shapes.size();
+		for (const auto &h : t.halves) add(*h);
+		nodes[at].after = nodes.size();
 	}
 };
 
@@ -282,6 +320,7 @@ public:
 	std::vector<std::unique_ptr<Shape>> owned;
 	std::vector<const Shape *> open, shapes;
 	std::unique_ptr<Tree> tree;
+	std::unique_ptr<Flat> flat;
 
 	explicit Scene(const std::string &text) {
 		int i = 0;
@@ -295,16 +334,23 @@ public:
 		std::vector<Box> boxes;
 		for (const Shape *s : shapes)
 			if (auto b = s->box()) boxes.push_back(*b);
-		if (!boxes.empty()) tree = std::make_unique<Tree>(shapes, boxes);
+		if (!boxes.empty()) tree = std::make_unique<Tree>(shapes, boxes), flat = std::make_unique<Flat>(*tree);
 	}
 	bool first_hit(const Ray &r, double most, Hit &best) const {
-		bool found = false;
 		double near_t = most;
-		Hit h;
-		for (const Shape *s : open)
-			if (s->hit(r, near_t, h)) best = h, near_t = h.t, found = true;
-		if (tree && tree->hit(r, near_t, h)) best = h, found = true;
-		return found;
+		const Shape *plane = nullptr;
+		for (const Shape *s : open) {
+			double d = s->distance(r, near_t);
+			if (!(d < 0.0)) plane = s, near_t = d;
+		}
+		if (flat && flat->nearest(r, near_t, best)) return true;
+		if (plane) best = plane->hit_at(r, near_t);
+		return plane != nullptr;
+	}
+	// is there anything between the ray's start and the distance `far_t`?
+	bool blocked(const Ray &r, double far_t) const {
+		for (const Shape *s : open) if (!(s->distance(r, far_t) < 0.0)) return true;
+		return flat && flat->blocked(r, far_t);
 	}
 	Vec color(const Ray &r, int left, Noise &noise) const {
 		Hit h;
@@ -317,8 +363,7 @@ public:
 			double far_t = to.size();
 			Vec way = to * (1.0 / far_t);
 			double slope = h.normal.dot(way);
-			Hit shadow;
-			if (slope <= 0.0 || first_hit(Ray{h.point, way}, far_t, shadow)) continue;
+			if (slope <= 0.0 || blocked(Ray{h.point, way}, far_t)) continue;
 			sum_of = sum_of + base * (slope * l.power * (1.0 - m.shine)) + Vec{1.0, 1.0, 1.0} * (std::pow(std::max(0.0, r.way.mirrored(h.normal).dot(way)), 40.0) * m.shine);
 		}
 		if (left > 0 && m.shine > 0.0) {

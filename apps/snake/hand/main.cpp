@@ -1,7 +1,7 @@
 // Hand-written C++17 version of apps/snake/src/main.ymm: same rules, same Random.Generator (xoshiro-like, as in apps/bourse/hand),
 // same output. The body is a std::deque of points, the occupied set is a w*h byte grid (the program has a set of tuples; the
-// points are always on the board when they are stored), the free cells of a food drop are collected row by row in a reused buffer
-// (as the program builds a list) and one is picked with rng.below(count).
+// points are always on the board when they are stored), a food drop finds the k-th free cell in row order with the number of free cells
+// of every row, k = rng.below(number of free cells), as the program does.
 // Differs: int() accepts only values that fit an int64 (the VM's int() of a string makes a bigint for longer ones); the usage
 // errors are the program's own messages, read errors other than "file not found" are not imitated.
 #include <cstdint>
@@ -87,7 +87,7 @@ struct Point { int64_t x, y; };
 
 class Snake {
 public:
-	explicit Snake(const Options &o) : opt(o), rng(o.seed), occupied((size_t)(o.w * o.h), 0) {
+	explicit Snake(const Options &o) : opt(o), rng(o.seed), occupied((size_t)(o.w * o.h), 0), freeIn((size_t)o.h, o.w) {
 		for (int i = 0; i < 3; i++) grow({2 + i, opt.h / 2});
 		food = dropFood();
 	}
@@ -107,8 +107,10 @@ public:
 		ticks++;
 		const Point head = body.back();
 		Point next{head.x + STEP_X[heading], head.y + STEP_Y[heading]};
-		if (opt.wrap) next = {(next.x + opt.w) % opt.w, (next.y + opt.h) % opt.h};
-		else if (next.x < 0 || next.y < 0 || next.x >= opt.w || next.y >= opt.h) throw GameOver{"hit the wall", "hit the wall at " + show(next)};
+		if (next.x < 0 || next.y < 0 || next.x >= opt.w || next.y >= opt.h) {
+			if (!opt.wrap) throw GameOver{"hit the wall", "hit the wall at " + show(next)};
+			next = {(next.x + opt.w) % opt.w, (next.y + opt.h) % opt.h};
+		}
 		if (next.x == food.x && next.y == food.y) {
 			score += 10;
 			grow(next);
@@ -117,6 +119,7 @@ public:
 		}
 		const Point tail = body.front();
 		body.pop_front();
+		if (occupied[tail.y * opt.w + tail.x]) freeIn[tail.y]++;
 		occupied[tail.y * opt.w + tail.x] = 0;
 		if (occupied[next.y * opt.w + next.x]) throw GameOver{"bit itself", "bit itself at " + show(next)};
 		grow(next);
@@ -147,22 +150,28 @@ public:
 	Generator rng;
 	std::deque<Point> body;
 	std::vector<char> occupied;
-	std::vector<int32_t> freeCells;
+	std::vector<int64_t> freeIn; // how many cells of each row are free
 	int heading = RIGHT;
 	int64_t score = 0, ticks = 0;
 	Point food{0, 0};
 	void grow(Point p) {
 		body.push_back(p);
+		if (!occupied[p.y * opt.w + p.x]) freeIn[p.y]--;
 		occupied[p.y * opt.w + p.x] = 1;
 	}
 	Point dropFood() {
-		freeCells.clear();
-		for (int64_t y = 0; y < opt.h; y++)
-			for (int64_t x = 0; x < opt.w; x++)
-				if (!occupied[y * opt.w + x]) freeCells.push_back((int32_t)(y * opt.w + x));
-		if (freeCells.empty()) throw GameOver{"no room left", "no room left at " + show(body.back())};
-		int32_t c = freeCells[rng.below((int64_t)freeCells.size())];
-		return {c % opt.w, c / opt.w};
+		int64_t free = 0;
+		for (int64_t n : freeIn) free += n;
+		if (free == 0) throw GameOver{"no room left", "no room left at " + show(body.back())};
+		int64_t k = rng.below(free);
+		int64_t y = 0;
+		for (; k >= freeIn[y]; y++) k -= freeIn[y];
+		for (int64_t x = 0; x < opt.w; x++)
+			if (!occupied[y * opt.w + x]) {
+				if (k == 0) return {x, y};
+				k--;
+			}
+		throw GameOver{"no room left", "no room left at " + show(body.back())};
 	}
 };
 

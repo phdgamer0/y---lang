@@ -1,7 +1,10 @@
 #mode=strict
 #module stats
 ~ What is known about a part of a log. Two parts can be added, so the parts may be counted by different tasks.
-import Entry, parse from "entry.ymm"
+~ One line of an access log in the common format, with the time in milliseconds at the end:
+~   10.0.0.7 - ann [26/Dec/2026:13:55:36 +0000] "GET /shop/42?x=1 HTTP/1.1" 200 2326 17
+~ The groups are: 1 host, 2 hour, 3 verb and path ("GET /shop/42?x=1"), 4 status, 5 size ("-" for none), 6 millis. The user is matched, not kept: nothing uses it.
+import Regex
 #public:
 define class Route: {
    #public:
@@ -11,11 +14,11 @@ define class Route: {
          let self.bytes: int = 0
          let self.times: list[int] = []
       }
-      define function count(const e: Entry) -> None: {
+      define function count(const status: int, const size: int, const millis: int) -> None: {
          self.hits++
-         self.bytes += e.size
-         if e.status >= 500: { self.errors++ }
-         self.times.append(e.millis)
+         self.bytes += size
+         if status >= 500: { self.errors++ }
+         self.times.append(millis)
       }
       define function join(const other: Route) -> None: {
          self.hits += other.hits
@@ -39,20 +42,16 @@ define class Stats: {
          let self.bad: int = 0
          let self.first_bad: str = ""
          let self.routes: dict[str, Route] = {}
-         let self.statuses: dict[int, int] = {}
-         let self.hosts: dict[str, int] = {}
+         let self.statuses: list[int] = [0] * 1000   ~ by status code: the grammar allows three digits
+         let self.hosts: set[str] = set()   ~ only how many there are is reported
          let self.hours: list[int] = [0] * 24
       }
       define function count(const line: str) -> None: {
          self.lines++
-         let const parsed: Entry | None = parse(line)
-         if parsed is Entry as e: {
-            let const name := f"{e.verb} {e.path}"
-            if name is not in self.routes: { self.routes[name] = Route() }
-            self.routes[name].count(e)
-            self.statuses[e.status] = self.statuses.get(e.status, 0) + 1
-            self.hosts[e.host] = self.hosts.get(e.host, 0) + 1
-            self.hours[e.hour]++
+         let const m := Regex.search(LINE, line)
+         ~ group 3 is the verb and the path up to a "?", group 4 the query: the path is not empty when either is there
+         if length(m) === 8 and not (m[3].endswith(" ") and m[4] === ""): {
+            self.add(m[1], int(m[2]), m[3], int(m[5]), 0 if m[6] === "-" else int(m[6]), int(m[7]))
          } else: {
             self.bad++
             if self.first_bad === "": { self.first_bad = line }
@@ -66,15 +65,37 @@ define class Stats: {
             if name is not in self.routes: { self.routes[name] = Route() }
             self.routes[name].join(route)
          }
-         for const k, n in other.statuses do: { self.statuses[k] = self.statuses.get(k, 0) + n }
-         for const k, n in other.hosts do: { self.hosts[k] = self.hosts.get(k, 0) + n }
+         for const k, n in enumerate(other.statuses) do: { self.statuses[k] += n }
+         for const h in other.hosts do: { self.hosts.add(h) }
          for const i, n in enumerate(other.hours) do: { self.hours[i] += n }
       }
    #protected:
    #private:
+      define function add(const host: str, const hour: int, const request: str, const status: int, const size: int, const millis: int) -> None: {
+         let const name := Regex.replace("/\\d+", request, "/:n")
+         let known: Route | None = self.routes.get(name)
+         if known is Route as r: { r.count(status, size, millis) } else: {
+            let route := Route()
+            route.count(status, size, millis)
+            self.routes[name] = route
+         }
+         self.statuses[status]++
+         self.hosts.add(host)
+         self.hours[hour]++
+      }
 }
-define function count_all(const lines: list[str]) -> Stats: {
+~ the lines of a text that ends a line at "\n" (empty lines do not count); the text is cut at line ends only
+define function count_all(const text: str) -> Stats: {
    let out := Stats()
-   for const l in lines do: { if l !== "": { out.count(l) } }
+   let const size := length(text)
+   let start := 0
+   while start < size do: {
+      let stop := text.find("\n", start)
+      if stop < 0: { stop = size }
+      if stop > start: { out.count(text[start:stop]) }
+      start = stop + 1
+   }
    return out
 }
+#private:
+let const LINE: str = "^(\\S+) \\S+ \\S+ \\[\\d+/\\w+/\\d+:(\\d\\d):\\d\\d:\\d\\d [+-]\\d{4}\\] \"([A-Z]+ [^\\s?]*)(\\?\\S*)? HTTP/[\\d.]+\" (\\d{3}) (\\d+|-) (\\d+)$"

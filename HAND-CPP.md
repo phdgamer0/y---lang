@@ -11,7 +11,9 @@ Goal of the owner: every application within 1.2x of hand-written C++. Nothing wa
 
 Where a hand version differs from the program (all documented at the top of each file):
 
-* sudoku: `bit_count` is the same Kernighan loop as the program (`-DHAND_POPCOUNT` uses the instruction: 0.28 s against 0.45 s on the heavy case, measured once).
+* sudoku: none in the algorithm. Both keep a table with the number of set bits of every 9-bit mask (since 1 Jan 2027; before that both counted bit by bit). `-DHAND_POPCOUNT` uses the instruction.
+* snake (1 Jan 2027): both keep the number of free cells of every row and find the cell for the food with it; before that both collected all free cells at every food drop.
+* glimmer (1 Jan 2027): both walk the tree of boxes laid flat, ask a shape for the distance only and build the hit at the end, and a shadow ray stops at the first hit.
 * wordle: the letter counts of `score` are an array indexed by the byte (the program has a `dict[str, int]`); the entropy buckets are 243 counters plus the order of first sight (the y-- dict iterates in insertion order and the float sum must be taken in that order). The program's own algorithm is the same.
 * chess: moves are sorted by `(-rank, move)`: `list.sort` of tuples compares the whole tuple (a sort on the rank alone gave different node counts than the VM). Note: memory file "tuples compare by first element only" does not hold for `sort`; either the book or the sort is wrong, not decided here.
 * glimmer: no Raylib: the optional `FILE.png` argument is ignored and the line `written: ...` is missing when it is given (case 2 of `cases`). It computes the same picture: the SHA-256 in the last line is the same as the VM's, bit for bit, on every size tried. Threads: a pool of `hardware_concurrency` threads taking rows from an atomic counter (the program spawns a task per row).

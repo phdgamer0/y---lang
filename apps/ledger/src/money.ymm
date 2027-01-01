@@ -26,21 +26,43 @@ define class Amount: {
    #private:
 }
 
+~ the sums of one commodity each. A balance holds one or two commodities, so they are two parallel lists searched in order, not a dict
 define class Balance: {
    #public:
-      define function __construct__() -> object: { let self.parts: dict[str, Decimal] = {} }
-      define function add(const a: Amount) -> Balance: {
-         self.parts[a.unit] = (self.parts[a.unit] + a.n) if a.unit is in self.parts else a.n
-         return self
+      define function __construct__() -> object: {
+         let self.names: list[str] = []
+         let self.nums: list[Decimal] = []
       }
+      define function add(const a: Amount) -> Balance: { self.put(a.unit, a.n) return self }
       define function merge(const o: Balance) -> Balance: {
-         for const unit, const n in o.parts do: { self.add(Amount(n, unit)) }
+         for const i in 0..length(o.names) do: { self.put(o.names[i], o.nums[i]) }
          return self
       }
-      define function units() -> list[str]: { return [u for u, n in self.parts if not n.is_zero()].sorted() }
-      define function amounts() -> list[Amount]: { return [Amount(self.parts[u], u) for u in self.units()] }
-      define function of(const unit: str) -> Decimal: { return self.parts[unit] if unit is in self.parts else zero() }
-      define function is_zero() -> bool: { return length(self.units()) === 0 }
+      ~ the commodities that do not add up to zero, in order
+      define function units() -> list[str]: {
+         let out: list[str] = []
+         for const i in 0..length(self.names) do: { if not self.nums[i].is_zero(): { out.append(self.names[i]) } }
+         out.sort()
+         return out
+      }
+      define function amounts() -> list[Amount]: {
+         let out: list[Amount] = []
+         for const i in 0..length(self.names) do: {
+            if self.nums[i].is_zero(): { skip }
+            let at := length(out)
+            while at > 0 and out[at - 1].unit > self.names[i] do: { at-- }
+            out.insert(at, Amount(self.nums[i], self.names[i]))
+         }
+         return out
+      }
+      define function of(const unit: str) -> Decimal: {
+         for const i in 0..length(self.names) do: { if self.names[i] === unit: { return self.nums[i] } }
+         return zero()
+      }
+      define function is_zero() -> bool: {
+         for const n in self.nums do: { if not n.is_zero(): { return false } }
+         return true
+      }
       define function __negative__() -> Balance: {
          let r := Balance()
          for const a in self.amounts() do: { r.add(-a) }
@@ -52,6 +74,13 @@ define class Balance: {
       define function __to_string__() -> str: { return "0" if self.is_zero() else [string(a) for a in self.amounts()].join(", ") }
    #protected:
    #private:
+      define function put(const unit: str, const n: Decimal) -> None: {
+         for const i in 0..length(self.names) do: {
+            if self.names[i] === unit: { self.nums[i] = self.nums[i] + n return }
+         }
+         self.names.append(unit)
+         self.nums.append(n)
+      }
 }
 
 ~ "12.50 USD", "$12.50", "-$3", "EUR 7", "1,000 ACME"

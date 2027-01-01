@@ -67,7 +67,10 @@ define function parse_stat(const text: str) -> Process: {
 }
 #private:
 define function read(const path: str) -> str: {
-   let const f := FileStream.open(path, FileStream.Direction.READ)
+   ~ safe_open is the cheaper way in; when it finds nothing, open raises the error
+   let quick: file | None = FileStream.safe_open(path)
+   if quick is None: { quick = FileStream.open(path, FileStream.Direction.READ) }
+   let const f := quick
    let const text := f.read()
    f.close()
    return text

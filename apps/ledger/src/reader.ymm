@@ -99,9 +99,22 @@ define class Reader: {
             default do: { break }
          }
          if not word[0].isdigit(): { throw ValueError(f"unknown directive '{word}'") }
-         let const m := Regex.search("^(?:([!*]) *)?(?:\\(([^)]*)\\) *)?([^;]*)(?:;(.*))?$", rest)
-         let entry := Entry(parse_day(word, self.year), m[1], m[2], m[3].trimmed(), place)
-         tags_of(m[4], entry)
+         ~ [state] [(code)] payee [; note]: what each optional part would take is taken from the left
+         let left := rest
+         let state := ""
+         if left.startswith("!") or left.startswith("*"): {
+            state = left[0:1]
+            left = left[1:length(left)].lstripped(" ")
+         }
+         let code := ""
+         let close := left.find(")")
+         if left.startswith("(") and close >= 0: {
+            code = left[1:close]
+            left = left[close + 1:length(left)].lstripped(" ")
+         }
+         let const semi := left.find(";")
+         let entry := Entry(parse_day(word, self.year), state, code, (left if semi < 0 else left[0:semi]).trimmed(), place)
+         tags_of("" if semi < 0 else left[semi + 1:length(left)], entry)
          return entry
       }
       define function body(entry: Entry, const text: str, const place: Place) -> None: {
@@ -110,10 +123,10 @@ define class Reader: {
          let const main := text if semi < 0 else text[0:semi].trimmed()
          if main === "": { tags_of(note, entry) return }
          ~ two spaces end the name of the account
-         let const m := Regex.search("^(.+?)(?: {2,}(.*))?$", main)
-         let p := Posting(self.name_of(m[1]), None, place)
+         let const gap := main.find("  ")
+         let p := Posting(self.name_of(main if gap < 0 else main[0:gap]), None, place)
          p.note = note
-         let rest := m[2]
+         let rest := "" if gap < 0 else main[gap:length(main)].lstripped(" ")
          let const eq := rest.find("=")
          if eq >= 0: {
             p.expected = self.amount(rest[eq + 1:length(rest)])

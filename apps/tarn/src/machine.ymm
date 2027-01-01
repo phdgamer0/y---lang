@@ -43,6 +43,7 @@ define class Machine: {
          let self.globals: list[int | float | str | bool | None | Obj] = []
          let self.known: list[bool] = []
          let self.stack: list[int | float | str | bool | None | Obj] = []
+         let self.shared: list[int | float | str | bool | None | Obj] = [None, true, false]     ~ one counted cell each: pushing them allocates nothing
          let self.frames: list[Frame] = []
          let self.handlers: list[Handler] = []
          let self.random: Random.Generator = Random.Generator(seed)
@@ -65,7 +66,7 @@ define class Machine: {
             }
          }
       }
-      define function trace() -> list[str]: { return [f"  in {f.code.name} at line {f.code.lines[max(0, f.at - 1)]}" for f in self.frames.reversed()] }
+      define function trace() -> list[str]: { return [f"  in {f.code.name} at line {f.code.words[max(0, f.at - 1)] >> 40}" for f in self.frames.reversed()] }
    #protected:
    #private:
       define function recover(v: int | float | str | bool | None | Obj) -> None: {
@@ -92,16 +93,18 @@ define class Machine: {
          if args !== c.code.arity: { throw TarnError(f"{c.code.name} takes {c.code.arity} arguments, got {args}", line) }
          if length(self.frames) > 2000: { throw TarnError("too many nested calls", line) }
          self.frames.append(Frame(c, length(self.stack) - args))
-         for const _i in args..c.code.slots do: { self.stack.append(None) }
+         for const _i in args..c.code.slots do: { self.stack.append(self.shared[0]) }
       }
       define function loop(const depth: int) -> None: {
          let f := self.frames.last()
-         while true do: {
-            self.steps++
-            if self.steps > self.budget: { throw TarnError(f"stopped after {self.budget} steps", f.code.lines[f.at]) }
-            let const op := f.code.ops[f.at * 2]
-            let const arg := f.code.ops[f.at * 2 + 1]
-            let const line := f.code.lines[f.at]
+         let const budget := self.budget
+         ~ `step` counts up to the budget, so the count needs no overflow test
+         for const step in self.steps..budget do: {
+            self.steps = step + 1
+            let const word := f.code.words[f.at]
+            let const op := word && 255
+            let const arg := (word >> 8) && 4294967295
+            let const line := word >> 40
             f.at++
             if op === Op.LOAD: { self.stack.append(self.stack[f.base + arg]) }
             elif op === Op.CONST: { self.stack.append(f.code.constants[arg]) }
@@ -155,12 +158,14 @@ define class Machine: {
             }
             else: { self.rare(op, arg, line, f) }
          }
+         self.steps = budget + 1
+         throw TarnError(f"stopped after {budget} steps", f.code.words[f.at] >> 40)
       }
       define function rare(const op: int, const arg: int, const line: int, f: Frame) -> None: {
          switch op: {
-            case Op.NIL then do: { self.stack.append(None) break }
-            case Op.TRUE then do: { self.stack.append(true) break }
-            case Op.FALSE then do: { self.stack.append(false) break }
+            case Op.NIL then do: { self.stack.append(self.shared[0]) break }
+            case Op.TRUE then do: { self.stack.append(self.shared[1]) break }
+            case Op.FALSE then do: { self.stack.append(self.shared[2]) break }
             case Op.NEW_CELL then do: { self.stack[f.base + arg] = Cell(self.stack[f.base + arg]) break }
             case Op.LOAD_CELL then do: { self.stack.append(self.cell(f.base + arg).value) break }
             case Op.STORE_CELL then do: { let v: int | float | str | bool | None | Obj = self.stack.pop() self.cell(f.base + arg).value = v break }

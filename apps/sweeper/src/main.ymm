@@ -13,27 +13,26 @@ define class CellState: inherits Enum: {
    #private:
 }
 
-define class Cell: {
-   #public:
-      define function __construct__() -> object: {
-         let self.mine: bool = false
-         let self.around: int = 0
-         let self.state: int = CellState.HIDDEN
-      }
-      define function glyph(const reveal_all: bool) -> str: {
-         if self.state === CellState.FLAGGED: {
-            if reveal_all and not self.mine: { return "x" }
-            return "F"
-         }
-         if self.state === CellState.HIDDEN: {
-            if reveal_all and self.mine: { return "*" }
-            return "#"
-         }
-         if self.mine: { return "@" }
-         return "." if self.around === 0 else string(self.around)
-      }
-   #protected:
-   #private:
+~ A cell is one int: code = mine + 2 * state + 6 * around (mine 0 or 1, state a CellState, around 0..8).
+~ So a board is a list of rows of ints, and a cell is drawn by looking its code up in a text.
+define function mine_of(const code: int) -> int: { return code % 2 }
+define function state_of(const code: int) -> int: { return code // 2 % 3 }
+define function around_of(const code: int) -> int: { return code // 6 }
+define function with_state(const code: int, const state: int) -> int: { return code + (state - state_of(code)) * 2 }
+
+define function glyph(const code: int, const reveal_all: bool) -> str: {
+   let const state := state_of(code)
+   let const mine := mine_of(code) === 1
+   if state === CellState.FLAGGED: {
+      if reveal_all and not mine: { return "x" }
+      return "F"
+   }
+   if state === CellState.HIDDEN: {
+      if reveal_all and mine: { return "*" }
+      return "#"
+   }
+   if mine: { return "@" }
+   return "." if around_of(code) === 0 else string(around_of(code))
 }
 
 define class BadMove: inherits ValueError: { #public: #protected: #private: }
@@ -47,7 +46,12 @@ define class Board: {
          let self.h: int = h
          let self.mines: int = mines
          let self.rng: Random.Generator = Random.Generator(seed)
-         let self.cells: list[list[Cell]] = [[Cell() for _x in 0..w] for _y in 0..h]
+         let const unopened := with_state(0, CellState.HIDDEN)
+         let self.cells: list[list[int]] = [[unopened for _x in 0..w] for _y in 0..h]
+         ~ how a code is drawn, for a running game and for a finished one (mines shown, wrong flags marked)
+         let self.plain: list[str] = [glyph(code, false) for code in 0..6 * 9]
+         let self.finished: list[str] = [glyph(code, true) for code in 0..6 * 9]
+         let self.stack: list[int] = [] ~ x and y of the cells still to open, kept between floods
          let self.placed: bool = false
          let self.exploded: bool = false
          let self.open_count: int = 0
@@ -55,85 +59,92 @@ define class Board: {
       }
       define function won() -> bool: { return self.open_count === self.w * self.h - self.mines }
       define function over() -> bool: { return self.exploded or self.won() }
-      define function neighbours(const x: int, const y: int) -> list[tuple[int, int]]: {
-         let out: list[tuple[int, int]] = []
-         for const dy in -1..2 do: {
-            for const dx in -1..2 do: {
-               if dx === 0 and dy === 0: { continue }
-               let const nx := x + dx
-               let const ny := y + dy
-               if nx >= 0 and ny >= 0 and nx < self.w and ny < self.h: { out.append((nx, ny)) }
-            }
-         }
-         return out
-      }
-      define function at(const x: int, const y: int) -> Cell: {
-         if x < 0 or y < 0 or x >= self.w or y >= self.h: { throw BadMove(f"({x}, {y}) is outside the board") }
-         return self.cells[y][x]
-      }
       define function reveal(const x: int, const y: int) -> int: {
-         let const c := self.at(x, y)
+         let const state := state_of(self.code(x, y))
          if not self.placed: { self.__place(x, y) }
-         if c.state === CellState.FLAGGED: { throw BadMove("that cell is flagged") }
-         if c.state === CellState.OPEN: { return 0 }
+         if state === CellState.FLAGGED: { throw BadMove("that cell is flagged") }
+         if state === CellState.OPEN: { return 0 }
          return self.__flood(x, y)
       }
       define function flag(const x: int, const y: int) -> None: {
-         let c := self.at(x, y)
-         switch c.state: {
-            case CellState.HIDDEN then do: { c.state = CellState.FLAGGED self.flags += 1 break }
-            case CellState.FLAGGED do: { c.state = CellState.HIDDEN self.flags -= 1 break }
+         let const c := self.code(x, y)
+         switch state_of(c): {
+            case CellState.HIDDEN then do: { self.cells[y][x] = with_state(c, CellState.FLAGGED) self.flags += 1 break }
+            case CellState.FLAGGED do: { self.cells[y][x] = with_state(c, CellState.HIDDEN) self.flags -= 1 break }
             default do: { throw BadMove("that cell is open") }
          }
       }
       define function chord(const x: int, const y: int) -> int: {
-         let const c := self.at(x, y)
-         if c.state !== CellState.OPEN or c.around === 0: { throw BadMove("chord needs an open number") }
-         let const near := self.neighbours(x, y)
-         let const flagged := length([1 for p in near if self.cells[p[1]][p[0]].state === CellState.FLAGGED])
-         if flagged !== c.around: { throw BadMove(f"{flagged} flags around a {c.around}") }
+         let const c := self.code(x, y)
+         if state_of(c) !== CellState.OPEN or around_of(c) === 0: { throw BadMove("chord needs an open number") }
+         let flagged := 0
+         for const dy in -1..2 do: {
+            for const dx in -1..2 do: {
+               if self.inside(x + dx, y + dy) and (dx !== 0 or dy !== 0) and state_of(self.cells[y + dy][x + dx]) === CellState.FLAGGED: { flagged++ }
+            }
+         }
+         if flagged !== around_of(c): { throw BadMove(f"{flagged} flags around a {around_of(c)}") }
          let opened := 0
-         for const nx, ny in near do: {
-            if self.cells[ny][nx].state === CellState.HIDDEN: { opened += self.__flood(nx, ny) }
+         for const dy in -1..2 do: {
+            for const dx in -1..2 do: {
+               if self.inside(x + dx, y + dy) and (dx !== 0 or dy !== 0) and state_of(self.cells[y + dy][x + dx]) === CellState.HIDDEN: { opened += self.__flood(x + dx, y + dy) }
+            }
          }
          return opened
       }
       define function __display__() -> str: {
-         let const reveal_all := self.over()
+         let const table := self.finished if self.over() else self.plain
          let lines: list[str] = ["    " + [string(x % 10) for x in 0..self.w].join(" ")]
-         for const y, row in enumerate(self.cells) do: {
-            lines.append(f"{y:>3} " + [c.glyph(reveal_all) for c in row].join(" "))
+         for const y, const row in enumerate(self.cells) do: {
+            lines.append(f"{y:>3} " + [table[code] for code in row].join(" "))
          }
          return lines.join("\n")
       }
    #protected:
    #private:
+      define function inside(const x: int, const y: int) -> bool: { return x >= 0 and y >= 0 and x < self.w and y < self.h }
+      define function code(const x: int, const y: int) -> int: {
+         if not self.inside(x, y): { throw BadMove(f"({x}, {y}) is outside the board") }
+         return self.cells[y][x]
+      }
       define function __place(const sx: int, const sy: int) -> None: {
          let left := self.mines
          while left > 0 do: {
             let const x := self.rng.below(self.w)
             let const y := self.rng.below(self.h)
             if abs(x - sx) <= 1 and abs(y - sy) <= 1: { continue }
-            let c := self.cells[y][x]
-            if c.mine: { continue }
-            c.mine = true
+            if mine_of(self.cells[y][x]) === 1: { continue }
+            self.cells[y][x] += 1
             left--
-            for const nx, ny in self.neighbours(x, y) do: { self.cells[ny][nx].around++ }
+            for const dy in -1..2 do: {
+               for const dx in -1..2 do: {
+                  if self.inside(x + dx, y + dy) and (dx !== 0 or dy !== 0): { self.cells[y + dy][x + dx] += 6 }
+               }
+            }
          }
          self.placed = true
       }
       define function __flood(const x: int, const y: int) -> int: {
-         let stack: list[tuple[int, int]] = [(x, y)]
+         self.stack.clear()
+         self.stack.append(x)
+         self.stack.append(y)
          let opened := 0
-         while length(stack) > 0 do: {
-            let cx, cy = stack.pop()
-            let c := self.cells[cy][cx]
-            if c.state !== CellState.HIDDEN: { continue }
-            c.state = CellState.OPEN
-            if c.mine: { self.exploded = true return opened }
+         while length(self.stack) > 0 do: {
+            let const cy := self.stack.pop()
+            let const cx := self.stack.pop()
+            let const c := self.cells[cy][cx]
+            if state_of(c) !== CellState.HIDDEN: { continue }
+            self.cells[cy][cx] = with_state(c, CellState.OPEN)
+            if mine_of(c) === 1: { self.exploded = true return opened }
             opened++
             self.open_count++
-            if c.around === 0: { stack.extend(self.neighbours(cx, cy)) }
+            if around_of(c) === 0: {
+               for const dy in -1..2 do: {
+                  for const dx in -1..2 do: {
+                     if self.inside(cx + dx, cy + dy) and (dx !== 0 or dy !== 0): { self.stack.append(cx + dx) self.stack.append(cy + dy) }
+                  }
+               }
+            }
          }
          return opened
       }
