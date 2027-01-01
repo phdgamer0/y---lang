@@ -1,0 +1,23 @@
+error[S0017 type-mismatch]: cannot initialise 'a': found str | None, expected str
+ --> bad_text_cuts.Y:4:26
+  |
+4 |  let const a: str = "k=v".after("=")
+  |                          ^ str | None
+  = help: the value may be None: test `x is not None` first, or declare the target `str | None`
+
+error[S0023 cannot-infer-type]: the type of 'b' cannot be inferred: the value is str | None
+ --> bad_text_cuts.Y:5:12
+  |
+5 |  let const b := "k=v".before("=")
+  |            ^ str | None
+  = help: write the type: `let b: str | None = ...` (`:=` would lock the variable to the type of the first value)
+
+error[S0024 possibly-none]: '.upper()' on a value that may be None (str | None)
+ --> bad_text_cuts.Y:7:37
+  |
+7 |  println(a, "k=v".between("k", "v").upper())
+  |                                     ^^^^^ may be None
+  = help: test `x is not None` first
+
+error: could not compile bad_text_cuts.Y (3 errors)
+rc=1

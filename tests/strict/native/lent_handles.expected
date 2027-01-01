@@ -1,0 +1,10 @@
+14 node1:111 node1:111
+boxed:7 boxed:8 spare:0 new spare:1 filler:3 node1:111 14 boxed:8
+node2:2 other:1 filler:0 node2:2
+node0:0 54 54
+node0:0 node1:111 filler:1
+node1:111 0 filler:2
+node3:3 0 filler:7
+b:2 b:2 c:3 d:4 c:3 node2:2 node2:2 node2:2 node2:7
+Program finished successfully in X seconds with code 0
+rc=0

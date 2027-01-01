@@ -106,6 +106,10 @@ std::vector<B8> as_lb(const V &v);
 // the VM's methods and functions, by name
 V call_method(V &recv, const char *name, std::initializer_list<V> args, int line, int col);
 V call_func(const char *name, std::initializer_list<V> args, int line, int col);
+// ord(): the number of a text of one character; a byte below 0xC0 is its own number, everything else (and the errors) is the library's
+__attribute__((cold, noinline)) inline i64 ord_slow(const std::string &s, int line, int col) { return as_I(call_func("ord", {V::s(s)}, line, col)).v; }
+inline i64 ord_ch(char c, int line, int col) { return (unsigned char)c < 0xC0 ? (i64)(unsigned char)c : ord_slow(std::string(1, c), line, col); }
+inline i64 ord(const std::string &s, int line, int col) { return s.size() == 1 ? ord_ch(s[0], line, col) : ord_slow(s, line, col); }
 std::string input_line(const std::string &prompt, int line, int col); // `input()` / `input(prompt)`: the built-in without the call_func detour while no task runs
 // N9 (report D206): int(str), float(str), f-string format specs, round: the VM's own rules on plain values, no bridge lock (src/strict_rt.cpp)
 I bi_int_str(const std::string &s, int line, int col);

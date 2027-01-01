@@ -122,6 +122,48 @@ bool Emitter::loopElemStable(ForEachStmt *f, Expr *col) {
 	return !rebinds(e, col, false);
 }
 
+// `self`, or a local handle that the statements `rest` never replace, and fields that are never written after the constructor: the object at the end of the path stays alive while `rest` runs
+bool Emitter::lentPath(Expr *x, const std::vector<Stmt *> &rest) {
+	for (; x->type == ExprType::GET; x = static_cast<GetExpr *>(x)->object) {
+		auto *g = static_cast<GetExpr *>(x);
+		const SType *oc = g->object->sty ? classOfType(g->object->sty) : nullptr;
+		if (!oc || !classes.count(oc->name) || kindOf(g->object->sty) != K::O || !fieldFixed(g->name) || trackedF(g->object->sty, g->name) || weakF(g->object->sty, g->name)) return false;
+	}
+	if (x->type != ExprType::VAR) return false;
+	const std::string &n = static_cast<VarExpr *>(x)->name;
+	if (n == "self") return cur->cls != nullptr && cur->f->name != "__construct__";
+	VarInfo *vi = find(n);
+	return vi && vi->k == K::O && !vi->global && !vi->boxed && !vi->dyn && !vi->eref && !vi->capBoxed && !vi->viaRef && !vi->refElem && !refNames.count(n) && !handleRebound(rest, n);
+}
+
+// `let n = xs[i]` / `let n = self.f.g`: n can name the object without counting it: nothing that the rest of the block runs takes the object out of the list (loopElemStable: the rule of
+// `for const n in xs`), or the path to it never changes (lentPath), and n itself never gets another object.
+bool Emitter::lentLet(const std::string &name, TypeP sty) {
+	if (getenv("YS_NO_BORROW") || !cur || !cur->f || !letNow || letNow->name != name || !letNow->value || !sty || blkPos.empty() || hookMentions(sty)) return false;
+	const std::vector<Stmt *> &ss = *blkPos.back().first;
+	const size_t at = blkPos.back().second;
+	if (at >= ss.size() || ss[at] != letNow) return false;
+	const std::vector<Stmt *> rest(ss.begin() + at + 1, ss.end());
+	Expr *v = letNow->value;
+	try { if (!v->sty || cppT(v->sty) != cppT(sty) || cppT(sty).compare(0, 7, "ys::op<") != 0) return false; } catch (...) { return false; }
+	if (handleRebound(rest, name)) return false;
+	if (v->type == ExprType::GET) return lentPath(v, rest);
+	if (v->type != ExprType::INDEX) return false;
+	auto *ix = static_cast<IndexExpr *>(v);
+	Expr *b = ix->base;
+	if (!b->sty || kindOf(b->sty) != K::LO || !ix->index || ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) return false;
+	if (b->type == ExprType::GET) { // the object that holds the list stays as well
+		Expr *o = static_cast<GetExpr *>(b)->object;
+		const SType *oc = o->sty ? classOfType(o->sty) : nullptr;
+		if (!oc || !classes.count(oc->name) || kindOf(o->sty) != K::O || trackedF(o->sty, static_cast<GetExpr *>(b)->name) || !lentPath(o, rest)) return false;
+	} else if (!localArg(b, K::LO)) return false;
+	auto *f = new ForEachStmt({name}, {b}, rest); // (kept: what is known about statements is keyed by address)
+	f->varStys = {sty};
+	f->line = letNow->line;
+	f->col = letNow->col;
+	return loopElemStable(f, b);
+}
+
 // speed/text 3: `for i, t in enumerate(xs)` over objects walks a copy of xs (the VM's list of pairs). When every statement of the body that can change xs or an element
 // (loopElemStable, looked at one statement at a time) is followed on every path by a return or a throw, the loop never turns to the list again after the change: xs
 // itself can be walked and the copy is not made. `refOk`: the loop variable is also not read in or after such a statement, so it can name the slot (a const reference).

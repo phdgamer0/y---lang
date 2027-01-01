@@ -1,0 +1,10 @@
+true 0 a long word that does not fit into the text itself/a long word that does not fit into the text itself true 2
+if/3 3 new token, longer than the texts that fit in place
+zzzsecondsecond false ["x", "x"]
+made 5 on the way, a text of some length 6 true made 8 on the way, a text of some lengthmade 9 on the way, a text of some length false
+first text of the note, long enough for the heap!second first text of the note, long enough for the heap false
+SECOND second
+["made 2 on the way, a text of some length", "made 3 on the way, a text of some length"] made 2 on the way, a text of some length
+seen second
+Program finished successfully in X seconds with code 0
+rc=0

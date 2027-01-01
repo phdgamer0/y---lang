@@ -1550,13 +1550,25 @@ void Emitter::checkNoCalls(Expr *e, Stmt *at) {
 				for (auto &fl : all) if (fl.first->name == n || ctors.count(fl.first)) todo.push_back(fl);
 			};
 			addName(c->name);
-			for (auto &fl : all) { const std::string &n = fl.first->name; if (n.size() > 4 && n.compare(0, 2, "__") == 0 && n.compare(n.size() - 2, 2, "__") == 0 && n != "__construct__" && n != "__destruct__") todo.push_back(fl); } // `__helper` is an ordinary method
+			bool hooks = false; // a value that can be an object turned up: an operator, a text or a comparison of it runs a hook the text does not name
+			auto hook = [&](TypeP t) {
+				std::function<bool(TypeP)> data = [&](TypeP u) { // numbers, texts, None and collections of them
+					if (!u || u->k == TK::Class || u->k == TK::ClassObj || u->k == TK::Any || u->k == TK::Func) return false;
+					return std::all_of(u->args.begin(), u->args.end(), data);
+				};
+				if (hooks || data(t)) return;
+				hooks = true;
+				for (auto &fl : all) { const std::string &n = fl.first->name; if (n.size() > 4 && n.compare(0, 2, "__") == 0 && n.compare(n.size() - 2, 2, "__") == 0 && n != "__construct__" && n != "__destruct__") todo.push_back(fl); } // `__helper` is an ordinary method
+			};
+			hook(c->sty);
+			for (Expr *a : c->args) visit(a, [&](Expr *y) { hook(y->sty); });
 			while (!todo.empty()) {
 				auto fl = todo.back();
 				todo.pop_back();
 				if (!seen.insert(fl.first).second) continue;
 				if (fl.second >= at->line) unsup("call in a top-level initialiser of a function defined later (the VM raises NameError)", x->line, x->col);
 				visitStmts(fl.first->body, [](Stmt *) {}, [&](Expr *y) {
+					hook(y->sty);
 					if (y->type == ExprType::VAR) {
 						auto &n = static_cast<VarExpr *>(y)->name;
 						if (std::any_of(fl.first->params.begin(), fl.first->params.end(), [&](const ParamSpec &p) { return p.name == n; })) return; // its own parameter, not the global of that name

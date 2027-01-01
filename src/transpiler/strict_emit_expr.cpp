@@ -2485,6 +2485,36 @@ bool Emitter::snapKind(const Em &L, TypeP lt, std::string &ty) {
 	}
 }
 
+// the type an operand is bound with before the operation runs: a text, container, union or tuple that is a variable, a field or an element is named and not copied (`const T &`)
+// when nothing evaluated after it (`later`) can change or replace it. An operand with a call is bound by value: it may point into an object that only the call holds.
+std::string Emitter::operandT(const std::string &T, Expr *x, const std::vector<Expr *> &later) {
+	if (!x || !x->sty || T.compare(0, 4, "auto") == 0 || T.back() == '&') return T;
+	const K k = kindOf(x->sty);
+	if (!(k == K::S || k == K::U || k == K::T || k == K::P || k == K::SE || k == K::D || k == K::G || k == K::LO || k == K::LX || isList(k)) || T != cppT(x->sty)) return T;
+	for (Expr *p = x; p->type != ExprType::VAR;) {
+		if (p->type == ExprType::GET) p = static_cast<GetExpr *>(p)->object;
+		else if (p->type == ExprType::INDEX) {
+			auto *ix = static_cast<IndexExpr *>(p);
+			if (!ix->index || runsCode(ix->index) || effectful(ix->index)) return T;
+			p = ix->base;
+		} else return T;
+	}
+	if (runsCode(x)) return T;
+	for (Expr *w : later) if (w && (laterWrites(x, w) != 0 || (gSpawnTicks && runsCode(w)))) return T;
+	return "const " + T + " &";
+}
+
+// `T name = c; ` for an operand, without a copy where operandT or heldField allow it
+std::string Emitter::operandDecl(const std::string &T, const std::string &name, const std::string &c, Expr *x, const std::vector<Expr *> &later) {
+	const std::string ty = operandT(T, x, later);
+	std::string obj, field;
+	if (ty == T && x && x->sty && T == cppT(x->sty) && heldField(x, c, obj, field)) {
+		const std::string h = tmp();
+		return "const auto " + h + " = " + obj + "; const " + T + " &" + name + " = " + h + field + "; ";
+	}
+	return ty + " " + name + " = " + c + "; ";
+}
+
 Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col, TypeP lt, TypeP rt) {
 	bool useView = false; // `x is in S` where the loop around holds a look-up view of S (setViews)
 	if ((op == TokenType::IS_IN || op == TokenType::IS_NOT_IN) && R.k == K::SE && R.ty && !R.ty->args.empty() && !objKey(R.ty->args[0])) {
@@ -2558,7 +2588,7 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 		const bool lCont = isList(L.k) || L.k == K::G || L.k == K::LO || L.k == K::LX || L.k == K::D || L.k == K::SE;
 		bool lLate = (lexpr && lexpr->type == ExprType::VAR && (L.k == K::S || isList(L.k))) || (lCont && lexpr && (pinned.count(lc) || lexpr->type == ExprType::VAR || (lexpr->type == ExprType::GET && simpleObj(lexpr)))), rLate = rexpr && rexpr->type == ExprType::VAR && (R.k == K::S || isList(R.k));
 		std::string a = lLate ? lc : tmp(), b2 = rLate ? rc : tmp();
-		return "\001 " + (lLate ? std::string() : lty + " " + a + " = " + lc + "; ") + (rLate ? std::string() : rty + " " + b2 + " = " + rc + "; ") + mk(a, b2) + "; })";
+		return "\001 " + (lLate ? std::string() : operandDecl(lty, a, lc, lexpr, {rexpr})) + (rLate ? std::string() : operandDecl(rty, b2, rc, rexpr)) + mk(a, b2) + "; })";
 	};
 auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullptr_t" : v.big ? "ys::IT" : v.k == K::B ? "bool" : v.k == K::I ? "long long" :v.k == K::F ? "double" : cppK(v.k, v.ty); };
 	if (L.k == K::SE && R.k == K::SE && cppT(L.ty) == cppT(R.ty)) {

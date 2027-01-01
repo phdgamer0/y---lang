@@ -1,0 +1,80 @@
+#mode=strict
+~ a local or an operand that reads a text field nobody writes names the field itself; everything that can change under it must still be a copy
+define class Token: {
+	#public:
+		define function __construct__(const kind: int, const text: str) -> object: {
+			let self.kind: int = kind
+			let self.text: str = text
+			let self.value: int | str = text if kind === 0 else kind
+		}
+	#protected:
+	#private:
+}
+define class Note: { ~ its text is written later
+	#public:
+		define function __construct__(const text: str) -> object: { let self.label: str = text }
+		define function rename(const text: str) -> str: {
+			self.label = text
+			return "!"
+		}
+	#protected:
+	#private:
+}
+let const WORDS: set[str] = {"let", "if", "a long word that does not fit into the text itself"}
+let const SHORT: dict[str, int] = {"let": 1, "if": 2}
+define class Reader: {
+	#public:
+		define function __construct__(tokens: list[Token]) -> object: {
+			let self.tokens: list[Token] = tokens
+			let self.at: int = 0
+			let self.names: list[str] = ["let", "x"]
+		}
+		define function peek() -> Token: { return self.tokens[self.at] }
+		define function drop() -> str: { ~ takes the token out of the list: only the local still holds it
+			let const op := self.peek().text
+			let const kept: int | str = self.peek().value
+			let _gone := self.tokens.pop(self.at)
+			self.tokens.append(Token(7, "new token, longer than the texts that fit in place"))
+			return op + "/" + string(kept)
+		}
+		define function known() -> bool: { return self.peek().text is in WORDS }
+		define function weight() -> int: { return SHORT.get(self.peek().text, 0) }
+		define function swap_all(const text: str) -> str: {
+			self.tokens = [Token(1, text)]
+			return text
+		}
+		define function joined() -> str: { return self.peek().text + self.swap_all("second") + self.peek().text }
+		define function first_is(const other: str) -> bool: { return self.names[0] === self.renamed(other) }
+		define function renamed(const other: str) -> str: {
+			self.names[0] = other
+			return other
+		}
+	#protected:
+	#private:
+}
+define function make(const n: int) -> Token: { return Token(n, f"made {n} on the way, a text of some length") }
+define function main() -> None: {
+	let r := Reader([Token(0, "a long word that does not fit into the text itself"), Token(3, "if"), Token(0, "zzz")])
+	println(r.known(), r.weight(), r.drop(), r.known(), r.weight())
+	println(r.drop(), length(r.tokens), r.tokens[1].text)
+	println(r.joined(), r.first_is("x"), r.names)
+	~ the object is made for this statement alone
+	let const t := make(5).text
+	let const v: int | str = make(6).value
+	println(t, v, make(7).text === make(7).text, make(8).text + make(9).text, make(1).text is in WORDS)
+	~ a field that is written later keeps its copy
+	let note := Note("first text of the note, long enough for the heap")
+	let const before := note.label
+	println(note.label + note.rename("second") + note.label, before, note.label === before)
+	~ a local that changes or is handed out
+	let word := r.tokens[0].text
+	word.upper()
+	println(word, r.tokens[0].text)
+	let const shared := make(2).text
+	let const both: list[str] = [shared, make(3).text]
+	println(both, shared)
+	for const tok in r.tokens do: {
+		let const s := tok.text
+		if s is in WORDS or s === "second": { println("seen", s) }
+	}
+}

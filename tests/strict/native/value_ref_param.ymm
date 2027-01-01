@@ -1,0 +1,53 @@
+#mode=strict
+~ a reference parameter next to an object argument: the class of the other argument keeps its place inside the objects that hold it (only the argument bound to `@` counts);
+~ a table made at the top level by a function, in a program whose classes come later
+define function bits(const m: int) -> int: {
+	let n: int = 0
+	for const k in 0..8 do: { if (m && (1 << k)) !== 0: { n += 1 } }
+	return n
+}
+let const TABLE: list[int] = [bits(m) for m in 0..16]
+define class V: {
+	#public:
+		define function __construct__(const x: float, const y: float) -> object: {
+			let const self.x: float = x
+			let const self.y: float = y
+		}
+		define function dot(const o: V) -> float: { return self.x * o.x + self.y * o.y }
+		define function __to_string__() -> str: { return f"<{self.x}, {self.y}>" }
+	#protected:
+	#private:
+}
+define class Ray: {
+	#public:
+		define function __construct__(const from_: V, const to: V) -> object: {
+			let const self.from_: V = from_
+			let const self.to: V = to
+		}
+	#protected:
+	#private:
+}
+define class Scene: {
+	#public:
+		define function __construct__() -> object: { let self.hits: int = 0 }
+		define function nearest(const r: Ray, const most: float, @t: float) -> int: {
+			let const d := r.from_.dot(r.to)
+			if d < most and d < t: {
+				t = d
+				self.hits += 1
+				return self.hits
+			}
+			return -1
+		}
+	#protected:
+	#private:
+}
+define function main() -> None: {
+	let s := Scene()
+	let best: float = 1.0e9
+	for const i in 0..5 do: {
+		let const r := Ray(V(1.0 * i, 2.0), V(3.0, -1.0 * i))
+		println(s.nearest(r, 50.0, @best), best, r.from_, r.to)
+	}
+	println(TABLE, sum(TABLE))
+}

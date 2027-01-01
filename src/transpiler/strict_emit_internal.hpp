@@ -631,6 +631,15 @@ public:
 	bool loopVarStays(ForEachStmt *f, const std::string &var) { return nameStays(f->body, var); }
 	bool frozenCell(TypeP et);
 	std::string letCell(const std::string &name, TypeP sty, const std::string &val);
+	bool heldField(Expr *x, const std::string &c, std::string &obj, std::string &field);
+	bool localStays(const std::string &name);
+	bool lentPath(Expr *x, const std::vector<Stmt *> &rest);
+	bool lentLet(const std::string &name, TypeP sty);
+	bool fieldFixed(const std::string &field);
+	std::set<std::string> fieldsSet; // the names of the fields that some statement outside of a `let self.f` writes (fieldFixed)
+	bool fieldsSetDone = false;
+	std::string operandT(const std::string &T, Expr *x, const std::vector<Expr *> &later = {});
+	std::string operandDecl(const std::string &T, const std::string &name, const std::string &c, Expr *x, const std::vector<Expr *> &later = {});
 	std::string cellFor(Expr *x, TypeP et, const std::string &r);
 	bool splitPiece(Expr *x, double *at = nullptr);
 	bool holdsCell(ForEachStmt *f, const std::string &var, TypeP et);

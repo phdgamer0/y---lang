@@ -99,6 +99,20 @@ public:
 	op plain() const { return op(un(p_)); }
 	unsigned long use_count() const;
 };
+// A handle for a while: it names an object that a list or a field keeps all the time (the emitter proved it), so nothing is counted. With `c` it is a const view.
+template <class T> union Lent {
+	op<T> v;
+	explicit Lent(const op<T> &x, bool c = false) {
+		uintptr_t b;
+		static_assert(sizeof(op<T>) == sizeof b, "a handle is one pointer");
+		std::memcpy(&b, static_cast<const void *>(&x), sizeof b);
+		if (cvt<T>::value && c && b) b |= 1;
+		std::memcpy(static_cast<void *>(&v), &b, sizeof b);
+	}
+	Lent(const Lent &) = delete;
+	explicit Lent(op<T> &&, bool = false) = delete; // a temporary would be gone at once
+	~Lent() {} // (the count was never raised)
+};
 template <class T, class U> inline bool operator==(const op<T> &a, const op<U> &b) { return a.get() == b.get(); }
 template <class T, class U> inline bool operator!=(const op<T> &a, const op<U> &b) { return a.get() != b.get(); }
 template <class T> inline bool operator==(const op<T> &a, std::nullptr_t) { return a.get() == nullptr; }

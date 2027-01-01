@@ -148,9 +148,13 @@ void Emitter::computeValueClasses(const std::vector<Stmt *> &program) {
 		const Resolved *r = x->res;
 		if ((x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && r && r->decl) { // `f(v.x)` with a parameter `@n`: a reference without the sign
 			const auto &as = x->type == ExprType::CALL ? static_cast<CallExpr *>(x)->args : static_cast<MethodCallExpr *>(x)->args;
-			bool anyRef = false;
-			for (auto &p : r->decl->params) anyRef = anyRef || p.mode == CopyMode::REF;
-			if (anyRef) for (Expr *a : as) refTo(argVal(a), x->line);
+			std::vector<const FuncStmt *> ds{r->decl}; // every method the call can reach
+			if (x->type == ExprType::METHOD_CALL) for (CInfo *ci : classOrder) for (FuncStmt *f : ci->methods) if (f->name == r->decl->name) ds.push_back(f);
+			bool plain = true; // argument i is parameter i
+			for (Expr *a : as) if (argVal(a) != a || a->type == ExprType::SPREAD) plain = false;
+			for (const FuncStmt *d : ds) for (auto &p : d->params) if (p.isVariadic || p.isKwargs) plain = false;
+			for (size_t i = 0; i < as.size(); i++)
+				if (std::any_of(ds.begin(), ds.end(), [&](const FuncStmt *d) { return plain ? i < d->params.size() && d->params[i].mode == CopyMode::REF : std::any_of(d->params.begin(), d->params.end(), [](const ParamSpec &p) { return p.mode == CopyMode::REF; }); })) refTo(argVal(as[i]), x->line);
 		}
 		switch (x->type) {
 		case ExprType::VAR: {

@@ -1,0 +1,124 @@
+#mode=strict
+~ `let n := self.nodes[i]` and `let b := self.head.next_box`: a local may name the object without counting it only while the list or the field surely keeps it. Every method here with `gone`
+~ in its name takes the object out while the local is still in use: the object has to live on
+define class Node: {
+	#public:
+		define function __construct__(const name: str, const size: int) -> object: {
+			let const self.name: str = name
+			let self.size: int = size
+		}
+		define function grow(const by: int) -> int: { self.size += by return self.size }
+		define function __to_string__() -> str: { return f"{self.name}:{self.size}" }
+	#protected:
+	#private:
+}
+define class Box: {
+	#public:
+		define function __construct__(node: Node) -> object: {
+			let self.node: Node = node ~ (never written again)
+			let self.spare: Node = Node("spare", 0)
+		}
+	#protected:
+	#private:
+}
+define class Tree: {
+	#public:
+		define function __construct__() -> object: {
+			let self.nodes: list[Node] = []
+			let self.box: Box = Box(Node("boxed", 7))
+			for const i in 0..4 do: { self.nodes.append(Node(f"node{i}", i)) }
+		}
+		define function read_only(const i: int) -> int: {
+			let const n := self.nodes[i]
+			let sum_of: int = 0
+			for const k in 0..n.size do: { sum_of += k * n.size }
+			return sum_of + length(n.name)
+		}
+		define function changes_it(const i: int) -> str: {
+			let n := self.nodes[i]
+			n.grow(10)
+			self.nodes[i].grow(100)
+			return string(n)
+		}
+		define function gone_by_clear(const i: int) -> str: {
+			let const n := self.nodes[i]
+			self.nodes = []
+			let const filler: list[Node] = [Node("filler", k) for k in 0..8]
+			return f"{n} {length(self.nodes)} {filler[7]}"
+		}
+		define function gone_by_store(const i: int) -> str: {
+			let const n := self.nodes[i]
+			self.nodes[i] = Node("other", 1)
+			let const filler: list[Node] = [Node("filler", k) for k in 0..8]
+			return f"{n} {self.nodes[i]} {filler[0]}"
+		}
+		define function gone_by_pop() -> str: {
+			let const n := self.nodes[0]
+			self.nodes.pop(0)
+			let const filler: list[Node] = [Node("filler", k) for k in 0..8]
+			return f"{n} {self.nodes[0]} {filler[1]}"
+		}
+		define function gone_by_callee() -> str: {
+			let const n := self.nodes[0]
+			self.drop_all()
+			let const filler: list[Node] = [Node("filler", k) for k in 0..8]
+			return f"{n} {length(self.nodes)} {filler[2]}"
+		}
+		define function moved_by_append() -> str: {
+			let const n := self.nodes[0]
+			for const k in 0..50 do: { self.nodes.append(Node("more", k)) }
+			return f"{n} {length(self.nodes)}"
+		}
+		define function kept(const i: int) -> Node: {
+			let const n := self.nodes[i]
+			return n
+		}
+		define function path() -> str: {
+			let const n := self.box.node
+			let const before := string(n)
+			self.box.node.grow(1)
+			return before + " " + string(n)
+		}
+		define function gone_field() -> str: {
+			let const n := self.box.spare
+			self.box.spare = Node("new spare", 1)
+			let const filler: list[Node] = [Node("filler", k) for k in 0..8]
+			return f"{n} {self.box.spare} {filler[3]}"
+		}
+		define function drop_all() -> None: { self.nodes = [] }
+	#protected:
+	#private:
+}
+define function local_list() -> str: {
+	let ns: list[Node] = [Node("a", 1), Node("b", 2)]
+	let const n := ns[1]
+	let out := string(n)
+	ns = [Node("c", 3)]
+	out += " " + string(n) + " " + string(ns[0])
+	let m := ns[0]
+	m = Node("d", 4)
+	return out + " " + string(m) + " " + string(ns[0])
+}
+define function other_tree(const keep: bool) -> str: {
+	let t := Tree()
+	let const n := t.nodes[2]
+	if not keep: { t = Tree() t.nodes[2].grow(5) }
+	return f"{n} {t.nodes[2]}"
+}
+define function of_const(const t: Tree) -> str: {
+	let const n := t.nodes[1]
+	return f"{n} {t.read_only(3)} {t.box.node}"
+}
+define function main() -> None: {
+	let t := Tree()
+	println(t.read_only(3), t.changes_it(1), t.nodes[1])
+	println(t.path(), t.gone_field(), of_const(t))
+	let const k := t.kept(2)
+	println(t.gone_by_store(2), k)
+	println(t.moved_by_append(), length(t.nodes))
+	println(t.gone_by_pop())
+	println(t.gone_by_callee())
+	t = Tree()
+	println(t.gone_by_clear(3))
+	println(local_list(), other_tree(true), other_tree(false))
+}

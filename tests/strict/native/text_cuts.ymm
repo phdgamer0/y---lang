@@ -1,0 +1,20 @@
+#mode=strict
+~ after(), before() and between() give None when the text does not hold what they look for: the result is `str | None`
+define function key_of(const line: str) -> str: {
+	let const k: str | None = line.before("=")
+	if k is None: { return "(no key)" }
+	return k
+}
+define function shout(const line: str) -> str: {
+	let const v: str | None = line.after("=")
+	if v is not None: { return v.uppered() + "!" }
+	return "(nothing)"
+}
+define function main() -> None: {
+	for const line in ["name=Ada", "name", "=", "a=b=c", ""] do: { println(key_of(line), shout(line), line.between("a", "c")) }
+	println("<b>bold</b>".between("<b>", "</b>"), "x[".between("[", "]"), "x".between("x", "x"))
+	let const parts: list[str | None] = ["k=v".after("="), "k".after("=")]
+	println(parts)
+	let const sure: str = key_of("k=v")
+	println(sure)
+}

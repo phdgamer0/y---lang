@@ -1,0 +1,8 @@
+#mode=strict
+~ the result of after(), before() and between() may be None: using it as a text needs a check first
+define function main() -> None: {
+	let const a: str = "k=v".after("=")
+	let const b := "k=v".before("=")
+	println(length(b), b + "x")
+	println(a, "k=v".between("k", "v").upper())
+}

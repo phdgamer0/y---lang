@@ -1808,6 +1808,23 @@ void Emitter::finishLet(const std::string &name, K k, bool locked, const std::st
 			vi.held = tmp("held");
 			vi.aliasOk = false;
 			out += ind(1) + "const auto " + vi.held + " = " + cell + ";\n" + ind(1) + "const " + ty + " &" + vi.cpp + " = *" + vi.held + ";\n";
+		} else if (std::string obj, field; !vi.boxed && !dyn && cur && cur->f && !boxedNames.count(name) && !capBox.count(name) && letNow && letNow->name == name && sty && letNow->value && letNow->value->sty && cppT(letNow->value->sty) == ty && localStays(name) && heldField(letNow->value, val, obj, field)) { // `let op = self.peek().text`: a text nobody writes, in an object held here
+			vi.aliasOk = false;
+			if (obj != "this") { const std::string h = tmp("held"); out += ind(1) + "const auto " + h + " = " + obj + ";\n"; obj = h; }
+			out += ind(1) + "const " + ty + " &" + vi.cpp + " = " + obj + field + ";\n";
+		} else if (!vi.boxed && !dyn && k == K::O && !capBox.count(name) && !boxedNames.count(name) && lentLet(name, sty)) { // `let n = self.nodes[i]`: the list keeps the object as long as n is used
+			vi.aliasOk = false;
+			const std::string T = ty.substr(7, ty.size() - 8), l = tmp("lent");
+			static const std::string cs = "ys_cs, ";
+			static const std::regex path("[A-Za-z_]\\w*((->|\\.)[A-Za-z_]\\w*)*");
+			std::string in = val, mark; // the const marks around the place: ctag_if(ys_cs, x), ctag(x)
+			for (std::string x;; in = x) {
+				if (!(x = inCall(in, "ys::ctag(")).empty()) mark = "true";
+				else if ((x = inCall(in, "ys::ctag_if(")).compare(0, cs.size(), cs) == 0) { x = x.substr(cs.size()); if (mark.empty()) mark = "ys_cs"; }
+				else break;
+			}
+			if (mark.empty() || (inCall(in, "ys::at(").empty() && !std::regex_match(in, path))) out += ind(1) + "const " + ty + " &" + vi.cpp + " = " + val + ";\n";
+			else out += ind(1) + "const ys::Lent<" + T + "> " + l + "(" + in + ", " + mark + ");\n" + ind(1) + "const " + ty + " &" + vi.cpp + " = " + l + ".v;\n";
 		} else {
 			if (k == K::G && !vi.boxed && !dyn && plainTexts(name, sty, val)) { vi.plainTexts = true; vi.aliasOk = false; ty = "std::vector<std::string>"; }
 			out += ind(1) + ty + " " + vi.cpp + " = " + val + ";\n";

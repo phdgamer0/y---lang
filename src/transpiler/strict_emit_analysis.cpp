@@ -2305,7 +2305,10 @@ bool Emitter::frozenCell(TypeP et) { // strFrozen: no text and no value of a mix
 // `let v = xs[i]`, `let v = xs.pop()` (the copy `val`): v can name the value inside the cell when nothing in the function changes v: the cell, "" when it needs a copy
 std::string Emitter::letCell(const std::string &name, TypeP sty, const std::string &val) {
 		const std::string cell = cellIn(val);
-		if (cell.empty() || gSpawnTicks || !frozenCell(sty) || !cur || !cur->f) return "";
+		return cell.empty() || gSpawnTicks || !frozenCell(sty) || !cur || !cur->f || !localStays(name) ? "" : cell;
+	}
+// the local can name a value that stays: nothing gives it another value or changes it in place, no closure mentions it, and it is not handed back whole
+bool Emitter::localStays(const std::string &name) {
 		const std::vector<Stmt *> &body = cur->f->body;
 		std::set<std::string> inner; // what the closures of the function mention
 		bool returned = false; // `return v`: a variable of its own is built where the caller wants the result
@@ -2313,7 +2316,65 @@ std::string Emitter::letCell(const std::string &name, TypeP sty, const std::stri
 			if (s->type == StmtType::FUNC) usedNames(static_cast<FuncStmt *>(s)->body, inner);
 			else if (s->type == StmtType::RETURN) { Expr *v = static_cast<ReturnStmt *>(s)->value; if (v && v->type == ExprType::VAR && static_cast<VarExpr *>(v)->name == name) returned = true; }
 		}, [&](Expr *x) { if (x->type == ExprType::LAMBDA) usedNames(static_cast<LambdaExpr *>(x)->body, inner); });
-		return returned || inner.count(name) || !nameStays(body, name) ? "" : cell;
+		return !returned && !inner.count(name) && nameStays(body, name);
+	}
+// no statement of the program writes a field of this name after the constructor made it (`let self.f = v` once): a text in it stays what it is as long as its object lives
+bool Emitter::fieldFixed(const std::string &field) {
+		if (!fieldsSetDone) {
+			fieldsSetDone = true;
+			auto root = [&](Expr *t) { // every field on the way to what is written: `o.f = v`, `o.f[0] = v`, `o.f.g = v`
+				for (; t; t = t->type == ExprType::INDEX ? static_cast<IndexExpr *>(t)->base : t->type == ExprType::GET ? static_cast<GetExpr *>(t)->object : nullptr)
+					if (t->type == ExprType::GET) fieldsSet.insert(static_cast<GetExpr *>(t)->name);
+			};
+			std::function<void(const std::vector<Stmt *> &)> scan = [&](const std::vector<Stmt *> &body) {
+				std::set<std::string> made; // the fields this body makes: a second `let self.f` of a constructor is a write
+				visitStmts(body, [&](Stmt *s) {
+					switch (s->type) {
+					case StmtType::ASSIGN: root(static_cast<AssignStmt *>(s)->target); break;
+					case StmtType::MULTI_ASSIGN: for (Expr *t : static_cast<MultiAssignStmt *>(s)->targets) root(t); break;
+					case StmtType::DELETE: root(static_cast<DeleteStmt *>(s)->target); break;
+					case StmtType::LET: { const std::string &n = static_cast<LetStmt *>(s)->name; const size_t dot = n.find('.'); if (dot != std::string::npos && !made.insert(n).second) fieldsSet.insert(n.substr(dot + 1)); break; }
+					case StmtType::FUNC: scan(static_cast<FuncStmt *>(s)->body); break;
+					default: break;
+					}
+				}, [&](Expr *x) {
+					if (x->type == ExprType::LAMBDA) scan(static_cast<LambdaExpr *>(x)->body);
+					else if (x->type == ExprType::INC_DEC) root(static_cast<IncDecExpr *>(x)->expr);
+					else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) root(static_cast<OwnershipExpr *>(x)->expr);
+					else if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->method == "__construct__") { // a constructor that runs again: only as `super().__construct__(..)` it makes the fields for the first time
+						Expr *o = static_cast<MethodCallExpr *>(x)->object;
+						if (!(o->type == ExprType::CALL && static_cast<CallExpr *>(o)->name == "super") && !(o->type == ExprType::VAR && static_cast<VarExpr *>(o)->name == "super")) fieldsSet.insert("*");
+					}
+				});
+			};
+			for (auto &kv : fns) scan(kv.first->body);
+			scan(*progPtr);
+			for (auto &m : mods) scan(m.program);
+		}
+		return !fieldsSet.count("*") && !fieldsSet.count(field);
+	}
+// `x` = `<object>.f`, its C++ text `c` = `<obj>->f`, where f is a text or a value of a mixed type that nobody writes: whoever holds the object can name the field itself and needs no copy.
+// Not when somebody could see that the object lives longer: a destructor, a weak field, tasks.
+bool Emitter::heldField(Expr *x, const std::string &c, std::string &obj, std::string &field) {
+		if (!x || x->type != ExprType::GET || !x->sty || gSpawnTicks || !strFrozen || !cur || !cur->f || cur->f->name == "__construct__") return false;
+		const K k = kindOf(x->sty);
+		if (!((k == K::S && x->sty->k == TK::Str) || k == K::U)) return false;
+		auto *g = static_cast<GetExpr *>(x);
+		const SType *oc = g->object->sty ? classOfType(g->object->sty) : nullptr;
+		if (!oc || !classes.count(oc->name) || kindOf(g->object->sty) != K::O || objCpp(oc->name).compare(0, 7, "ys::op<") != 0 || !fieldFixed(g->name) || trackedF(g->object->sty, g->name)) return false;
+		if (!dtorClasses.empty() || !weakFamily.empty()) return false;
+		const std::string tail = "->" + FLD(g->name) + fsfx(g->name, x->sty);
+		if (c.size() <= tail.size() || c.compare(c.size() - tail.size(), tail.size(), tail) != 0 || c.find('\001') != std::string::npos) return false;
+		obj = c.substr(0, c.size() - tail.size());
+		int depth = 0; // one expression: nothing outside brackets that binds weaker than `->`
+		for (size_t i = 0; i < obj.size(); i++) {
+			if (obj[i] == '"' || obj[i] == '\'') return false;
+			if (obj[i] == '(' || obj[i] == '[') depth++;
+			else if (obj[i] == ')' || obj[i] == ']') depth--;
+			else if (depth == 0 && (obj[i] == ' ' || obj[i] == '*' || obj[i] == '!' || obj[i] == '?')) return false;
+		}
+		field = tail;
+		return depth == 0;
 	}
 // the cell `r` that a list takes for x: a new one that would hold a copy of what another cell holds is that other cell (no one can tell them apart); a value made by a call is built inside the cell
 std::string Emitter::cellFor(Expr *x, TypeP et, const std::string &r) {

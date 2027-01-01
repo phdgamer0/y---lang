@@ -1038,9 +1038,9 @@ str.char_codes() -> list[int]
 str.partition(sep: str) -> tuple[str, str, str]
 str.rpartition(sep: str) -> tuple[str, str, str]
 str.split_at(index: int) -> tuple[str, str]
-str.after(sub: str) -> str
-str.before(sub: str) -> str
-str.between(start: str, end: str) -> str
+str.after(sub: str) -> str | None
+str.before(sub: str) -> str | None
+str.between(start: str, end: str) -> str | None
 str.common_prefix(other: str) -> str
 str.levenshtein(other: str) -> int
 str.to_int() -> int
