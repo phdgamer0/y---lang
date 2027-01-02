@@ -28,6 +28,31 @@ bool Emitter::handleRebound(const std::vector<Stmt *> &body, const std::string &
 	return bad;
 }
 
+// what a function does with its `@n: str`: 1 = the place gets a new text (`n = ...`, `n += ...`), 2 = the text itself changes (`n.upper()`, `n[0] = c`: every place that shares it sees that).
+// Handed on, captured or used by a nested function: both, as far as the program changes a text in place at all
+int Emitter::textRefWrites(const FuncStmt *f, const std::string &n) {
+	int r = 0;
+	const int any = strAnyInPlace ? 3 : 1;
+	auto isN = [&](Expr *e) { return e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == n; };
+	if (handleRebound(f->body, n)) r |= 1;
+	visitStmts(f->body, [&](Stmt *s) {
+		if (s->type == StmtType::FUNC) r |= any;
+		else if (s->type == StmtType::ASSIGN && static_cast<AssignStmt *>(s)->target->type == ExprType::INDEX && isN(static_cast<IndexExpr *>(static_cast<AssignStmt *>(s)->target)->base)) r |= 2;
+	}, [&](Expr *x) {
+		if (x->type == ExprType::LAMBDA || (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && isN(static_cast<OwnershipExpr *>(x)->expr))) r |= any;
+		if (x->type != ExprType::CALL && x->type != ExprType::METHOD_CALL) return;
+		const std::vector<Expr *> &args = x->type == ExprType::CALL ? static_cast<CallExpr *>(x)->args : static_cast<MethodCallExpr *>(x)->args;
+		const FuncStmt *d = x->res ? x->res->decl : nullptr;
+		for (size_t i = 0; i < args.size(); i++) if (isN(args[i]) && (x->res && (x->res->kind == Resolved::FunctionValue || (d && i < d->params.size() && d->params[i].mode == CopyMode::REF)))) r |= any;
+		if (x->type == ExprType::METHOD_CALL && strInPlaceMethod(static_cast<MethodCallExpr *>(x)->method)) {
+			Expr *o = static_cast<MethodCallExpr *>(x)->object;
+			while (o->type == ExprType::METHOD_CALL) o = static_cast<MethodCallExpr *>(o)->object; // `n.trim().upper()`
+			if (isN(o)) r |= 2;
+		}
+	});
+	return r;
+}
+
 // `for c in s`, `let c = s[i]`: body never changes c, so c can name the shared text of one letter (ys::letter)
 bool Emitter::letterStays(const std::vector<Stmt *> &body, const std::string &n) { return !handleRebound(body, n) && !mutatedNames(body).count(n); }
 bool Emitter::staysInFrame(const std::vector<Stmt *> &body) {

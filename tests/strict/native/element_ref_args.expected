@@ -1,0 +1,16 @@
+bound ["changed", "b!"] ["a", "b"]
+slice ["changed", "b!"] ["a", "b"]
+plus ["changed", "b!"] ["a", "b", "z"]
+extend ["changed", "b!"] ["y", "a", "b"]
+comprehension ["changed", "b!"] ["a", "b"]
+literal ["changed", "b!"] ["a", "k"]
+append ["changed", "b!"] ["b", "a"]
+store ["changed", "b!"] ["a"]
+same list ["changed!", "b", "a!"]
+in place ["A", "b"] ["A", "b"]
+then a new text ["A", "changed"] ["A", "b"]
+loop ["a1", "b1"] ["a", "b"]
+name ["a2", "b"] ["a", "b"]
+bigint [99, 6] [5, 6]
+Program finished successfully in X seconds with code 0
+rc=0

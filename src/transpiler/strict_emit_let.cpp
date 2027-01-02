@@ -1563,7 +1563,14 @@ void Emitter::elemAlias(LetStmt *l, OwnershipExpr *o, std::string &out) {
 		if (idx.k != K::I || idx.big) unsup("reference index of this type", l->line, l->col);
 		if (numElem) {
 			std::string keep = tmp();
-			out += ind(1) + "auto " + keep + " = ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(l->value) + ");\n"; // the cell stays alive as long as the reference
+			int refs = 0; // references to elements of this list in the function: each holds the cell, so `own` could not tell a second one from a list that shares it
+			visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *x) {
+				if (x->type != ExprType::OWNERSHIP || static_cast<OwnershipExpr *>(x)->mode != CopyMode::REF || static_cast<OwnershipExpr *>(x)->expr->type != ExprType::INDEX) return;
+				Expr *base = static_cast<IndexExpr *>(static_cast<OwnershipExpr *>(x)->expr)->base;
+				if (base->type == ExprType::VAR && static_cast<VarExpr *>(base)->name == ln) refs++;
+			});
+			if (refs > 1) unsup("several references to elements of one list of bigint", l->line, l->col);
+			out += ind(1) + "auto " + keep + " = ys::own(ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(l->value) + "));\n"; // the cell stays alive as long as the reference
 			VarInfo &nv = declare(l->name, K::I, true, l->line, l->col, l->sty);
 			nv.dyn = true; nv.typedBig = true; nv.isAlias = true; nv.aliasOk = false;
 			out += ind(1) + "ys::IOwn &" + nv.cpp + " = ys::num_iown(*" + keep + ");\n";

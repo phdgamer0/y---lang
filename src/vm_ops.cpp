@@ -611,7 +611,7 @@ bool coerceToType(Value &v, ValueType want) {
 		return true;
 	if (v.type == ValueType::REFERENCE) {
 		Value *t = v.get_ptr_safe();
-		return t && t->type == want;
+		return t && (t->type == want || (want == ValueType::BIGINT && t->type == ValueType::INT)); // a small bigint is held as an int
 	}
 	if (want == ValueType::FLOAT && v.type == ValueType::INT)
 		v = Value::Float((double)v.asInt());
@@ -1162,6 +1162,8 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			argVal.isConst = false; // see inlineCall: const does not travel by value
 		if (p.type != ValueType::NOTYPE)
 			argVal.isLocked = true;
+		if (argVal.type == ValueType::REFERENCE)
+			argVal.fw = p.type == ValueType::BIGINT ? FW_REF_BIGINT : 0;
 		finalArgs[i] = argVal;
 	}
 	// leftovers: extra positional values, or keywords that matched nothing
@@ -2972,10 +2974,13 @@ void PropRefObject::checkStore(const Value &v, int l, int c) { // the rules of `
 bool lockForbids(const Value &ref, const Value &target, const Value &v) {
 	if (target.type == ValueType::NOTYPE || target.type == v.type || (target.type == ValueType::BIGINT && v.type == ValueType::INT))
 		return false;
-	if (target.type == ValueType::INT && v.type == ValueType::BIGINT && ref.type == ValueType::REFERENCE) // a field declared bigint may hold a small number as an int
+	if (target.type == ValueType::INT && v.type == ValueType::BIGINT && ref.type == ValueType::REFERENCE) { // a field declared bigint may hold a small number as an int
+		if (ref.fw == FW_REF_BIGINT && !target.isLocked)
+			return false;
 		if (auto *p = dynamic_cast<PropRefObject *>(ref.ref.get()))
 			if (auto *sp = p->declaredSpec())
 				return (*sp)->base != ValueType::BIGINT;
+	}
 	return true;
 }
 void DictRefObject::checkStore(const Value &v, int l, int c) {
@@ -2988,7 +2993,9 @@ void pointAgain(Value &slot, const Value &ref, int line, int col) {
 	const bool isRef = slot.type == ValueType::REFERENCE;
 	if (slot.isConst && !(isRef && slot.frozen))
 		throw ConstError(isRef ? "Cannot assign to const reference" : "Cannot assign to const variable", line, col);
+	const uint8_t mark = isRef ? slot.fw : 0; // FW_REF_BIGINT belongs to the parameter
 	slot = ref;
+	slot.fw = mark;
 	slot.frozen = ref.isConst;
 }
 

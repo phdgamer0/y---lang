@@ -1,0 +1,20 @@
+#mode=strict
+~ a small bigint is held as an int: a reference parameter of type bigint takes it, as a by-value one does
+define function grow(@s: bigint) -> None: {
+   s = s * s + bigint(1)
+}
+define function twice(@s: bigint) -> None: {
+   grow(@s)
+   s += bigint(9000000000000000000)
+   grow(@s)
+}
+define function main() -> None: {
+   let a: bigint = bigint(5)
+   for const _i in 0..7 do: {
+      grow(@a)
+   }
+   println(a)
+   let b: bigint = bigint(7)
+   twice(@b)
+   println(b)
+}

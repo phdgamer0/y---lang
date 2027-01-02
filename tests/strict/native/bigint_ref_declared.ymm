@@ -1,0 +1,32 @@
+#mode=strict
+~ the place keeps its own declared type: an int reached through a bigint parameter does not grow
+define function grow(@s: bigint) -> None: {
+   s = s * bigint(4000000000000000000)
+}
+define function elsewhere(@s: bigint) -> None: {
+   let t: bigint = bigint(3)
+   s = @t
+   s = s * bigint(4000000000000000000)
+   println(t)
+}
+define function main() -> None: {
+   let big: bigint = bigint(5)
+   elsewhere(@big)
+   println(big)
+   let xs: list[bigint] = [bigint(5)]
+   grow(@xs[0])
+   println(xs)
+   let n: int = 5
+   try: {
+      grow(@n)
+   } catch Error as e do: {
+      println(e.message)
+   }
+   let ns: list[int] = [5]
+   try: {
+      grow(@ns[0])
+   } catch Error as e do: {
+      println(e.message)
+   }
+   println(n, ns)
+}

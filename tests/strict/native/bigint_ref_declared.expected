@@ -1,0 +1,8 @@
+12000000000000000000
+5
+[20000000000000000000]
+Type mismatch for 'n': expected int(), got bigint()
+Cannot put bigint() into list()[int()]
+5 [5]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -594,8 +594,10 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 							continue;
 						}
 						if (idx.k != K::I) unsup("reference index of this type", line, col);
+						const int writes = ar.want == K::S ? textRefWrites(fi.f, p.name) : 0;
+						if (writes == 3) unsup("a text element that the function both replaces and changes in place through its reference parameter", line, col);
 						std::string t = tmp();
-						ar.refDecl = std::string(ar.want == K::I ? "long long" : ar.want == K::S ? "std::string" : "double") + " &" + t + " = " + (ar.want == K::S ? "*" : "") + "ys::at(" + lv->cpp + ", " + idx.c + ", " + std::to_string(line) + ", " + std::to_string(col) + "); ";
+						ar.refDecl = std::string(ar.want == K::I ? "long long" : ar.want == K::S ? "std::string" : "double") + " &" + t + " = " + (ar.want != K::S ? "" : writes == 1 ? "*ys::own(" : "*") + "ys::at(" + lv->cpp + ", " + idx.c + ", " + std::to_string(line) + ", " + std::to_string(col) + (writes == 1 ? ")); " : "); ");
 						ar.refName = t;
 					} else {
 						auto *g = static_cast<GetExpr *>(x);

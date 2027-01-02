@@ -178,6 +178,7 @@ bool valueFitsTypeExact(const Value &v, const TypeSpec &spec); // a member of th
 void checkRefLoop(const Value &nv, const Value *dst, int line, int col);
 void pointAgain(Value &slot, const Value &ref, int line, int col);
 inline void constPlace(Value &ref, bool c) { ref.isConst = ref.frozen = c; } // a reference to a place inside a const
+constexpr uint8_t FW_REF_BIGINT = 0x20; // Value::fw of a REFERENCE bound to a parameter of type bigint: a small bigint is held as an int, and it may grow
 bool lockForbids(const Value &ref, const Value &target, const Value &v); // a locked target reached through `ref` cannot hold a value of v's type
 inline bool refTakes(const Value &ref, const Value &v) { return ref.type != ValueType::REFERENCE || !ref.ref || static_cast<RefObject *>(ref.ref.get())->takes(v); } // checkRefWrite has nothing to do
 void checkRefWrite(const Value &ref, const Value &v, int line, int col); // write through @xs[i] / @d[k]

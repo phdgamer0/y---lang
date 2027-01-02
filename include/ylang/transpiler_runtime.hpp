@@ -382,7 +382,7 @@ inline void __y_store_val(Value &slot, bool isConst, bool isLocked, const Value 
         if (tgt->isConst) throw ConstError("Cannot assign to const variable via reference", 0, 0);
         if (isLocked && tgt->type == ValueType::FLOAT && (nv.type == ValueType::INT || nv.type == ValueType::BIGINT)) // `@x: float` is a declared float: it widens an int
             return __y_store_val(slot, isConst, isLocked, Value::Float(nv.asFloat()), alias);
-        if (!isLocked && !refTakes(slot, nv)) checkRefWrite(slot, nv, 0, 0); // first: it may widen an int (a typed `@x: T` parameter: its own lock speaks)
+        if ((!isLocked || slot.fw == FW_REF_BIGINT) && !refTakes(slot, nv)) checkRefWrite(slot, nv, 0, 0); // first: it may widen an int (a typed `@x: T` parameter: its own lock speaks)
         if ((tgt->isLocked || isLocked) && lockForbids(slot, *tgt, nv))
             throw TypeError("Cannot change type of locked variable via reference: it holds " + typeSpecName(tgt->type) + ", got " + typeSpecName(nv.type), 0, 0);
         bool c = tgt->isConst, l = tgt->isLocked;
@@ -738,6 +738,7 @@ inline void __y_rebind_env(const std::shared_ptr<Env> &env, const std::string &n
     owner->set(name, ref, var.isLocked, c);
     var.alias = nullptr; // no raw alias: a reference must be able to die
     var.value.frozen = fromPlace;
+    var.value.fw = slot.fw; // FW_REF_BIGINT stays with the parameter
 }
 inline Value __y_const(Value v) { v.isConst = true; return v; } // the value a `let const` holds
 // `x = v` for a variable declared with a type: the VM's check (and coercion) against the declared spec
@@ -3015,6 +3016,7 @@ inline void __y_check_param(Value &v, ValueType want, const char *name) {
     if (!coerceToType(c, want))
         throw TypeError(std::string("Type mismatch for '") + name + "': expected " + typeSpecName(want) + ", got " + typeSpecName(v.type == ValueType::REFERENCE && v.get_ptr_safe() ? v.get_ptr_safe()->type : v.type), 0, 0);
     if (v.type != ValueType::REFERENCE && c.type != ValueType::REFERENCE) v = c; // an int argument of a float parameter arrives as a float
+    if (v.type == ValueType::REFERENCE) v.fw = want == ValueType::BIGINT ? FW_REF_BIGINT : 0;
 }
 inline void __y_check_param(const Value &v, ValueType want, const char *name) { Value c = v; __y_check_param(c, want, name); } // a `const` parameter is held as const Value &: checked, never widened in place
 // `*nums: int()` / `**opts: int()`: every element is checked (and widened) as the VM binder does

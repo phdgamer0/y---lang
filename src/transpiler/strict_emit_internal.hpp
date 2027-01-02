@@ -695,6 +695,8 @@ public:
 	// D221: no code of the program changes a string in place (`s[i] = c`, `+=` on an element, a reference to a string element, an in-place string method on an element): two lists that
 	// hold one string cell cannot be told apart from two lists that hold equal strings, so the sharing of the cells need not be reproduced
 	bool strFrozen = false;
+	bool strAnyInPlace = false; // some text of the program is changed in place (`s.upper()`, `s[0] = c`)
+	int textRefWrites(const FuncStmt *f, const std::string &n); // strict_emit_borrow.cpp
 	bool frozenStrs(TypeP t) { return strFrozen && t && t->k == TK::List && t->args.size() == 1 && t->args[0]->k == TK::Str && kindOf(t) == K::G; } // `$x` of such a list can hold the same cells
 	const Expr *slotGet = nullptr; // the `d.get(k, c)` of `d[k] = d.get(k, c) + 1`: the slot is looked up once, slotName points to it (slotMade: it is the slot, made when the key is new)
 	bool slotMade = false;

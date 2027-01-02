@@ -1,0 +1,17 @@
+#mode=strict
+~ the function hands its reference on: the place still gets its own text
+define function add(@s: str) -> None: {
+   s += "!"
+}
+define function pass_on(@s: str) -> None: {
+   add(@s)
+   s = s + "?"
+}
+define function main() -> None: {
+   let xs: list[str] = ["a", "b"]
+   let const ys: list[str] = xs
+   let const zs: list[str] = [xs[0]]
+   pass_on(@xs[0])
+   pass_on(@xs[0])
+   println(xs, ys, zs)
+}

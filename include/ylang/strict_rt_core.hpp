@@ -1380,6 +1380,14 @@ template <std::size_t I, class... T> struct tuple_element<I, ys::OT<T...>> : std
 }
 namespace ys {
 template <class T> inline T &dr(const ys::Cp<T> &p) { return *p; }
+// `put(@xs[0])` of a function that gives its parameter a new text: lists that were copied from xs share the cell, in the VM each has a place of its own. The place gets its own cell first
+template <class T> inline ys::Cp<T> &own(ys::Cp<T> &c) {
+	if (c.use_count() > 1) {
+		ys::Cp<T> n = ys::mkc<T>(*c);
+		c = std::move(n);
+	}
+	return c;
+}
 template <class T> inline T dr(ys::Cp<T> &&p) { if (p.use_count() == 1) return std::move(*p); return *p; } // a pointer that is a temporary: take the value now
 template <class T> inline T cp(const ys::Cp<T> &p) { return *p; } // an immutable element, by value
 // Nest versioning (docs/native-optimisation-hunt.md B8, report D226): before a loop nest the emitter asks once whether every index the nest uses is inside its list; if so the
