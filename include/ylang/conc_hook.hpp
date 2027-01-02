@@ -9,6 +9,7 @@ struct ConcNativeHooks {
 	void (*spawn)(std::function<void()> body);
 	void (*bridge_lock)();
 	void (*bridge_unlock)();
+	void (*turn_due)(); // concTurnDue
 };
 extern ConcNativeHooks g_concNative;
 // A __destruct__ begins (true) or has ended (false) in the running task (src/vm_ops.cpp, runDestructor): what waits in the scope that dropped the object is put aside, and in a cancelled

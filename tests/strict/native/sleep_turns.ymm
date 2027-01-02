@@ -1,0 +1,45 @@
+#mode=strict
+~ a task that waits with Time.Sleep holds its worker thread; between two sleeps the tasks that are ready there get their turn
+import Time
+
+define class Box: {
+   #public:
+      define function __construct__() -> object: { let self.n: int = 0 }
+   #protected:
+   #private:
+}
+let const HUB: Mutex[Box] = Mutex[Box](Box())
+let const ON: Atomic[int] = Atomic[int](1)
+let const ENDED: Atomic[int] = Atomic[int](0)
+
+define function touch(const rounds: int) -> None: {
+   let b := HUB.lock()
+   for const i in 0..rounds do: { b.n = (b.n * 31 + i) % 1000003 }
+}
+define function ticker() -> None: {
+   while ON.load() === 1 do: {
+      touch(25000)
+      Time.Sleep(2)
+   }
+}
+define function worker() -> None: {
+   for const _r in 0..3 do: { touch(300) }
+   ENDED.add(1)
+}
+define function main() -> None: {
+   let const tick := spawn ticker()
+   let crew: list[Task[None]] = []
+   for const i in 0..60 do: {
+      crew.append(spawn worker())
+      if i % 6 === 0: { sleep(0.001) }
+   }
+   let waited: int = 0
+   while ENDED.load() < 60 and waited < 2000 do: {
+      sleep(0.01)
+      waited += 1
+   }
+   let const late: int = 60 - ENDED.load()
+   ON.store(0)
+   tick.join()
+   println("tasks that never got their turn:", late)
+}

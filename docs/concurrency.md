@@ -76,7 +76,7 @@ who waits for you is `DeadlockError`.
 
 ## Time, cancellation, errors
 
-`sleep(seconds)`, `yield()`. `t.cancel()` cancels the task and the tasks it started: the task gets `CancelledError` at its next wait or loop
+`sleep(seconds)`, `yield()`. In a task use `sleep(seconds)`: `Time.Sleep(ms)` stops the whole thread and with it every other task of that thread; the task gives its turn away only afterwards, at its next loop turn. `t.cancel()` cancels the task and the tasks it started: the task gets `CancelledError` at its next wait or loop
 turn, again at every later wait (sticky). A wait is `sleep`, `yield`, `join`, `send`, `recv`, `try_send`, `try_recv`, `select`, `lock`, `read` or `write`, also when it would go through at once. `CancelledError` is not an `Error`: `catch Error` does not see it; `finally` and `catch CancelledError`
 do. While a `finally` or a `catch CancelledError` body or a `__destruct__` runs, waits are not cancelled (cleanup may block), at most 5 s (`--cleanup-grace=S`), counted from the cancellation or, when that came
 before, from the start of the cleanup; then the wait raises `CancelledError` ("cleanup did not finish within 5 s"). A cancellation that comes during the cleanup is raised at the next wait or loop turn after it.

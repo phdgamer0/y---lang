@@ -1,6 +1,7 @@
 #include "ylang/int128.hpp"
 // Typed entry points of the built-in libraries; see include/ylang/lib_typed.hpp.
 #include "ylang/lib_typed.hpp"
+#include "ylang/conc.hpp"
 #include "ylang/errors.hpp"
 #include "ylang/objects.hpp"
 #include <algorithm>
@@ -99,6 +100,7 @@ void TimeSleep(double ms, int l, int c) {
 	if (!(ms >= 0)) fail("ValueError", ms < 0 ? "Sleep() cannot wait a negative time" : "Sleep() cannot wait NaN milliseconds", l, c);
 	ms = std::min(ms, 3e12); // 95 years: a longer wait overflows the clock and would return at once
 	std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(ms));
+	concTurnDue();
 }
 // not std::localtime: its result is one buffer for all threads. The second a moment lies in is the floor, also before 1970.
 bool LocalTime(double ts, std::tm &out) {

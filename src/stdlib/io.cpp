@@ -325,13 +325,17 @@ void Interpreter::registerIoModules() {
 			string cmd = args[0].asString();
 			string file = args[1].asString();
 			string full_cmd = cmd + " > " + file + " 2>&1";
-			return Value::Int(exitStatus(std::system(shellLine(full_cmd).c_str())));
+			const long long code = exitStatus(std::system(shellLine(full_cmd).c_str()));
+			concTurnDue();
+			return Value::Int(code);
 		}, "command:s, file:s");
 		define("Console", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Console() expects 1 argument (command)", l, c);
 			string cmd = valueToString(args[0]);
-			return Value::Int(exitStatus(std::system(shellLine(cmd).c_str())));
+			const long long code = exitStatus(std::system(shellLine(cmd).c_str()));
+			concTurnDue();
+			return Value::Int(code);
 		}, "command:s");
 		define("Exec", [](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
@@ -355,6 +359,7 @@ void Interpreter::registerIoModules() {
 #else
          pclose(pipe);
 #endif
+			concTurnDue();
 			return Value::String(result);
 		}, "command:s");
 		// D172: Os.Run(command) -> (out, err, code): what the command printed on stdout and on stderr, and its exit status (Exec keeps returning stdout only)
@@ -382,6 +387,7 @@ void Interpreter::registerIoModules() {
 #else
 			long long code = exitStatus(pclose(pipe));
 #endif
+			concTurnDue();
 			{
 				std::ifstream in(errFile, std::ios::binary);
 				std::ostringstream ss;

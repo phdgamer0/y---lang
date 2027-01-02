@@ -513,6 +513,7 @@ ProcessResult ProcessRun(const vector<string> &argv, const string &input, const 
 		fail("TimeoutError", "Process.run: '" + argv[0] + "' did not finish in " + std::to_string(timeout) + " s", l, c);
 	}
 	if (timeout <= 0) while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
+	concTurnDue();
 	res.code = WIFEXITED(st) ? WEXITSTATUS(st) : WIFSIGNALED(st) ? -WTERMSIG(st) : -1;
 	return res;
 #endif
@@ -838,6 +839,7 @@ void Interpreter::registerStdlib2Modules() {
 					Child &ch = childOf(a[0], "Process.wait", l, c);
 					pumpChild(ch, 20);
 					if (reapChild(ch, false)) {
+						concTurnDue();
 						for (int k = 0; k < 4 && (ch.fout >= 0 || ch.ferr >= 0); k++) pumpChild(ch, 5); // what the child wrote last
 						return Value::Int(ch.status);
 					}

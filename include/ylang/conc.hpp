@@ -28,6 +28,8 @@ extern bool g_concActive;
 // the worker to another ready task; also where a cancelled task gets its CancelledError in a loop that never blocks
 void concShield(bool on); // a finally block or a handler of a cancellation starts / is over
 void concPreempt(bool call);
+// a call that held the whole thread (Time.Sleep, a wait for a process) is over: the running task gives its turn away at its next loop turn, not only when its loop budget is used up
+void concTurnDue();
 #endif
 // a blocking read or write on `fd` is next: park this task until the descriptor is ready when other tasks exist (POSIX poll; no-op elsewhere)
 void concWaitFd(int fd, bool forWrite, int line, int col);

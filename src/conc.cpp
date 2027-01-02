@@ -2622,7 +2622,11 @@ void registerConcurrency(Env &env) {
 // ---- I/O that yields (docs/concurrency.md "I/O"): the caller is about to do a blocking read or write on `fd`; when other tasks exist this one
 // parks until the descriptor is ready, so they keep running. The blocking call itself then returns at once. Without a second task and in
 // --deterministic mode this returns immediately (the call just blocks, as before). On Windows concWaitFd always does: the descriptors of the core are no sockets.
-ConcNativeHooks g_concNative{nullptr, nullptr, nullptr, nullptr, nullptr};
+ConcNativeHooks g_concNative{nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+void concTurnDue() {
+	if (g_concNative.turn_due) g_concNative.turn_due();
+	else if (g_concActive && !S().det && g_hot.backedgeBudget > 1) g_hot.backedgeBudget = 1; // (not under --deterministic: there only the seed decides)
+}
 void concBridgeLock() { if (g_concNative.bridge_lock) g_concNative.bridge_lock(); }
 void concBridgeUnlock() { if (g_concNative.bridge_unlock) g_concNative.bridge_unlock(); }
 void concSpawn(std::function<void()> body) {
