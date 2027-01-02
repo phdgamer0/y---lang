@@ -1,0 +1,195 @@
+#mode=strict
+~ `let row = rows[i]` names the inner list itself where nothing that follows changes such a list; everywhere else it is a list of its own, as in the VM
+define class Box: {
+   #public:
+      define function __construct__() -> object: {
+         let self.rows: list[list[int]] = [[1, 2], [3, 4]]
+         let self.row: list[int] = [0]
+         let self.names: dict[str, list[str]] = {"a": ["x", "y"]}
+      }
+      define function grow(const i: int) -> None: { self.rows[i].append(99) }
+      define function replace_row(const i: int) -> None: { self.rows[i] = [7, 7, 7] }
+      define function own(const v: int) -> None: { self.row.append(v) }
+   #protected:
+   #private:
+}
+
+define function push(@rows: list[list[int]], const i: int, const v: int) -> None: { rows[i].append(v) }
+define function total(const t: list[int]) -> int: {
+   let s: int = 0
+   for const x in t do: { s += x }
+   return s
+}
+define function first_row(@rows: list[list[int]]) -> list[int]: {
+   let const row := rows[0]
+   rows[0].append(5)
+   return row
+}
+define function read_row(const rows: list[list[int]], const i: int) -> int: {
+   let const row := rows[i]
+   let out: list[int] = []
+   for const k in 0..length(row) do: { out.append(row[k] * 2) }
+   return total(out) + length(row)
+}
+
+define class P: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function bump() -> None: { self.n += 1 }
+   #protected:
+   #private:
+}
+define function texts(const grid: list[list[str]]) -> str: {
+   let out: str = ""
+   for const i in 0..length(grid) do: {
+      let const cells := grid[i]
+      let parts: list[str] = []
+      for const c in cells do: { parts.append(c.uppered()) }
+      parts.append(string(length(cells)))
+      out += parts.join(",") + ";"
+   }
+   return out
+}
+define function dicts(const many: list[dict[str, int]], const groups: dict[str, list[int]]) -> int: {
+   let sum_: int = 0
+   for const i in 0..length(many) do: {
+      let const d := many[i]
+      for const k, v in d do: { sum_ += v + length(k) }
+      if "b" is in d: { sum_ += d["b"] }
+   }
+   for const k in ["x", "y"] do: {
+      let const g := groups[k]
+      let seen: dict[int, bool] = {}
+      for const v in g do: { seen[v] = true }
+      sum_ += length(seen) * 100 + g[-1]
+   }
+   return sum_
+}
+define function sets(const many: list[set[int]], const v: int) -> int: {
+   let n: int = 0
+   for const i in 0..length(many) do: {
+      let const s := many[i]
+      if v is in s: { n += length(s) }
+   }
+   return n
+}
+define function objects(const many: list[list[P]]) -> int: {
+   let n: int = 0
+   for const i in 0..length(many) do: {
+      let const ps := many[i]
+      for const p in ps do: { n += p.n }
+      if length(ps) > 1: { n += ps[1].n * 1000 }
+   }
+   return n
+}
+~ found before a loop that changes another list of the same type, with an early return and a throw
+define function search(const rows: list[list[int]], const at: int, const want: int) -> int: {
+   let const row := rows[at]
+   let path: list[int] = [at]
+   for const x in row do: {
+      if x === want: { return length(path) }
+      if x < 0: { throw ValueError(f"negative in {row}") }
+      path.append(x)
+   }
+   return -length(path)
+}
+
+define function main() -> None: {
+   println(texts([["a", "b"], [], ["c"]]))
+   println(dicts([{"a": 1}, {"b": 2, "cc": 3}], {"x": [1, 1, 2], "y": [5]}))
+   println(sets([{1, 2}, {2, 3, 4}, {9}], 2))
+   let objs: list[list[P]] = [[P(1), P(2)], [P(3)]]
+   println(objects(objs))
+   objs[0][1].bump()
+   println(objects(objs))
+   println(search([[1, 2, 3], [4, -1]], 0, 3), search([[1, 2, 3]], 0, 9))
+   try: { println(search([[1], [4, -1]], 1, 9)) } catch ValueError as er do: { println(er.message) }
+   try: { println(search([[1], [4, -1]], 2, 9)) } catch IndexError as er do: { println(er.message) }
+   let rows: list[list[int]] = [[1, 2, 3], [4, 5, 6], [7]]
+   ~ held: other lists change
+   let mine: list[int] = []
+   for let i = 2 if i >= 0 then i-- do: {
+      let const row := rows[i]
+      mine.append(row[0])
+      mine.append(length(row))
+      println(row, total(row), read_row(rows, i))
+   }
+   println(mine)
+   ~ the row changes in place, is replaced, is taken out of the list
+   let const a := rows[0]
+   rows[0].append(10)
+   println(a, rows[0])
+   let const b := rows[1]
+   rows[1][0] = 40
+   println(b, rows[1])
+   let const c := rows[1]
+   rows[1] = [0]
+   println(c, rows[1])
+   let const d := rows[2]
+   rows = rows[0:2]
+   println(d, rows)
+   let const e := rows[0]
+   rows.clear()
+   println(e, rows)
+   rows.append([1])
+   let const f := rows[0]
+   for const k in 0..100 do: { rows.append([k]) }
+   println(f, length(rows))
+   let const g := rows[3]
+   push(@rows, 3, 8)
+   println(g, rows[3])
+   let const h := rows[4]
+   rows[4][0]++
+   println(h, rows[4])
+   println(first_row(@rows), rows[0])
+   ~ the local itself changes: it is a copy
+   let w := rows[5]
+   w.append(1)
+   w[0] = 77
+   println(w, rows[5])
+   let z := rows[6]
+   z = [1, 1]
+   println(z, rows[6])
+   ~ a list that shares its rows with another one
+   let shared: list[list[int]] = [rows[7], rows[8]]
+   let const s := rows[7]
+   shared[0].append(3)
+   println(s, rows[7], shared)
+   ~ fields and methods
+   let o := Box()
+   let const p := o.rows[0]
+   o.own(4)
+   o.row.append(5)
+   println(p, o.row)
+   let const q := o.rows[0]
+   o.grow(0)
+   println(q, o.rows)
+   let const r := o.rows[1]
+   o.replace_row(1)
+   println(r, o.rows)
+   ~ dicts of lists
+   let const n := o.names["a"]
+   let seen: list[str] = []
+   for const t in n do: { seen.append(t + "!") }
+   println(n, seen)
+   let const m := o.names["a"]
+   o.names["a"].append("z")
+   println(m, o.names)
+   let const l := o.names["a"]
+   o.names["a"] = ["new"]
+   o.names.pop("a")
+   println(l, o.names)
+   ~ rows of texts, and a loop whose rest changes the row late
+   let grid: list[list[str]] = [["a", "b"], ["c"]]
+   for const i in 0..2 do: {
+      let const cells := grid[i]
+      println(cells.join("-"), length(cells))
+      if i === 1: { grid[0].append(cells[0]) }
+   }
+   println(grid)
+   for const i in 0..2 do: {
+      let const cells := grid[i]
+      if i === 0: { grid[i] = ["fresh"] }
+      println(cells, grid[i])
+   }
+}

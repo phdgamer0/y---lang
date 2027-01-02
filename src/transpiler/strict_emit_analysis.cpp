@@ -2287,22 +2287,28 @@ bool Emitter::cellsStay(ForEachStmt *f, const std::string &var, TypeP et, TypeP 
 		bool ok = !gSpawnTicks && loopVarStays(f, var); // (with tasks, another one can run at each turn)
 		const std::string te = cppT(et), tc = coll ? cppT(coll) : std::string();
 		auto same = [&](const SType *t) { if (!t) return false; std::string c = cppT(t); return c == te || (!tc.empty() && c == tc); };
-		std::set<std::string> inner; // names the body declares: nothing is known about them here
+		std::set<std::string> inner, own; // names the body declares: nothing is known about them here, except that a `let` makes a list of its own (own)
 		visitStmts(body, [&](Stmt *st) {
-			if (st->type == StmtType::LET) inner.insert(static_cast<LetStmt *>(st)->name);
+			if (st->type == StmtType::LET) own.insert(static_cast<LetStmt *>(st)->name);
 			else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) inner.insert(n);
 			else if (st->type == StmtType::FOR_EACH) for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) inner.insert(n);
 		}, [](Expr *) {});
+		for (const std::string &n : inner) own.erase(n);
+		for (const std::string &n : own) inner.insert(n);
 		Expr *walked = f->collections.size() == 1 ? f->collections[0] : nullptr;
+		Expr *walkedVar = walked && walked->type == ExprType::CALL && static_cast<CallExpr *>(walked)->name == "enumerate" && !static_cast<CallExpr *>(walked)->args.empty() ? static_cast<CallExpr *>(walked)->args[0] : walked; // `enumerate(xs)` walks xs
+		if (walkedVar && walkedVar->type != ExprType::VAR) walkedVar = nullptr;
 		const bool walkedKnown = walked && (walked->type == ExprType::VAR ? walked->sty && localArg(walked, kindOf(walked->sty)) : walked->type == ExprType::GET || walked->type == ExprType::INDEX);
 		auto apart = [&](Expr *x) { // a plain local list that is not the walked one: a C++ object of its own, a change of it leaves the walked list and its elements alone
+			if (x->type == ExprType::GET && te != tc && x->sty && cppT(x->sty) == te) return true; // so is the list a field holds (a program that puts such a list into a container is refused), unless it can be the walked one
+			if (x->type == ExprType::VAR && own.count(static_cast<VarExpr *>(x)->name) && !find(static_cast<VarExpr *>(x)->name)) return true;
 			if (!walkedKnown || x->type != ExprType::VAR || !x->sty) return false;
 			const std::string &n = static_cast<VarExpr *>(x)->name;
 			return !inner.count(n) && localArg(x, kindOf(x->sty)) && !(walked->type == ExprType::VAR && static_cast<VarExpr *>(walked)->name == n);
 		};
 		visitStmts(body, [&](Stmt *st) {
 			switch (st->type) {
-			case StmtType::ASSIGN: { Expr *t = static_cast<AssignStmt *>(st)->target; if (t->type == ExprType::INDEX) { if (same(static_cast<IndexExpr *>(t)->base->sty) && !apart(static_cast<IndexExpr *>(t)->base)) ok = false; } else if (t->type == ExprType::GET) { if (same(t->sty)) ok = false; } else if (t->type != ExprType::VAR) ok = false; break; }
+			case StmtType::ASSIGN: { Expr *t = static_cast<AssignStmt *>(st)->target; if (t->type == ExprType::INDEX) { if (same(static_cast<IndexExpr *>(t)->base->sty) && !apart(static_cast<IndexExpr *>(t)->base)) ok = false; } else if (t->type == ExprType::GET) { if (same(t->sty)) ok = false; } else if (t->type != ExprType::VAR || (same(t->sty) && !inner.count(static_cast<VarExpr *>(t)->name) && (!localArg(t, kindOf(t->sty)) || (walkedVar && static_cast<VarExpr *>(walkedVar)->name == static_cast<VarExpr *>(t)->name)))) ok = false; break; } // (a reference gives its element the new value; the walked list itself must not be replaced while it is walked in place)
 			case StmtType::LET: case StmtType::MULTI_LET: case StmtType::IF: case StmtType::WHILE: case StmtType::DO_WHILE: case StmtType::FOR: case StmtType::EXPR: case StmtType::RETURN: case StmtType::BREAK: case StmtType::CONTINUE: case StmtType::THROW: break;
 			case StmtType::FOR_EACH: for (bool r : static_cast<ForEachStmt *>(st)->isRef) if (r) ok = false; break;
 			default: ok = false;
@@ -2323,7 +2329,7 @@ bool Emitter::cellsStay(ForEachStmt *f, const std::string &var, TypeP et, TypeP 
 			case ExprType::CALL: {
 				auto *c = static_cast<CallExpr *>(x);
 				if (!x->res || c->callee) { ok = false; break; }
-				if (x->res->kind == Resolved::Builtin) { for (Expr *a : c->args) if (same(a->sty) && c->name != "length") ok = false; }
+				if (x->res->kind == Resolved::Builtin) { for (Expr *a : c->args) if (same(a->sty) && !isPrintFn(c->name) && c->name != "length" && c->name != "string" && c->name != "sum" && c->name != "min" && c->name != "max") ok = false; }
 				else if (x->res->kind == Resolved::UserFunction && x->res->decl) { if (!deoptPure(x->res->decl) && !writesNothing(x->res->decl)) ok = false; }
 				else ok = false;
 				break;
@@ -2438,8 +2444,25 @@ bool Emitter::frozenCell(TypeP et) { // strFrozen: no text and no value of a mix
 	}
 // `let v = xs[i]`, `let v = xs.pop()` (the copy `val`): v can name the value inside the cell when nothing in the function changes v: the cell, "" when it needs a copy
 std::string Emitter::letCell(const std::string &name, TypeP sty, const std::string &val) {
-		const std::string cell = cellIn(val);
-		return cell.empty() || gSpawnTicks || !frozenCell(sty) || !cur || !cur->f || !localStays(name) ? "" : cell;
+		std::string cell = cellIn(val);
+		if (cell.empty() && strFrozen && sty && sty->k == TK::List && sty->args.size() == 1 && sty->args[0]->k == TK::Str) cell = cellIn(inCall(val, "ys::ctag(")); // the const mark of a text says only that it may not be changed in place
+		if (const std::string in = inCall(val, "("); cell.empty() && !inCall(in, "*ys::dat(").empty()) cell = in.substr(1); // `(*ys::dat(d, k))`, the value of a dict
+		return cell.empty() || gSpawnTicks || !cur || !cur->f || !(frozenCell(sty) || letRow(name, sty)) || !localStays(name) ? "" : cell;
+	}
+// `let row = rows[i]`, `let xs = d[k]`: nothing that the rest of the block runs changes a list, dict or set in place that could be the one in the cell (the rule of `for const row in rows`)
+bool Emitter::letRow(const std::string &name, TypeP sty) {
+		if (getenv("YS_NO_BORROW") || !proofsOn || !letNow || letNow->name != name || !letNow->value || letNow->value->type != ExprType::INDEX || blkPos.empty() || !sty) return false;
+		auto *ix = static_cast<IndexExpr *>(letNow->value);
+		const std::vector<Stmt *> &ss = *blkPos.back().first;
+		const size_t at = blkPos.back().second;
+		if (at >= ss.size() || ss[at] != letNow || !ix->sty || !ix->base->sty || !ix->index || ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) return false;
+		const K bk = kindOf(ix->base->sty);
+		if (!heldKind(kindOf(sty)) || (bk != K::G && bk != K::D) || cppT(sty) != cppT(ix->sty)) return false;
+		auto *f = new ForEachStmt({name}, {ix->base}, std::vector<Stmt *>(ss.begin() + at + 1, ss.end())); // (kept: what is known about statements is keyed by address)
+		f->varStys = {sty};
+		f->line = letNow->line;
+		f->col = letNow->col;
+		return cellsStay(f, name, sty, ix->base->sty);
 	}
 // the local can name a value that stays: nothing gives it another value or changes it in place, no closure mentions it, and it is not handed back whole
 bool Emitter::localStays(const std::string &name) {

@@ -1,0 +1,39 @@
+#mode=strict
+~ the body gives the variable another list: the rounds go on over the list the loop began with
+define function f1() -> int: {
+   let xs: list[int] = [7, 8, 9]
+   let n: int = 0
+   for const i, x in enumerate(xs) do: {
+      xs = [0]
+      n += x * (i + 1)
+   }
+   return n + length(xs)
+}
+define function f2() -> int: {
+   let xs: list[int] = [7, 8, 9]
+   let n: int = 0
+   for const x in xs do: {
+      xs = [0]
+      n += x
+   }
+   return n + length(xs)
+}
+define function f3() -> int: {
+   let xs: list[list[int]] = [[7], [8], [9]]
+   let n: int = 0
+   for const x in xs do: {
+      xs = [[0]]
+      n += x[0]
+   }
+   return n + length(xs)
+}
+define function f4() -> str: {
+   let xs: list[str] = ["a", "b", "c"]
+   let n: str = ""
+   for const i, x in enumerate(xs) do: {
+      xs = ["z"]
+      n += x + string(i)
+   }
+   return n
+}
+define function main() -> None: { println(f1(), f2(), f3(), f4()) }

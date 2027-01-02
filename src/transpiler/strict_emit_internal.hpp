@@ -645,6 +645,7 @@ public:
 	bool loopVarStays(ForEachStmt *f, const std::string &var) { return nameStays(f->body, var); }
 	bool frozenCell(TypeP et);
 	std::string letCell(const std::string &name, TypeP sty, const std::string &val);
+	bool letRow(const std::string &name, TypeP sty);
 	bool heldField(Expr *x, const std::string &c, std::string &obj, std::string &field);
 	bool localStays(const std::string &name);
 	bool lentPath(Expr *x, const std::vector<Stmt *> &rest);
