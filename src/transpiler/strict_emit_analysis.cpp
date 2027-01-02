@@ -1677,7 +1677,7 @@ void Emitter::plainEnumUnions(const std::vector<Stmt *> &program) {
 			return it == gEnumKind.end() ? nullptr : it->second == K::I ? tInt() : it->second == K::S ? tStr() : nullptr;
 		};
 		std::map<TypeP, bool> seen;
-		std::set<TypeP> near; // the fixed-width members of unions that have an enum too
+		std::set<TypeP> beside; // the fixed-width members of unions that have an enum too
 		std::function<bool(TypeP)> has = [&](TypeP t) -> bool { // a union with an enum in it
 			if (!t) return false;
 			if (auto it = seen.find(t); it != seen.end()) return it->second;
@@ -1687,7 +1687,7 @@ void Emitter::plainEnumUnions(const std::vector<Stmt *> &program) {
 				en = en || (t->k == TK::Union && a->k == TK::Enum);
 				r = has(a) || r;
 			}
-			if (en) for (TypeP a : t->args) if (a->k == TK::Fixed) near.insert(a);
+			if (en) for (TypeP a : t->args) if (a->k == TK::Fixed) beside.insert(a);
 			return seen[t] = r || (en && !(t->args.size() == 2 && t->hasNone())); // (`Level | None` is an optional int as it is)
 		};
 		bool any = false, change = false;
@@ -1699,7 +1699,7 @@ void Emitter::plainEnumUnions(const std::vector<Stmt *> &program) {
 				auto *b = static_cast<BinExpr *>(e);
 				if (!b->unary || operand.count(e)) for (Expr *x : {b->left, b->right}) operand.insert(x);
 			}
-			if (change && e->type == ExprType::NUMBER && !static_cast<NumberExpr *>(e)->fw && near.count(e->sty) && !operand.count(e)) // the VM asks the enum first: `let x: uint8 | Level = 10`
+			if (change && e->type == ExprType::NUMBER && !static_cast<NumberExpr *>(e)->fw && beside.count(e->sty) && !operand.count(e)) // the VM asks the enum first: `let x: uint8 | Level = 10`
 				unsup("a number for " + e->sty->str() + " without a suffix (such as 5u8) in a program with a union of " + e->sty->str() + " and an enum", e->line, e->col);
 			T(e->sty);
 			if (e->type == ExprType::VAR) T(static_cast<VarExpr *>(e)->isTy);
