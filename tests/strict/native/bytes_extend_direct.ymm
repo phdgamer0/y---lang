@@ -1,0 +1,77 @@
+#mode=strict
+~ b.extend(c[i:j]) and b.extend(bytes(text)) write straight into b: the same bytes, the same errors and the same order as with an object in between
+define class Buf: {
+   #public:
+      define function __construct__() -> object: { let self.data: bytes = bytes() }
+      define function put(const src: bytes, const a: int, const z: int) -> None: { self.data.extend(src[a:z]) }
+      define function text(const s: str) -> None: { self.data.extend(bytes(s)) }
+      define function twice() -> None: { self.data.extend(self.data[0:length(self.data)]) }
+   #protected:
+   #private:
+}
+
+define function noisy(const s: str) -> str: {
+   println("noisy " + s)
+   return s + "!"
+}
+
+define function step_of(const n: int) -> int: {
+   println("step", n)
+   return n
+}
+
+define function zero_step(const src: bytes, const k: int) -> None: {
+   let out: bytes = bytes("ab")
+   try: { out.extend(src[0:4:k]) } catch Error as e do: { println(e.__class_name__, e.message) }
+   println(out, length(out))
+}
+
+define function main() -> None: {
+   let const src: bytes = bytes("0123456789")
+   let out: bytes = bytes()
+   let const n: int = length(src)
+   out.extend(src[2:5])
+   out.extend(src[7:])
+   out.extend(src[:2])
+   out.extend(src[-3:-1])
+   out.extend(src[n - 1:n + 50])
+   out.extend(src[8:3])
+   out.extend(src[n:n])
+   println(out, length(out))
+   out.clear()
+   out.extend(src[::3])
+   out.extend(src[::-4])
+   out.extend(src[1:9:1])
+   println(out, length(out))
+   ~ the source and the target are the same bytes, also when the target has to grow
+   let same: bytes = bytes("abc")
+   same.extend(same[1:])
+   same.extend(same[0:length(same)])
+   same.extend(same[::-1])
+   for const _i in 0..4 do: { same.extend(same[0:length(same) - 1]) }
+   println(length(same), same[0:24])
+   ~ texts
+   let words: bytes = bytes("\x00")
+   words.extend(bytes(""))
+   words.extend(bytes("é\x00z"))
+   words.extend(bytes(noisy("w")))
+   words.extend(src[step_of(1):step_of(3)])
+   println(words, length(words))
+   let b := Buf()
+   b.text("hello ")
+   b.put(src, 3, 6)
+   b.put(b.data, 0, 2)
+   b.twice()
+   println(b.data, length(b.data))
+   ~ a zero step raises and leaves the target as it was
+   zero_step(src, 2)
+   zero_step(src, 0)
+   ~ moved values: a slot keeps its own bytes
+   let p: bytes = bytes("p")
+   let q: bytes = bytes("q")
+   p = src[0:2]
+   q = p
+   q.append(33u8)
+   p = bytes("new")
+   println(p, q)
+}

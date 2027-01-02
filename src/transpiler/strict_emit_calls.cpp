@@ -2924,6 +2924,11 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			if (mn == "extend" && m->args.size() == 1 && place && asStmt) {
 				Em a = ex(m->args[0]);
 				TypeP at = m->args[0]->sty;
+				for (auto [made, direct] : {std::pair<std::string, std::string>{"ys::bytes_pslice(", "ys::bextend_slice("}, {"ys::bytes_str(", "ys::bextend_str("}}) { // `d[a:b]` and `bytes(text)` need no object of their own
+					if (!(made == "ys::bytes_str(" ? m->args[0]->type == ExprType::CALL : m->args[0]->type == ExprType::INDEX)) continue;
+					size_t i = a.c.find(made);
+					if (i == 0 || (i != std::string::npos && i >= 7 && a.c.compare(i - 7, 7, "return ") == 0 && a.c.compare(0, 7, "[&]() {") == 0)) return Em{"((void)" + a.c.substr(0, i) + direct + recv.c + ", " + a.c.substr(i + made.size()) + ")", K::N};
+				}
 				if (a.k == K::RG && at && at->k == TK::Bytes) return Em{"((void)ys::bextend(" + recv.c + ", " + a.c + "))", K::N};
 				if (a.k == K::LI && !a.big && at && at->k == TK::List && at->args.size() == 1 && !bigT(at->args[0])) return Em{"((void)ys::bextend_ints(" + recv.c + ", " + a.c + ", " + where + "))", K::N};
 				if (a.k == K::LX && at && at->k == TK::List && at->args.size() == 1 && cppT(at->args[0]) == "uint8_t") return Em{"((void)ys::bextend_u8(" + recv.c + ", " + a.c + "))", K::N};

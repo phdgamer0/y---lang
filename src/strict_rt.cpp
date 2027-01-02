@@ -959,6 +959,11 @@ static V mk(const Value &x) {
 	*vp(v) = x;
 	return v;
 }
+static V mk(Value &&x) {
+	V v;
+	*vp(v) = std::move(x);
+	return v;
+}
 V V::i(i64 x) { return mk(Value::Int(x)); }
 V V::I_(I x) { V r = mk(toValue(x)); if (x.b) big_free(x.b); return r; } // consumes the box of x
 V V::f(double x) { return mk(Value::Float(x)); }

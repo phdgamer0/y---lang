@@ -42,7 +42,7 @@ struct Bytes {
 	Bytes(const Bytes &o) : v(bytes_dup2(o.v, d)) {}
 	Bytes(Bytes &&o) noexcept : d(o.d), v(std::move(o.v)) { o.d = nullptr; }
 	Bytes &operator=(const Bytes &o) { if (this != &o) v = bytes_dup2(o.v, d); return *this; }
-	Bytes &operator=(Bytes &&o) noexcept { if (this != &o) { v = o.v; d = o.d; } return *this; }
+	Bytes &operator=(Bytes &&o) noexcept { std::swap(v.p, o.v.p); std::swap(d, o.d); return *this; }
 	operator const V &() const { return v; }
 	std::vector<uint8_t> &vec() const { if (__builtin_expect(!d, 0)) bytes_fail_null(v); return *d; }
 	size_t size() const { return vec().size(); }
@@ -87,6 +87,19 @@ inline void bextend(Bytes &b, const Bytes &o) { // b.extend(o) (o may be b)
 	const std::vector<uint8_t> &s = o.vec();
 	if (&d == &s) { const std::vector<uint8_t> c(s); d.insert(d.end(), c.begin(), c.end()); }
 	else d.insert(d.end(), s.begin(), s.end());
+}
+inline void bextend_str(Bytes &b, const std::string &s) { // b.extend(bytes(s))
+	std::vector<uint8_t> &d = b.vec();
+	const uint8_t *p = reinterpret_cast<const uint8_t *>(s.data());
+	d.insert(d.end(), p, p + s.size());
+}
+inline Bytes bytes_pslice(const Bytes &b, bool ha, I a, bool hb, I e, bool hc, I c, int line, int col);
+inline void bextend_slice(Bytes &b, const Bytes &o, bool ha, I a, bool hb, I e, bool hc, I c, int line, int col) { // b.extend(o[a:e:c]) (o may be b)
+	std::vector<uint8_t> &d = b.vec();
+	const std::vector<uint8_t> &s = o.vec();
+	if (&d == &s || (hc && !(c.b == nullptr && c.v == 1))) return bextend(b, bytes_pslice(o, ha, a, hb, e, hc, c, line, col));
+	const SliceRun p = slice_idx(s.size(), ha, a, hb, e, hc, c, line, col);
+	if (p.count) d.insert(d.end(), s.begin() + p.at, s.begin() + p.at + (int64_t)p.count);
 }
 inline void bextend_ints(Bytes &b, const std::vector<i64> &x, int line, int col) { // the whole source is checked before anything changes: else the VM's error
 	for (i64 e : x) if (__builtin_expect((uint64_t)e > 255, 0)) { (void)call_method(b.v, "extend", {V::of(x)}, line, col); __builtin_unreachable(); }

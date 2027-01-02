@@ -137,6 +137,8 @@
 "beq",
 "bextend",
 "bextend_ints",
+"bextend_slice",
+"bextend_str",
 "bextend_u8",
 "bfind",
 "bfind_i",
