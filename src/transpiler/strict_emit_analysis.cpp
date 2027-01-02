@@ -2773,19 +2773,24 @@ void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 		std::set<const FuncStmt *> refStrFns;
 		std::set<std::string> refStrNames;
 		bool refUsedAsValue = false;
+		auto refStrSig = [](const FuncStmt *fs) {
+			for (const ParamSpec &q : fs->params) if (q.mode == CopyMode::REF && (!q.sty || q.sty->k == TK::Str || q.sty->k == TK::Union || q.sty->k == TK::Any || q.sty->k == TK::Invalid)) return true;
+			return false;
+		};
+		std::function<void(const std::vector<Stmt *> &)> collectRef = [&](const std::vector<Stmt *> &body) { // every function and method first: one used as a value before its definition is seen too
+			visitStmts(body, [&](Stmt *st) {
+				if (st->type == StmtType::FUNC) { auto *fs = static_cast<FuncStmt *>(st); if (refStrSig(fs)) { refStrFns.insert(fs); refStrNames.insert(fs->name); } collectRef(fs->body); }
+				else if (st->type == StmtType::CLASS) { auto *c = static_cast<ClassStmt *>(st); for (auto *bd : {&c->publicBody, &c->privateBody, &c->protectedBody}) collectRef(*bd); }
+			}, [&](Expr *x) { if (x->type == ExprType::LAMBDA) collectRef(static_cast<LambdaExpr *>(x)->body); });
+		};
 		std::vector<std::pair<Expr *, const std::set<std::string> *>> refCalls;
+		collectRef(program);
 		std::function<void(const std::vector<Stmt *> &)> scan = [&](const std::vector<Stmt *> &body) {
 			visitStmts(body, [&](Stmt *st) {
 				switch (st->type) {
 				case StmtType::FUNC: {
 					const std::set<std::string> *saved = curFed;
 					if (!curFed) curFed = &unitFed[st];
-					{ // an `@s: str` parameter of a named function or method only matters where a call hands it a cell that something else can hold (checked per call below), or where the function is used as a value
-						auto *fs = static_cast<FuncStmt *>(st);
-						bool hasRef = false;
-						for (const ParamSpec &q : fs->params) if (q.mode == CopyMode::REF && (!q.sty || q.sty->k == TK::Str || q.sty->k == TK::Union || q.sty->k == TK::Any || q.sty->k == TK::Invalid)) hasRef = true;
-						if (hasRef) { refStrFns.insert(fs); refStrNames.insert(fs->name); }
-					}
 					scan(static_cast<FuncStmt *>(st)->body);
 					curFed = saved;
 					break;
@@ -2827,7 +2832,13 @@ void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 			Expr *x = rc.first;
 			const std::vector<Expr *> &args = x->type == ExprType::CALL ? static_cast<CallExpr *>(x)->args : static_cast<MethodCallExpr *>(x)->args;
 			const FuncStmt *d = x->res ? x->res->decl : nullptr;
-			if (!d || !refStrFns.count(d)) { if (x->res && x->res->atRunTime) for (auto *f : refStrFns) if (f->name == x->res->name) strFrozen = false; continue; }
+			if (!d) { if (x->res && x->res->atRunTime) for (auto *f : refStrFns) if (f->name == x->res->name) strFrozen = false; continue; }
+			if (!refStrSig(d)) continue;
+			{ // a declaration the scan may not have seen (an instance of a generic), or named arguments (`f(%s=@a)`): the position of an argument is not its parameter's
+				bool named = false;
+				for (Expr *a : args) if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) named = true;
+				if (named || !refStrFns.count(d)) { strFrozen = false; continue; }
+			}
 			for (size_t i = 0; i < d->params.size() && i < args.size(); i++) {
 				const ParamSpec &q = d->params[i];
 				if (!(q.mode == CopyMode::REF && (!q.sty || q.sty->k == TK::Str || q.sty->k == TK::Union || q.sty->k == TK::Any || q.sty->k == TK::Invalid))) continue;

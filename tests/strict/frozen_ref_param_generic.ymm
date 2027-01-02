@@ -1,0 +1,18 @@
+#mode=strict
+~ a generic function with an @ text parameter
+define class Tag: {
+   #public:
+      define function __construct__(const n: str) -> object: { let self.name: str = n }
+   #protected:
+   #private:
+}
+define function gput[T](@s: str, const v: T) -> None: { s += "+" s += string(v) }
+define function main() -> None: {
+   let t := Tag("a")
+   let xs: list[str] = [t.name]
+   let ys: list[str] = ["p", "q"]
+   let zs: list[str] = [ys[0]]
+   gput(@ys[0], 5)
+   gput(@t.name, 2.5)
+   println(xs, t.name, ys, zs)
+}

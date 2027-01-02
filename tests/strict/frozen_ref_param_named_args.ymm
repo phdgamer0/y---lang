@@ -1,0 +1,18 @@
+#mode=strict
+~ named arguments of a call with an @ text parameter
+define class Tag: {
+   #public:
+      define function __construct__(const n: str) -> object: { let self.name: str = n }
+   #protected:
+   #private:
+}
+define function put2(const n: int, @s: str) -> None: { s += string(n) }
+define function main() -> None: {
+   let t := Tag("a")
+   let xs: list[str] = [t.name]
+   let ys: list[str] = ["p", "q"]
+   let zs: list[str] = [ys[0]]
+   put2(%s = @ys[0], %n = 3)
+   put2(%s = @t.name, %n = 4)
+   println(xs, t.name, ys, zs)
+}

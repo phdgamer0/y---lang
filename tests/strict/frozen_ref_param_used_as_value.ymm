@@ -1,0 +1,21 @@
+#mode=strict
+~ a function with an @ text parameter used as a value, defined after its use
+define class Tag: {
+   #public:
+      define function __construct__(const n: str) -> object: { let self.name: str = n }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let t := Tag("a")
+   let xs: list[str] = [t.name]
+   let const g: function[(@str) -> None] = put
+   let u: str = "x"
+   g(@u)
+   println(xs, t.name, u)
+   let ys: list[str] = ["p", "q"]
+   let zs: list[str] = [ys[0]]
+   g(@ys[0])
+   println(ys, zs)
+}
+define function put(@s: str) -> None: { s += "!" }
