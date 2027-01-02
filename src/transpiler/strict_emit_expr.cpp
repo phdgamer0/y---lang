@@ -227,8 +227,10 @@ std::string Emitter::fmtAny(const Em &v, int line, int col) {
 			case K::VC: return "ys::V::str((" + v.c + ").v)";
 			case K::TL: return "ys::V::str(" + v.c + ")";
 			case K::NM: return "ys::fmt_num(" + v.c + ")";
-			case K::U: if (v.ty && v.ty->k == TK::Union) for (auto *m : v.ty->args) if (m->k == TK::Func || (m->k == TK::Class && kindOf(m) == K::HD)) unsup("a union with a function or a task / channel / lock member in a string", line, col);
-				if ((isClassUnion(v.ty) || isGenUnion(v.ty)) && nonStrHook()) return "(ys::disp_at(" + std::to_string(line) + ", " + std::to_string(col) + "), ys::fmt_un(" + v.c + "))"; return "ys::fmt_un(" + v.c + ")";
+			case K::U:
+				if (v.ty && v.ty->k == TK::Union) for (auto *m : v.ty->args) if (m->k == TK::Func || (m->k == TK::Class && kindOf(m) == K::HD)) unsup("a union with a function or a task / channel / lock member in a string", line, col);
+				if ((isClassUnion(v.ty) || isGenUnion(v.ty)) && nonStrHook()) return "(ys::disp_at(" + std::to_string(line) + ", " + std::to_string(col) + "), ys::fmt_un(" + v.c + "))";
+				return "ys::fmt_un(" + v.c + ")";
 			case K::O: return (nonStrHook() ? "(ys::disp_at(" + std::to_string(line) + ", " + std::to_string(col) + "), ys::fmt_o(" : "ys::fmt_o(") + v.c + (nonStrHook() ? "))" : ")");
 			case K::LO: return (nonStrHook() ? "(ys::disp_at(" + std::to_string(line) + ", " + std::to_string(col) + "), ys::fmt_lo(" : "ys::fmt_lo(") + v.c + (nonStrHook() ? "))" : ")");
 			case K::NL: return "std::string(\"None\")";
