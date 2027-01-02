@@ -9,19 +9,43 @@
 #endif
 // Out of memory where nothing can catch it (a destructor, the last handler of a task, a native program) ends in a message, not in an abort.
 static std::terminate_handler gOldTerminate;
+static const char kNoMemory[] = "error[MemoryError]: out of memory\n\nProgram crashed: error code -3600000, process exit status 1\n";
 static void noMemory() {
 	try {
 		if (std::exception_ptr e = std::current_exception()) std::rethrow_exception(e);
 	} catch (const std::bad_alloc &) {
 		std::cout.flush();
 		fflush(stdout);
-		fputs("error[MemoryError]: out of memory\n\nProgram crashed: error code -3600000, process exit status 1\n", stderr);
+		fputs(kNoMemory, stderr);
 		std::_Exit(1);
 	} catch (...) {}
 	gOldTerminate();
 }
+#ifdef _WIN32
+// Windows gives a stack its memory page by page. A page it cannot give ends the process as a "stack overflow", far from the end of the
+// stack: that is missing memory too. Almost no stack is left here, so the message goes out directly and before the program's own output.
+static LONG CALLBACK stackPageMissing(EXCEPTION_POINTERS *e) {
+	const EXCEPTION_RECORD *r = e->ExceptionRecord;
+	ULONG_PTR low, high;
+	if (r->ExceptionCode != EXCEPTION_STACK_OVERFLOW || r->NumberParameters < 2) return EXCEPTION_CONTINUE_SEARCH;
+	GetCurrentThreadStackLimits(&low, &high);
+	static bool again = false;
+	if (!again) {
+		if (r->ExceptionInformation[1] < low + (64 << 10)) return EXCEPTION_CONTINUE_SEARCH; // the stack is full: a real overflow
+		again = true;
+		DWORD n;
+		WriteFile(GetStdHandle(STD_ERROR_HANDLE), kNoMemory, sizeof kNoMemory - 1, &n, nullptr);
+		std::cout.flush();
+	}
+	TerminateProcess(GetCurrentProcess(), 1);
+	return EXCEPTION_CONTINUE_SEARCH;
+}
+#endif
 void tuneAllocator() {
 	gOldTerminate = std::set_terminate(noMemory);
+#ifdef _WIN32
+	AddVectoredExceptionHandler(1, stackPageMissing);
+#endif
 #ifdef __GLIBC__
 	// glibc gives the top of the heap back to the system after every big free and gets it again page by page: freeing and making a
 	// big structure in a loop spent half its time there (D213). Up to 256 MB stay with the process instead.
