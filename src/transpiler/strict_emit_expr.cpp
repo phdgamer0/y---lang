@@ -2069,7 +2069,7 @@ Em Emitter::binExpr(BinExpr *b) {
 				return Em{any ? std::string("((void)") + big + (neg ? ", false)" : ", true)") : std::string(neg ? "(!" : "(") + big + ")", K::B};
 			}
 			{ StrictTest st; if (strictTestParse(b, st) && st.src->sty && (tagKind(kindOf(st.src->sty)) || st.src->sty->k == TK::Json || fileUnionT(st.src->sty) || isFxUnion(st.src->sty) || isWideUnion(st.src->sty) || fxOrNone(st.src->sty))) return tagTest(st, b->line, b->col); }
-			if (r->type == ExprType::VAR && gUserClasses.count(static_cast<VarExpr *>(r)->name) && b->left->sty && (isClassUnion(b->left->sty) || isGenUnion(b->left->sty))) {
+			if (r->type == ExprType::VAR && gUserClasses.count(static_cast<VarExpr *>(r)->name) && b->left->sty && (isClassUnion(b->left->sty) || isGenUnion(b->left->sty) || [&] { VarInfo *lv = b->left->type == ExprType::VAR ? find(static_cast<VarExpr *>(b->left)->name) : nullptr; return lv && lv->k == K::U && b->left->sty->k == TK::Union; }())) { // (also a union narrowed to `A | None` that the variable still holds as its variant)
 				std::string cn = static_cast<VarExpr *>(r)->name;
 				bool exact = false, related = false;
 				for (auto *m : b->left->sty->args) if (m->k == TK::Class) { if (m->name == cn) exact = true; else if (classRelated(m->name, cn)) related = true; }
