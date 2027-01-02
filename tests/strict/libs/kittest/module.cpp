@@ -135,6 +135,16 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 		return v;
 	});
 	P.property("x", "int", "The x coordinate.", true).property("tag", "str", "A label.").property("n", "int", "A count.").property("w", "float", "A weight.").property("ok", "bool", "A flag.").property("next", "Pt", "Another point (there once it is set).");
+	m.fn("Text", {{"value", "any"}}, "str", "Any value as print shows it.", [](Args &a) { return Value::String(valueToString(a.v(0))); });
+	m.fn("Options", {{"name", "str"}, {"options?", "dict"}}, "str", "The name and each option as key=value; an option that is a function is called with the name.", [call](Args &a) {
+		std::string r = a.s(0);
+		if (!a.has(1)) return Value::String(r);
+		for (auto &kv : static_cast<DictObject *>(a.v(1).ref.get())->items) {
+			const Value v = kv.second.type == ValueType::FUNCTION || kv.second.type == ValueType::NATIVE_FUNCTION ? call(kv.second, {a.v(0)}, a.line, a.col) : kv.second;
+			r += " " + kv.first.asString() + "=" + valueToString(v);
+		}
+		return Value::String(r);
+	});
 	m.fn("Take", {{"n", "int"}, {"@p", "Pt"}}, "Pt | bool | None", "While n is above 0: p becomes the point at n, and the answer is true.", [&P](Args &a) {
 		if (a.i(0) <= 0) return Value::Bool(false);
 		Value v = P.make(nullptr);

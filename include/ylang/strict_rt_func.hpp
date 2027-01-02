@@ -136,7 +136,7 @@ template <class R, class... A, size_t... Ix> inline V vfn_call(const Fn<R(A...)>
 	if constexpr (std::is_void<R>::value) { fn.f(from<std::decay_t<A>>(a[Ix])...); return V::none(); }
 	else return vof(fn.f(from<std::decay_t<A>>(a[Ix])...));
 }
-template <class R, class... A> inline V vfn(const Fn<R(A...)> &fn) { return V::native([fn](const std::vector<V> &a) -> V { return vfn_call(fn, a, std::index_sequence_for<A...>{}); }); }
+template <class R, class... A> inline V vfn(const Fn<R(A...)> &fn) { return V::native([fn](const std::vector<V> &a) -> V { return vfn_call(fn, a, std::index_sequence_for<A...>{}); }, sizeof...(A), fn.name); }
 template <class T> inline std::string fmt_g(const T &x) { return V::str(vof(x)); }
 // `xs[s..e] = r` (LT2): the elements [s, e) clamped to the length, an empty or reversed span inserts at s, are replaced by those of r
 template <class T> inline void splice(std::vector<T> &v, size_t s, size_t e, std::vector<T> r) {

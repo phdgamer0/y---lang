@@ -73,7 +73,7 @@ public:
 	static V of(const std::vector<double> &x) { return lf(x); }
 	static V of(const std::vector<B8> &x) { return lb(x); }
 	static V newlist();
-	static V native(std::function<V(const std::vector<V> &)> f); // a callable the VM's methods (map, sort_by...) can call
+	static V native(std::function<V(const std::vector<V> &)> f, size_t takes, const char *name); // a callable the VM's methods (map, sort_by...) and libraries can call; another number of arguments than it takes raises, as in the VM
 	static bool is_float(const V &v);
 	static bool is_none(const V &v);
 	static int tag(const V &v); // 0 None, 1 int, 2 BigInt, 3 float, 4 bool, 5 string, -1 anything else

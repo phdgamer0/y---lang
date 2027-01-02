@@ -63,6 +63,8 @@ Typing rules in strict code:
   `values()`, `items()`, `count()`, `name(v)`, `value(s)` are typed like those of a user enum, with ints.
 - `any` as a result has no strict type: the value can be shown (`println`) or passed on, any other use of it is
   accepted by the checker (an unknown type is compatible with everything) but the native backend refuses it.
+- A literal given directly to a parameter of type `any`, or a dict literal given to a bare `dict`, may hold values of
+  several types at every level: `Json.stringify({"a": 1, "b": [1, "x"]})`, `Tui.Checkbox("x", false, {"on_change": f})`.
 - A property (`properties` of a class, the fields the constructor sets) reads as its type: `q.version`. A `readonly`
   property cannot be assigned (`const-write`). A parent's properties are inherited.
 - A parameter with `"ref": true` is a reference out-parameter (`@T` in a row). The call must pass a writable variable

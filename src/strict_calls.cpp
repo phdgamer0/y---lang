@@ -973,13 +973,15 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 	// the argument types (empty literals and lambdas take their type from the first row of matching arity)
 	std::vector<TypeP> types(args.size(), tInvalid());
 	std::vector<size_t> empties;
+	const std::string from = recv && recv->k == TK::Class ? recv->name : scope.compare(0, 1, "@") == 0 ? scope.substr(1) : scope;
+	const bool ofLibrary = strictLibrary(from.substr(0, from.find('.'))) != nullptr;
 	for (size_t i = 0; i < args.size(); i++) {
 		Expr *a = args[i];
 		if (a->type == ExprType::SPREAD) {
 			err("bad-call", "a spread argument cannot be passed to the built-in " + shown, a->line, a->col, "", "");
 			return tInvalid();
 		}
-		TypeP hint = nullptr;
+		TypeP hint = nullptr, asIs = nullptr;
 		if (a->type == ExprType::LIST || a->type == ExprType::DICT || a->type == ExprType::SET || a->type == ExprType::LAMBDA) {
 			for (const SigRow *r : rows)
 				if (i < r->params.size() || r->variadic) {
@@ -989,6 +991,17 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 					TypeP pt = r->params[std::min(i, r->params.size() - 1)];
 					if (recv && recv->k == TK::List && (name == "append" || name == "insert")) { // the VM stores `rows.append([6])` in a list[list[float]] as [6.0]
 						hint = strictSubst(pt, b, recv);
+						break;
+					}
+					if (a->type == ExprType::DICT && !static_cast<DictExpr *>(a)->items.empty()) { // `{"on_change": f, "width": 3}` for a library's bare `dict`, alone or in a union: each value is what it is
+						auto bare = [](TypeP m) { return m->k == TK::Dict && m->args[1]->k == TK::Any && m->args[1]->name.empty(); };
+						if (bare(pt)) asIs = pt;
+						else if (pt->k == TK::Union)
+							for (TypeP m : pt->args) if (bare(m)) asIs = m;
+						if (asIs) break;
+					}
+					if (pt->k == TK::Any && pt->name.empty() && (a->type == ExprType::DICT || a->type == ExprType::LIST) && ofLibrary) { // a library's `any` (`Json.stringify({"a": 1, "b": [1, "x"]})`): the same, at every level of the literal
+						asIs = pt;
 						break;
 					}
 					if (pt->k == TK::Any || pt->k == TK::Union || pt->k == TK::Func)
@@ -1031,11 +1044,11 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 					fnHint = tFunc(ps, rr->k == TK::Invalid ? tAny() : rr);
 					break;
 				}
-		if ((!hint || hasVars(hint)) && isEmptyLiteral(a)) { // `groups.get(k, [])`: typed below, from the receiver and the other arguments
+		if (!asIs && (!hint || hasVars(hint)) && isEmptyLiteral(a)) { // `groups.get(k, [])`: typed below, from the receiver and the other arguments
 			empties.push_back(i);
 			continue;
 		}
-		types[i] = expr(a, fnHint ? fnHint : hint && hint->k != TK::Any && !hasVars(hint) ? hint : nullptr);
+		types[i] = expr(a, asIs ? asIs : fnHint ? fnHint : hint && hint->k != TK::Any && !hasVars(hint) ? hint : nullptr);
 	}
 	for (size_t i : empties) {
 		TypeP hint = nullptr;

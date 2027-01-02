@@ -498,6 +498,7 @@ TypeP StrictTc::unionMemberFor(Expr *lit, TypeP expected, TK kind) {
 }
 
 TypeP StrictTc::list(ListExpr *e, TypeP expected) {
+	if (expected && expected->k == TK::Any && expected->name.empty()) expected = tList(expected); // a literal for a library's `any`: each element is what it is
 	if (expected && isStackArray(expected))
 		return stackLiteral(e, expected);
 	if (expected && (isBitset(expected) || isSpan(expected)))
@@ -597,6 +598,7 @@ TypeP StrictTc::dictLit(DictExpr *e, TypeP expected) {
 			.helps.push_back("an ordered_map keeps its keys sorted; a dict keeps insertion order");
 		return tInvalid();
 	}
+	if (expected && expected->k == TK::Any && expected->name.empty()) expected = tDict(expected, expected); // (as in a list)
 	if (expected && expected->k == TK::Json)
 		expected = tDict(tStr(), tJson());
 	expected = unionMemberFor(e, expected, TK::Dict);

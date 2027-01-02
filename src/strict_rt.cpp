@@ -1039,8 +1039,10 @@ int V::tag(const V &v) {
 }
 bool V::is_none(const V &v) { return vp(v)->type == ValueType::NONE; }
 bool V::is_float(const V &v) { const Value *x = vp(v); if (x->type == ValueType::REFERENCE && x->get_ptr_safe()) x = x->get_ptr_safe(); return x->type == ValueType::FLOAT; }
-V V::native(std::function<V(const std::vector<V> &)> f) {
-	return mk(Value::Native([f](const std::vector<Value> &a, int, int) -> Value {
+V V::native(std::function<V(const std::vector<V> &)> f, size_t takes, const char *name) {
+	return mk(Value::Native([f, takes, name](const std::vector<Value> &a, int line, int col) -> Value {
+		if (a.size() < takes) throw MissingArgumentError("Missing required argument " + std::to_string(a.size() + 1) + " of " + std::to_string(takes), line, col);
+		if (a.size() > takes) throw TooManyArgumentsError("Too many arguments: '" + std::string(*name ? name : "<lambda>") + "' takes " + std::to_string(takes) + " but " + std::to_string(a.size()) + " were given", line, col);
 		std::vector<V> v;
 		v.reserve(a.size());
 		for (const Value &x : a) v.push_back(mk(x));
