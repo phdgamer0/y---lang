@@ -1,0 +1,1 @@
+strict-native: no: a number for uint8 without a suffix (such as 5u8) in a program with a union of uint8 and an enum

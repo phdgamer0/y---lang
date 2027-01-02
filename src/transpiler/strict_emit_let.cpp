@@ -496,7 +496,7 @@ std::string Emitter::conv(Em e, K want, const Sink &sk, int line, int col, TypeP
 			return "ys::enforce_spec(" + vOf(e, line, col) + ", " + quote(spec) + ", " + std::to_string(line) + ", " + std::to_string(col) + ")";
 		}
 		if (want == K::RG && wty && isWideUnion(wty)) { // a store into `T | bigint`: the VM's enforceType on the value
-			bool ok = (e.k == K::RG && (!e.ty || isWideUnion(e.ty))) || (e.k == K::FX && e.ty && !fwIsFloat(fxK(e.ty))) || (e.k == K::I && e.big);
+			bool ok = (e.k == K::RG && (!e.ty || isWideUnion(e.ty))) || (e.k == K::FX && e.ty && !fwIsFloat(fxK(e.ty))) || (e.k == K::I && e.big) || (e.k == K::NL && wty->hasNone());
 			if (!ok) unsup("conversion to a widening union", line, col);
 			// the checker expanded the declared members to their widening families: the declared ones are those with no narrower member of the same signedness (their written order is not kept: by kind)
 			std::vector<int> ks;
@@ -605,6 +605,10 @@ Em Emitter::tagTest(const StrictTest &t, int line, int col) {
 			if (ut->k != TK::Union) unsup("type test on this union", line, col);
 			std::string orr;
 			for (TypeP a : ut->args) {
+				if (a->k == TK::BigInt && altCpp(a) == "ys::Num" && t.pick(tInt())) { // `is int`, `typeof(x) === "integer"`: true for every whole number, small or not
+					if (!t.neg) orr += (orr.empty() ? "" : " || ") + std::string("std::holds_alternative<ys::Num>(") + L.c + ")";
+					continue;
+				}
 				if (a->k == TK::BigInt && altCpp(a) == "ys::Num") { // a small value in the bigint member is an int (the VM: `is bigint` asks for a value beyond 64 bits)
 					if (!t.neg && t.pick(a)) orr += (orr.empty() ? "" : " || ") + std::string("(std::holds_alternative<ys::Num>(") + L.c + ") && ys::is_big(ys::num_I(std::get<ys::Num>(" + L.c + "))))";
 					else if (t.neg && t.pick(a)) orr += (orr.empty() ? "" : " || ") + std::string("(std::holds_alternative<ys::Num>(") + L.c + ") && !ys::is_big(ys::num_I(std::get<ys::Num>(" + L.c + "))))";

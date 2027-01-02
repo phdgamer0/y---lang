@@ -1,0 +1,22 @@
+#mode=strict
+define class Level: inherits Enum: {
+   #public:
+      let LOW : int = 10
+      let MID
+   #protected:
+   #private:
+}
+define function put(const v: uint8 | Level) -> None: { println(v, v is uint8, v is int, typeof(v)) }
+define function main() -> None: {
+   let const a: uint8 | Level = 10
+   println(a, a is uint8, typeof(a))
+   let const b: uint8 | Level = 50
+   println(b, b is uint8, typeof(b))
+   let const c: Level | uint8 = Level.MID
+   println(c, c is uint8, typeof(c))
+   put(10) put(50) put(Level.LOW) put(7u8)
+   let const xs: list[uint8 | Level] = [10, 50, Level.MID, 9u8]
+   for const x in xs do: { put(x) }
+   let d: dict[str, int32 | Level | None] = {"a": 10, "b": Level.LOW, "c": None, "d": 5}
+   for const k, const v in d do: { println(k, v, typeof(v)) }
+}

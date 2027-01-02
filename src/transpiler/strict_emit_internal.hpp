@@ -602,6 +602,7 @@ public:
 	std::map<std::string, std::vector<std::pair<std::string, EnumVal>>> enumMembers; // enum class -> its members (inherited ones first)
 	std::map<std::string, ClassStmt *> enumDecls;
 	void collectEnum(ClassStmt *c);
+	void plainEnumUnions(const std::vector<Stmt *> &program);
 	void computeHashCls(const std::vector<Stmt *> &program);
 	void collectClasses(const std::vector<Stmt *> &program);
 	std::set<LetStmt *> dupField; // a field a derived class declares again at the ancestor's type: no second C++ member

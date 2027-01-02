@@ -2,6 +2,7 @@
 #ifndef YLANG_STRICT_SIGS_HPP
 #define YLANG_STRICT_SIGS_HPP
 #include "strict_types.hpp"
+#include <functional>
 #include <map>
 
 // Interned types and the built-in signature tables (stage S2). The tables are text rows parsed once; see src/strict_sigs.cpp.
@@ -56,6 +57,7 @@ TypeP tFunc(const std::vector<TypeP> &params, TypeP ret);
 TypeP tUnion(const std::vector<TypeP> &alts, bool flex = false); // flattened, deduplicated; one alternative gives itself
 TypeP tOptional(TypeP t);																	// t | None
 TypeP tWithoutNone(TypeP t);
+TypeP strictMapType(TypeP t, const std::function<TypeP(TypeP)> &to); // t with every part that `to` has an answer for (not null) replaced by it
 
 // hooks the checker installs: is class `a` a subclass of (or equal to) class `b`
 extern bool (*gStrictDescends)(const std::string &a, const std::string &b);

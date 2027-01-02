@@ -364,7 +364,7 @@ bool Emitter::turnSeen(Expr *reader, Expr *writer) {
 			if (touched.count(n)) r = true;
 			else if (v && (v->global || v->boxed || v->capBoxed || v->isAlias || v->viaRef)) r = e.all || e.names.count(n) || typed(x);
 		} else if (x->type == ExprType::GET) {
-			if (x->sty && x->sty->k == TK::Enum) return;
+			if (x->res && x->res->kind == Resolved::EnumMember) return;
 			r = e.all || e.fields.count(static_cast<GetExpr *>(x)->name) || parts.count(static_cast<GetExpr *>(x)->name) || typed(x);
 		} else if (x->type == ExprType::INDEX) r = e.all || typed(static_cast<IndexExpr *>(x)->base);
 		else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode != CopyMode::REF && x->sty && kindOf(x->sty) != K::I && kindOf(x->sty) != K::F && kindOf(x->sty) != K::B) r = e.all || !e.fields.empty() || !e.ip.empty() || typed(x); // a copy reads all that it holds
@@ -1667,6 +1667,74 @@ void Emitter::collectEnum(ClassStmt *c) {
 		gEnumKind[c->name] = mixed ? K::X : mem.empty() ? K::I : mem[0].second.isStr ? K::S : K::I; // 8L: a float or mixed enum has no scalar kind: only items() / values() on the class are native
 	}
 
+	// A member of an enum is its int or str at run time: `Level | str` holds what `int | str` holds, and `Level | int` is an int. A program with such a union is emitted with these types in the place of
+	// its enums; the rest of the emitter then meets no such union.
+void Emitter::plainEnumUnions(const std::vector<Stmt *> &program) {
+		if (enumDecls.empty()) return;
+		auto plain = [](TypeP t) -> TypeP {
+			if (t->k != TK::Enum) return nullptr;
+			auto it = gEnumKind.find(t->name);
+			return it == gEnumKind.end() ? nullptr : it->second == K::I ? tInt() : it->second == K::S ? tStr() : nullptr;
+		};
+		std::map<TypeP, bool> seen;
+		std::set<TypeP> near; // the fixed-width members of unions that have an enum too
+		std::function<bool(TypeP)> has = [&](TypeP t) -> bool { // a union with an enum in it
+			if (!t) return false;
+			if (auto it = seen.find(t); it != seen.end()) return it->second;
+			bool r = has(t->ret);
+			bool en = false;
+			for (TypeP a : t->args) {
+				en = en || (t->k == TK::Union && a->k == TK::Enum);
+				r = has(a) || r;
+			}
+			if (en) for (TypeP a : t->args) if (a->k == TK::Fixed) near.insert(a);
+			return seen[t] = r || (en && !(t->args.size() == 2 && t->hasNone())); // (`Level | None` is an optional int as it is)
+		};
+		bool any = false, change = false;
+		auto T = [&](TypeP &t) { if (change) t = strictMapType(t, plain); else any = any || has(t); };
+		std::function<void(const std::vector<Stmt *> &)> body;
+		std::set<Expr *> operand;
+		std::function<void(Expr *)> one = [&](Expr *e) {
+			if (e->type == ExprType::BINARY && static_cast<BinExpr *>(e)->op != TokenType::COLON) {
+				auto *b = static_cast<BinExpr *>(e);
+				if (!b->unary || operand.count(e)) for (Expr *x : {b->left, b->right}) operand.insert(x);
+			}
+			if (change && e->type == ExprType::NUMBER && !static_cast<NumberExpr *>(e)->fw && near.count(e->sty) && !operand.count(e)) // the VM asks the enum first: `let x: uint8 | Level = 10`
+				unsup("a number for " + e->sty->str() + " without a suffix (such as 5u8) in a program with a union of " + e->sty->str() + " and an enum", e->line, e->col);
+			T(e->sty);
+			if (e->type == ExprType::VAR) T(static_cast<VarExpr *>(e)->isTy);
+			else if (e->type == ExprType::COMPREHENSION) for (TypeP &t : static_cast<CompExpr *>(e)->varStys) T(t);
+			else if (e->type == ExprType::LAMBDA) {
+				auto *l = static_cast<LambdaExpr *>(e);
+				T(l->retSty);
+				for (auto &p : l->params) { T(p.sty); sw::visit(p.defaultValue, one); }
+				body(l->body);
+			}
+		};
+		body = [&](const std::vector<Stmt *> &ss) {
+			sw::visitStmts(ss, [&](Stmt *s) {
+				if (s->type == StmtType::LET) T(static_cast<LetStmt *>(s)->sty);
+				else if (s->type == StmtType::MULTI_LET) for (TypeP &t : static_cast<MultiLetStmt *>(s)->stys) T(t);
+				else if (s->type == StmtType::FOR_EACH) for (TypeP &t : static_cast<ForEachStmt *>(s)->varStys) T(t);
+				else if (s->type == StmtType::TRY) for (auto &c : static_cast<TryStmt *>(s)->catches) T(c.sty);
+				else if (s->type == StmtType::FUNC) {
+					auto *f = static_cast<FuncStmt *>(s);
+					T(f->retSty); T(f->sty);
+					for (auto &p : f->params) { T(p.sty); sw::visit(p.defaultValue, one); }
+					for (Expr *e : f->defaultRetArgs) sw::visit(e, one);
+					body(f->body);
+				} else if (s->type == StmtType::CLASS) {
+					auto *c = static_cast<ClassStmt *>(s);
+					for (auto *b : {&c->publicBody, &c->privateBody, &c->protectedBody}) body(*b);
+				}
+			}, one);
+		};
+		body(program);
+		if (!any) return;
+		change = true;
+		body(program);
+	}
+
 	// 8J: a class whose instances the VM hashes by class name and (field name, value) pairs; only a class with no base, scalar fields made at the top of its one constructor and no dunder
 	// that changes equality, copy, clone or death can be a set element / dict key natively
 void Emitter::computeHashCls(const std::vector<Stmt *> &program) {
@@ -1719,6 +1787,7 @@ void Emitter::collectClasses(const std::vector<Stmt *> &program) {
 				}
 		}
 		for (auto &kv : enumDecls) collectEnum(kv.second);
+		plainEnumUnions(program);
 		for (Stmt *s : program)
 			if (s->type == StmtType::CLASS && !enumDecls.count(static_cast<ClassStmt *>(s)->name)) {
 				auto *c = static_cast<ClassStmt *>(s);

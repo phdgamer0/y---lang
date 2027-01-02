@@ -164,7 +164,7 @@ bool isWideUnion(TypeP t) {
 	for (auto *a : t->args) {
 		if (a->k == TK::BigInt) big = true;
 		else if (a->k == TK::Fixed && fxK(a) != FW_NONE && !fwIsFloat(fxK(a))) fx = true;
-		else return false;
+		else if (a->k != TK::None) return false;
 	}
 	return big && fx;
 }

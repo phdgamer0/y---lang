@@ -242,6 +242,19 @@ TypeP tUnion(const std::vector<TypeP> &alts, bool flex) {
 	t.flex = flex;
 	return intern(t);
 }
+TypeP strictMapType(TypeP t, const std::function<TypeP(TypeP)> &to) {
+	if (!t)
+		return t;
+	if (TypeP r = to(t))
+		return r;
+	SType n = *t;
+	for (TypeP &a : n.args)
+		a = strictMapType(a, to);
+	n.ret = strictMapType(t->ret, to);
+	if (n.args == t->args && n.ret == t->ret)
+		return t;
+	return t->k == TK::Union ? tUnion(n.args, t->flex) : intern(std::move(n));
+}
 TypeP tOptional(TypeP t) { return t->k == TK::Invalid ? t : tUnion({t, tNone()}); }
 TypeP tWithoutNone(TypeP t) {
 	if (t->k != TK::Union)

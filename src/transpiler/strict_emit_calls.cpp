@@ -464,7 +464,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 						case ExprType::LIST: { for (Expr *el : static_cast<ListExpr *>(x)->elements) if (!pure(el)) return false; return true; }
 						case ExprType::SET: { for (Expr *el : static_cast<SetExpr *>(x)->elements) if (!pure(el)) return false; return true; }
 						case ExprType::DICT: { for (auto &kv : static_cast<DictExpr *>(x)->items) if (!pure(kv.first) || !pure(kv.second)) return false; return true; }
-						case ExprType::GET: return x->sty && x->sty->k == TK::Enum && static_cast<GetExpr *>(x)->object->type == ExprType::VAR;
+						case ExprType::GET: return x->res && x->res->kind == Resolved::EnumMember && static_cast<GetExpr *>(x)->object->type == ExprType::VAR;
 						case ExprType::BINARY: return pure(static_cast<BinExpr *>(x)->left) && pure(static_cast<BinExpr *>(x)->right);
 						default: return false;
 						}
@@ -485,7 +485,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 							if (lit) return x;
 						}
 						if ((x->type == ExprType::LIST && static_cast<ListExpr *>(x)->elements.empty()) || (x->type == ExprType::SET && static_cast<SetExpr *>(x)->elements.empty()) || (x->type == ExprType::DICT && static_cast<DictExpr *>(x)->items.empty())) return x; // `= []` / `= {}`: a new empty value at every call, as the VM makes one
-						if (x->type == ExprType::GET && x->sty && x->sty->k == TK::Enum && static_cast<GetExpr *>(x)->object->type == ExprType::VAR && static_cast<GetExpr *>(x)->object->sty && static_cast<GetExpr *>(x)->object->sty->k == TK::ClassObj) return x; // `= Level.TRACE`: an enum member is a constant
+						if (x->type == ExprType::GET && x->res && x->res->kind == Resolved::EnumMember && static_cast<GetExpr *>(x)->object->type == ExprType::VAR && static_cast<GetExpr *>(x)->object->sty && static_cast<GetExpr *>(x)->object->sty->k == TK::ClassObj) return x; // `= Level.TRACE`: an enum member is a constant
 						if (x->type != ExprType::VAR) unsup("default value that is not a constant", line, col);
 						const std::string &vn = static_cast<VarExpr *>(x)->name;
 						if (vn == "None" && x->sty && x->sty->k == TK::None) return x;

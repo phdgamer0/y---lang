@@ -2506,6 +2506,11 @@ static const TypeSpec *fitSpec(const Value &v, const TypeSpec &s, bool element) 
 				g_exactFit = outerExact;
 				if (a->base != ValueType::FIXED)
 					return a.get();
+				for (const auto &b : s.alts) // `uint8 | Level`: a member of the enum stays the int it is, whatever the written order
+					if (b->base == ValueType::INSTANCE && v.type == ValueType::INT && fitAlt(v, *b, element)) {
+						g_exactFit = outerExact;
+						return b.get();
+					}
 				// one fixed order for the fixed-width members, whatever the written order: integers by kind (narrow to wide), then floats (owner, 2026-12-17; the native backend's order)
 				const TypeSpec *best = a.get();
 				for (const auto &b : s.alts)

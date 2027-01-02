@@ -1,0 +1,104 @@
+#mode=strict
+~ unions with a member of an enum (its int or str at run time), `int | bigint | None` and `uint8 | bigint | None`, `is int` of a small bigint member, a text joined with a union
+define class Level: inherits Enum: {
+   #public:
+      let LOW : int = 10
+      let MID
+      let HIGH
+   #protected:
+   #private:
+}
+define class Color: inherits Enum: {
+   #public:
+      let RED : str = "red"
+      let BLUE : str = "blue"
+   #protected:
+   #private:
+}
+define class Node: {
+   #public:
+      define function __construct__(const v: Level | str | None, const tag: Color | int = Color.RED) -> object: {
+         let self.v: Level | str | None = v
+         let self.tag: Color | int = tag
+         let self.seen: list[Level | str] = []
+      }
+      define function see(const v: Level | str) -> Node: {
+         self.seen.append(v)
+         self.v = v
+         return self
+      }
+      define function level() -> Level | None: {
+         let const v: Level | str | None = self.v
+         if v is None or v is str: { return None }
+         return v
+      }
+   #protected:
+   #private:
+}
+define function pick(const n: int) -> Level | str | None: {
+   if n === 0: { return Level.LOW }
+   if n === 1: { return "a" }
+   return None
+}
+define function name(const v: Level | str) -> str: {
+   if v is str: { return "str " + v }
+   switch v: {
+      case Level.LOW then do: { return "low" }
+      case Level.MID then do: { return "mid" }
+      default do: { return f"level {v}" }
+   }
+   return ""
+}
+define function first[T](const xs: list[T]) -> T: { return xs[0] }
+define function big(const n: int) -> int | bigint | None: {
+   if n === 0: { return 7 }
+   if n === 1: { return bigint(2) ** 70 }
+   return None
+}
+define function small(const n: int) -> uint8 | bigint | None: {
+   if n === 0: { return 7u8 }
+   if n === 1: { return bigint(2) ** 70 }
+   return None
+}
+define function whole(const n: int) -> bigint | str: {
+   if n === 0: { return bigint(7) }
+   if n === 1: { return bigint(2) ** 70 }
+   return "t"
+}
+define function text(const v: int | str | bool | float) -> str: { return "<" + v + ">" }
+
+define function main() -> None: {
+   for const i in 0..3 do: {
+      let const x: Level | str | None = pick(i)
+      println(x, typeof(x), x is int, x is str, x is None, x is Level, x is not Level, x === Level.LOW)
+      if x is not None: { println(name(x), [x], "v=" + string(x)) }
+      let const b: int | bigint | None = big(i)
+      println(b, b is int, b is bigint, b is None)
+      if b is not None: { println(b + 1, b is int, b is bigint, b is not bigint, b > 100) }
+      let const s: uint8 | bigint | None = small(i)
+      println(s, s is uint8, s is bigint, s is None)
+      if s is not None: { println(s, s is uint8, s is bigint) }
+      let const w: bigint | str = whole(i)
+      println(w, w is int, w is not int, w is bigint, w is not bigint, typeof(w) === "integer")
+   }
+   println(name(Level.LOW), name(Level.MID), name(Level.HIGH), name("z"))
+   let n := Node(None)
+   println(n.v, n.tag, n.level())
+   println(n.see(Level.HIGH).see("q").see(Level.MID).seen, n.v, n.level() === Level.MID)
+   n.tag = 4
+   println(n.tag, Node("s", Color.BLUE).tag, Node("s", 9).tag)
+   let d: dict[str, Level | str] = {"a": Level.LOW, "b": "text"}
+   d["c"] = Level.HIGH
+   for const k, const v in d do: { println(k, v, v is str) }
+   let xs: list[Level | str] = [Level.MID, "m", Level.LOW]
+   xs[1] = Level.HIGH
+   println(xs, first(xs), length([x for x in xs if x is not str]))
+   let const f: function[(Level | str) -> str] = name
+   println(f(Level.LOW), f("f"))
+   let const g: function[() -> Level | int] = define lambda function() -> Level | int: { return Level.MID }
+   println(g())
+   println((spawn pick(0)).join(), (spawn pick(1)).join())
+   let const c: Level | float = Level.LOW if length(xs) > 2 else 1.5
+   println(c, c is float)
+   println(text(1), text("t"), text(true), text(2.5), text(0.1 + 0.2))
+}

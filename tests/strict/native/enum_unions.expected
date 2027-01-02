@@ -1,0 +1,33 @@
+10 integer true false false false true true
+low [10] v=10
+7 true false false
+8 true false true false
+7 true false false
+7 true false
+7 true false false true true
+a string false true false false true false
+str a ["a"] v=a
+1180591620717411303424 true true false
+1180591620717411303425 true true false true
+1180591620717411303424 false true false
+1180591620717411303424 false true
+1180591620717411303424 true false true false true
+None None false false true false true false
+None false false true
+None false false true
+t false true false true false
+low mid level 12 str z
+None red None
+[12, "q", 11] 11 true
+4 blue 9
+a 10 false
+b text true
+c 12 false
+[11, 12, 10] 11 3
+low str f
+11
+10 a
+10 false
+<1> <t> <true> <2.5> <0.30000000000000004>
+Program finished successfully in X seconds with code 0
+rc=0

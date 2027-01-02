@@ -2087,11 +2087,14 @@ Em Emitter::binExpr(BinExpr *b) {
 			if (r->type == ExprType::VAR && static_cast<VarExpr *>(r)->isSpec) return elemTest(b); // generics 6: `x is list[int]`
 			if (r->type == ExprType::VAR && b->left->sty && bigT(b->left->sty) && (static_cast<VarExpr *>(r)->name == "int" || static_cast<VarExpr *>(r)->name == "bigint")) { // a value that may be a BigInt: always an `int`, and a `bigint` when it is one at run time (the VM)
 				Em v = ex(b->left);
+				if (StrictTest st; v.k == K::U && strictTestParse(b, st)) return tagTest(st, b->line, b->col); // `int | bigint | None` after a test for None: the variable still holds all three
 				if (v.k != K::I && v.k != K::NM) unsup("`is` on this type", b->line, b->col);
 				const bool any = static_cast<VarExpr *>(r)->name == "int";
 				const std::string big = v.k == K::NM ? "ys::is_big(ys::num_I(" + v.c + "))" : v.big ? "ys::is_big(" + v.c + ")" : "((void)(" + v.c + "), false)";
 				return Em{any ? std::string("((void)") + big + (neg ? ", false)" : ", true)") : std::string(neg ? "(!" : "(") + big + ")", K::B};
 			}
+			if (r->type == ExprType::VAR && enumDecls.count(static_cast<VarExpr *>(r)->name) && r->sty && r->sty->k == TK::ClassObj && b->left->sty && b->left->sty->k != TK::ClassObj) // no value is an instance of an enum: its members are ints or strings
+				return Em{"((void)(" + ex(b->left).c + "), " + (neg ? "true" : "false") + ")", K::B};
 			{ StrictTest st; if (strictTestParse(b, st) && st.src->sty && (tagKind(kindOf(st.src->sty)) || st.src->sty->k == TK::Json || fileUnionT(st.src->sty) || isFxUnion(st.src->sty) || isWideUnion(st.src->sty) || fxOrNone(st.src->sty))) return tagTest(st, b->line, b->col); }
 			if (r->type == ExprType::VAR && gUserClasses.count(static_cast<VarExpr *>(r)->name) && b->left->sty && (isClassUnion(b->left->sty) || isGenUnion(b->left->sty) || [&] { VarInfo *lv = b->left->type == ExprType::VAR ? find(static_cast<VarExpr *>(b->left)->name) : nullptr; return lv && lv->k == K::U && b->left->sty->k == TK::Union; }())) { // (also a union narrowed to `A | None` that the variable still holds as its variant)
 				std::string cn = static_cast<VarExpr *>(r)->name;
@@ -2673,10 +2676,11 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		case TokenType::LT: case TokenType::LTE: case TokenType::GT: case TokenType::GTE: break;
 		case TokenType::PLUS: case TokenType::MINUS: case TokenType::STAR: case TokenType::SLASH: case TokenType::FLOOR_DIV: case TokenType::MOD: case TokenType::POW: {
 			// `int | bigint | float` (any union of those numbers): the VM's own operator on the two values; the caller turns the result into the type the checker gave the expression
+			const bool joins = op == TokenType::PLUS && (L.k == K::S || R.k == K::S); // `"n = " + x`: a text joined with any scalar
 			auto numeric = [&](const Em &v, TypeP t) {
-				if (v.k == K::I || v.k == K::F) return true;
+				if (v.k == K::I || v.k == K::F || (joins && v.k == K::S)) return true;
 				if (v.k != K::U || !t || t->k != TK::Union) return false;
-				for (TypeP a : t->args) if (!(a->k == TK::Int || a->k == TK::BigInt || a->k == TK::Float)) return false;
+				for (TypeP a : t->args) if (!(a->k == TK::Int || a->k == TK::BigInt || a->k == TK::Float || (joins && (a->k == TK::Str || a->k == TK::Bool)))) return false;
 				return true;
 			};
 			if (!numeric(L, lt) || !numeric(R, rt)) unsup("operator on a union of scalars", line, col);

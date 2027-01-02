@@ -1,0 +1,17 @@
+10 false integer
+50 true uint8
+6 1
+11 false integer
+50 true false uint8
+10 false true integer
+7 true false uint8
+10 false true integer
+50 true false uint8
+11 false true integer
+9 true false uint8
+a 10 integer
+b 10 integer
+c None None
+d 5 int32
+Program finished successfully in X seconds with code 0
+rc=0
