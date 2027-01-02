@@ -92,7 +92,7 @@ define function main() -> None: {
    let t: tuple[int, str] = (1, "x")
    let lo, hi := 1, 2                        ~ unpack needs := (not `=`); with types: let x: int, y: int = 3, 4
    let const w, z := 1, 2                    ~ `const` after `let` covers every name (`let a, const b` makes only b const); also `let const a, b = pair`
-   let a, b = xs                             ~ each name copies its element, as `let a = xs[0]` does (an object is shared)
+   let u, v = xs[0:2]                        ~ as many names as elements (else ValueError); each name copies its element, as `let a = xs[0]` does (an object is shared)
    let p: int | None = None                  ~ union; test before use (S0024 otherwise)
    let st := Stack[int]()
    st.push(1).push(2)
@@ -144,6 +144,90 @@ define function main() -> None: {
 
 Operators: `and or not`, integer bit ops are `&& || ^^ !! << >>` (`&`, `|`, `^` are *logical*: `6 & 3` is `3`, `6 ^ 3` is `false`), `**`, `//` (int division), `/` (always float), `%`, `x is int`, `x is in d` (key / member), `is not`.
 Calls: keyword arguments `f(1, c = 9)`; `*xs` and `**d` spread. Errors: `Error`, `ValueError`, `TypeError`, `IndexError`, `KeyError`, `IOError`, `FileNotFoundError`, `EOFError`, `TimeoutError`, `ConstError`, `OverflowError`, `DivisionByZeroError`; user errors: `define class AppError: inherits Error: {...}`; `ymm explain` lists all.
+
+## Parameters, lambdas and what is fast in a native strict program
+
+```ymm
+#mode=strict
+import Regex
+let const CHARS: list[str] = ["a", "b"]                     ~ a table that never changes: top level, `let const`
+define class Log: {
+   #public:
+      define function __construct__() -> object: { let self.lines: list[str] = [] }
+      define function add(const text: str) -> None: { self.lines.append(text) }
+   #protected:
+   #private:
+}
+define function total(@const xs: list[int]) -> int: {       ~ reads the list of the caller, no copy
+   let sum_of: int = 0                                      ~ `: int` is a plain 64-bit number; `:=` must be able to hold a big integer
+   for const x in xs do: { sum_of += x }
+   return sum_of
+}
+define function grow(@xs: list[int]) -> None: { xs.append(9) }   ~ changes the list of the caller
+define function note(log: Log) -> None: { log.add("seen") }      ~ an object is always shared; `const log: Log` would raise ConstError in add
+define function apply(const f: function[(int) -> int], const n: int) -> int: { return f(n) }
+define function main() -> None: {
+   let xs: list[int] = [3, 1, 2]
+   grow(@xs)
+   let log := Log()
+   note(log)
+   let const k := 10
+   let const add_k: function[(int) -> int] = define lambda function<<k>>(const n: int) -> int: { return n + k }   ~ captures stand between << >>
+   println(total(@xs), log.lines, apply(add_k, 5), CHARS[1])
+   xs.sort(%fn = define lambda function(const a: int, const b: int) -> bool: { return a > b })
+   let words := 0
+   for const line in "one two\nthree".lines() do: {         ~ cut in place: no list of lines is built
+      for const part in Regex.find_all("[a-z]+", line) do: { words += length(part) }
+   }
+   println(xs, words)
+}
+```
+
+* **A parameter without `@` and without `const` is the function's own copy** (lists, dicts, texts, bytes): a change is lost for the caller, without a warning. `@x: list[int]` changes the caller's value, `const x` and `@const x: list[int]` only read it. Write `f(@x)` at the call for both `@` forms.
+* **`const` on an object reaches everything in it.** Calling a method that changes a field of a `const` object (a logger, a sink, an element of a `const` list) is S0026 when the checker sees it, ConstError at run time otherwise. Give loggers, stores and buffers as plain parameters.
+* **Hot loops: write the type of an integer**, `let y: int = a + b`. `let y := a + b` must be able to become a big integer, so the native program keeps a slower form of it.
+* Read a list element or a field once into a `let const` before you use it several times. `for const x in self.items` in a hot method: loop over an index, or pass the list as `@const`.
+* Direct in native code, no copy: `bytes` (`b[i]`, `b[i] = 7u8`, `append`, `extend`, slices, comparisons), `for const line in text.lines()`, `text[i]` and `text[i] === "a"`, `text += part`, `Regex.find_all` / `count` / `span` with a literal pattern (compiled once), `Hash.sha256(x)` for `str | bytes`.
+* A `bytes` element is a `byte`, not an `int`: `b[0] === 82` is false, `int(b[0]) === 82` compares. New elements need a fixed literal or conversion (`7u8`, `uint8(n)`); an empty one is `bytes()`.
+* `ymm --emit-cpp --strict-report f.ymm -o /dev/null` prints `strict-native: yes`, or `no:` with every refused function and its `file:line:column`. A refused program still builds, on the older and much slower backend: `ymm -t` says so in a `note:` line only.
+
+### Tasks and locks
+
+```ymm
+#mode=strict
+define class Store: {
+   #public:
+      define function __construct__() -> object: { let self.hits: int = 0 }
+   #protected:
+   #private:
+}
+let const STORE: Mutex[Store] = Mutex(Store())
+define function hit() -> int: {
+   let s := STORE.lock()                                     ~ held until `s` leaves its function: keep that function small, never lock in main
+   s.hits += 1
+   return s.hits
+}
+define function work(const n: int) -> int: {
+   sleep(0.001)                                              ~ parks this task; Time.Sleep(ms) would block the whole worker thread
+   return hit() * 0 + n
+}
+define function main() -> None: {
+   let const tasks: list[Task[int]] = [spawn work(i) for i in 0..4]
+   println([t.join() for t in tasks], hit())
+   let ch: Channel[str] = Channel[str](8)
+   let const feeder := spawn<<@ch>>: { ch.send("x") ch.close() }
+   for const m in ch do: { println(m) }
+   feeder.join()
+}
+```
+
+* `sleep(seconds)` parks the task; **`Time.Sleep(milliseconds)` blocks the worker thread** and every task that waits for it.
+* `t.join()` of a cancelled task that has a result raises `TaskFailedError`; a `-> None` task ends quietly. A `spawn f(x)` whose task is not kept in a variable is joined at once.
+* A program runs on one worker when it uses `Http.Client`, a top-level `let` that changes, or a method stored as a function value; `YS_WORKERS_NOTE=1 ./prog` prints the reason.
+
+### Reserved words that look like good names
+
+`from`, `default`, `cached`, `delete`, `skip`, `omit`, `in`, `is`, `do`, `then`, `case`, `class`, `public`, `lambda`, `nor`, `nand`. Methods named `length`, `set`, `sum`, `all` or `pair` give W0003, which is an error under `--release`.
 
 ## Which methods change the receiver (the biggest trap)
 
