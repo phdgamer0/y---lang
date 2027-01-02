@@ -14,3 +14,7 @@ n7 8
 true 3 1.5 abc!
 true abcdef!
 true 2
+name color!
+kind 4
+categories 2 blue?
+[{"name" : "width", "kind" : 1, "categories" : []}, {"name" : "color", "kind" : 3, "categories" : ["blue", "red"]}]

@@ -26,4 +26,11 @@ define function main() -> None: {
    println(KitTest.Measure("abc", @w, @h, @label), w, h, label)
    println(KitTest.Measure("abcdef", %name = @label), label)
    println(KitTest.Measure("ab", @w), w)
+   let const column: dict[str, str | int | list[str]] = KitTest.Columns()[1]
+   for const k, const v in column do: {
+      if v is list[str] as const l: { println(k, length(l), l[0] + "?") }
+      elif v is int as const n: { println(k, n + 1) }
+      elif v is str as const s: { println(k, s + "!") }
+   }
+   println(KitTest.Columns())
 }

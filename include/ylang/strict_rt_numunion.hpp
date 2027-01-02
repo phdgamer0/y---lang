@@ -124,6 +124,7 @@ template <class T> inline bool elem_fits(const V &v) { // can this element be re
 	else if constexpr (std::is_same_v<T, double>) return f == 1 || f == 3;
 	else if constexpr (std::is_same_v<T, B8> || std::is_same_v<T, bool>) return f == 4;
 	else if constexpr (std::is_same_v<T, std::string>) return f == 5;
+	else if constexpr (std::is_same_v<T, ys::Cp<std::string>>) return f == 5; // a list of texts that somebody else may hold
 	else if constexpr (is_cell<T>::value) return f == (is_vec<typename is_cell<T>::type>::value ? 7 : 8);
 	else return true;
 }

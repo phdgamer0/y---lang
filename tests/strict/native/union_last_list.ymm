@@ -1,0 +1,11 @@
+#mode=strict
+~ `is list[str]` as the last member of a union, an empty list passes no element test
+define function main() -> None: {
+   let const e: dict[str, str | int | list[str]] = {"a": "x", "b": 3, "c": [], "d": ["p", "q"]}
+   for const k, const v in e do: {
+      if v is str: { println("text", k) }
+      elif v is int: { println("int", k) }
+      elif v is list[str]: { println("list", k) }
+      else: { println("empty", k) }
+   }
+}
