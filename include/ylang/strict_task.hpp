@@ -155,15 +155,15 @@ public:
 		s->scope_end(); // the scope that owned the last handle ends: join (an unjoined failure is raised here)
 	}
 	TaskBase *base() const { return s_; }
-	Unit join(int line, int col);
+	Unit join(int line, int col) const;
 	bool done() const { return s_->h.done(); }
-	void cancel() {
+	void cancel() const {
 		ys::SchedLock lk_;
 		if (s_->h.done()) return; // it ended before: it was not cancelled
 		s_->cancel_requested = true;
 		s_->h.cancel();
 	}
-	void cancel_after(double seconds, int line, int col); // 0 clears; a negative or NaN value is a ValueError
+	void cancel_after(double seconds, int line, int col) const; // 0 clears; a negative or NaN value is a ValueError
 	bool timed_out() const { return s_->h.deadline_hit(); } // the deadline fired
 	bool cancelled() const { ys::SchedLock lk_; return s_->was_cancelled || s_->cancel_requested; }
 	long id() const { return s_->id; }
@@ -175,7 +175,7 @@ public:
 	Task() = default;
 	explicit Task(TaskSt<R> *s) : TaskH(s) {}
 	TaskSt<R> *st() const { return static_cast<TaskSt<R> *>(s_); }
-	R join(int line, int col);
+	R join(int line, int col) const;
 };
 TaskH current_task_handle(); // the running task as a value
 ys::Handle spawn_core(std::function<void()> fn, TaskBase *owner, int prio, bool thread = false); // thread: an OS thread of its own when the program has them (ys::spawn_thread)
@@ -231,7 +231,7 @@ template <class F> void spawn_detached(F f, int = 0, int = 0, int prio = -1, boo
 	ys::Handle h = thread ? ys::spawn_thread(std::move(body), prio) : ys::spawn(std::move(body), prio);
 	(void)h; // the handle is dropped: the task runs on by itself
 }
-inline Unit TaskH::join(int line, int col) {
+inline Unit TaskH::join(int line, int col) const {
 	TaskBase *b = s_;
 	wait_point();
 	b->settle(line, col);
@@ -242,12 +242,12 @@ inline Unit TaskH::join(int line, int col) {
 	}
 	return Unit{};
 }
-inline void TaskH::cancel_after(double seconds, int line, int col) {
+inline void TaskH::cancel_after(double seconds, int line, int col) const {
 	if (!(seconds >= 0)) ys::raise("ValueError", "cancel_after() takes a number of seconds that is not negative (0 or None clears the deadline)", line, col);
 	if (!s_->h.done()) set_deadline_secs(s_->id, seconds); // a finished task never reads it (N10)
 	s_->h.cancel_after((int64_t)(std::min(seconds, 4e9) * 1e9));
 }
-template <class R> R Task<R>::join(int line, int col) {
+template <class R> R Task<R>::join(int line, int col) const {
 	TaskBase *b = s_;
 	wait_point();
 	b->settle(line, col);
@@ -331,7 +331,7 @@ public:
 	}
 	ChanSt<T> *st() const { return s_.get(); }
 	// send: blocks while full; a rendezvous channel (capacity 0) waits until a receiver took the value
-	void send(T v, int line = 0, int col = 0) {
+	void send(T v, int line = 0, int col = 0) const {
 		ChanSt<T> &c = *s_;
 		ys::ObjGuard g_(c.mu);
 		wait_point();
@@ -343,17 +343,17 @@ public:
 		}
 		push_(std::move(v), l_, line, col, false, 0);
 	}
-	void send_t(T v, double seconds, int line, int col) {
+	void send_t(T v, double seconds, int line, int col) const {
 		check_timeout(seconds, line, col);
 		if (!send_timeout(std::move(v), seconds, line, col)) raise_timeout("send", seconds, line, col);
 	}
-	T recv_t(double seconds, int line, int col) {
+	T recv_t(double seconds, int line, int col) const {
 		check_timeout(seconds, line, col);
 		T tmp{};
 		if (!recv_timeout(tmp, seconds, line, col)) raise_timeout("recv", seconds, line, col);
 		return tmp;
 	}
-	bool send_timeout(T v, double seconds, int line, int col) { // false = timed out
+	bool send_timeout(T v, double seconds, int line, int col) const { // false = timed out
 		ChanSt<T> &c = *s_;
 		ys::ObjGuard g_(c.mu);
 		wait_point();
@@ -367,7 +367,7 @@ public:
 		return push_(std::move(v), l_, line, col, true, dl);
 	}
 	// the channel is locked and has room: queue the value, wake a receiver; a rendezvous send then waits until it was taken (`timed`: until the deadline `dl`)
-	bool push_(T v, Ls1 &l_, int line, int col, bool timed, int64_t dl) {
+	bool push_(T v, Ls1 &l_, int line, int col, bool timed, int64_t dl) const {
 		ChanSt<T> &c = *s_;
 		const uint64_t ticket = ++c.pushed;
 		const bool taken = ys::wake_one(c.recvq); // a receiver already waits: the value is handed over, the sender runs on
@@ -389,7 +389,7 @@ public:
 		if (c.voided == ticket) raise_closed(false, line, col);
 		return true;
 	}
-	T take_() { // the channel is locked and the queue is not empty
+	T take_() const { // the channel is locked and the queue is not empty
 		ys::g_msgs++;
 		ChanSt<T> &c = *s_;
 		T v = std::move(c.q.front());
@@ -401,13 +401,13 @@ public:
 		return v;
 	}
 	// the select's cases: every channel of the select is locked, and the case was ready (a send case on a rendezvous channel has a receiver waiting, so it never waits for the ack)
-	T recv_locked(int line = 0, int col = 0) {
+	T recv_locked(int line = 0, int col = 0) const {
 		ChanSt<T> &c = *s_;
 		if (!c.q.empty()) return take_();
 		if constexpr (!ys::XNeed<T>::value) if (!c.closed) if (auto v = c.claim_select()) return *static_cast<T *>(v.get());
 		raise_closed(true, line, col);
 	}
-	bool send_locked(T &v, int line = 0, int col = 0) { // false: no room and nobody waits for the value (v is untouched)
+	bool send_locked(T &v, int line = 0, int col = 0) const { // false: no room and nobody waits for the value (v is untouched)
 		ChanSt<T> &c = *s_;
 		if (c.closed) raise_closed(false, line, col);
 		if (c.cap) {
@@ -431,7 +431,7 @@ public:
 		c.notify();
 		return true;
 	}
-	std::optional<T> recv_or_end(int line = 0, int col = 0) { // `for v in ch`: nullopt when the channel is closed and empty
+	std::optional<T> recv_or_end(int line = 0, int col = 0) const { // `for v in ch`: nullopt when the channel is closed and empty
 		ChanSt<T> &c = *s_;
 		ys::ObjGuard g_(c.mu);
 		wait_point();
@@ -443,7 +443,7 @@ public:
 			block(c.recvq, l_.ls, "Channel.recv", line, col);
 		}
 	}
-	T recv(int line = 0, int col = 0) {
+	T recv(int line = 0, int col = 0) const {
 		ChanSt<T> &c = *s_;
 		ys::ObjGuard g_(c.mu);
 		wait_point();
@@ -455,7 +455,7 @@ public:
 			block(c.recvq, l_.ls, "Channel.recv", line, col);
 		}
 	}
-	bool recv_timeout(T &out, double seconds, int line, int col) { // false = timed out
+	bool recv_timeout(T &out, double seconds, int line, int col) const { // false = timed out
 		ChanSt<T> &c = *s_;
 		ys::ObjGuard g_(c.mu);
 		wait_point();
@@ -468,13 +468,13 @@ public:
 			if (block_until(c.recvq, l_.ls, std::max(0.0, (double)(dl - ys::now_ns()) / 1e9), "Channel.recv", line, col)) return false;
 		}
 	}
-	bool try_send(T v, int line = 0, int col = 0) {
+	bool try_send(T v, int line = 0, int col = 0) const {
 		ChanSt<T> &c = *s_;
 		ys::ObjGuard g_(c.mu);
 		wait_point();
 		return send_locked(v, line, col);
 	}
-	T try_recv(int line = 0, int col = 0) {
+	T try_recv(int line = 0, int col = 0) const {
 		ChanSt<T> &c = *s_;
 		ys::ObjGuard g_(c.mu);
 		wait_point();
@@ -483,7 +483,7 @@ public:
 		if (auto v = c.claim_select()) { if constexpr (ys::XNeed<T>::value) return ys::xfer(*static_cast<T *>(v.get())); else return *static_cast<T *>(v.get()); }
 		ys::raise("EmptyContainerError", "channel is empty", line, col);
 	}
-	void close() {
+	void close() const {
 		ChanSt<T> &c = *s_;
 		ys::ObjGuard g_(c.mu);
 		c.closed = true;
@@ -581,15 +581,15 @@ public:
 	explicit Atomic(T v) : s_(new AtomicSt<T>(v)) {}
 	AtomicSt<T> *st() const { return s_.get(); }
 	T load() const { sync(); return s_->v.load(); }
-	void store(T v) { sync(); s_->v.store(v); }
-	T exchange(T v) { sync(); return s_->v.exchange(v); }
-	bool compare_exchange(T old, T nv) { sync(); return s_->v.compare_exchange_strong(old, nv); }
+	void store(T v) const { sync(); s_->v.store(v); }
+	T exchange(T v) const { sync(); return s_->v.exchange(v); }
+	bool compare_exchange(T old, T nv) const { sync(); return s_->v.compare_exchange_strong(old, nv); }
 	// `ty`: the element type as the program names it (int and int64 are one C++ type)
-	T add(T d, int line, int col, const char *ty = nullptr) { return (T)(fetch_add(d, line, col, ty, "add") + d); }
-	T sub(T d, int line, int col, const char *ty = nullptr) { return (T)(fetch_sub(d, line, col, ty, "sub") - d); }
-	T wrapping_add(T d) { sync(); return (T)(s_->v.fetch_add(d) + d); }
-	T wrapping_sub(T d) { sync(); return (T)(s_->v.fetch_sub(d) - d); }
-	T fetch_add(T d, int line, int col, const char *ty = nullptr, const char *op = "fetch_add") {
+	T add(T d, int line, int col, const char *ty = nullptr) const { return (T)(fetch_add(d, line, col, ty, "add") + d); }
+	T sub(T d, int line, int col, const char *ty = nullptr) const { return (T)(fetch_sub(d, line, col, ty, "sub") - d); }
+	T wrapping_add(T d) const { sync(); return (T)(s_->v.fetch_add(d) + d); }
+	T wrapping_sub(T d) const { sync(); return (T)(s_->v.fetch_sub(d) - d); }
+	T fetch_add(T d, int line, int col, const char *ty = nullptr, const char *op = "fetch_add") const {
 		sync();
 		T o = s_->v.load();
 		for (;;) {
@@ -598,7 +598,7 @@ public:
 			if (s_->v.compare_exchange_weak(o, r)) return o;
 		}
 	}
-	T fetch_sub(T d, int line, int col, const char *ty = nullptr, const char *op = "fetch_sub") {
+	T fetch_sub(T d, int line, int col, const char *ty = nullptr, const char *op = "fetch_sub") const {
 		sync();
 		T o = s_->v.load();
 		for (;;) {

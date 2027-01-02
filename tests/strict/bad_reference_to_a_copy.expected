@@ -1,0 +1,23 @@
+error[S0019 bad-call]: cannot call 'grow': 'v' is a reference parameter (@v) and a slice is a copy: put the value in a variable and pass that
+  --> bad_reference_to_a_copy.Y:11:12
+   |
+11 |    println(grow(ys[0:2]))
+   |            ^^^^
+   = help: the definition is grow(v: list[int]) -> int
+
+error[S0019 bad-call]: cannot call 'grow': 'v' is a reference parameter (@v) and an element of tuple[int, list[int]] cannot be changed: put the value in a variable and pass that
+  --> bad_reference_to_a_copy.Y:12:12
+   |
+12 |    println(grow(p[1]))
+   |            ^^^^
+   = help: the definition is grow(v: list[int]) -> int
+
+error[S0019 bad-call]: cannot call 'add': 's' is a reference parameter (@s) and an element of str cannot be changed: put the value in a variable and pass that
+  --> bad_reference_to_a_copy.Y:13:4
+   |
+13 |    add(w[0])
+   |    ^^^
+   = help: the definition is add(s: str) -> None
+
+error: could not compile bad_reference_to_a_copy.Y (3 errors)
+rc=1

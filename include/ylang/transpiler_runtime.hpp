@@ -1646,6 +1646,16 @@ inline Value __y_index_ref(Value base, const Value &index0) {
     constPlace(r, base.isConst);
     return r;
 }
+// `f(xs[i])` for an `@` parameter, written without `@` (OP_REF_INDEX_ARG): a slice, a letter of a text, an element of a tuple or bytes is passed as a value
+inline Value __y_index_arg(Value base, const Value &index0) {
+    while (base.type == ValueType::REFERENCE && base.get_ptr_safe()) base = *base.get_ptr_safe();
+    const Value *index = &index0;
+    while (index->type == ValueType::REFERENCE && index->get_ptr_safe()) index = index->get_ptr_safe();
+    const ValueType b = base.type, k = index->type;
+    if (b == ValueType::TUPLE && k == ValueType::INT) return __y_sc(__y_get_index(base, *index)); // (the function may change its parameter, but not what the tuple holds)
+    if (b == ValueType::STRING || b == ValueType::TUPLE || b == ValueType::BYTES || ((b == ValueType::LIST || b == ValueType::VECTOR) && k != ValueType::INT && k != ValueType::BIGINT)) return __y_get_index(base, *index);
+    return __y_index_ref(base, *index);
+}
 // `base[index] = val`, the checks and errors of OP_SET_INDEX (the base may be a reference or a const variable's value)
 // `dst = o` for two values that hold no heap object (the common element store): the flags and the 8-byte union, no reference count
 inline void __y_assign_scalar(Value &dst, const Value &o) {

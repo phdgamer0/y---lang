@@ -1,0 +1,36 @@
+#mode=strict
+~ what an `@const` parameter takes: a variable, a constant, a field, a row, and values that are no place (a literal, a sum, a slice, a call, an element of a tuple)
+define class Box: {
+   #public:
+      define function __construct__() -> object: {
+         let self.xs: list[int] = [1, 2]
+         let self.name: str = "box"
+      }
+      define function ends(@const v: list[int]) -> int: { return v[0] + v[-1] }
+   #protected:
+   #private:
+}
+define function size(@const v: list[int]) -> int: { return length(v) * 10 + v[0] }
+define function first(@const v: list[str]) -> str: { return v[0] }
+define function count(@const s: str) -> int: { return length(s) }
+define function next(@const n: int) -> int: { return n + 1 }
+define function keys(@const d: dict[str, int]) -> int: { return length(d) }
+define function name_of(@const b: Box) -> str: { return b.name }
+define function made() -> list[int]: { return [8, 9] }
+define function main() -> None: {
+   let const xs: list[int] = [1, 2, 3]
+   let const words: list[str] = ["a", "b"]
+   let const table: dict[str, int] = {"a": 1}
+   let const n: int = 5
+   let const s: str = "abc"
+   println(size(@xs), size(xs), first(@words), first(words), keys(@table), next(@n), count(@s), count(s))
+   let rows: list[list[int]] = [[4, 5], [6]]
+   let box: Box = Box()
+   let const held: Box = Box()
+   let boxes: list[Box] = [Box()]
+   println(size(rows[1]), size(@rows[0]), size(box.xs), size(@held.xs), count(held.name), name_of(held), name_of(boxes[0]), name_of(Box()))
+   println(size([4, 5]), size(xs + [9]), size(xs[1:3]), size(made()), first(["x"]), first("p,q".split(",")), keys({"a": 1, "b": 2}), next(n * 2), count(s + "!"), count(s[0]))
+   println(box.ends([3, 4]), box.ends(@xs), box.ends(xs[0:2]))
+   let pair_of: tuple[int, list[int]] = (1, [2, 3])
+   println(size(pair_of[1]), next(pair_of[0]))
+}

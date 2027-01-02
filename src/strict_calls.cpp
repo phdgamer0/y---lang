@@ -172,6 +172,11 @@ bool StrictTc::bindArgs(FuncInfo &fi, std::vector<Expr *> &args, std::vector<Typ
 			problem = "'" + fi.params[k].name + "' is a reference parameter (@" + fi.params[k].name + "): pass a variable";
 			return false;
 		}
+		if (auto *ix = a->type == ExprType::INDEX ? static_cast<IndexExpr *>(a) : nullptr; ix && fi.params[k].isRef && !fi.params[k].isConst && !(fi.params[k].type && isSpan(fi.params[k].type)) &&
+			 (isSliceOf(a) || (ix->base->sty && (ix->base->sty->k == TK::Str || ix->base->sty->k == TK::Tuple || ix->base->sty->k == TK::Bytes)))) { // no place: the function would change a copy
+			problem = "'" + fi.params[k].name + "' is a reference parameter (@" + fi.params[k].name + ") and " + (isSliceOf(a) ? "a slice is a copy" : "an element of " + ix->base->sty->str() + " cannot be changed") + ": put the value in a variable and pass that";
+			return false;
+		}
 		if (fi.params[k].type && isSpan(fi.params[k].type) && (isSliceOf(a) || (a->type == ExprType::OWNERSHIP && isSliceOf(static_cast<OwnershipExpr *>(a)->expr)))) { // the `@` of an argument is in the call's copy modes, not in the expression
 			err("span-position", "a slice cannot be passed as a span: the VM copies a slice, so the callee would not see the caller's list (a view of a slice is not built)", a->line, a->col, "", "slice as a span")
 				.helps.push_back("pass the whole list `@xs`, or give the callee the bounds: `f(@xs, 1, 3)`");

@@ -12,7 +12,7 @@ OpCode mnemonicToOp(const std::string &mn) {
 		std::unordered_map<std::string, OpCode> t;
 		for (int i = 0; i <= (int)OpCode::OP_BUILD_LIST_CONST; i++)
 			t[opToMnemonic((OpCode)i)] = (OpCode)i;
-		for (int i = (int)OpCode::OP_JUMP_SET_OR; i <= (int)OpCode::OP_POP_UNDER; i++)
+		for (int i = (int)OpCode::OP_JUMP_SET_OR; i <= (int)OpCode::OP_REF_INDEX_ARG; i++)
 			t[opToMnemonic((OpCode)i)] = (OpCode)i;
 		return t;
 	}();
@@ -950,7 +950,7 @@ static void checkFlow(Chunk *c, int initDepth) {
 		case OpCode::OP_IS_NOT: case OpCode::OP_STRICT_EQ: case OpCode::OP_IS_IN: case OpCode::OP_IS_NOT_IN:
 		case OpCode::OP_NXOR: case OpCode::OP_NAND: case OpCode::OP_NOR: case OpCode::OP_BITWISE_AND:
 		case OpCode::OP_SET_OR: case OpCode::OP_SET_AND: case OpCode::OP_SET_XOR: case OpCode::OP_BITWISE_OR: case OpCode::OP_BITWISE_XOR: case OpCode::OP_BITWISE_SHL: case OpCode::OP_BITWISE_SHR:
-		case OpCode::OP_REF_INDEX: case OpCode::OP_GET_INDEX: case OpCode::OP_INC_INDEX: case OpCode::OP_SET_PROPERTY:
+		case OpCode::OP_REF_INDEX: case OpCode::OP_REF_INDEX_ARG: case OpCode::OP_GET_INDEX: case OpCode::OP_INC_INDEX: case OpCode::OP_SET_PROPERTY:
 			pops = 2;
 			pushes = 1;
 			break;
@@ -1121,7 +1121,7 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth, int initD
 	if (c->lines.size() != code.size() || c->columns.size() != code.size())
 		throw std::runtime_error("corrupt bytecode: line table does not match the code");
 	for (size_t i = 0; i < code.size();) {
-		if ((code[i] > (uint8_t)OpCode::OP_BUILD_LIST_CONST && code[i] < (uint8_t)OpCode::OP_JUMP_SET_OR) || code[i] > (uint8_t)OpCode::OP_POP_UNDER)
+		if ((code[i] > (uint8_t)OpCode::OP_BUILD_LIST_CONST && code[i] < (uint8_t)OpCode::OP_JUMP_SET_OR) || code[i] > (uint8_t)OpCode::OP_REF_INDEX_ARG)
 			bad(i, "unknown instruction " + std::to_string((int)code[i]));
 		OpCode op = (OpCode)code[i];
 		size_t n = operandBytes(code, i);
@@ -1138,7 +1138,7 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth, int initD
 		auto nameIdx = [&](size_t k) { constAt(wideHi + code[k], ValueType::STRING, false); };
 		size_t at0 = i; // where the instruction being checked starts (past an OP_WIDE prefix)
 		if (op == OpCode::OP_WIDE) {
-			if (i + 2 >= code.size() || code[i + 2] > (uint8_t)OpCode::OP_POP_UNDER || (code[i + 2] > (uint8_t)OpCode::OP_BUILD_LIST_CONST && code[i + 2] < (uint8_t)OpCode::OP_JUMP_SET_OR) || (OpCode)code[i + 2] == OpCode::OP_WIDE)
+			if (i + 2 >= code.size() || code[i + 2] > (uint8_t)OpCode::OP_REF_INDEX_ARG || (code[i + 2] > (uint8_t)OpCode::OP_BUILD_LIST_CONST && code[i + 2] < (uint8_t)OpCode::OP_JUMP_SET_OR) || (OpCode)code[i + 2] == OpCode::OP_WIDE)
 				bad(i, "OP_WIDE is not followed by an instruction");
 			switch ((OpCode)code[i + 2]) {
 			case OpCode::OP_GET_VAR: case OpCode::OP_SET_VAR: case OpCode::OP_DEFINE_VAR: case OpCode::OP_GET_PROPERTY:

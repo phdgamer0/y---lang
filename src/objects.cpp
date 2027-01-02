@@ -2186,6 +2186,8 @@ std::string OpCodeToString(OpCode num) {
 		return "OP_UNPACK_STREAMS";
 	case OpCode::OP_POP_UNDER:
 		return "OP_POP_UNDER";
+	case OpCode::OP_REF_INDEX_ARG:
+		return "OP_REF_INDEX_ARG";
 	case OpCode::OP_UNPACK_DICT_REF:
 		return "OP_UNPACK_DICT_REF";
 	case OpCode::OP_SPREAD_ARG:

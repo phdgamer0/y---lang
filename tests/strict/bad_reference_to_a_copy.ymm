@@ -1,0 +1,16 @@
+#mode=strict
+define function grow(@v: list[int]) -> int: {
+   v.append(7)
+   return length(v)
+}
+define function add(@s: str) -> None: { s += "!" }
+define function main() -> None: {
+   let ys: list[int] = [1, 2, 3]
+   let const p: tuple[int, list[int]] = (1, [2, 3])
+   let w := "ab"
+   println(grow(ys[0:2]))
+   println(grow(p[1]))
+   add(w[0])
+   add(w)
+   println(grow(ys), ys, w)
+}

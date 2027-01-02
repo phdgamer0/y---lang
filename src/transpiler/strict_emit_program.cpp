@@ -1867,7 +1867,7 @@ std::string Emitter::paramDecl(const ParamSpec &p, const std::set<std::string> &
 		}
 		if (p.mode == CopyMode::REF) {
 			if (boxed) unsup("a reference parameter that is put in a list", line, col);
-			if (constRefP.count(&p) || (p.isConst && k == K::U)) return "const " + t + " &" + VN(p.name); // 8J: `@const x: int | list[int]`: the call binds a converted copy
+			if (constRefP.count(&p) || p.isConst) return "const " + t + " &" + VN(p.name); // `@const x`: also takes a const variable or a temporary (8J: for a union the call binds a converted copy)
 			return t + " &" + VN(p.name);
 		}
 		if (capBoxParam(p)) return t + " " + PN(p.name); // moved into a heap box at the top of the function (a closure holds it by reference)

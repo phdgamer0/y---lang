@@ -2845,6 +2845,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 				Expr *arg = c->args[i];
 				CopyMode mode =
 					(i < c->modes.size()) ? c->modes[i] : CopyMode::SHALLOW;
+				const bool written = mode == CopyMode::REF; // `f(@x)`
 				if (mode == CopyMode::SHALLOW && (arg->type == ExprType::VAR || arg->type == ExprType::INDEX || arg->type == ExprType::GET) && resolveLocal(c->name) == -1) {
 					// the callee declared this parameter `@x`: bind a reference even though the call site has no `@`
 					auto declared = gRefParams.find(c->name);
@@ -2866,7 +2867,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 					} else if (auto idx = dynamic_cast<IndexExpr *>(arg)) {
 						compile(idx->base);
 						compile(idx->index);
-						emitByte(OpCode::OP_REF_INDEX, c->line, c->col);
+						emitByte(written ? OpCode::OP_REF_INDEX : OpCode::OP_REF_INDEX_ARG, c->line, c->col);
 					} else if (auto get = dynamic_cast<GetExpr *>(arg)) {
 						compile(get->object);
 						emitIdentifier(OpCode::OP_REF_PROPERTY, get->name, c->line,

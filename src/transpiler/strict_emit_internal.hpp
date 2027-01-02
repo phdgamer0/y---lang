@@ -1105,6 +1105,7 @@ public:
 	std::vector<FuncStmt *> pendingVariants;
 	FnInfo *refVariant(FnInfo &base, unsigned mask, int line, int col);
 	// LT1: the copy of a plain function whose reference parameters in `mask` are bound to a const variable of the caller: reads work, a write raises ConstError
+	std::set<const Expr *> atArgs; // the arguments written `f(@x)` of a call by name (a method call has an OWNERSHIP node instead)
 	std::set<const ParamSpec *> constRefP; // LT1: the reference parameters (of a constVariant copy) bound to a const variable of the caller
 	FnInfo *constVariant(FnInfo &base, unsigned mask, int line, int col);
 	// speed 3b: value-range facts (strict_range.hpp), accumulated over the functions emitted so far (the nodes are unique to their function)

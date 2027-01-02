@@ -718,7 +718,7 @@ void VM::run(Chunk &chunk) {
 		// quickened instructions (same order as the OpCode enum)
 		&&TARGET_OP_Q_GET2, &&TARGET_OP_Q_LL_BIN, &&TARGET_OP_Q_LK_BIN, &&TARGET_OP_Q_LL_CMPJ, &&TARGET_OP_Q_LK_CMPJ, &&TARGET_OP_Q_CMPJ,
 		&&TARGET_OP_Q_BIN_SC_SLP, &&TARGET_OP_Q_BIN_SC_CT_SLP, &&TARGET_OP_Q_SC_SLP, &&TARGET_OP_Q_SC_CT_SLP, &&TARGET_OP_Q_POP_LOOP, &&TARGET_OP_Q_GETVAR_CALL,
-		&&TARGET_OP_JUMP_SET_OR, &&TARGET_OP_JUMP_SET_AND, &&TARGET_OP_SET_OR, &&TARGET_OP_SET_AND, &&TARGET_OP_SET_XOR, &&TARGET_OP_WIDE, &&TARGET_OP_UNPACK_STREAMS, &&TARGET_OP_POP_UNDER};
+		&&TARGET_OP_JUMP_SET_OR, &&TARGET_OP_JUMP_SET_AND, &&TARGET_OP_SET_OR, &&TARGET_OP_SET_AND, &&TARGET_OP_SET_XOR, &&TARGET_OP_WIDE, &&TARGET_OP_UNPACK_STREAMS, &&TARGET_OP_POP_UNDER, &&TARGET_OP_REF_INDEX_ARG};
 #endif
 	// the name operand just read: its low byte, plus the high byte an OP_WIDE prefix left (once)
 	auto wideName = [&](auto &p) -> size_t {
@@ -2662,7 +2662,29 @@ void VM::run(Chunk &chunk) {
 					}
 					DISPATCH();
 				}
-				OP(OP_REF_INDEX) : {
+				OP(OP_REF_INDEX_ARG) : {
+					bool asValue;
+					{
+						const ValueType b = stack[stack.size() - 2].type, k = stack.back().type;
+						asValue = b == ValueType::STRING || b == ValueType::TUPLE || b == ValueType::BYTES || ((b == ValueType::LIST || b == ValueType::VECTOR) && k != ValueType::INT && k != ValueType::BIGINT);
+					}
+					if (asValue && stack[stack.size() - 2].type == ValueType::TUPLE && stack.back().type == ValueType::INT) {
+						const auto &el = static_cast<TupleObject *>(stack[stack.size() - 2].ref.get())->elements;
+						const long long k = stack.back().iVal < 0 ? stack.back().iVal + (long long)el.size() : stack.back().iVal;
+						if (k >= 0 && k < (long long)el.size()) {
+							{
+								Value e = el[k];
+								stack.pop_back();
+								stack.back() = std::move(e);
+							}
+							shallowCopyTop(false); // the function may change its parameter, but not what the tuple holds
+							DISPATCH();
+						}
+					}
+					if (asValue) goto index_value;
+					goto index_ref;
+				}
+				OP(OP_REF_INDEX) : index_ref : {
 					{
 						Value index = pop();
 						Value base = pop();
@@ -4847,7 +4869,7 @@ void VM::run(Chunk &chunk) {
 					}
 					DISPATCH();
 				}
-				OP(OP_GET_INDEX) : {
+				OP(OP_GET_INDEX) : index_value : {
 					{ // list[int] in range: replace the list on the stack with the element
 						Value &fb = stack[stack.size() - 2];
 						const Value &fi = stack.back();

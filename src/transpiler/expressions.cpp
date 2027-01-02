@@ -95,14 +95,17 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			std::vector<Expr *> posArgs;
 			std::vector<CopyMode> posModes;
 			std::vector<std::pair<std::string, Expr *>> kwArgs;
+			std::set<const Expr *> unmarked; // arguments that become references only because the parameter is `@x`
 			std::vector<int> posSrc, kwSrc; // the index in the call's argument list of every positional / keyword argument (source order)
 			for (size_t i = 0; i < call->args.size(); i++) {
 				Expr *arg = call->args[i];
 				CopyMode mode = (i < call->modes.size()) ? call->modes[i] : CopyMode::SHALLOW;
 				// the callee declared this parameter `@x`: bind a reference even though the call site has no `@` (as the VM's compiler does)
 				if (mode == CopyMode::SHALLOW && i < info.params.size() && info.params[i].mode == CopyMode::REF && !info.params[i].isVariadic && arg &&
-					 (arg->type == ExprType::VAR || arg->type == ExprType::INDEX || arg->type == ExprType::GET))
+					 (arg->type == ExprType::VAR || arg->type == ExprType::INDEX || arg->type == ExprType::GET)) {
 					mode = CopyMode::REF;
+					unmarked.insert(arg);
+				}
 				std::string kwName;
 				Expr *kwVal = nullptr;
 				if (arg && arg->type == ExprType::BINARY) {
@@ -148,8 +151,10 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				g_ckName.clear();
 				// the callee declared the parameter `@x`: a variable / element argument binds a reference even without `@` at the call site
 				if (mode == CopyMode::SHALLOW && curParamMode == CopyMode::REF && argExpr &&
-					 (argExpr->type == ExprType::VAR || argExpr->type == ExprType::INDEX))
+					 (argExpr->type == ExprType::VAR || argExpr->type == ExprType::INDEX)) {
 					mode = CopyMode::REF;
+					unmarked.insert(argExpr);
+				}
 				// a plain or const parameter binds a copy of a list / dict / set, as in the VM: the function may change the original through another name
 				auto byValue = [&]() -> std::string {
 					if (!argExpr || argExpr->type == ExprType::LIST || argExpr->type == ExprType::DICT || argExpr->type == ExprType::SET || argExpr->type == ExprType::VECTOR ||
@@ -268,7 +273,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 						}
 					} else if (mode == CopyMode::REF && argExpr && argExpr->type == ExprType::INDEX) {
 						auto idx = static_cast<IndexExpr *>(argExpr); // @l[i]: the callee aliases the element
-						return "__y_tmp_lvalue([&] { return __y_index_ref(__y_val(" + transpileExpr(idx->base) + "), __y_val(" + transpileExpr(idx->index) + ")); }())"; // a block of its own: a temporary would hold the list for the whole call, and the reference must die when the callee replaces the list
+						return std::string("__y_tmp_lvalue([&] { return ") + (unmarked.count(argExpr) ? "__y_index_arg" : "__y_index_ref") + "(__y_val(" + transpileExpr(idx->base) + "), __y_val(" + transpileExpr(idx->index) + ")); }())"; // a block of its own: a temporary would hold the list for the whole call, and the reference must die when the callee replaces the list
 					} else if (mode == CopyMode::REF && argExpr && argExpr->type == ExprType::GET) {
 						auto g = static_cast<GetExpr *>(argExpr); // @obj.field: the callee aliases the field
 						return "__y_tmp_lvalue([&] { return __y_get_prop(" + newOp("OP_REF_PROPERTY", 1, g->name, "", argExpr->line, argExpr->col) + ", __y_val(" + transpileExpr(g->object) + ")); }())";

@@ -534,22 +534,32 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				bool contParam = isList(ar.want) || ar.want == K::G || ar.want == K::D || ar.want == K::SE;
 				if (contParam && !reassigns(fd->body, p.name)) passRef = true;
 				if (ar.want == K::O && !reassigns(fd->body, p.name)) passRef = true; // an object handle is shared by in-place changes (measured: only an assignment to the parameter does not reach the caller)
-				bool atMark = x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF;
-				if (atMark) x = static_cast<OwnershipExpr *>(x)->expr;
+				bool atMark = atArgs.count(x) || (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF);
+				if (x->type == ExprType::OWNERSHIP && atMark) x = static_cast<OwnershipExpr *>(x)->expr;
 				bool scalarP = ar.want == K::I || ar.want == K::F || ar.want == K::S;
 				// S23: a plain argument of a method to an `@` scalar parameter, and any value that is not a place, is a copy: the callee changes a temporary
-				bool copyArg = !(x->type == ExprType::VAR || x->type == ExprType::INDEX || x->type == ExprType::GET) || (fi.cls && !fi.isCtor && !passRef && !atMark);
+				const IndexExpr *at = x->type == ExprType::INDEX ? static_cast<IndexExpr *>(x) : nullptr;
+				const bool part = at && !atMark && (at->index->type == ExprType::RANGE || at->index->type == ExprType::SLICE || (at->base->sty && (at->base->sty->k == TK::Str || at->base->sty->k == TK::Tuple || at->base->sty->k == TK::Bytes))); // no place the VM can refer to: it passes the value
+				if (at && atMark && at->base->sty && (at->base->sty->k == TK::Str || at->base->sty->k == TK::Tuple || at->base->sty->k == TK::Bytes)) unsup("`@` of an element of a text, tuple or bytes (the VM raises OwnershipError)", line, col);
+				bool copyArg = part || !(x->type == ExprType::VAR || x->type == ExprType::INDEX || x->type == ExprType::GET) || (fi.cls && !fi.isCtor && !passRef && !atMark);
 				if (copyArg) {
-					if (!scalarP || bigT(p.sty)) {
+					const bool value = p.isConst && !atMark && !bigT(p.sty) && (part || freshContExpr(x) || freshListExpr(x) || x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL); // `total(xs + [9])`, `total([1, 2])` for an `@const` parameter: a temporary that lives for the call
+					if ((!scalarP || bigT(p.sty)) && !value) {
 						if (fi.cls && !fi.isCtor && !passRef && !atMark) unsup("argument to a reference parameter that is not written with @", line, col);
 						unsup("reference argument that is not a variable", line, col);
 					}
 					Em v = ex(x);
-					if (v.k != ar.want || v.big) unsup("reference argument of another type", line, col);
+					if ((v.k != ar.want || v.big) && !(p.isConst && !atMark) && !part) unsup("reference argument of another type", line, col);
 					std::string t = tmp();
 					ar.refDecl = cppK(ar.want, p.sty) + " " + t + " = " + conv(v, ar.want, ar.sk, line, col, p.sty) + "; ";
 					ar.ref = true;
 					ar.refName = t;
+					continue;
+				}
+				if (at && p.isConst && !bigT(p.sty) && (isList(ar.want) || ar.want == K::G || ar.want == K::O) && at->base->sty && at->base->sty->k == TK::List && !mayOverwrite(fd, fi.cls != nullptr, x, ar.wantTy)) { // `total(rows[1])`: a row or an object of a list that nothing changes during the call
+					ar.e = ex(x);
+					if (ar.e.k != ar.want || !ar.wantTy || !ar.e.ty || cppT(ar.e.ty) != cppT(ar.wantTy)) unsup("reference argument of another type", line, col);
+					ar.asIs = true;
 					continue;
 				}
 				if (x->type == ExprType::INDEX || x->type == ExprType::GET) { // S23: `@l[i]` of a local list of ints / floats, `@o.f` of an object field: a C++ reference that lives for the call
@@ -626,9 +636,9 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 					ar.ref = true;
 					continue;
 				}
-				if ((isConstName(static_cast<VarExpr *>(x)->name) || (gConstVar.count(x) && !p.isConst && ar.want != K::O && writesParam(fi.f, p.name))) && !constRefP.count(&p)) unsup("a const variable passed with @ (the VM raises ConstError)", line, col);
+				if (((isConstName(static_cast<VarExpr *>(x)->name) && !p.isConst) || (gConstVar.count(x) && !p.isConst && ar.want != K::O && writesParam(fi.f, p.name))) && !constRefP.count(&p)) unsup("a const variable passed with @ (the VM raises ConstError)", line, col);
 				VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
-				if (vi && vi->constRef) unsup("a const reference passed with @ (the VM raises ConstError)", line, col);
+				if (vi && vi->constRef && !p.isConst) unsup("a const reference passed with @ (the VM raises ConstError)", line, col);
 				if (!vi || vi->k != ar.want) unsup("reference argument of another type", line, col);
 				if (vi->k == K::P) unsup("reference argument of an optional type (the checker's narrowing would not hold)", line, col);
 				if (vi->boxed) unsup("reference argument that is put in a list", line, col);
@@ -1760,15 +1770,16 @@ Em Emitter::callExpr(CallExpr *c) {
 				return Em{pre + " " + chain + "; })", rk, false, c->sty};
 			}
 		}
+		for (size_t i = 0; i < c->args.size() && i < c->modes.size(); i++) if (c->modes[i] == CopyMode::REF) atArgs.insert(c->args[i]);
 		unsigned cmask = 0; // LT1: a const variable given to a plain scalar reference parameter
 		if (it->second.f && !refMask) for (size_t i = 0; i < c->args.size() && i < it->second.f->params.size() && i < 31; i++) {
 			Expr *x = c->args[i];
 			if (x->type == ExprType::OWNERSHIP) x = static_cast<OwnershipExpr *>(x)->expr;
 			const ParamSpec &pp = it->second.f->params[i];
-			if (pp.mode != CopyMode::REF || x->type != ExprType::VAR) continue;
+			if (pp.mode != CopyMode::REF || pp.isConst || x->type != ExprType::VAR) continue; // (`@const x` takes a const variable as it is)
 			K pk = kindOf(pp.sty);
 			const bool other = !isConstName(static_cast<VarExpr *>(x)->name); // a const parameter or loop variable
-			if (other && (!gConstVar.count(x) || pp.isConst || pk == K::O || !writesParam(it->second.f, pp.name))) continue;
+			if (other && (!gConstVar.count(x) || pk == K::O || !writesParam(it->second.f, pp.name))) continue;
 			auto bi = binds.find(static_cast<VarExpr *>(x)->name);
 			VarInfo *cv = find(static_cast<VarExpr *>(x)->name);
 			if ((!other && (anyLambda || bi == binds.end() || bi->second.n != 1 || bi->second.odd || !bi->second.isConst)) || !cv || cv->constRef || cv->k != pk || !(pk == K::I || pk == K::F || pk == K::B || pk == K::S) || bigT(pp.sty) || pp.isVariadic || pp.isKwargs || cv->boxed || cv->dyn) unsup("a const variable passed with @ (the VM raises ConstError)", c->line, c->col);
