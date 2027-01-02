@@ -1436,6 +1436,39 @@ void Emitter::computeBoxed(const std::vector<Stmt *> &program) {
 		visitStmts(program, [&](Stmt *st) { if (st->type == StmtType::LET) globalVarNames.insert(static_cast<LetStmt *>(st)->name); else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) globalVarNames.insert(n); }, [](Expr *) {});
 	}
 
+// `if known: { return id }  self.names.append(name)`: a text parameter that is put in a list once, and not by every call, stays the caller's text; the list gets a copy when it is reached.
+// (A cell of its own at the top of the function costs a copy and an allocation in every call.) Nobody can tell the copy from the shared text: strFrozen, and the parameter keeps its value.
+void Emitter::lateCells() {
+	if (!strFrozen) return;
+	for (auto &[f, names] : boxedPerFn) {
+		if (f->isCached || names.empty()) continue;
+		bool nested = false;
+		visitStmts(f->body, [&](Stmt *st) { nested = nested || st->type == StmtType::FUNC; }, [&](Expr *x) { nested = nested || x->type == ExprType::LAMBDA || x->type == ExprType::COMPREHENSION; });
+		if (nested) continue;
+		for (const ParamSpec &p : f->params) {
+			if (!names.count(p.name) || p.mode != CopyMode::SHALLOW || p.isVariadic || p.isKwargs || !p.sty || p.sty->k != TK::Str || reassigns(f->body, p.name) || mutatedNames(f->body).count(p.name)) continue;
+			int uses = 0;
+			bool early = false, always = false, loop = false, again = false; // a return before it; it stands in a statement of its own at the top; it is in a loop; the name is declared again
+			auto here = [&](Stmt *st) {
+				int n = 0;
+				visitStmt(st, [&](Stmt *x) { again = again || (x->type == StmtType::LET && static_cast<LetStmt *>(x)->name == p.name); }, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == p.name && boxedUses.count(x)) n++; });
+				return n;
+			};
+			for (Stmt *st : f->body) {
+				const int n = here(st);
+				uses += n;
+				if (n && !early && (st->type == StmtType::EXPR || st->type == StmtType::ASSIGN || st->type == StmtType::LET || st->type == StmtType::RETURN)) always = true;
+				visitStmt(st, [&](Stmt *x) {
+					early = early || x->type == StmtType::RETURN;
+					if (x->type == StmtType::WHILE || x->type == StmtType::DO_WHILE || x->type == StmtType::FOR || x->type == StmtType::FOR_EACH) loop = loop || here(x) > 0;
+					if (x->type == StmtType::FOR_EACH) for (auto &v : static_cast<ForEachStmt *>(x)->loopVars) again = again || v == p.name;
+				}, [](Expr *) {});
+			}
+			if (uses == 1 && !always && !loop && !again) names.erase(p.name);
+		}
+	}
+}
+
 bool Emitter::topCallsSuperCtor(const FuncStmt *f) {
 		for (Stmt *st : f->body)
 			if (st->type == StmtType::EXPR) {
@@ -3024,6 +3057,7 @@ void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 			}, [&](Expr *x) { if (x->type == ExprType::LAMBDA) collectRef(static_cast<LambdaExpr *>(x)->body); });
 		};
 		std::vector<std::pair<Expr *, const std::set<std::string> *>> refCalls;
+		std::set<const Expr *> judged; // arguments of a method with an `@s: str` parameter
 		collectRef(program);
 		std::function<void(const std::vector<Stmt *> &)> scan = [&](const std::vector<Stmt *> &body) {
 			visitStmts(body, [&](Stmt *st) {
@@ -3043,15 +3077,26 @@ void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 					if (a->op != TokenType::ASSIGN && t->type == ExprType::INDEX && (!t->sty || t->sty->k == TK::Str || t->sty->k == TK::Union)) strFrozen = false; // xs[i] += s (a field's `+=` is probed to leave the lists that held its string alone)
 					break;
 				}
-				case StmtType::FOR_EACH: for (bool r : static_cast<ForEachStmt *>(st)->isRef) if (r) strFrozen = false; break;
+				case StmtType::FOR_EACH: { // `for @s in xs`: a change of s is one of the element (a reference to an object or a container can only reach a text by the forms looked at here)
+					auto *f = static_cast<ForEachStmt *>(st);
+					for (size_t i = 0; i < f->isRef.size(); i++) {
+						TypeP t = i < f->varStys.size() ? f->varStys[i] : nullptr;
+						if (f->isRef[i] && (!t || !(t->k == TK::Class || t->k == TK::Int || t->k == TK::Float || t->k == TK::Bool || t->k == TK::List || t->k == TK::Dict))) strFrozen = false;
+					}
+					break;
+				}
 				default: break;
 				}
 			}, [&](Expr *x) {
 				if (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) refCalls.push_back({x, curFed});
+				if (x->type == ExprType::METHOD_CALL && x->res && x->res->decl && refStrFns.count(x->res->decl)) for (Expr *a : static_cast<MethodCallExpr *>(x)->args) judged.insert(a); // `o.render(@out)`: with refCalls below
 				if (x->type == ExprType::LAMBDA) { refStrParam(static_cast<LambdaExpr *>(x)->params); scan(static_cast<LambdaExpr *>(x)->body); }
 				else if ((x->type == ExprType::VAR && refStrNames.count(static_cast<VarExpr *>(x)->name)) || (x->type == ExprType::GET && refStrNames.count(static_cast<GetExpr *>(x)->name))) refUsedAsValue = true; // a function with an `@s: str` parameter used as a value: its calls cannot be seen
 
-				else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && (!x->sty || x->sty->k == TK::Str || x->sty->k == TK::Union)) strFrozen = false;
+				else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) {
+					TypeP t = x->sty ? x->sty : static_cast<OwnershipExpr *>(x)->expr->sty;
+					if ((!t || t->k == TK::Str || t->k == TK::Union) && !judged.count(x)) strFrozen = false;
+				}
 				else if (x->type == ExprType::METHOD_CALL) { // the string methods that work in place (the rows of `# ---- strings` in strict_sigs.cpp before the non-mutating twins)
 					auto *m = static_cast<MethodCallExpr *>(x);
 					ExprType ot = m->object->type; // only a variable, an element or a field has a cell something else can share: `($s).trim()` and `f(x).upper()` change a temporary

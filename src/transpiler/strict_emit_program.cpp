@@ -258,6 +258,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		computeConsts(program);
 		computeStrFrozen(program);
 		checkStrCells(program);
+		lateCells();
 		checkConstAlias(program);
 		computeBinds(program);
 		std::vector<FuncStmt *> funcs;

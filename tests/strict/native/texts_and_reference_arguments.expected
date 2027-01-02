@@ -1,0 +1,8 @@
+start onestart one!! ["one", "start one"]
+start one!?!?start one!?!?!?!! ["one!", "!", "start one!?!?!"]
+stored stored!!stored ["stored"] ["stored", "stored too", "stored"]
+["a", "b"] ax bx
+[["new", "q", "end"], ["new", "end"]] ["p"]
+{"k" : [1, 1], "l" : [2, 1]}
+Program finished successfully in X seconds with code 0
+rc=0
