@@ -1946,9 +1946,9 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		if (mc->method == "lines" && mc->args.empty() && mc->object->type == ExprType::VAR && mc->object->sty && mc->object->sty->k == TK::Str && f->varStys.size() == 1 && f->varStys[0] && f->varStys[0]->k == TK::Str && cur && cur->f) {
 			const std::string tn = static_cast<VarExpr *>(mc->object)->name;
 			VarInfo *tv = find(tn);
-			bool far = false; // `skip 2` needs the position of the general loop
-			visitStmts(f->body, [&](Stmt *s) { if (s->type == StmtType::SKIP) { Expr *n = static_cast<SkipStmt *>(s)->count; if (n && !(n->type == ExprType::NUMBER && static_cast<NumberExpr *>(n)->val == 1)) far = true; } }, [](Expr *) {});
-			if (tv && !far && tv->k == K::S && !tv->global && !tv->boxed && !tv->isAlias && !tv->capBoxed && !tv->dyn && !tv->eref && !tv->vref && !mutatedNames(f->body).count(tn) && !reassigns(cur->f->body, tn)) {
+			bool jumps = false; // `skip 2` needs the position of the general loop
+			visitStmts(f->body, [&](Stmt *s) { if (s->type == StmtType::SKIP) { Expr *n = static_cast<SkipStmt *>(s)->count; if (n && !(n->type == ExprType::NUMBER && static_cast<NumberExpr *>(n)->val == 1)) jumps = true; } }, [](Expr *) {});
+			if (tv && !jumps && tv->k == K::S && !tv->global && !tv->boxed && !tv->isAlias && !tv->capBoxed && !tv->dyn && !tv->eref && !tv->vref && !mutatedNames(f->body).count(tn) && !reassigns(cur->f->body, tn)) {
 				const size_t mark = out.size();
 				Em c = ex(mc->object);
 				const std::string src = tmp(), at = tmp(), pp = tmp(), ln = tmp("line"), end = tmp("stop");
