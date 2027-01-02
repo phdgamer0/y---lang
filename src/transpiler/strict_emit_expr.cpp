@@ -675,7 +675,7 @@ std::string Emitter::vOf(const Em &v, int line, int col) {
 			std::string as; // an int64 is a plain int64_t in C++: only the type written here says that the VM's value is a fixed-width one
 			for (size_t i = 0; i < v.ty->args.size(); i++) as += (i ? ", " : "") + std::string(fixed(v.ty->args[i]) ? "ys::fx::from_v<" : "ys::from<") + cppT(v.ty->args[i]) + ">(a[" + std::to_string(i) + "])";
 			const std::string call = "f.f(" + as + ")";
-			return "ys::V::native([f = " + v.c + "](const std::vector<ys::V> &a) -> ys::V { " + (kindOf(v.ty->ret) == K::N ? call + "; return ys::V::none();" : "return " + (fixed(v.ty->ret) || fixedTuple(v.ty->ret) ? vOf(Em{call, kindOf(v.ty->ret), false, v.ty->ret}, line, col) : "ys::vof(" + call + ")") + ";") + " })";
+			return "ys::V::native([f = " + v.c + "](const std::vector<ys::V> &a) -> ys::V { " + (kindOf(v.ty->ret) == K::N ? call + "; return ys::V::none();" : "return " + (fixed(v.ty->ret) || fixedTuple(v.ty->ret) ? vOf(Em{call, kindOf(v.ty->ret), false, v.ty->ret}, line, col) : "ys::vof(" + call + ")") + ";") + " }, " + std::to_string(v.ty->args.size()) + ", \"\")";
 		}
 		case K::D: { K dk = kindOf(v.ty->args[0]), dv = kindOf(v.ty->args[1]); if (!(dk == K::I || dk == K::S) || !(dv == K::I || dv == K::F || dv == K::B || dv == K::S || dv == K::LI || dv == K::LF || dv == K::LB) || bigT(v.ty->args[0]) || bigT(v.ty->args[1])) unsup("argument of this type for a library call", line, col); return "ys::vof(" + v.c + ")"; }
 		case K::NL: return "((void)(" + v.c + "), ys::V::none())";
@@ -1139,7 +1139,7 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 	}
 	case ExprType::DICT: {
 		auto *dl = static_cast<DictExpr *>(e);
-		if (jsonT(e->sty)) { // a dict literal of json values: the VM's dict, filled in order
+		if (jsonT(e->sty) || (e->sty && e->sty->k == TK::Dict && e->sty->args.size() == 2 && e->sty->args[1]->k == TK::Any && !dl->items.empty())) { // a dict literal of json values, or one for a library's bare `dict` (functions too): the VM's dict, filled in order
 			std::string s2 = "([&]() { ys::V _d = ys::V::newdict();";
 			for (auto &kv : dl->items) s2 += " ys::V::dict_put(_d, " + vOf(ex(kv.first), e->line, e->col) + ", " + vOf(ex(kv.second), e->line, e->col) + ");";
 			return Em{s2 + " return _d; })()", K::RG, false, e->sty};

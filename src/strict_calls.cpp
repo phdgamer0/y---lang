@@ -979,7 +979,7 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 			err("bad-call", "a spread argument cannot be passed to the built-in " + shown, a->line, a->col, "", "");
 			return tInvalid();
 		}
-		TypeP hint = nullptr;
+		TypeP hint = nullptr, bareDict = nullptr;
 		if (a->type == ExprType::LIST || a->type == ExprType::DICT || a->type == ExprType::SET || a->type == ExprType::LAMBDA) {
 			for (const SigRow *r : rows)
 				if (i < r->params.size() || r->variadic) {
@@ -990,6 +990,13 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 					if (recv && recv->k == TK::List && (name == "append" || name == "insert")) { // the VM stores `rows.append([6])` in a list[list[float]] as [6.0]
 						hint = strictSubst(pt, b, recv);
 						break;
+					}
+					if (a->type == ExprType::DICT && !static_cast<DictExpr *>(a)->items.empty()) { // `{"on_change": f, "width": 3}` for a library's bare `dict`, alone or in a union: each value is what it is
+						auto bare = [](TypeP m) { return m->k == TK::Dict && m->args[1]->k == TK::Any && m->args[1]->name.empty(); };
+						if (bare(pt)) bareDict = pt;
+						else if (pt->k == TK::Union)
+							for (TypeP m : pt->args) if (bare(m)) bareDict = m;
+						if (bareDict) break;
 					}
 					if (pt->k == TK::Any || pt->k == TK::Union || pt->k == TK::Func)
 						break;
@@ -1035,7 +1042,7 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 			empties.push_back(i);
 			continue;
 		}
-		types[i] = expr(a, fnHint ? fnHint : hint && hint->k != TK::Any && !hasVars(hint) ? hint : nullptr);
+		types[i] = expr(a, bareDict ? bareDict : fnHint ? fnHint : hint && hint->k != TK::Any && !hasVars(hint) ? hint : nullptr);
 	}
 	for (size_t i : empties) {
 		TypeP hint = nullptr;

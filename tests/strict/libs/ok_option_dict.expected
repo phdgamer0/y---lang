@@ -1,0 +1,7 @@
+plain
+a width=3 title=t bold=true scale=1.5
+abc seen=3 1
+xy seen=2 twice=xyxy width=3 sizes=[1, 2] 2
+typed w=1 h=2
+too few arguments for it 19 26
+Too many arguments: '<lambda>' takes 0 but 1 were given 20 26
