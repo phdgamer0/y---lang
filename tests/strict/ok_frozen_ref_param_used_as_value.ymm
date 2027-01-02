@@ -8,13 +8,13 @@ define class Tag: {
 }
 define function main() -> None: {
    let t := Tag("a")
-   let xs: list[str] = [t.name]
+   let const xs: list[str] = [t.name]
    let const g: function[(@str) -> None] = put
    let u: str = "x"
    g(@u)
    println(xs, t.name, u)
    let ys: list[str] = ["p", "q"]
-   let zs: list[str] = [ys[0]]
+   let const zs: list[str] = [ys[0]]
    g(@ys[0])
    println(ys, zs)
 }

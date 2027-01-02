@@ -1,0 +1,31 @@
+#mode=strict
+~ objects of a library as the values of a dict, in a field of an object behind a Mutex: stored from a parameter, looked up, walked, cleared
+import KitTest
+define class Room: {
+   #public:
+      define function __construct__() -> object: {
+         let self.lines: dict[str, KitTest.Buffer] = {}
+         let self.n: int = 0
+      }
+      define function total() -> float: {
+         let t: float = 0.0
+         for const _n, line in self.lines do: { t += line.get(1) }
+         return t
+      }
+      define function has(const k: str) -> bool: { return k is in self.lines }
+      define function drop() -> None: { self.lines.clear() }
+   #protected:
+   #private:
+}
+define function join(r: Room, const k: str, c: KitTest.Buffer) -> None: { r.lines[k] = c }
+define function main() -> None: {
+   let m: Mutex[Room] = Mutex[Room](Room())
+   let g := m.lock()
+   println(length(g.lines), g.has("a"))
+   join(g, "a", KitTest.Ramp(3))
+   join(g, "b", KitTest.Ramp(4))
+   g.lines["b"].set(1, 7.5)
+   println(length(g.lines), g.has("a"), g.total(), KitTest.Live())
+   g.drop()
+   println(length(g.lines), g.has("a"), KitTest.Live())
+}
