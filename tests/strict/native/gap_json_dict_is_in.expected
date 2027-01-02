@@ -1,0 +1,10 @@
+true false
+["a", "b", "c"] x true
+a 1
+b x
+c [1, 2]
+[{"k":1,"v":"s"},3]
+{"n":1,"s":"t","l":[1,2],"f":1.5}
+0 {}
+Program finished successfully in X seconds with code 0
+rc=0

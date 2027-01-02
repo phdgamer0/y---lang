@@ -2906,7 +2906,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	}
 	if (!(recv.k == K::S || isList(recv.k) || recv.k == K::G)) unsup("method on this type", m->line, m->col);
 	bool dictStr = false; // 8H: `d["k"].upper()` edits the stored string; dat() of a plain (non-const) dict variable is the string itself
-	if (m->object->type == ExprType::INDEX && recv.k == K::S && static_cast<IndexExpr *>(m->object)->base->sty && kindOf(static_cast<IndexExpr *>(m->object)->base->sty) == K::D) {
+	if (m->object->type == ExprType::INDEX && recv.k == K::S && strInPlaceMethod(m->method) && static_cast<IndexExpr *>(m->object)->base->sty && kindOf(static_cast<IndexExpr *>(m->object)->base->sty) == K::D) { // (a method that only reads, `split`, `count`, `find`, leaves the stored text alone)
 		Expr *db = static_cast<IndexExpr *>(m->object)->base;
 		VarInfo *dv = db->type == ExprType::VAR ? find(static_cast<VarExpr *>(db)->name) : nullptr;
 		if (!dv || dv->k != K::D || dv->global || dv->boxed || dv->isAlias || dv->eref || isConstName(static_cast<VarExpr *>(db)->name) || m->object->sty->k != TK::Str) unsup("string method on a dict value (the VM changes the stored string in place; S15 n16)", m->line, m->col);
