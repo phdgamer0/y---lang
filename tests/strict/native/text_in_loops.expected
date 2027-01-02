@@ -1,0 +1,15 @@
+|....|
+|.o..|
+|...o|
+
+IndexError: List index out of range 14 66
+row 3 7! -1- 0 9!
+row 3 -1! 9-  IndexError: List index out of range 28 26
+row 3 -1! 9- 
+row 3  IndexError: List index out of range 28 26
+row 3 
+["a", "bxyxx"] 5
+abcabccab
+35
+Program finished successfully in X seconds with code 0
+rc=0

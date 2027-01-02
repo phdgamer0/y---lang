@@ -1,0 +1,68 @@
+#mode=strict
+~ a loop that builds a text: the questions about its lists stand in front of it, and an index out of range is still found in its own turn
+define class Board: {
+   #public:
+      define function __construct__(const w: int, const h: int) -> object: {
+         let self.w: int = w
+         let self.h: int = h
+         let self.cells: list[bool] = [false] * (w * h)
+      }
+      define function draw(const wide: int) -> str: {
+         let out := ""
+         for const y in 0..self.h do: {
+            out += "|"
+            for const x in 0..wide do: { out += "o" if self.cells[y * self.w + x] else "." }
+            out += "|\n"
+         }
+         return out
+      }
+   #protected:
+   #private:
+}
+
+define function row(const xs: list[int], const n: int, const k: int) -> str: {
+   let out := "row"
+   try: {
+      for let i = 0 if i < n then i++ do: {
+         out += " "
+         out += string(xs[i * k])
+         if xs[i] > 4: { out += "!" } elif xs[i] < 0: { out += "-" }
+      }
+   } catch Error as e do: { println(out, e, e.line, e.col) }
+   return out
+}
+
+~ the text grows through a second name: the list of texts sees it
+define function shared(const n: int) -> None: {
+   let texts: list[str] = ["a", "b"]
+   let const marks: list[int] = [1, 0, 1, 1]
+   let t: str = @texts[1]
+   for const i in 0..n do: { t += "x" if marks[i] === 1 else "y" }
+   println(texts, length(t))
+}
+
+~ the length of the text that grows is read on the way
+define function lengths(const marks: list[int]) -> int: {
+   let out := ""
+   let s: int = 0
+   for let i = 0 if i < length(marks) then i++ do: {
+      out += "ab" if marks[i] > 0 else "c"
+      s += marks[length(out) % length(marks)] * length(out)
+   }
+   println(out)
+   return s
+}
+
+define function main() -> None: {
+   let b := Board(4, 3)
+   b.cells[5] = true
+   b.cells[11] = true
+   println(b.draw(4))
+   try: { println(b.draw(5)) } catch Error as e do: { println(e, e.line, e.col) }
+   let const xs: list[int] = [3, 7, -1, 0, 9]
+   println(row(xs, 5, 1))
+   println(row(xs, 4, 2))
+   println(row(xs, 3, 5000000000000000000))
+   shared(4)
+   println(lengths([1, 0, 2, 0, 0, 5]))
+}

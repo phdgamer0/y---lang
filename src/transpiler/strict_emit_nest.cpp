@@ -35,6 +35,7 @@ struct Pure {
 	const std::function<bool(GetExpr *)> *field = nullptr; // is this the plain member of an object (no hook, no effect)?
 	std::set<std::string> grown; // the lists it appends to: named nowhere else in it (Planner::region)
 	const std::function<bool(MethodCallExpr *)> *append = nullptr; // `xs.append(v)` of a number to a list that shares its storage with no other name
+	const std::function<bool(AssignStmt *)> *text = nullptr; // `out += "x"` on a text that goes by no other name: no number and no list of the region changes
 	const std::function<bool(Expr *)> *quiet = nullptr; // a call of a user's function or method that stores nothing outside its own variables: what it gives is not known
 };
 
@@ -116,6 +117,13 @@ bool numberCall(Expr *e, Pure &p) {
 	for (Expr *a : as) if (!pureExpr(a, p)) return false;
 	return !as.empty();
 }
+bool textExpr(Expr *e, Pure &p) { // what a region may append to a text: a literal, a text variable, `string(number)`, one of two of them
+	if (!e || !e->sty || e->sty->k != TK::Str) return false;
+	if (e->type == ExprType::STRING) return true;
+	if (e->type == ExprType::VAR) return !e->res;
+	if (e->type == ExprType::TERNARY) { auto *t = static_cast<TernaryExpr *>(e); return pureExpr(t->condition, p) && textExpr(t->trueBranch, p) && textExpr(t->falseBranch, p); }
+	return builtinFn(e) && static_cast<CallExpr *>(e)->name == "string" && static_cast<CallExpr *>(e)->args.size() == 1 && pureExpr(static_cast<CallExpr *>(e)->args[0], p);
+}
 bool pureBlock(const std::vector<Stmt *> &b, Pure &p);
 bool intLit(Expr *x, long long &v) {
 	bool neg = false;
@@ -151,6 +159,7 @@ bool pureStmt(Stmt *s, Pure &p) {
 	}
 	case StmtType::ASSIGN: {
 		auto *a = static_cast<AssignStmt *>(s);
+		if (p.text && (*p.text)(a)) { p.assigned.insert(static_cast<VarExpr *>(a->target)->name); return textExpr(a->value, p); }
 		if (!a->value || !pureExpr(a->value, p) || !scalarT(a->target->sty)) return false;
 		if (a->target->type == ExprType::VAR) { p.assigned.insert(static_cast<VarExpr *>(a->target)->name); p.targets.insert(static_cast<VarExpr *>(a->target)->name); return !a->target->res; }
 		if (a->target->type == ExprType::GET) { p.fields.insert(static_cast<GetExpr *>(a->target)->name); return p.field && (*p.field)(static_cast<GetExpr *>(a->target)); }
@@ -235,6 +244,7 @@ struct Planner {
 	std::function<bool(CallExpr *)> helper;
 	std::function<bool(Expr *)> quiet;
 	std::function<bool(MethodCallExpr *)> append;
+	std::function<bool(AssignStmt *)> text;
 	bool deepFields = false; // `self.opt.w` counts as a field too (a region reads it once, in front of its loops: hoistFields)
 	// the body of a helper, walked at each call with the caller's intervals (frame > 0): its names are its own, `bind`: its list parameters -> the caller's lists
 	int frame = 0, frames = 0;
@@ -279,6 +289,8 @@ struct Planner {
 			return (k == K::LI || k == K::LF || k == K::LB) && !isStackArray(m->object->sty) && listVar(static_cast<VarExpr *>(m->object)->name) && own(m->object);
 		};
 		p.append = &append;
+		text = [this](AssignStmt *a) { return a->op == TokenType::PLUS_EQ && a->value && a->target->type == ExprType::VAR && !a->target->res && a->target->sty && a->target->sty->k == TK::Str && own(a->target); };
+		p.text = &text;
 		deepFields = true;
 	}
 	bool region(Stmt *root) { // fills p; is it one?
@@ -1420,7 +1432,10 @@ void Emitter::versioned(Stmt *f, std::string &out, int d, const std::function<vo
 	}
 	if (inNest) { // an innermost loop the questions in front of the nest say nothing about can have its own, unless it is likely to end after a few turns (`while i < n and a[i] === b[i]`)
 		bool own = nestOwn && !nestInner.count(f) && !Planner::hasLoop(Planner::bodyOf(f));
-		if (own && f->type == StmtType::WHILE) visit(static_cast<WhileStmt *>(f)->condition, [&](Expr *x) { if (x->type == ExprType::INDEX) own = false; });
+		const auto reads = [&](Expr *c) { visit(c, [&](Expr *x) { if (x->type == ExprType::INDEX) own = false; }); };
+		if (own && f->type == StmtType::WHILE) reads(static_cast<WhileStmt *>(f)->condition);
+		if (const auto &b = Planner::bodyOf(f); own && !b.empty() && b[0]->type == StmtType::IF) // the same written with `if a[i] !== b[i]: { break }` in front
+			if (auto *i = static_cast<IfStmt *>(b[0]); !i->body.empty() && i->body.back()->type == StmtType::BREAK) reads(i->condition);
 		if (!own) { versionedInner(f, out, d, emit); return; }
 	}
 	NestGuard g(this);
