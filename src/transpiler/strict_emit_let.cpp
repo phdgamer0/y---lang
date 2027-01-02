@@ -176,6 +176,12 @@ void Emitter::emitFunc0(FnInfo &fi) {
 			v.lockedDecl = p.mode != CopyMode::REF && v.k == K::I && !bigT(p.sty); // a by-value parameter is locked to its type in the VM: a store of a bigint says "locked variable"
 			v.locked = p.mode == CopyMode::REF; // a reference parameter is the caller's variable: the VM words a failed store as for a locked variable
 			v.boxed = isCellKind(v.k) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
+			if (cellP.count(&p)) { // the element's own cell, as in `let r = @rows[i]`
+				v.boxed = v.isAlias = true;
+				v.aliasOk = false;
+				scopes.back()[p.name] = v;
+				continue;
+			}
 			if (bigT(p.sty) && p.mode == CopyMode::REF) { v.dyn = v.typedBig = v.isAlias = true; }
 			else if (bigT(p.sty)) { v.dyn = true; v.typedBig = true; prologue += "    ys::IOwn " + VN(p.name) + (p.sty->k == TK::BigInt ? "(ys::to_bg(" + PN(p.name) + "))" : "(" + PN(p.name) + ")") + ";\n"; } // (`int | bigint` keeps a small int as it is)
 			if (fi.copyIn[i] && !v.boxed && !capBoxParam(p)) prologue += "    " + cppK(v.k, v.ty) + " " + VN(p.name) + " = " + PN(p.name) + ";\n";

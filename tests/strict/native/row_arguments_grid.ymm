@@ -1,0 +1,22 @@
+#mode=strict
+~ a grid whose rows are given away
+define function fill(@t: list[int], const v: int) -> None: { for i in 0..length(t) do: { t[i] = v } }
+define function total(@const g: list[list[int]]) -> int: {
+   let s: int = 0
+   for const row in g do: { for const x in row do: { s += x } }
+   return s
+}
+define function main() -> None: {
+   let g: list[list[int]] = [[0] * 4 for _i in 0..3]
+   fill(@g[1], 5)
+   fill(g[2], 7)
+   g[0][3] = 2
+   println(g, total(g))
+   let f: list[list[float]] = [[0.5, 1.5], [2.5]]
+   scale(@f[0], 2.0)
+   println(f)
+}
+define function scale(@t: list[float], const k: float) -> None: {
+   for i in 0..length(t) do: { t[i] *= k }
+   t.append(k)
+}

@@ -3685,6 +3685,43 @@ bool Emitter::mayOverwrite(const FuncStmt *f, bool method, Expr *arg, TypeP t, b
 		return false;
 	}
 
+// `push(@rows[i], v)`: the callee works on the inner list itself. Nothing it runs gives the element, or a reference to such a list, another value (the VM's reference would follow or be dead)
+bool Emitter::rowArg(Expr *x, const ParamSpec &p, const FuncStmt *f, bool method) {
+		if (!p.sty || !x->sty || bigT(p.sty) || !heldKind(kindOf(p.sty)) || cppT(p.sty) != cppT(x->sty)) return false;
+		const Writes &w = writesOf(f, method);
+		if (w.all) return false;
+		if (x->type == ExprType::INDEX) {
+			auto *ix = static_cast<IndexExpr *>(x);
+			if (!ix->base->sty || ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) return false;
+			const K bk = kindOf(ix->base->sty);
+			if (bk != K::G && bk != K::D) return false;
+			Expr *o = ix->base;
+			while (o->type == ExprType::INDEX) o = static_cast<IndexExpr *>(o)->base;
+			if (o->type != ExprType::VAR && (w.obj || o->type != ExprType::GET)) return false; // (the object that holds the lists may not be freed meanwhile)
+		} else { // `let r = @rows[i]`, or a cell parameter handed on
+			const VarInfo *v = x->type == ExprType::VAR ? find(static_cast<VarExpr *>(x)->name) : nullptr;
+			if (!v || !v->boxed || !v->isAlias || v->capBoxed || v->k != kindOf(p.sty)) return false;
+		}
+		const std::string t = cppT(p.sty);
+		for (const std::string &c : w.t) if (c != t && c.find(t) != std::string::npos) return false;
+		for (const FuncStmt *g : w.reach) {
+			std::set<std::string> refs; // the names that can stand for a list of this type
+			for (const ParamSpec &q : g->params) if (q.mode == CopyMode::REF && (!q.sty || cppT(q.sty) == t)) refs.insert(q.name);
+			visitStmts(g->body, [&](Stmt *st) {
+				if (st->type == StmtType::LET) { auto *l = static_cast<LetStmt *>(st); if (l->value && l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF) refs.insert(l->name); }
+				else if (st->type == StmtType::FOR_EACH) { auto *fe = static_cast<ForEachStmt *>(st); for (size_t i = 0; i < fe->loopVars.size() && i < fe->isRef.size(); i++) if (fe->isRef[i]) refs.insert(fe->loopVars[i]); }
+			}, [](Expr *) {});
+			bool replaced = false;
+			auto whole = [&](Expr *e) { if (e && e->type == ExprType::VAR && refs.count(static_cast<VarExpr *>(e)->name)) replaced = true; };
+			visitStmts(g->body, [&](Stmt *st) {
+				if (st->type == StmtType::ASSIGN) whole(static_cast<AssignStmt *>(st)->target);
+				else if (st->type == StmtType::MULTI_ASSIGN) for (Expr *e : static_cast<MultiAssignStmt *>(st)->targets) whole(e);
+			}, [](Expr *) {});
+			if (replaced) return false;
+		}
+		return true;
+	}
+
 // An operand read before the other one runs: a string, list or number the VM already holds when the right operand's call changes the variable it came from.
 // Calls that store a new value are told apart from built-in methods that change the object itself (`s.strip()`, `l.append(x)`): the VM's reader sees those.
 bool Emitter::runsCode(Expr *e) {

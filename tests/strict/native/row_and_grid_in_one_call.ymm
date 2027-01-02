@@ -1,0 +1,67 @@
+#mode=strict
+~ the inner list and the whole grid in one call: what is written through one is read through the other
+define function smear(@t: list[int], @g: list[list[int]]) -> int: {
+   let s: int = 0
+   for i in 0..length(g) do: {
+      for j in 0..length(g[i]) do: {
+         t[j] = s + 1
+         s += g[i][j]
+      }
+   }
+   return s
+}
+define function smear_const(@t: list[int], @const g: list[list[int]]) -> int: {
+   let s: int = 0
+   for const row in g do: {
+      for j in 0..length(row) do: {
+         t[j] += 2
+         s += row[j] * 3
+      }
+   }
+   return s
+}
+define function grow(@t: list[int], const g: list[list[int]]) -> int: {
+   let s: int = 0
+   for i in 0..length(g) do: {
+      let const row: list[int] = g[i]
+      for j in 0..3 do: {
+         t.append(j)
+         s += length(row) + length(g[i])
+      }
+   }
+   return s
+}
+define function two(@a: list[int], @b: list[int]) -> int: {
+   let s: int = 0
+   for i in 0..length(a) do: {
+      a[i] = b[0] + 1
+      s += b[i] * 2
+   }
+   for const x in b do: {
+      if length(a) < 12: { a.append(x + length(b)) }
+      s += x
+   }
+   return s
+}
+define function total(@t: list[int], const u: list[int]) -> int: {
+   let s: int = 0
+   for i in 0..length(u) do: {
+      t[i] = 7 + i
+      s = s * 10 + u[i]
+   }
+   return s
+}
+define function pick(@t: list[int]) -> list[int]: { return t }
+define function main() -> None: {
+   let g: list[list[int]] = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+   println(smear(@g[1], @g), g)
+   println(smear_const(@g[2], g), g)
+   println(grow(@g[0], g), g)
+   println(two(@g[1], @g[1]), g)
+   println(two(@g[2], @g[1]), g)
+   println(total(@g[1], g[1]), g)
+   println(total(@g[2], g[1]), g)
+   let p: list[int] = pick(@g[2])
+   p.append(1000)
+   println(p, g)
+}

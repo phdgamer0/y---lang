@@ -1,0 +1,19 @@
+#mode=strict
+~ an element that does not exist, given to a method: reported at the @
+define class Pile: {
+   #public:
+      let self.n: int = 0
+      define function put(@t: list[int], const v: int) -> None: { t.append(v) }
+      define function bump(@n: int) -> None: { n += 1 }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let p := Pile()
+   let xs: list[int] = [1]
+   let d: dict[str, int] = {"a": 1}
+   let rows: list[list[int]] = [[1]]
+   try: { p.bump(@xs[7]) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { p.bump(@d["z"]) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { p.put(@rows[7], 5) } catch Error as e do: { println(e.message, e.line, e.col) }
+}

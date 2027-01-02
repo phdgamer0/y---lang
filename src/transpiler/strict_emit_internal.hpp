@@ -825,6 +825,7 @@ public:
 	bool sameTree(const FuncStmt *a, const FuncStmt *b); // two methods of one name that can stand for each other in a call: the class of one is the class of the other or below it
 	bool snapKind(const Em &L, TypeP lt, std::string &ty); // the left operand can be bound to a temporary (a plain value kind): its C++ type
 	int laterWrites(Expr *reader, Expr *writer); // evaluating `writer` after `reader` was read: 0 changes nothing the reader read, 1 it stores a new value (the VM kept the old object: copy first), 2 it changes the object in place (the VM sees it)
+	bool rowArg(Expr *x, const ParamSpec &p, const FuncStmt *f, bool method);
 	bool mayOverwrite(const FuncStmt *f, bool method, Expr *arg, TypeP t, bool held = false); // the call can change or free the value `arg` (of type t) names while it runs
 	bool replacesField(const std::vector<Stmt *> &body, const std::string &field); // the statements, or what they call, assign a field of that name
 	bool liveList(Expr *col, const std::vector<Stmt *> &body, const std::string &I, std::string &out, Em &c); // D227: a loop over a field or a row reads the very list, as the VM does
@@ -1110,6 +1111,8 @@ public:
 	std::set<const Expr *> atArgs; // the arguments written `f(@x)` of a call by name (a method call has an OWNERSHIP node instead)
 	std::set<const ParamSpec *> constRefP; // LT1: the reference parameters (of a constVariant copy) bound to a const variable of the caller
 	FnInfo *constVariant(FnInfo &base, unsigned mask, int line, int col);
+	std::set<const ParamSpec *> cellP; // the reference parameters (of a cellVariant copy) that are the cell of an inner list
+	FnInfo *cellVariant(FnInfo &base, unsigned mask, int line, int col);
 	// speed 3b: value-range facts (strict_range.hpp), accumulated over the functions emitted so far (the nodes are unique to their function)
 	rng::Facts rf;
 	bool proofsOn = std::getenv("YS_NO_PROOFS") == nullptr;

@@ -1,0 +1,61 @@
+#mode=strict
+~ an inner list given to a reference parameter: the function works on the list itself
+define function push(@t: list[int], const v: int) -> None: { t.append(v) }
+define function set_first(@t: list[int], const v: int) -> None: { t[0] = v }
+define function count(@t: list[int]) -> int: { return length(t) }
+define function both(@a: list[int], @b: list[int]) -> None: {
+   a.append(1)
+   b.append(2)
+   println(a, b)
+}
+define function word(@t: list[str], const w: str) -> None: {
+   t.append(w)
+   t[0] += "!"
+}
+define function deep(@g: list[list[int]], const i: int) -> None: { push(@g[i], 100 + i) }
+define function next(@n: int) -> int: {
+   n += 1
+   return n
+}
+define class Board: {
+   #public:
+      let self.rows: list[list[int]] = [[1], [2]]
+      define function add(@t: list[int], const v: int) -> None: { t.append(v) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let rows: list[list[int]] = [[1], [2], [3]]
+   push(@rows[0], 10)
+   push(rows[1], 11)
+   set_first(@rows[2], 9)
+   println(rows, count(@rows[0]), count(rows[1]))
+   both(@rows[0], @rows[0])
+   both(@rows[0], @rows[1])
+   println(rows)
+   deep(@rows, 2)
+   let n: int = -1
+   push(@rows[next(@n)], next(@n))
+   println(rows, n)
+   try: { push(@rows[7], 1) } catch Error as e do: { println(e.__class_name__, e.message, e.line, e.col) }
+   let const cube: list[list[list[int]]] = [[[1], [2]], [[3]]]
+   println(count(cube[0][1]))
+   let c3: list[list[list[int]]] = [[[1], [2]], [[3]]]
+   push(@c3[0][1], 5)
+   deep(@c3[1], 0)
+   println(c3)
+   let d: dict[str, list[int]] = {"a": [1]}
+   push(@d["a"], 2)
+   println(d)
+   try: { push(@d["b"], 2) } catch Error as e do: { println(e.__class_name__, e.message, e.line, e.col) }
+   let t: list[list[str]] = [["a"], ["b"]]
+   word(@t[1], "c")
+   word(t[0], "d")
+   println(t)
+   let b := Board()
+   push(@b.rows[0], 4)
+   b.add(@rows[0], 77)
+   println(b.rows, rows)
+   for i in 0..length(rows) do: { push(@rows[i], i) }
+   println(rows)
+}

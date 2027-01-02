@@ -1865,6 +1865,7 @@ std::string Emitter::paramDecl(const ParamSpec &p, const std::set<std::string> &
 			}
 			return "ys::I " + PN(p.name); // owned by the callee: turned into a ys::IOwn (a BigInt) at the top of its body
 		}
+		if (cellP.count(&p)) return "const ys::Cp<" + t + "> &" + VN(p.name);
 		if (p.mode == CopyMode::REF) {
 			if (boxed) unsup("a reference parameter that is put in a list", line, col);
 			if (constRefP.count(&p) || p.isConst) return "const " + t + " &" + VN(p.name); // `@const x`: also takes a const variable or a temporary (8J: for a union the call binds a converted copy)
@@ -1931,6 +1932,30 @@ FnInfo *Emitter::constVariant(FnInfo &base, unsigned mask, int line, int col) {
 		FnInfo fi = base;
 		fi.f = nf;
 		fi.cpp = base.cpp + "_c" + std::to_string(mask);
+		fi.params.clear();
+		fi.decls.clear();
+		fi.copyIn.clear();
+		fi.argNames.clear();
+		fi.cref.clear();
+		fi.bref.clear();
+		prepFn(fi);
+		fns[nf] = fi;
+		variantF[key] = nf;
+		pendingVariants.push_back(nf);
+		return &fns[nf];
+	}
+
+// The same function for an inner list whose cell can carry a const mark: the parameter is the cell, and a write through it raises ConstError as `rows[i].append(v)` does
+FnInfo *Emitter::cellVariant(FnInfo &base, unsigned mask, int line, int col) {
+		auto key = std::make_pair((const FuncStmt *)base.f, 0x40000000u | mask);
+		auto it = variantF.find(key);
+		if (it != variantF.end()) return &fns[it->second];
+		if (base.cls || base.f->isCached || base.retRef || base.retElem >= 0 || base.f->returnsRef || base.f->hasCaptures || !base.f->defaultRetArgs.empty()) unsup("an inner list that may be const passed to a function of this kind", line, col);
+		FuncStmt *nf = new FuncStmt(*base.f);
+		for (size_t i = 0; i < nf->params.size() && i < 30; i++) if (mask & (1u << i)) cellP.insert(&nf->params[i]);
+		FnInfo fi = base;
+		fi.f = nf;
+		fi.cpp = base.cpp + "_k" + std::to_string(mask);
 		fi.params.clear();
 		fi.decls.clear();
 		fi.copyIn.clear();

@@ -771,6 +771,10 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 		if (vi->k == K::X && errVars.count(v->name)) return Em{vi->cpp, K::ER};
 		if (vi->k == K::X) unsup("use of an error value", e->line, e->col);
 		if (vi->dyn) return Em{"ys::clone(" + vi->cpp + ")", K::I, true};
+		if (vi->boxed && vi->isAlias && constTags && wctx.on) { // `let r = @rows[i]` names the element's own cell: a write through r meets the const mark of the element
+			const std::string at = std::to_string(wctx.line) + ", " + std::to_string(wctx.col);
+			return Em{"(*ys::" + (wctx.index ? "wci(" + vi->cpp + ", " + at + ")" : "wcm(" + vi->cpp + ", " + quote(wctx.method) + ", " + at + ")") + ")", vi->k};
+		}
 		if (vi->boxed) return Em{"(*" + vi->cpp + ")", vi->k};
 		if (vi->k == K::P) { // the checker narrowed the name: the node has the plain type
 			K want = kindOf(e->sty);

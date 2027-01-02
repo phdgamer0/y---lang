@@ -1,0 +1,22 @@
+#mode=strict
+~ a name of an inner list: given on, and const when the list is
+define function push(@t: list[int], const v: int) -> None: { t.append(v) }
+define function plain() -> None: {
+   let rows: list[list[int]] = [[1], [2]]
+   let r: list[int] = @rows[1]
+   push(@r, 5)
+   push(r, 6)
+   r.append(7)
+   println(rows, r)
+}
+define function main() -> None: {
+   plain()
+   let const c: list[int] = [7]
+   let rows: list[list[int]] = [[1], c]
+   let q: list[int] = @rows[1]
+   try: { q.append(1) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { q[0] = 5 } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { q[0] += 5 } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { push(@q, 5) } catch Error as e do: { println(e.message, e.line, e.col) }
+   println(rows)
+}

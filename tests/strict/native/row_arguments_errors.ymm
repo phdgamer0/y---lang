@@ -1,0 +1,28 @@
+#mode=strict
+~ errors of the index itself, and several lists in one call
+define function push(@t: list[int], const v: int) -> None: { t.append(v) }
+define function move(@from_l: list[int], @to_l: list[int]) -> None: {
+   while length(from_l) > 0 do: { to_l.append(from_l.pop()) }
+}
+define class Pile: {
+   #public:
+      let self.cols: list[list[int]] = [[3, 4], [], [5]]
+      define function put(@t: list[int], const v: int) -> None: { t.append(v) }
+      define function shift(const a: int, const b: int) -> None: { move(@self.cols[a], @self.cols[b]) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let c3: list[list[list[int]]] = [[[1], [2]], [[3]]]
+   let p := Pile()
+   try: { push(@c3[9][0], 5) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { push(@c3[0][9], 5) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { p.put(@c3[0][7], 5) } catch Error as e do: { println(e.message, e.line, e.col) }
+   p.put(@c3[1][0], 6)
+   move(@c3[0][1], @c3[1][0])
+   println(c3)
+   p.shift(0, 1)
+   p.shift(1, 2)
+   println(p.cols)
+   try: { p.shift(0, 9) } catch Error as e do: { println(e.message, e.line, e.col) }
+}

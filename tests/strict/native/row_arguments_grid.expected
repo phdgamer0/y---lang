@@ -1,0 +1,23 @@
+warning[W0044 never-changed]: 'i' is never changed
+ --> row_arguments_grid.Y:3:66
+  |
+3 | define function fill(@t: list[int], const v: int) -> None: { for i in 0..length(t) do: { t[i] = v } }
+  |                                                                  ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+3 ~ define function fill(@t: list[int], const v: int) -> None: { for const i in 0..length(t) do: { t[i] = v } }
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> row_arguments_grid.Y:20:8
+   |
+20 |    for i in 0..length(t) do: { t[i] *= k }
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+20 ~    for const i in 0..length(t) do: { t[i] *= k }
+
+warning: row_arguments_grid.Y (2 warnings)
+[[0, 0, 0, 2], [5, 5, 5, 5], [7, 7, 7, 7]] 50
+[[1.0, 3.0, 2.0], [2.5]]
+Program finished successfully in X seconds with code 0
+rc=0

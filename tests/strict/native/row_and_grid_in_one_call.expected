@@ -1,0 +1,65 @@
+warning[W0044 never-changed]: 'i' is never changed
+ --> row_and_grid_in_one_call.Y:5:8
+  |
+5 |    for i in 0..length(g) do: {
+  |        ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+5 ~    for const i in 0..length(g) do: {
+
+warning[W0044 never-changed]: 'j' is never changed
+ --> row_and_grid_in_one_call.Y:6:11
+  |
+6 |       for j in 0..length(g[i]) do: {
+  |           ^ only read
+  = help: write `for const j in ...`
+  = suggestion: make it const: `for const`
+6 ~       for const j in 0..length(g[i]) do: {
+
+warning[W0044 never-changed]: 'j' is never changed
+  --> row_and_grid_in_one_call.Y:16:11
+   |
+16 |       for j in 0..length(row) do: {
+   |           ^ only read
+   = help: write `for const j in ...`
+   = suggestion: make it const: `for const`
+16 ~       for const j in 0..length(row) do: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> row_and_grid_in_one_call.Y:25:8
+   |
+25 |    for i in 0..length(g) do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+25 ~    for const i in 0..length(g) do: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> row_and_grid_in_one_call.Y:36:8
+   |
+36 |    for i in 0..length(a) do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+36 ~    for const i in 0..length(a) do: {
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> row_and_grid_in_one_call.Y:48:8
+   |
+48 |    for i in 0..length(u) do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+48 ~    for const i in 0..length(u) do: {
+
+warning: row_and_grid_in_one_call.Y (6 warnings)
+79 [[1, 2, 3], [56, 63, 71], [7, 8, 9]]
+696 [[1, 2, 3], [56, 63, 71], [13, 14, 15]]
+60 [[1, 2, 3, 0, 1, 2, 0, 1, 2, 0, 1, 2], [56, 63, 71], [13, 14, 15]]
+1146 [[1, 2, 3, 0, 1, 2, 0, 1, 2, 0, 1, 2], [57, 58, 58, 60, 62, 63, 66, 69, 71, 75, 79, 82], [13, 14, 15]]
+1146 [[1, 2, 3, 0, 1, 2, 0, 1, 2, 0, 1, 2], [57, 58, 58, 60, 62, 63, 66, 69, 71, 75, 79, 82], [58, 58, 58, 69, 70, 70, 72, 74, 75, 78, 81, 83]]
+6344690369372 [[1, 2, 3, 0, 1, 2, 0, 1, 2, 0, 1, 2], [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18], [58, 58, 58, 69, 70, 70, 72, 74, 75, 78, 81, 83]]
+790123456788 [[1, 2, 3, 0, 1, 2, 0, 1, 2, 0, 1, 2], [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18], [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]]
+[7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 1000] [[1, 2, 3, 0, 1, 2, 0, 1, 2, 0, 1, 2], [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18], [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]]
+Program finished successfully in X seconds with code 0
+rc=0

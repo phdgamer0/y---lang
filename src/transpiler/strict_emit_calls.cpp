@@ -535,6 +535,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				if (contParam && !reassigns(fd->body, p.name)) passRef = true;
 				if (ar.want == K::O && !reassigns(fd->body, p.name)) passRef = true; // an object handle is shared by in-place changes (measured: only an assignment to the parameter does not reach the caller)
 				bool atMark = atArgs.count(x) || (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF);
+				const int rl = x->type == ExprType::OWNERSHIP ? x->line : line, rc = x->type == ExprType::OWNERSHIP ? x->col : col; // where the VM reports an element that does not exist: a method call at the `@`, a plain call at its name
 				if (x->type == ExprType::OWNERSHIP && atMark) x = static_cast<OwnershipExpr *>(x)->expr;
 				bool scalarP = ar.want == K::I || ar.want == K::F || ar.want == K::S;
 				// S23: a plain argument of a method to an `@` scalar parameter, and any value that is not a place, is a copy: the callee changes a temporary
@@ -566,6 +567,23 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 					auto *fg = x->type == ExprType::GET ? static_cast<GetExpr *>(x) : nullptr;
 					if ((gConstVar.count(x) || (fg && gConstMay.count(fg->object)) || inTuple(x) || selfPlace(x) || fieldHeld(x)) && !p.isConst && writesParam(fi.f, p.name)) unsup("an element or field of a const passed with @ (the VM raises ConstError)", line, col);
 					const bool slotF = fg && (ar.want == K::O || ar.want == K::LI || ar.want == K::LF || ar.want == K::LB || ar.want == K::LO || ar.want == K::G || ar.want == K::D || ar.want == K::SE) && simpleObj(fg->object); // `step(@self.player)`, `fill(@self.items)`: a C++ reference to the member (a handle, a vector): the callee may put another value into it
+					if (x->type == ExprType::INDEX && rowArg(x, p, fd, fi.cls != nullptr)) { // `push(@rows[i], v)`: the inner list; nothing in the call can take it away (rowArg)
+						const int xl = x->line, xc = x->col;
+						x->line = rl;
+						x->col = rc;
+						const Em v = ex(x);
+						x->line = xl;
+						x->col = xc;
+						std::string cell = cellIn(v.c);
+						if (const std::string in = inCall(v.c, "("); cell.empty() && !inCall(in, "*ys::dat(").empty()) cell = "ys::dref_arg(" + inCall(in, "*ys::dat(") + ")"; // the value of a dict
+						if (v.k != ar.want || v.big || cell.empty()) unsup("reference argument that is not a variable", line, col);
+						if (constTags && !cellP.count(&p) && writesParam(fd, p.name)) unsup("an inner list that may be const given to a parameter that changes it", line, col);
+						const std::string t = tmp();
+						ar.refDecl = "const auto &" + t + " = " + cell + "; ";
+						ar.refName = cellP.count(&p) ? t : "(*" + t + ")";
+						ar.ref = true;
+						continue;
+					}
 					if ((!scalarP && !slotF) || bigT(p.sty)) unsup("reference argument that is not a variable", line, col);
 					if (x->type == ExprType::INDEX) {
 						auto *ix = static_cast<IndexExpr *>(x);
@@ -608,7 +626,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 						if (dictArg) {
 							if (idx.k != kindOf(lv->ty->args[0]) || idx.big) unsup("dict key of this kind", line, col);
 							std::string t = tmp();
-							ar.refDecl = std::string(ar.want == K::I ? "long long" : "double") + " &" + t + " = ys::dref_arg(" + lv->cpp + ", " + conv(idx, idx.k, Sink{"ys::S_TYPED", "", ix->line, ix->col}, line, col, lv->ty->args[0]) + ", " + std::to_string(line) + ", " + std::to_string(col) + "); ";
+							ar.refDecl = std::string(ar.want == K::I ? "long long" : "double") + " &" + t + " = ys::dref_arg(" + lv->cpp + ", " + conv(idx, idx.k, Sink{"ys::S_TYPED", "", ix->line, ix->col}, line, col, lv->ty->args[0]) + ", " + std::to_string(rl) + ", " + std::to_string(rc) + "); ";
 							ar.refName = t;
 							ar.ref = true;
 							continue;
@@ -617,7 +635,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 						const int writes = ar.want == K::S ? textRefWrites(fi.f, p.name) : 0;
 						if (writes == 3) unsup("a text element that the function both replaces and changes in place through its reference parameter", line, col);
 						std::string t = tmp();
-						ar.refDecl = std::string(ar.want == K::I ? "long long" : ar.want == K::S ? "std::string" : "double") + " &" + t + " = " + (ar.want != K::S ? "" : writes == 1 ? "*ys::own(" : "*") + "ys::at(" + lv->cpp + ", " + idx.c + ", " + std::to_string(line) + ", " + std::to_string(col) + (writes == 1 ? ")); " : "); ");
+						ar.refDecl = std::string(ar.want == K::I ? "long long" : ar.want == K::S ? "std::string" : "double") + " &" + t + " = " + (ar.want != K::S ? "" : writes == 1 ? "*ys::own(" : "*") + "ys::at(" + lv->cpp + ", " + idx.c + ", " + std::to_string(rl) + ", " + std::to_string(rc) + (writes == 1 ? ")); " : "); ");
 						ar.refName = t;
 					} else {
 						auto *g = static_cast<GetExpr *>(x);
@@ -641,6 +659,12 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				if (vi && vi->constRef && !p.isConst) unsup("a const reference passed with @ (the VM raises ConstError)", line, col);
 				if (!vi || vi->k != ar.want) unsup("reference argument of another type", line, col);
 				if (vi->k == K::P) unsup("reference argument of an optional type (the checker's narrowing would not hold)", line, col);
+				if (rowArg(x, p, fd, fi.cls != nullptr)) { // the name of an inner list: its cell
+					if (constTags && !cellP.count(&p) && writesParam(fd, p.name)) unsup("an inner list that may be const given to a parameter that changes it", line, col);
+					ar.ref = true;
+					ar.refName = cellP.count(&p) ? vi->cpp : "(*" + vi->cpp + ")";
+					continue;
+				}
 				if (vi->boxed) unsup("reference argument that is put in a list", line, col);
 				if (bigT(p.sty) && !(vi->typedBig && vi->ty && vi->ty->k == TK::BigInt)) unsup("an int variable passed to a reference parameter of type bigint", line, col); // it keeps its own type: a store that does not fit raises
 				ar.ref = true;
@@ -1788,6 +1812,20 @@ Em Emitter::callExpr(CallExpr *c) {
 		if (refMask) {
 			FnInfo *v = refVariant(it->second, refMask, c->line, c->col);
 			return bindCall(*v, c->args, c->line, c->col, "", v->cpp, v->ret);
+		}
+		if (constTags && it->second.f && !refMask && !cmask) { // an inner list whose cell may be const, or a cell parameter handed on
+			unsigned kmask = 0;
+			for (size_t i = 0; i < c->args.size() && i < it->second.f->params.size() && i < 30; i++) {
+				Expr *x = c->args[i];
+				if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) x = static_cast<OwnershipExpr *>(x)->expr;
+				const ParamSpec &pp = it->second.f->params[i];
+				if (pp.mode != CopyMode::REF || pp.isConst || pp.isVariadic || pp.isKwargs || !writesParam(it->second.f, pp.name)) continue;
+				if ((x->type == ExprType::VAR || x->type == ExprType::INDEX) && rowArg(x, pp, it->second.f, false)) kmask |= 1u << i;
+			}
+			if (kmask) {
+				FnInfo *v = cellVariant(it->second, kmask, c->line, c->col);
+				return bindCall(*v, c->args, c->line, c->col, "", v->cpp, v->ret);
+			}
 		}
 		if (cmask) {
 			FnInfo *v = constVariant(it->second, cmask, c->line, c->col);
