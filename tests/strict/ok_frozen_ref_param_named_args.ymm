@@ -9,9 +9,9 @@ define class Tag: {
 define function put2(const n: int, @s: str) -> None: { s += string(n) }
 define function main() -> None: {
    let t := Tag("a")
-   let xs: list[str] = [t.name]
+   let const xs: list[str] = [t.name]
    let ys: list[str] = ["p", "q"]
-   let zs: list[str] = [ys[0]]
+   let const zs: list[str] = [ys[0]]
    put2(%s = @ys[0], %n = 3)
    put2(%s = @t.name, %n = 4)
    println(xs, t.name, ys, zs)
