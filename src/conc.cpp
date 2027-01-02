@@ -365,6 +365,13 @@ void asanLanded(void *fake); // after a switch: tell ASan (defined below, needs 
 }
 void coroPrepare(TaskRec *t) {
 #ifdef _WIN32
+	// Windows commits the pages of a stack one by one: with no memory left that fails in the middle of a running task and ends the process without a word. So look before, every 64th task
+	static unsigned made = 0;
+	if (++made % 64 == 0) {
+		MEMORYSTATUSEX m;
+		m.dwLength = sizeof m;
+		if (GlobalMemoryStatusEx(&m) && m.ullAvailPageFile < (256u << 20)) noTaskStack();
+	}
 	t->co.fiber = CreateFiberEx(0, kCStack, FIBER_FLAG_FLOAT_SWITCH, fiberEntry, nullptr); // reserved, not committed: CreateFiber would take the whole 1 MB per task at once
 	if (!t->co.fiber) noTaskStack();
 #else
