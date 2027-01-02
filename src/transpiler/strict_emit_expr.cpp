@@ -1728,11 +1728,22 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		if (it == fns.end() || !it->second.cls || !classOfType(ix->base->sty)) unsup("index method outside the file", ix->line, ix->col);
 		return bindCall(it->second, {ix->index}, ix->line, ix->col, objRef(ix->base), it->second.cpp, it->second.ret);
 	}
-	if (ix->base->sty && (ix->base->sty->k == TK::Bytes || libList(ix->base->sty) || (jsonT(ix->base->sty) && ix->base->sty->k != TK::Json) || (ix->base->sty->k == TK::Tuple && kindOf(ix->base->sty) == K::RG))) { // (a tuple of any length too) bytes: the VM's own indexing on the BytesObject (reads only; a store is refused where it is emitted)
+	if (ix->base->sty && ((ix->base->sty->k == TK::Bytes && (ix->index->type == ExprType::SLICE || ix->index->type == ExprType::RANGE)) || libList(ix->base->sty) || (jsonT(ix->base->sty) && ix->base->sty->k != TK::Json) || (ix->base->sty->k == TK::Tuple && kindOf(ix->base->sty) == K::RG))) { // (a tuple of any length too) bytes: the VM's own indexing on the BytesObject (reads only; a store is refused where it is emitted)
 		Em base = ex(ix->base);
 		if (ix->index->type == ExprType::SLICE) {
 			auto *sl = static_cast<SliceExpr *>(ix->index);
 			Expr *parts[3] = {sl->start, sl->end, sl->step};
+			if (ix->base->sty->k == TK::Bytes && base.k == K::RG && !runsCode(ix->base) && !(sl->start && runsCode(sl->start)) && !(sl->end && runsCode(sl->end)) && !(sl->step && runsCode(sl->step))) { // nothing that runs code: C++ on the vector, the VM's slice indices
+				std::string sa;
+				bool okAll = true;
+				for (int i = 0; i < 3; i++) {
+					if (!parts[i]) { sa += std::string(", false, ys::mk(0)"); continue; }
+					Em v = ex(parts[i]);
+					if (v.k != K::I) { okAll = false; break; }
+					sa += ", true, " + asI(v);
+				}
+				if (okAll) return Em{"ys::bytes_pslice(" + base.c + sa + ", " + where + ")", K::RG, false, ix->sty};
+			}
 			std::string args;
 			for (int i = 0; i < 3; i++) {
 				if (!parts[i]) { args += ", ys::V::none()"; continue; }
@@ -1879,11 +1890,13 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 	}
 	if (idx.k == K::B) unsup("bool index", ix->line, ix->col);
 	if (idx.k != K::I) unsup("index of this type", ix->line, ix->col);
+	const bool bytesBase = base.k == K::RG && ix->base->sty && ix->base->sty->k == TK::Bytes; // the element of a bytes: plain C++ on the object's vector (ys::at, the VM's own errors)
 	if (base.k != K::S) {
 		if (ftOk(idx)) ixNote(*idx.ft, rng::MAXLEN); // (the statement decides whether the index counts as proven)
 		else if (idx.k == K::I && !idx.big) { FT leaf; leaf.leaf = idx.c; ixNote(leaf, rng::MAXLEN); }
 		idx = ixNative(idx);
 	}
+	if (bytesBase && idx.big) return fromV("ys::vm_index(" + base.c + ", " + vOf(idx, ix->line, ix->col) + ", " + where + ")", ix->sty, ix->line, ix->col);
 	std::string iv = idx.c;
 	// `q[i][p[j]]`: the VM checks q[i] before it reads p[j]; the arguments of a C++ call have no order, so an index that only reads is handed over unevaluated
 	const bool inTurn = !verFast.count(ix) && orderSeen({ix->base, ix->index}), late = inTurn && quiet(ix->index) && (base.k != K::S || !verFlags.count(ix));
@@ -1891,6 +1904,10 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		if (base.k == K::S) {
 			std::string t = tmp(), i = tmp();
 			return Em{"\001 auto " + t + " = " + base.c + "; ys::IT " + i + " = " + asI(idx) + "; ys::str_at1(" + t + ", " + i + ", " + where + "); })", K::S};
+		}
+		if (bytesBase) {
+			if (laterWrites(ix->base, ix->index) == 1) unsup("an index whose evaluation replaces the bytes", ix->line, ix->col);
+			return Em{"ys::AtSeq{" + base.c + ", " + iv + "}.at(" + where + ")", K::FX, false, ix->sty};
 		}
 		if (base.k == K::G || base.k == K::LO || base.k == K::LX || isList(base.k)) {
 			if (laterWrites(ix->base, ix->index) == 1) unsup("an index whose evaluation replaces the list", ix->line, ix->col);
@@ -1906,6 +1923,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		}
 	}
 	if (late) iv = "ys::later([&] { return " + iv + "; })";
+	if (bytesBase) return Em{atR(base.c, iv, where, ix, idx.big), K::FX, false, ix->sty};
 	if (base.k == K::G) {
 		TypeP et = base.ty->args[0];
 		if (plainBase(ix->base)) return Em{"ys::at(" + base.c + ", " + iv + ", " + where + ")", K::S, false, et};
@@ -2560,10 +2578,17 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 		bool both = lt && rt && ((lt->k == TK::Bytes && rt->k == TK::Bytes) || (tupRG(lt) && tupRG(rt)));
 		bool rep = op == TokenType::STAR && ((lt && lt->k == TK::Bytes && R.k == K::I && !R.big) || (rt && rt->k == TK::Bytes && L.k == K::I && !L.big));
 		if ((op == TokenType::IS_IN || op == TokenType::IS_NOT_IN) && rt && rt->k == TK::Bytes && ((L.k == K::I && !L.big) || L.k == K::FX || (lt && lt->k == TK::Bytes))) { // `x is in b`: a byte value or a sub-bytes
+			if (!runsCode(lexpr) && !runsCode(rexpr) && R.k == K::RG && ((L.k == K::I && !L.big) || (L.k == K::FX && L.ty && cppT(L.ty) == "uint8_t"))) return Em{std::string(op == TokenType::IS_NOT_IN ? "!" : "") + "ys::bhas(" + R.c + ", (int64_t)(" + L.c + "))", K::B};
+			if (!runsCode(lexpr) && !runsCode(rexpr) && R.k == K::RG && L.k == K::RG && lt && lt->k == TK::Bytes) return Em{std::string(op == TokenType::IS_NOT_IN ? "!" : "") + "ys::bhas_b(" + R.c + ", " + L.c + ")", K::B};
 			std::string a = tmp(), b2 = tmp();
 			return Em{"\001 ys::V " + a + " = " + vOf(L, line, col) + "; ys::V " + b2 + " = " + vOf(R, line, col) + "; " + (op == TokenType::IS_NOT_IN ? "!" : "") + "ys::bytes_has(" + a + ", " + b2 + "); })", K::B};
 		}
 		if (!((both && (op == TokenType::PLUS || eq || ord)) || rep)) unsup("operator on bytes", line, col);
+		if (both && lt->k == TK::Bytes && !runsCode(lexpr) && !runsCode(rexpr) && L.k == K::RG && R.k == K::RG) { // two bytes and nothing that runs code in between: C++ on the two vectors
+			if (eq) return Em{std::string(op == TokenType::STRICT_EQ ? "" : "!") + "ys::beq(" + L.c + ", " + R.c + ")", K::B};
+			if (ord) return Em{"(ys::bcmp(" + L.c + ", " + R.c + ") " + (op == TokenType::LT ? "< 0" : op == TokenType::LTE ? "<= 0" : op == TokenType::GT ? "> 0" : ">= 0") + ")", K::B};
+			return Em{"ys::bcat(" + L.c + ", " + R.c + ")", K::RG, false, lt};
+		}
 		std::string a = tmp(), b2 = tmp();
 		std::string head = "\001 ys::V " + a + " = " + vOf(L, line, col) + "; ys::V " + b2 + " = " + vOf(R, line, col) + "; ";
 		if (eq) return Em{head + (op == TokenType::STRICT_EQ ? "" : "!") + "ys::vm_streq(" + a + ", " + b2 + "); })", K::B};

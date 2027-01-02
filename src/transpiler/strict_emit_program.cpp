@@ -1853,6 +1853,7 @@ std::string Emitter::paramDecl(const ParamSpec &p, const std::set<std::string> &
 		if (capBoxParam(p)) return t + " " + PN(p.name); // moved into a heap box at the top of the function (a closure holds it by reference)
 		if (k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM || k == K::U) return mut.count(p.name) ? t + " " + VN(p.name) : "const " + t + " &" + VN(p.name);
 		if (boxed) return t + " " + PN(p.name); // copied into a shared cell at the top of the function
+		if (k == K::RG && p.sty && p.sty->k == TK::Bytes && !mut.count(p.name)) return "const " + t + " &" + VN(p.name); // a bytes the function only reads: bound as it is (the call sites copy when the call can write a bytes)
 		if (isCellKind(k)) return mut.count(p.name) ? t + " " + VN(p.name) : "const " + t + " &" + VN(p.name);
 		return t + " " + VN(p.name);
 	}

@@ -712,7 +712,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 		for (auto &ar : args) if (!ar.refDecl.empty()) anyDecl = true;
 		bool clash = false; // one argument can write the place another one names: C++ gives them no order
 		if (eff) for (size_t i = 0; i < np && !clash; i++) {
-			if (args[i].ref || !bound[i] || !(isList(args[i].want) || args[i].want == K::G || args[i].want == K::LO || args[i].want == K::LX || args[i].want == K::D || args[i].want == K::SE || args[i].want == K::S)) continue;
+			if (args[i].ref || !bound[i] || !(isList(args[i].want) || args[i].want == K::G || args[i].want == K::LO || args[i].want == K::LX || args[i].want == K::D || args[i].want == K::SE || args[i].want == K::S || (args[i].want == K::RG && args[i].wantTy && args[i].wantTy->k == TK::Bytes))) continue;
 			for (size_t q = 0; q < np; q++) if (q != i && bound[q] && effectful(bound[q]) && laterWrites(bound[i], bound[q])) clash = true;
 		}
 		bool temps = clash || eff >= 2 || anyBig || (!recv.empty() && recv != "this" && eff >= 1) || gd.on || anyDecl;
@@ -750,7 +750,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				{ // a list, dict, set or string place the VM copies when the call binds it, after the other arguments ran (the copy at the parameter is the call's own); an argument that stores a new value into it is the exception: the VM kept the old object
 					Expr *bx = bound[i];
 					bool place = bx && (bx->type == ExprType::VAR || (bx->type == ExprType::GET && simpleObj(static_cast<GetExpr *>(bx)->object))) && args[i].e.k == args[i].want && !args[i].e.big && args[i].e.c.find('\001') == std::string::npos
-						&& (isList(args[i].want) || args[i].want == K::G || args[i].want == K::LO || args[i].want == K::D || args[i].want == K::SE || args[i].want == K::S);
+						&& (isList(args[i].want) || args[i].want == K::G || args[i].want == K::LO || args[i].want == K::D || args[i].want == K::SE || args[i].want == K::S || (args[i].want == K::RG && args[i].wantTy && args[i].wantTy->k == TK::Bytes));
 					bool seenMe = false;
 					for (size_t k : evalOrder) {
 						if (k == i) { seenMe = true; continue; }
@@ -1896,6 +1896,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::T || v.k == K::TO) return Em{"ys::tlen(" + v.c + ")", K::I};
 			if (v.k == K::VC) return Em{"ys::vec_len(" + v.c + ")", K::I};
 			if (v.k == K::TL) return Em{"((void)(" + v.c + "), (long long)" + std::to_string(v.ty->args.size()) + ")", K::I};
+			if (v.k == K::RG && c->args[0]->sty && c->args[0]->sty->k == TK::Bytes) return Em{"ys::blen(" + v.c + ")", K::I};
 			if (v.k == K::RG) return fromV("ys::call_func(\"length\", {" + v.c + "}, " + where + ")", c->sty, c->line, c->col);
 			if (v.k == K::O && v.ty) if (FnInfo *th = dunderOn(v.ty, "__count__")) { // the class's __count__: an int that is not negative and fits in 64 bits
 				K rk = kindOf(th->f->retSty);
@@ -2163,6 +2164,20 @@ Em Emitter::callExpr(CallExpr *c) {
 			}
 		}
 		if (banned.count(n)) unsup("built-in function " + n, c->line, c->col);
+		if (n == "bytes" && !c->callee && c->res && c->res->kind == Resolved::Builtin && c->args.size() <= 1 && c->sty && c->sty->k == TK::Bytes && (c->args.empty() || !named(c->args[0]))) { // bytes(...): built directly, the VM's errors come from the helpers' slow paths
+			if (c->args.empty()) return Em{"ys::Bytes(std::vector<uint8_t>())", K::RG, false, c->sty};
+			Em a = ex(c->args[0]);
+			TypeP at = c->args[0]->sty;
+			if (a.k == K::I && !a.big && at && at->k == TK::Int) return Em{"ys::bytes_n(" + a.c + ", " + where + ")", K::RG, false, c->sty};
+			if (a.k == K::S) return Em{"ys::bytes_str(" + a.c + ")", K::RG, false, c->sty};
+			if (a.k == K::RG && at && at->k == TK::Bytes) return Em{"ys::Bytes(" + a.c + ")", K::RG, false, c->sty};
+			if (a.k == K::LI && !a.big && at && at->k == TK::List && at->args.size() == 1 && !bigT(at->args[0])) return Em{"ys::bytes_ints(" + a.c + ", " + where + ")", K::RG, false, c->sty};
+			if (a.k == K::LX && at && at->k == TK::List && at->args.size() == 1 && cppT(at->args[0]) == "uint8_t") return Em{"ys::bytes_u8(" + a.c + ")", K::RG, false, c->sty};
+		}
+		if (n == "list" && !c->callee && c->res && c->res->kind == Resolved::Builtin && c->args.size() == 1 && c->args[0]->sty && c->args[0]->sty->k == TK::Bytes && c->sty && c->sty->k == TK::List && c->sty->args.size() == 1) { // list(b): the bytes as a plain vector
+			if (kindOf(c->sty) == K::LX && cppT(c->sty->args[0]) == "uint8_t") { Em a = ex(c->args[0]); if (a.k == K::RG) return Em{"ys::bytes_to_u8(" + a.c + ")", K::LX, false, c->sty}; }
+			if (kindOf(c->sty) == K::LI && !bigT(c->sty->args[0])) { Em a = ex(c->args[0]); if (a.k == K::RG) return Em{"ys::bytes_to_ints(" + a.c + ")", K::LI, false, c->sty}; }
+		}
 		if ((n == "sum" || n == "max" || n == "min") && c->args.size() == 1 && c->args[0]->type != ExprType::COMPREHENSION && c->args[0]->sty && c->args[0]->sty->k == TK::List && c->args[0]->sty->args.size() == 1 && !getenv("YMM_NO_METHODS")) { // N8: one list of int / float / str: plain C++
 			TypeP et = c->args[0]->sty->args[0];
 			K lk = kindOf(c->args[0]->sty);
@@ -2830,6 +2845,32 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			std::string x = tmp();
 			Em slow = fromV("ys::call_method(ys_fv, " + quote(m->method) + ", {}, " + where + ")", m->sty, m->line, m->col);
 			return Em{"[&](double " + x + ") -> ys::I { if (__builtin_expect(std::fabs(" + x + ") < 9.0e18, 1)) return ys::mk((long long)std::" + m->method + "(" + x + ")); ys::V ys_fv = ys::V::of(" + x + "); return " + slow.c + "; }(" + recv.c + ")", K::I, true};
+		}
+		if (recv.k == K::RG && recv.ty && recv.ty->k == TK::Bytes && !copyAsked(m)) { // the hot methods of a bytes as plain C++ on the object's vector (the VM's own errors come from the slow paths of the helpers)
+			const std::string &mn = m->method;
+			auto u8 = [&](const Em &e) { return e.k == K::FX && e.ty && cppT(e.ty) == "uint8_t"; };
+			auto plainInt = [&](const Em &e) { return u8(e) || (e.k == K::I && !e.big); };
+			const bool place = isPlace(m->object), asStmt = m == discardExpr || (m->sty && m->sty->k == TK::None);
+			if (mn == "append" && m->args.size() == 1 && place && asStmt) {
+				Em a = ex(m->args[0]);
+				if (plainInt(a)) return Em{"((void)ys::bpush(" + recv.c + ", (int64_t)(" + a.c + "), " + where + "))", K::N};
+			}
+			if (mn == "pop" && m->args.empty() && place && m->sty && m->sty->k != TK::Bytes) return Em{"ys::bpop(" + recv.c + ", " + where + ")", K::FX, false, m->sty};
+			if (mn == "clear" && m->args.empty() && place && asStmt) return Em{"((void)ys::bclear(" + recv.c + "))", K::N};
+			if (mn == "extend" && m->args.size() == 1 && place && asStmt) {
+				Em a = ex(m->args[0]);
+				TypeP at = m->args[0]->sty;
+				if (a.k == K::RG && at && at->k == TK::Bytes) return Em{"((void)ys::bextend(" + recv.c + ", " + a.c + "))", K::N};
+				if (a.k == K::LI && !a.big && at && at->k == TK::List && at->args.size() == 1 && !bigT(at->args[0])) return Em{"((void)ys::bextend_ints(" + recv.c + ", " + a.c + ", " + where + "))", K::N};
+				if (a.k == K::LX && at && at->k == TK::List && at->args.size() == 1 && cppT(at->args[0]) == "uint8_t") return Em{"((void)ys::bextend_u8(" + recv.c + ", " + a.c + "))", K::N};
+			}
+			if ((mn == "find" || mn == "index" || mn == "count") && m->args.size() == 1 && m->sty && m->sty->k == TK::Int) {
+				Em a = ex(m->args[0]);
+				if (a.k == K::RG && m->args[0]->sty && m->args[0]->sty->k == TK::Bytes) return Em{std::string(mn == "count" ? "ys::bcount(" : "ys::bfind(") + recv.c + ", " + a.c + ")", K::I};
+				if (mn != "count" && plainInt(a)) return Em{"ys::bfind_i(" + recv.c + ", (int64_t)(" + a.c + "), " + where + ")", K::I};
+			}
+			if (mn == "hex" && m->args.empty()) return Em{"ys::bytes_hex(" + recv.c + ")", K::S};
+			if ((mn == "to_str" || mn == "decode") && m->args.empty()) return Em{"ys::bytes_to_str(" + recv.c + ", " + where + ")", K::S};
 		}
 		bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!' && !copyAsked(m);
 		if (mutating && recv.k == K::RG && recv.ty && recv.ty->k == TK::Bytes) { // an in-place method of a bytes: the VM's own, on the object of the variable

@@ -1,0 +1,27 @@
+10 250 250 10 30 30
+read 4 IndexError Bytes index out of range
+read -5 IndexError Bytes index out of range
+bytes([7, 99, 31, 255]) 4
+IndexError Bytes assignment index out of range
+OverflowError uint8(1000) does not fit uint8 (0 to 255)
+OverflowError uint8(1000) does not fit uint8 (0 to 255)
+bytes([7, 99, 31, 255]) 6 5 bytes([7, 99, 31, 255])
+pop from empty bytes
+bytes([7, 99, 31, 255, 1, 2, 3, 4, 7, 99, 31, 255, 1, 2, 3, 4]) 16
+16 17
+bytes([]) 0 17
+bytes([0, 0, 0]) bytes([104, 195, 169, 108, 108, 111]) bytes([1, 2, 3]) bytes([4, 5])
+ValueError bytes() size cannot be negative, got -1
+OverflowError uint8(300) does not fit uint8 (0 to 255)
+bytes([5, 200, 6]) bytes([200, 6])
+2 2 -1 2 7 616263616263 abcabc 0
+ValueError bytes.to_str(): invalid UTF-8 at byte 0
+true true true true bytes([97, 98, 99, 97, 98, 99, 33]) true
+true false true true true
+[97, 98, 99, 97, 98, 99] bytes([98, 99, 97]) bytes([99, 98, 97, 99, 98, 97]) bytes([98, 99])
+[97, 98, 99, 97, 98, 99] 588 588
+bytes([1, 2, 3, 1, 2, 3])
+bytes([0, 1, 2, 3, 4]) 303 bytes([9, 8, 7, 1, 1]) 404 5
+bytes([1, 2, 200]) bytes([0, 2, 4])
+Program finished successfully in X seconds with code 0
+rc=0

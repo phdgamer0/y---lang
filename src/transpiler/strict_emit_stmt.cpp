@@ -1350,9 +1350,25 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 					return;
 				}
 				if (ix->index->type == ExprType::RANGE) unsup("a range as the index of bytes", a->line, a->col);
-				Em idx = ex(ix->index);
+				Em idx = ixNative(ex(ix->index));
 				if (idx.k != K::I || idx.big) unsup("index of this type", a->line, a->col);
 				std::string iv = tmp(), vv = tmp();
+				{ // plain C++ on the object's vector: the index, then the value, then the store checks both (the VM's own errors come from ys::bput's slow path)
+					Em val = a->op == TokenType::ASSIGN ? ex(a->value) : Em{};
+					const bool u8 = val.k == K::FX && val.ty && cppT(val.ty) == "uint8_t";
+					if (a->op != TokenType::ASSIGN || u8 || (val.k == K::I && !val.big)) {
+						out += I + "{\n" + I + "    int64_t " + iv + " = " + idx.c + ";\n";
+						if (a->op == TokenType::ASSIGN) out += I + "    int64_t " + vv + " = (int64_t)(" + val.c + ");\n";
+						else {
+							Em cur2{"ys::at(" + base.c + ", " + iv + ", " + where2 + ")", K::FX, false, ix->sty};
+							Em res = compound(a, cur2);
+							if (res.k != K::FX || !res.ty || cppT(res.ty) != "uint8_t") unsup("compound store into a bytes", a->line, a->col);
+							out += I + "    int64_t " + vv + " = (int64_t)(" + res.c + ");\n";
+						}
+						out += I + "    ys::bput(" + base.c + ", " + iv + ", " + vv + ", " + where2 + ");\n" + I + "}\n";
+						return;
+					}
+				}
 				out += I + "{\n" + I + "    ys::V " + iv + " = " + vOf(idx, a->line, a->col) + ";\n";
 				if (a->op == TokenType::ASSIGN) {
 					Em val = ex(a->value);
@@ -2706,11 +2722,13 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 	if (c.k == K::RG && c.ty && c.ty->k == TK::Bytes) { // a bytes: the loop reads the live object by position like the VM (the body may append)
 		if (refLoop) unsup("reference loop over a bytes", f->line, f->col);
 		if (vk != K::FX || !f->varStys[0]) unsup("bytes loop variable type", f->line, f->col);
+		const bool u8 = cppT(f->varStys[0]) == "uint8_t";
 		out += I + "{\n" + I + "    ys::V " + cc + " = " + c.c + ";\n";
-		out += I + "    for (long long " + ii + " = 0; " + ii + " < ys::bytes_len(" + cc + "); ++" + ii + ") {\n";
+		if (u8) out += I + "    const std::vector<uint8_t> *" + cc + "_d = ys::bytes_vp(" + cc + "); // (the object stays alive and is read by position, as the VM does; the body may append)\n";
+		out += I + "    for (long long " + ii + " = 0; " + ii + " < " + (u8 ? "(long long)" + cc + "_d->size()" : "ys::bytes_len(" + cc + ")") + "; ++" + ii + ") {\n";
 		push();
 		VarInfo &vi = declare(name, K::FX, false, f->line, f->col, f->varStys[0]);
-		out += I + "        " + cppT(f->varStys[0]) + " " + vi.cpp + " = ys::fx::from_v<" + cppT(f->varStys[0]) + ">(ys::bytes_at(" + cc + ", " + ii + "));\n";
+		out += I + "        " + cppT(f->varStys[0]) + " " + vi.cpp + " = " + (u8 ? "(*" + cc + "_d)[" + ii + "]" : "ys::fx::from_v<" + cppT(f->varStys[0]) + ">(ys::bytes_at(" + cc + ", " + ii + "))") + ";\n";
 		loops.push_back({ii + " += "});
 		bodyOf(f, out, d + 2);
 		loops.pop_back();

@@ -1440,6 +1440,38 @@ V wide_store(const V &v, std::initializer_list<int> alts) { // a store into `T |
 }
 // ------------------------------------------------------------------------------------------------ typed bytes
 V bytes_dup(const V &v) { return mk(Value::Bytes(bytesOf(*vp(v)))); }
+std::vector<uint8_t> *bytes_vp(const V &v) {
+	const Value &x = *vp(v);
+	return x.type == ValueType::BYTES ? &bytesOf(x) : nullptr;
+}
+V bytes_make(std::vector<uint8_t> &&d, std::vector<uint8_t> *&dp) {
+	V r = mk(Value::Bytes(std::move(d)));
+	dp = &bytesOf(*vp(r));
+	return r;
+}
+V bytes_dup2(const V &v, std::vector<uint8_t> *&dp) {
+	const Value &x = *vp(v);
+	if (x.type != ValueType::BYTES) { dp = nullptr; return v; } // (a V that is no bytes: the copy of the V itself, as before)
+	V r = mk(Value::Bytes(bytesOf(x)));
+	dp = &bytesOf(*vp(r));
+	return r;
+}
+[[noreturn]] void bytes_fail_at(const V &b, int64_t i, int line, int col) {
+	(void)vm_index(b, V::of(i), line, col); // raises the VM's IndexError
+	raise("InternalError", "strict native: a bytes index that should have failed did not", line, col);
+}
+[[noreturn]] void bytes_fail_put(V &b, int64_t i, int64_t x, int line, int col) {
+	bytes_store(b, V::of(i), V::of(x), line, col); // raises the VM's IndexError / OverflowError
+	raise("InternalError", "strict native: a bytes store that should have failed did not", line, col);
+}
+[[noreturn]] void bytes_fail_push(V &b, int64_t x, int line, int col) {
+	(void)call_method(b, "append", {V::of(x)}, line, col);
+	raise("InternalError", "strict native: a bytes append that should have failed did not", line, col);
+}
+[[noreturn]] void bytes_fail_null(const V &b) {
+	(void)call_func("length", {b}, 0, 0);
+	raise("InternalError", "strict native: a bytes value was used before it was made");
+}
 int64_t bytes_len(const V &b) { return (int64_t)bytesOf(*vp(b)).size(); }
 V bytes_at(const V &b, int64_t i) { return mk(Value::Fixed(FW_U8, bytesOf(*vp(b))[i])); }
 bool bytes_truthy(const V &b) { return !bytesOf(*vp(b)).empty(); }
