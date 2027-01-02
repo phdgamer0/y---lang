@@ -115,6 +115,7 @@ bool isGenUnion(TypeP t) {
 		if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || a->k == TK::None || a->k == TK::BigInt || flatListT(a) || tupleAlt(a) || genAlt(a))) return false;
 	}
 	if (vm > 1) return false;
+	{ bool fxi = false, bg = false; for (auto *a : t->args) { if (a->k == TK::BigInt) bg = true; if (a->k == TK::Fixed && fxK(a) != FW_NONE && !fwIsFloat(fxK(a))) fxi = true; } if (fxi && bg) return false; } // a small bigint and a fixed-width member of one union: the VM picks the member by the value, native would not (refused)
 	for (size_t i = 0; i < cs.size(); i++) for (size_t j = i + 1; j < cs.size(); j++) if (classRelated(cs[i]->name, cs[j]->name)) return false;
 	return true;
 }

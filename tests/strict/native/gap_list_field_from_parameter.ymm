@@ -1,0 +1,25 @@
+#mode=strict
+~ a list field set from a parameter or another list, in a program that changes some text in place
+define class Hub: {
+   #public:
+      define function __construct__(sinks: list[str], const tag: str) -> object: {
+         let self.sinks: list[str] = sinks
+         let self.tag: str = tag
+      }
+      define function add(const s: str) -> None: { self.sinks.append(s) }
+      define function share(other: Hub) -> None: { other.sinks = self.sinks }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let base: list[str] = ["a"]
+   let h := Hub(base, "t")
+   h.add("b")
+   let loud := "abc"
+   loud.upper()
+   println(base, h.sinks, h.tag, loud)
+   let g := Hub([], "u")
+   h.share(g)
+   g.add("c")
+   println(h.sinks, g.sinks, base)
+}

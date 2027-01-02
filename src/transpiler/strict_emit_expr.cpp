@@ -3100,6 +3100,10 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		else if (R.k == K::LO && L.k == K::O && L.ty && R.ty && cppT(L.ty) == cppT(R.ty->args[0])) fn = "ys::list_has_o"; // 8H
 		else if (L.k == K::O && (R.k == K::LI || R.k == K::LF || R.k == K::LB || R.k == K::S)) // LT7: an object (its __missing__ is a plain name) is never in a list of numbers or a string (probed)
 			return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return "((void)(" + a + "), (void)(" + c + "), " + (neg ? "true" : "false") + ")"; }), K::B};
+		else if (R.k == K::RG && R.ty && R.ty->k == TK::Dict && jsonT(R.ty) && (L.k == K::S || (L.k == K::I && !L.big))) { // `k is in d` of a dict[str, json]: the VM's own has_key on the dict it holds
+			std::string r = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { return "[&]() { ys::V dv_ = " + b + "; return ys::as_b(ys::call_method(dv_, \"has_key\", {" + vOf(Em{a, L.k, false}, line, col) + "}, " + std::to_string(line) + ", " + std::to_string(col) + ")); }()"; });
+			return Em{(neg ? "(!" : "(") + r + ")", K::B};
+		}
 		else unsup("`is in` on these types", line, col);
 		if (fn == "ys::dhas" && L.k == K::S && rexpr && rexpr->type == ExprType::LIST && !getenv("YS_NO_PROOFS")) { // `op is in ["+", "-"]`: compared one by one, no list
 			std::string lits;

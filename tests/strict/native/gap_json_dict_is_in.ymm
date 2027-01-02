@@ -1,0 +1,15 @@
+#mode=strict
+import Json
+define function main() -> None: {
+   let d: dict[str, json] = {"a": 1, "b": "x", "c": [1, 2]}
+   println("a" is in d, "z" is in d)
+   println(d.keys().sorted(), d.get("b", "none"), d.has_key("c"))
+   for const k in d.keys().sorted() do: { println(k, d[k]) }
+   let xs: list[json] = []
+   xs.append({"k": 1, "v": "s"})
+   xs.append(3)
+   println(Json.stringify(xs))
+   println(Json.stringify({"n": 1, "s": "t", "l": [1, 2], "f": 1.5}))
+   let e: dict[str, json] = {}
+   println(length(e), Json.stringify(e))
+}

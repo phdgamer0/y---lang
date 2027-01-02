@@ -1,0 +1,15 @@
+#mode=strict
+define class Idx: {
+   #public:
+      define function __construct__() -> object: { let self.texts: dict[str, str] = {"a": "x y z"} let self.out: list[str] = [] }
+      define function words(const slug: str) -> list[str]: { return self.texts[slug].split(" ") }
+      define function n(const slug: str) -> int: { return self.texts[slug].count(" ") }
+      define function add(const more: list[str]) -> None: { self.out.extend(more) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let i := Idx()
+   i.add(["p", "q"])
+   println(i.words("a"), i.n("a"), i.out)
+}

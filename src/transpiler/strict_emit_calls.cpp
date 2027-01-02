@@ -436,9 +436,11 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 						if (a->type == ExprType::VAR) return static_cast<VarExpr *>(a)->name == static_cast<VarExpr *>(b)->name;
 						return false;
 					};
+					const CInfo *fdOwner = nullptr; // only the classes of one family matter
+					for (CInfo *oc : classOrder) for (FuncStmt *g : oc->methods) if (g == fd) fdOwner = oc;
 					for (CInfo *oc : classOrder)
 						for (FuncStmt *g : oc->methods)
-							if (g != fd && g->name == fd->name && g->params.size() == fd->params.size() && !same(g->params[i].defaultValue, p.defaultValue)) {
+							if (g != fd && (!fdOwner || classRelated(oc->name, fdOwner->name)) && g->name == fd->name && g->params.size() == fd->params.size() && !same(g->params[i].defaultValue, p.defaultValue)) {
 								const bool superCall = recv.empty() && name.find("::") != std::string::npos;
 								bool simpleRecv = !recv.empty() && recv != "this" && recv.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$()>.-") == std::string::npos;
 								if (!dfltDiff(fd, i) || (!simpleRecv && recv != "this" && !superCall)) unsup("a method whose override has another default value for a parameter", line, col);
@@ -459,6 +461,10 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 						if (!x) return false;
 						switch (x->type) {
 						case ExprType::NUMBER: case ExprType::STRING: case ExprType::BOOL: case ExprType::VAR: return true;
+						case ExprType::LIST: { for (Expr *el : static_cast<ListExpr *>(x)->elements) if (!pure(el)) return false; return true; }
+						case ExprType::SET: { for (Expr *el : static_cast<SetExpr *>(x)->elements) if (!pure(el)) return false; return true; }
+						case ExprType::DICT: { for (auto &kv : static_cast<DictExpr *>(x)->items) if (!pure(kv.first) || !pure(kv.second)) return false; return true; }
+						case ExprType::GET: return x->sty && x->sty->k == TK::Enum && static_cast<GetExpr *>(x)->object->type == ExprType::VAR;
 						case ExprType::BINARY: return pure(static_cast<BinExpr *>(x)->left) && pure(static_cast<BinExpr *>(x)->right);
 						default: return false;
 						}
@@ -478,6 +484,8 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 							for (Expr *ca : cx->args) lit = lit && (ca->type == ExprType::NUMBER || ca->type == ExprType::STRING || ca->type == ExprType::BOOL);
 							if (lit) return x;
 						}
+						if ((x->type == ExprType::LIST && static_cast<ListExpr *>(x)->elements.empty()) || (x->type == ExprType::SET && static_cast<SetExpr *>(x)->elements.empty()) || (x->type == ExprType::DICT && static_cast<DictExpr *>(x)->items.empty())) return x; // `= []` / `= {}`: a new empty value at every call, as the VM makes one
+						if (x->type == ExprType::GET && x->sty && x->sty->k == TK::Enum && static_cast<GetExpr *>(x)->object->type == ExprType::VAR && static_cast<GetExpr *>(x)->object->sty && static_cast<GetExpr *>(x)->object->sty->k == TK::ClassObj) return x; // `= Level.TRACE`: an enum member is a constant
 						if (x->type != ExprType::VAR) unsup("default value that is not a constant", line, col);
 						const std::string &vn = static_cast<VarExpr *>(x)->name;
 						if (vn == "None" && x->sty && x->sty->k == TK::None) return x;
@@ -2441,7 +2449,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (mn == "value") { Em a = arg1(K::S); return Em{"ys::enum_value(std::vector<std::pair<std::string, " + vt + ">>{" + pairsNV + "}, " + a.c + ", " + quote(en) + ", " + where + ")", isStr ? K::S : K::I}; }
 		unsup("enum helper " + mn, m->line, m->col);
 	}
-	if (m->res->kind == Resolved::SuperCall && m->method == "__construct__" && cur && cur->cls && cur->isCtor && isErrC(cur->cls) && !cur->cls->par && (!m->res->decl || !fns.count(m->res->decl))) {
+	if (m->res->kind == Resolved::SuperCall && m->method == "__construct__" && cur && cur->cls && cur->isCtor && isErrC(cur->cls) && !ancHasCtor(cur->cls) && (!m->res->decl || !fns.count(m->res->decl))) {
 		// the built-in Error constructor: (message[, code])
 		if (m->args.empty() || m->args.size() > 2) unsup("Error constructor with this many arguments", m->line, m->col);
 		Em msg = ex(m->args[0]);
@@ -2898,7 +2906,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	}
 	if (!(recv.k == K::S || isList(recv.k) || recv.k == K::G)) unsup("method on this type", m->line, m->col);
 	bool dictStr = false; // 8H: `d["k"].upper()` edits the stored string; dat() of a plain (non-const) dict variable is the string itself
-	if (m->object->type == ExprType::INDEX && recv.k == K::S && static_cast<IndexExpr *>(m->object)->base->sty && kindOf(static_cast<IndexExpr *>(m->object)->base->sty) == K::D) {
+	if (m->object->type == ExprType::INDEX && recv.k == K::S && strInPlaceMethod(m->method) && static_cast<IndexExpr *>(m->object)->base->sty && kindOf(static_cast<IndexExpr *>(m->object)->base->sty) == K::D) { // (a method that only reads, `split`, `count`, `find`, leaves the stored text alone)
 		Expr *db = static_cast<IndexExpr *>(m->object)->base;
 		VarInfo *dv = db->type == ExprType::VAR ? find(static_cast<VarExpr *>(db)->name) : nullptr;
 		if (!dv || dv->k != K::D || dv->global || dv->boxed || dv->isAlias || dv->eref || isConstName(static_cast<VarExpr *>(db)->name) || m->object->sty->k != TK::Str) unsup("string method on a dict value (the VM changes the stored string in place; S15 n16)", m->line, m->col);

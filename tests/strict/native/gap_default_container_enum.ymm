@@ -1,0 +1,19 @@
+#mode=strict
+define class Level: inherits Enum: { #public: let TRACE = 0 let INFO = 1 #protected: #private: }
+define function info(const msg: str, const fields: dict[str, str] = {}, const lvl: Level = Level.TRACE, const tags: list[str] = []) -> int: {
+   return length(fields) + int(lvl) + length(tags) + length(msg)
+}
+define class Log: {
+   #public:
+      define function __construct__() -> object: { let self.n: int = 0 }
+      define function note(const msg: str, const fields: dict[str, str] = {}, const lvl: Level = Level.INFO) -> int: { self.n += length(fields) + int(lvl) + length(msg) return self.n }
+   #protected:
+   #private:
+}
+define function grow(xs: list[int] = []) -> int: { xs.append(1) return length(xs) }
+define function main() -> None: {
+   println(info("a"), info("b", {"k": "v"}, Level.INFO, ["x", "y"]))
+   println(grow(), grow())
+   let l := Log()
+   println(l.note("a"), l.note("bb", {"z": "1"}), l.note("c", {}, Level.TRACE))
+}

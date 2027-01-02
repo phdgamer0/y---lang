@@ -1133,7 +1133,7 @@ int main(int argc, char *argv[]) {
 				});
 				if (nativeStrict && !gOneWorkerWhy.empty())
 					std::cerr << "note: the tasks of this program run on one worker, because " << gOneWorkerWhy << " (`let const` numbers and strings, Atomic, Mutex, RwLock and Channel can be used on all workers)\n";
-				if (strictReport) std::cerr << "strict-native: " << (nativeStrict ? "yes" : "no: " + nativeWhy) << "\n";
+				if (strictReport) { std::cerr << "strict-native: " << (nativeStrict ? "yes" : "no: " + nativeWhy) << "\n"; if (!nativeStrict) for (size_t b = 0, e; (e = gAlsoRefused.find('\n', b)) != std::string::npos; b = e + 1) std::cerr << "strict-native: also refused: " << gAlsoRefused.substr(b, e - b) << "\n"; }
 			}
 #if YLANG_WITH_OLD_BACKEND
 			CppTranspiler transpiler(&chunk);
@@ -1155,9 +1155,18 @@ int main(int argc, char *argv[]) {
 				size_t at = why.rfind(" at ");
 				if (at != std::string::npos) {
 					int a1 = 0, a2 = 0;
-					if (std::sscanf(why.c_str() + at, " at %d:%d", &a1, &a2) == 2) { ln = a1; cl = a2; why.erase(at); }
+					if (std::sscanf(why.c_str() + at, " at %d:%d", &a1, &a2) == 2) {
+						ln = a1; cl = a2;
+						size_t fp = why.find("(file ", at);
+						std::string where; // the place that is refused can be in another file than the program's own: name it
+						if (fp != std::string::npos && why.find(')', fp) != std::string::npos) where = " in " + why.substr(fp + 6, why.find(')', fp) - fp - 6) + ":" + std::to_string(a1) + ":" + std::to_string(a2);
+						why.erase(at);
+						why += where;
+					}
 				}
-				transpiler.unsupportedAt("this strict program (the strict native backend refuses it: " + why + "); run it with `ymm " + path + "`", ln, cl);
+				std::string more;
+				for (size_t b = 0, e; (e = gAlsoRefused.find('\n', b)) != std::string::npos; b = e + 1) more += "\n  also refused: " + gAlsoRefused.substr(b, e - b);
+				transpiler.unsupportedAt("this strict program (the strict native backend refuses it: " + why + ")" + more + "\n  run it with `ymm " + path + "`", ln, cl);
 			};
 			// N1 (D196): a refusal whose reason is "the VM shares" names a program where the old backend copies what the VM shares: its build would print other output, so `-t` stops here
 			if (!nativeStrict && pragma.strict && (nativeWhy.find("assigned a list that something else holds") != std::string::npos || nativeWhy.find("`:=` of a vector variable") != std::string::npos || nativeWhy.find("handed out by a method") != std::string::npos || nativeWhy.find("the VM returns the receiver itself") != std::string::npos || nativeWhy.find("the stored value follows later changes") != std::string::npos)) strictRefusal(0, 0);
@@ -1168,7 +1177,12 @@ int main(int argc, char *argv[]) {
 				if (strictVmShares(hasGenerics ? monoProgram : program, shWhat, shL, shC)) {
 					std::string why = nativeWhy;
 					size_t at = why.rfind(" at ");
-					if (at != std::string::npos && at + 4 < why.size() && std::isdigit((unsigned char)why[at + 4])) why.erase(at);
+					if (at != std::string::npos && at + 4 < why.size() && std::isdigit((unsigned char)why[at + 4])) {
+						size_t fp = why.find("(file ", at);
+						std::string where = fp != std::string::npos && why.find(')', fp) != std::string::npos ? " in " + why.substr(fp + 6, why.find(')', fp) - fp - 6) + ":" + why.substr(at + 4, fp - at - 5) : std::string(); // (file:line:col of the refusal)
+						why.erase(at);
+						why += where;
+					}
 					transpiler.unsupportedAt("this strict program: " + shWhat + ". The strict native backend refuses the program (" + why + ") and the old backend that would build it copies what the VM shares, so its output would differ; run it with `ymm " + path + "`", shL, shC);
 				}
 			}

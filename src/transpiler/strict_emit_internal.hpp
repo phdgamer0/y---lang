@@ -1069,7 +1069,7 @@ public:
 	// a string cell that two lists hold sees an in-place `+=` of the other (probed: the native vector does not), so a list with strings is taken only from what makes new strings
 	static bool typeHasStr(TypeP t) { if (!t) return false; if (t->k == TK::Str) return true; for (TypeP a : t->args) if (typeHasStr(a)) return true; return false; }
 	bool gFieldInitOk(LetStmt *l) {
-		if (l->value->type == ExprType::LIST || !typeHasStr(l->sty) || strFrozen) return true;
+		if (l->value->type == ExprType::LIST || !typeHasStr(l->sty) || strFrozen || (!listStrChanged && kindOf(l->sty) == K::G && l->sty->k == TK::List && l->sty->args.size() == 1 && l->sty->args[0]->k == TK::Str)) return true; // (no text of a list[str] is ever changed in place: a copy of the list and the cells are not told apart)
 		return l->value->type == ExprType::METHOD_CALL && l->value->res && l->value->res->kind == Resolved::BuiltinMethod && static_cast<MethodCallExpr *>(l->value)->object->sty && static_cast<MethodCallExpr *>(l->value)->object->sty->k == TK::Str; // `text.chars()`, `s.split(",")`
 	}
 	static bool numUnionV(const Em &v) { // a union value whose members are all int, bigint or float
@@ -1142,6 +1142,12 @@ public:
 	bool toEligible(const FnInfo &fi);
 	std::string wrTwin(Expr *x, const std::string &text, const std::string &w);
 	bool slotMode = false; // S24: emitting the `__slot` variant of a function that returns an element reference
+	std::vector<Unsup> refused; // the functions the emitter refused (emitFuncKeep): reported together
+	void emitFuncKeep(FnInfo &fi) { // emit one function; a refusal is kept and the next function is tried, so one run names every refused function
+		const size_t nProtos = protos.size(), nDefs = defs.size(), nScopes = scopes.size(), nLoops = loops.size(), nBlk = blkPos.size(), nSm = smStack.size();
+		try { emitFunc(fi); }
+		catch (const Unsup &u) { refused.push_back(u); scopes.resize(nScopes); loops.resize(nLoops); blkPos.resize(nBlk); smStack.resize(nSm); protos.resize(std::min(protos.size(), nProtos)); defs.resize(std::min(defs.size(), nDefs)); cur = nullptr; slotMode = cellMode = refMode = false; }
+	}
 	void emitFunc(FnInfo &fi) {
 		if (fi.retElem >= 0 && !slotMode) { emitFunc0(fi); slotMode = true; emitFunc0(fi); slotMode = false; return; }
 		if (fi.cellTwin && !cellMode && !refMode) { emitFunc0(fi); cellMode = true; try { emitFunc0(fi); } catch (...) { cellMode = false; throw; } cellMode = false; return; }
@@ -1329,6 +1335,7 @@ public:
 	bool aliasConflict(Expr *x);
 	bool aliasChangedAfter(const std::string &key, Expr *v, const std::vector<Stmt *> *body = nullptr);
 	void checkStrCells(const std::vector<Stmt *> &program);
+	bool listStrChanged = true; // set by checkStrCells: a text held by a list (or joined with one) is changed in place somewhere
 	void aliasStore(Expr *v);
 	Em aliasEmit(Expr *x, bool discard);
 	Em ex(Expr *e, bool discard = false);

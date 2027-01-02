@@ -511,8 +511,16 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 		mainTop = nullptr;
 		for (CInfo *ci : classOrder) if (refills(*ci)) refilled.insert(ci->name);
 		for (CInfo *ci : classOrder) emitClass(*ci, fwd, structs, classDefs); // after the globals are declared: a method reads them
-		for (FuncStmt *f : funcs) emitFunc(fns[f]);
-		for (size_t vi_ = 0; vi_ < pendingVariants.size(); vi_++) emitFunc(fns[pendingVariants[vi_]]);
+		for (FuncStmt *f : funcs) emitFuncKeep(fns[f]);
+		for (size_t vi_ = 0; vi_ < pendingVariants.size(); vi_++) emitFuncKeep(fns[pendingVariants[vi_]]);
+		if (!refused.empty()) { // every function that was refused: the first is the reason, the others are listed with it
+			gAlsoRefused.clear();
+			for (size_t ri = 1; ri < refused.size(); ri++) {
+				const Unsup &r = refused[ri];
+				gAlsoRefused += r.what + " at " + std::to_string(r.line % 1000000) + ":" + std::to_string(r.col) + (r.line >= 1000000 ? " (file " + fileNames[r.line / 1000000] + ")" : std::string()) + "\n";
+			}
+			throw refused[0];
+		}
 		toMode = true;
 		for (size_t ti = 0; ti < toWanted.size(); ti++) emitFunc0(*toWanted[ti]); // (one asks for another while it is emitted)
 		toMode = false;
@@ -685,9 +693,11 @@ bool Emitter::dfltDiff(FuncStmt *f, size_t i) {
 			return static_cast<BoolExpr *>(a)->value == static_cast<BoolExpr *>(b)->value;
 		};
 		bool diff = false;
+		const CInfo *owner = nullptr; // only the classes of one family matter: an unrelated class with a method of the same name has its own defaults
+		for (CInfo *oc : classOrder) for (FuncStmt *g : oc->methods) if (g == f) owner = oc;
 		for (CInfo *oc : classOrder)
 			for (FuncStmt *g : oc->methods)
-				if (g != f && g->name == f->name && g->params.size() == f->params.size() && g->params[i].defaultValue) {
+				if (g != f && (!owner || classRelated(oc->name, owner->name)) && g->name == f->name && g->params.size() == f->params.size() && g->params[i].defaultValue) {
 					if (!lit(g->params[i].defaultValue) || !lit(f->params[i].defaultValue)) return false;
 					if (!same(g->params[i].defaultValue, f->params[i].defaultValue)) diff = true;
 				}
@@ -1374,7 +1384,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 				}
 			}
 		}
-		for (FuncStmt *f : ci.methods) emitFunc(fns[f]);
+		for (FuncStmt *f : ci.methods) emitFuncKeep(fns[f]);
 	}
 
 void Emitter::topStmt(Stmt *s) {
@@ -1535,6 +1545,7 @@ void Emitter::checkNoCalls(Expr *e, Stmt *at) {
 			auto *c = static_cast<CallExpr *>(x);
 			if (c->nativeSpec) return; // `bitset[N]()`
 			if (mainTop && at && c->sty && kindOf(c->sty) == K::HD && (c->name == "Channel" || c->name == "Mutex" || c->name == "RwLock" || c->name == "Atomic")) return; // D214: a global that all tasks share
+			if (mainTop && at && !c->res && c->sty && (c->name == "Channel" || c->name == "Mutex" || c->name == "RwLock" || c->name == "Atomic")) unsup("a global " + c->name + " of " + c->sty->str() + ": the tasks cannot copy what it holds natively (a class with a field of function type, for example, is not transferred between tasks)", x->line, x->col);
 			if (!mainTop || !at || !c->res) unsup("call in a top-level initialiser", x->line, x->col);
 			auto k = c->res->kind;
 			if (k == Resolved::Builtin || k == Resolved::ModuleFunction) return;
@@ -2289,12 +2300,14 @@ std::string lowerStmtExprs(const std::string &s) {
 using namespace ysemit;
 
 std::string gOneWorkerWhy;
+std::string gAlsoRefused;
 void strictSetTaskFlags(const std::string &flags, bool usesSpawn) { gTaskFlags = flags; gSpawnTicks = usesSpawn && kNativeTasks; }
 
 
 bool strictEmitCpp(const std::vector<Stmt *> &program, const std::string &scriptName, std::string &cpp, std::string &why) {
 	gUsesConc = false;
 	gOneWorkerWhy.clear();
+	gAlsoRefused.clear();
 	gUsesMeth = false;
 	gUsesThreads = false;
 	Emitter em;
