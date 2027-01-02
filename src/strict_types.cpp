@@ -2708,6 +2708,7 @@ void StrictTc::collect(const std::vector<Stmt *> &prog) {
 					break;
 				}
 			if (!seenClasses.insert(c->name).second) {
+				if (!c->genericOrigin.empty()) continue; // the same imported generic twice (`import "m.ymm"` and `import G from "m.ymm"` in one file): one definition
 				err("duplicate-overload", "the class '" + c->name + "' is defined twice", c->line, c->col, c->name, "second definition");
 				continue;
 			}
