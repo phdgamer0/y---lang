@@ -1,0 +1,36 @@
+#mode=strict
+~ the common shapes: moves of a grid, a queue of positions, a table of pairs
+define function moves(const x: int, const y: int) -> list[list[int]]: {
+   return [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]
+}
+define function flood(const w: int, const h: int) -> int: {
+   let seen: list[list[int]] = [[0] * w for _y in 0..h]
+   let q: list[list[int]] = [[0, 0]]
+   seen[0][0] = 1
+   let n: int = 0
+   let at: int = 0
+   while at < length(q) do: {
+      let const p: list[int] = q[at]
+      at += 1
+      n += 1
+      for const m in moves(p[0], p[1]) do: {
+         if m[0] >= 0 and m[0] < w and m[1] >= 0 and m[1] < h: {
+            if seen[m[1]][m[0]] === 0: {
+               seen[m[1]][m[0]] = 1
+               q.append([m[0] * 1, m[1] + 0])
+            }
+         }
+      }
+   }
+   return n
+}
+define function main() -> None: {
+   println(flood(40, 30), moves(3, 4))
+   let best: dict[str, list[int]] = {}
+   for const i in 0..5 do: { best[string(i % 2)] = [i * i, i + 1] }
+   println(best)
+   let t: list[list[int]] = [[1, 2]]
+   t[0] = [t[0][1] + 1, t[0][0] + t[0][1]]
+   t = [[t[0][0] + 1], [7, t[0][1] * 2]]
+   println(t)
+}

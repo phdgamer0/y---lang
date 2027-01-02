@@ -745,6 +745,18 @@ std::string Emitter::varAssignExpr(AssignStmt *a) {
 	}
 
 void Emitter::assign(AssignStmt *a, std::string &out, int d) {
+		std::string pre, into; // what the VM says when a list or tuple literal with a BigInt in it is stored here
+		if (a->op == TokenType::ASSIGN && a->value && (a->value->type == ExprType::LIST || a->value->type == ExprType::TUPLE) && a->target) {
+			Expr *t = a->target;
+			StaticRef sr;
+			if (t->type == ExprType::VAR) pre = "Type mismatch for '" + static_cast<VarExpr *>(t)->name + "': ";
+			else if (t->type == ExprType::GET && !staticRefOf(static_cast<GetExpr *>(t), sr)) pre = "Type mismatch for field '" + static_cast<GetExpr *>(t)->name + "': ";
+			else if (t->type == ExprType::INDEX) {
+				TypeP bt = static_cast<IndexExpr *>(t)->base->sty;
+				if (bt && (bt->k == TK::List || bt->k == TK::Dict) && hasTypeWord(bt)) { pre = "Cannot put "; into = vmTypeWord(bt) + (bt->k == TK::Dict ? " as a value" : ""); }
+			}
+		}
+		TupSink sinkHere(*this, pre.empty() ? nullptr : a->value, pre, into, a->line, a->col);
 		std::string I = ind(d);
 		if (a->lockType) unsup("typed field assignment", a->line, a->col);
 		Expr *tg = a->target;

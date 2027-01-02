@@ -138,8 +138,14 @@ std::string Emitter::vmTypeWord(TypeP t) {
 			for (size_t i = 0; i < t->args.size(); i++) r += (i ? ", " : "") + vmTypeWord(t->args[i]);
 			return r + "]";
 		}
+		case TK::Dict: if (t->args.size() == 2) return "dict()[" + vmTypeWord(t->args[0]) + ", " + vmTypeWord(t->args[1]) + "]"; [[fallthrough]];
 		default: unsup("type text of " + t->str(), 0, 0);
 		}
+	}
+bool Emitter::hasTypeWord(TypeP t) {
+		if (!t) return false;
+		if (t->k == TK::Int || t->k == TK::Float || t->k == TK::Bool || t->k == TK::Str) return true;
+		return (t->k == TK::List || t->k == TK::Tuple || (t->k == TK::Dict && t->args.size() == 2)) && !t->args.empty() && std::all_of(t->args.begin(), t->args.end(), [this](TypeP a) { return hasTypeWord(a); });
 	}
 
 void Emitter::switchStmt(SwitchStmt *sw, std::string &out, int d) {
@@ -957,6 +963,32 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 			for (size_t i = 0; i < l->elements.size(); i++) s2 += (i ? ", " : "") + convO(l->elements[i], sk);
 			return Em{gcT(s2 + "}"), k, false, e->sty};
 		}
+		// int expressions that can outgrow 64 bits: the VM builds an untyped list with the BigInt in it and says what it holds where the list is stored (a typed `let`, `return`, argument, element, field)
+		const bool letSink = e == compSinkExpr && !compSinkPrint, sunk = letSink || e == tupSinkExpr;
+		auto sink = [&] { return letSink ? quote(compSinkPre) + ", \"\", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) : quote(tupSinkPre) + ", " + quote(tupSinkInto) + ", " + std::to_string(tupSinkLine) + ", " + std::to_string(tupSinkCol); };
+		auto canGrow = [&](const std::vector<Expr *> &xs) { for (Expr *x : xs) if (ex(x).big && !safeInt(x)) return true; return false; };
+		auto grown = [&](const std::vector<Expr *> &xs) { // every element as a ys::I
+			std::string s;
+			for (size_t i = 0; i < xs.size(); i++) {
+				Em v = ex(xs[i]);
+				s += (i ? ", " : "") + (v.big && !safeInt(xs[i]) ? v.c : "ys::mk(" + conv(v, K::I, Sink{"ys::S_ELEM", "", e->line, e->col}, xs[i]->line, xs[i]->col) + ")");
+			}
+			return s;
+		};
+		if (k == K::G && sunk && !l->elements.empty() && kindOf(e->sty->args[0]) == K::LI && !bigT(e->sty->args[0]->args[0])) { // `[[x + 1, y], [x, y + 1]]`
+			bool rows = true, any = false;
+			for (Expr *x : l->elements) rows = rows && x->type == ExprType::LIST && !static_cast<ListExpr *>(x)->elements.empty();
+			if (rows) for (Expr *x : l->elements) any = any || canGrow(static_cast<ListExpr *>(x)->elements);
+			if (any) {
+				std::string s, n;
+				for (Expr *x : l->elements) {
+					auto &xs = static_cast<ListExpr *>(x)->elements;
+					s += (s.empty() ? "" : ", ") + grown(xs);
+					n += (n.empty() ? "" : ", ") + std::to_string(xs.size()) + "u";
+				}
+				return Em{"ys::lit_rows({" + s + "}, {" + n + "}, " + sink() + ")", k, false, e->sty};
+			}
+		}
 		if (k == K::G) {
 			TypeP et = e->sty->args[0];
 			std::string s2 = cppT(e->sty) + "{";
@@ -974,18 +1006,7 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 		if (!isList(k)) unsup("list literal of type " + e->sty->str(), e->line, e->col);
 		K ek = elemOf(k);
 		Sink sk{"ys::S_ELEM", "", e->line, e->col};
-		if (ek == K::I && !bigT(e->sty->args[0]) && e == compSinkExpr && !compSinkPrint) { // an int expression that can outgrow 64 bits: the VM keeps the BigInt in the (untyped) list; a typed `let` / `return` of it is a type mismatch
-			bool anyBig = false;
-			for (Expr *x : l->elements) if (ex(x).big && !safeInt(x)) anyBig = true;
-			if (anyBig) {
-				std::string s = "ys::comp_li(std::vector<ys::I>{";
-				for (size_t i = 0; i < l->elements.size(); i++) {
-					Em v = ex(l->elements[i]);
-					s += (i ? ", " : "") + (v.big && !safeInt(l->elements[i]) ? v.c : "ys::mk(" + convE(l->elements[i], K::I, sk) + ")");
-				}
-				return Em{s + "}, " + quote(compSinkPre) + ", " + std::to_string(compSinkLine) + ", " + std::to_string(compSinkCol) + ")", k};
-			}
-		}
+		if (ek == K::I && !bigT(e->sty->args[0]) && sunk && canGrow(l->elements)) return Em{"ys::lit_li({" + grown(l->elements) + "}, " + sink() + ")", k};
 		std::string s = std::string(cppOf(k)) + "{";
 		for (size_t i = 0; i < l->elements.size(); i++) {
 			if (i) s += ", ";

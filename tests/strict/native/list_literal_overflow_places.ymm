@@ -1,0 +1,20 @@
+#mode=strict
+~ a list literal that holds a number beyond 64 bits: every typed place names what it got
+define function take(const t: list[int]) -> int: { return length(t) }
+define function give(const a: int) -> list[int]: { return [a + 1, 2] }
+define function main() -> None: {
+   let const m: int = 9223372036854775807
+   let q: list[list[int]] = []
+   let d: dict[str, list[int]] = {}
+   try: { q.append([m + 1, 2]) } catch Error as e do: { println(e.__class_name__, e.message, e.line, e.col) }
+   try: { q.append([1, m * 2, m + 5]) } catch Error as e do: { println(e.__class_name__, e.message, e.line, e.col) }
+   try: { let const z: list[int] = [m + 1, 2]
+      println(z) } catch Error as e do: { println(e.__class_name__, e.message, e.line, e.col) }
+   try: { println(take([m + 1])) } catch Error as e do: { println(e.__class_name__, e.message, e.line, e.col) }
+   try: { println(give(m)) } catch Error as e do: { println(e.__class_name__, e.message, e.line, e.col) }
+   try: { d["a"] = [m + 1] } catch Error as e do: { println(e.__class_name__, e.message, e.line, e.col) }
+   q.append([1])
+   try: { q[0] = [m + 1] } catch Error as e do: { println(e.__class_name__, e.message, e.line, e.col) }
+   try: { q = [[1, 2], [3, m + 1]] } catch Error as e do: { println(e.__class_name__, e.message, e.line, e.col) }
+   println(q)
+}

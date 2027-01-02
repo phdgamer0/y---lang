@@ -207,6 +207,29 @@ bool room_slow(size_t bytes) { return !stack_low(bytes); }
 	if (pre == "Cannot put ") raise("TypeError", pre + got + "] into " + expected, line, col); // stored in a collection
 	raise("TypeError", pre + "expected " + expected + ", got " + got + "]", line, col);
 }
+[[noreturn]] void lit_big(const I *v, const unsigned *len, size_t rows, const char *pre, const char *into, int line, int col) { // rows 0: one list of len[0] ints, else a list of `rows` lists
+	auto word = [&](unsigned n) { // the types of the elements in order of first appearance
+		std::string t;
+		bool big = false, small = false;
+		for (; n; n--, v++) {
+			bool &seen = v->b ? big : small;
+			if (!seen) t += (t.empty() ? "" : ", ") + std::string(v->b ? "bigint()" : "int()");
+			seen = true;
+			I x = *v;
+			drop(x);
+		}
+		return "list()[" + t + "]";
+	};
+	std::string got;
+	if (!rows) got = word(len[0]);
+	else {
+		std::vector<std::string> seen;
+		for (size_t r = 0; r < rows; r++) if (std::string w = word(len[r]); std::find(seen.begin(), seen.end(), w) == seen.end()) { got += (got.empty() ? "" : ", ") + w; seen.push_back(w); }
+		got = "list()[" + got + "]";
+	}
+	if (*into) raise("TypeError", pre + got + " into " + into, line, col);
+	raise("TypeError", std::string(pre) + "expected " + (rows ? "list()[list()[int()]]" : "list()[int()]") + ", got " + got, line, col);
+}
 [[noreturn]] void raise_set_missing(const std::string &key, int line, int col) { raise("KeyError", "Element not found in set: " + key, line, col); }
 [[noreturn]] void raise_index(int line, int col) { raise("IndexError", "List index out of range", line, col); }
 [[noreturn]] void raise_zero_div(int line, int col) { raise("DivisionByZeroError", "Division by zero", line, col); }

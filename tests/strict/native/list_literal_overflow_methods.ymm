@@ -1,0 +1,29 @@
+#mode=strict
+~ a list literal that holds a number beyond 64 bits: every typed place names what it got
+define class N: {
+   #public:
+      let self.p: list[int] = []
+      let self.g: list[list[int]] = []
+      define function __construct__(const p: list[int]) -> object: { self.p = p }
+      define function take(const t: list[int]) -> int: { return length(t) }
+   #protected:
+   #private:
+}
+define function rows(const t: list[list[int]]) -> int: { return length(t) }
+define function back(const m: int) -> list[list[int]]: { return [[m, 1], [2, m + 1], [m + 1, 3]] }
+define function main() -> None: {
+   let const m: int = 9223372036854775807
+   let n := N([1])
+   let q: list[list[int]] = []
+   let c: list[list[list[int]]] = []
+   try: { println(N([m + 1]).p) } catch Error as e do: { println(e.__class_name__, e.message, e.line, e.col) }
+   try: { println(n.take([1, m + 1])) } catch Error as e do: { println(e.__class_name__, e.message, e.line, e.col) }
+   try: { n.p = [m + 1] } catch Error as e do: { println(e.__class_name__, e.message, e.line, e.col) }
+   try: { n.g = [[m + 1]] } catch Error as e do: { println(e.__class_name__, e.message, e.line, e.col) }
+   try: { n.g.append([m + 1]) } catch Error as e do: { println(e.__class_name__, e.message, e.line, e.col) }
+   try: { q.insert(0, [m + 1]) } catch Error as e do: { println(e.__class_name__, e.message, e.line, e.col) }
+   try: { println(rows([[1], [m + 1]])) } catch Error as e do: { println(e.__class_name__, e.message, e.line, e.col) }
+   try: { println(back(m)) } catch Error as e do: { println(e.__class_name__, e.message, e.line, e.col) }
+   try: { c.append([[1, 2], [m + 1]]) } catch Error as e do: { println(e.__class_name__, e.message, e.line, e.col) }
+   println(q, c)
+}

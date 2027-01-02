@@ -1,0 +1,12 @@
+TypeError Type mismatch for 'p': expected list()[int()], got list()[bigint()] 19 19
+TypeError Type mismatch for 't': expected list()[int()], got list()[int(), bigint()] 20 20
+TypeError Type mismatch for field 'p': expected list()[int()], got list()[bigint()] 21 15
+TypeError Type mismatch for field 'g': expected list()[list()[int()]], got list()[list()[bigint()]] 22 15
+TypeError Cannot put list()[bigint()] into list()[list()[int()]] 23 14
+TypeError Cannot put list()[bigint()] into list()[list()[int()]] 24 12
+TypeError Type mismatch for 't': expected list()[list()[int()]], got list()[list()[int()], list()[bigint()]] 25 19
+TypeError Type mismatch for the return value of 'back': expected list()[list()[int()]], got list()[list()[int()], list()[int(), bigint()], list()[bigint(), int()]] 13 58
+TypeError Cannot put list()[list()[int()], list()[bigint()]] into list()[list()[list()[int()]]] 27 12
+[] []
+Program finished successfully in X seconds with code 0
+rc=0

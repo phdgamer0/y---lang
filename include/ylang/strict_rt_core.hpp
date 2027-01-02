@@ -1319,6 +1319,27 @@ template <class T, class U> inline void rebind(T &x, U &&v) {
 // (an in-place method through one name shows through the other); `let b := a`, a parameter and a loop variable copy the container (shallow).
 template <class T> inline ys::Cp<T> mkc(const T &v) { return ys::mkcell<T>(v); }
 template <class T> inline ys::Cp<T> mkc(T &&v) { return ys::mkcell<T>(std::forward<T>(v)); }
+// A list literal (`[x + 1, y]`, `[[x + 1, y], [x, y + 1]]`) whose int elements can outgrow 64 bits, stored in a typed place: the element types are named only when one did.
+[[noreturn]] void lit_big(const I *v, const unsigned *len, size_t rows, const char *pre, const char *into, int line, int col);
+template <size_t N> inline bool lit_any(const I (&v)[N]) { bool b = false; for (const I &x : v) b |= x.b != nullptr; return b; }
+template <size_t N> inline std::vector<i64> lit_li(I (&&v)[N], const char *pre, const char *into, int line, int col) {
+	if (__builtin_expect(lit_any(v), 0)) { const unsigned n = (unsigned)N; lit_big(v, &n, 0, pre, into, line, col); }
+	std::vector<i64> r(N);
+	for (size_t i = 0; i < N; i++) r[i] = v[i].v;
+	return r;
+}
+template <size_t N, size_t R> inline std::vector<Cp<std::vector<i64>>> lit_rows(I (&&v)[N], const unsigned (&&len)[R], const char *pre, const char *into, int line, int col) {
+	if (__builtin_expect(lit_any(v), 0)) lit_big(v, len, R, pre, into, line, col);
+	std::vector<Cp<std::vector<i64>>> r;
+	r.reserve(R);
+	const I *x = v;
+	for (unsigned n : len) {
+		std::vector<i64> row(n);
+		for (i64 &y : row) y = (x++)->v;
+		r.push_back(mkc(std::move(row)));
+	}
+	return r;
+}
 template <class T, class F> inline ys::Cp<T> mkf(F f) { if constexpr (InPlace<T>::value) return ys::mkcell<T>(f()); else return ys::mkcell<T>(typename CellBox<T>::call{}, f); } // a cell for what f() returns
 template <class T> inline Cp<T> ctag(const Cp<T> &p) { return p.cview(); }
 // D217: the copy of a const container (returned, given to a non-const parameter, bound by `let`) holds const views of its elements, like the VM's copy of a const value

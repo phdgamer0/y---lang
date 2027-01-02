@@ -1,0 +1,13 @@
+TypeError Type mismatch for 'k': expected list()[int()], got list()[bigint()] 6 10
+TypeError Type mismatch for 't': expected tuple()[int(), int()], got tuple()[bigint(), int()] 28 13
+TypeError Cannot put tuple()[bigint(), int()] into list()[tuple()[int(), int()]] 29 17
+TypeError Cannot put tuple()[bigint(), int()] into dict()[string(), tuple()[int(), int()]] as a value 30 18
+TypeError Cannot put list()[bigint(), int()] into dict()[int(), list()[int()]] as a value 31 17
+TypeError Type mismatch for 'l': expected list()[int()], got list()[bigint(), int()] 32 13
+TypeError Cannot put list()[bigint(), int()] into list()[list()[int()]] 33 16
+TypeError Cannot put list()[list()[int()], list()[bigint(), int()]] into list()[list()[list()[int()]]] 34 16
+TypeError Cannot put list()[bigint(), int()] into list()[list()[int()]] 35 19
+TypeError Type mismatch for field 'l': expected list()[int()], got list()[bigint(), int()] 36 15
+(1, 2) [(1, 2)] {:} {:} [1] [[1]] [[[1]]] []
+Program finished successfully in X seconds with code 0
+rc=0

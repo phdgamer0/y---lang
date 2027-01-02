@@ -1,0 +1,11 @@
+TypeError Cannot put list()[bigint(), int()] into list()[list()[int()]] 9 12
+TypeError Cannot put list()[int(), bigint()] into list()[list()[int()]] 10 12
+TypeError Type mismatch for 'z': expected list()[int()], got list()[bigint(), int()] 11 11
+TypeError Type mismatch for 't': expected list()[int()], got list()[bigint()] 13 19
+TypeError Type mismatch for the return value of 'give': expected list()[int()], got list()[bigint(), int()] 4 52
+TypeError Cannot put list()[bigint()] into dict()[string(), list()[int()]] as a value 15 18
+TypeError Cannot put list()[bigint()] into list()[list()[int()]] 17 16
+TypeError Type mismatch for 'q': expected list()[list()[int()]], got list()[list()[int()], list()[int(), bigint()]] 18 13
+[[1]]
+Program finished successfully in X seconds with code 0
+rc=0

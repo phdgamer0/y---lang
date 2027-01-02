@@ -694,7 +694,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				continue;
 			}
 			{
-				TupSink ts(*this, fi.isCtor || p.isVariadic || p.isKwargs ? nullptr : x, "Type mismatch for '" + p.name + "': ", "", line, col);
+				TupSink ts(*this, (fi.isCtor && x->type == ExprType::TUPLE) || p.isVariadic || p.isKwargs ? nullptr : x, "Type mismatch for '" + p.name + "': ", "", line, col);
 				ar.e = ex(x);
 			}
 			if (p.mode == CopyMode::DEEP && (ar.want == K::O || ar.want == K::LO) && i != vIdx && i != kIdx) { // LT3: the callee gets its own copy (the `__clone__` hook runs once per object at the call)
@@ -3079,12 +3079,13 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		{ Em nr; if (listMethodNative(m, recv, lvalue, disc, nr)) return nr; } // N8
 		bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!' && !copyAsked(m);
 		if (lvalue && disc && mn == "append" && m->args.size() == 1) {
-			TupSink ts(*this, m->args[0], "Cannot put ", m->args[0]->type == ExprType::TUPLE && ek == K::T ? "list()[" + vmTypeWord(et) + "]" : "", m->line, m->col);
+			TupSink ts(*this, m->args[0]->type != ExprType::LIST || hasTypeWord(et) ? m->args[0] : nullptr, "Cannot put ", (m->args[0]->type == ExprType::TUPLE && ek == K::T) || (m->args[0]->type == ExprType::LIST && hasTypeWord(et)) ? "list()[" + vmTypeWord(et) + "]" : "", m->line, m->col);
 			return Em{"(" + recv.c + ".push_back(" + handle(m->args[0], et) + "), 0)", K::N};
 		}
 		if (lvalue && disc && mn == "insert" && m->args.size() == 2) {
 			Em i = ex(m->args[0]);
 			if (i.k != K::I || i.big) unsup("insert index", m->line, m->col);
+			TupSink ts(*this, hasTypeWord(et) ? m->args[1] : nullptr, "Cannot put ", hasTypeWord(et) ? "list()[" + vmTypeWord(et) + "]" : "", m->line, m->col);
 			if (orderSeen({m->object, m->args[0], m->args[1]})) { const std::string r = tmp(), at = tmp(), v = tmp(); return Em{"\001 auto &&" + r + " = " + recv.c + "; const ys::i64 " + at + " = " + i.c + "; auto " + v + " = " + handle(m->args[1], et) + "; ys::list_insert(" + r + ", " + at + ", std::move(" + v + "), " + where + "); 0; })", K::N}; }
 			return Em{"(ys::list_insert(" + recv.c + ", " + i.c + ", " + handle(m->args[1], et) + ", " + where + "), 0)", K::N};
 		}
@@ -3117,7 +3118,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			return Em{"(ys::list_extend_c(" + recv.c + ", " + o.c + "), 0)", K::N};
 		}
 		if (lvalue && mn == "pop" && m->args.empty() && bigT(et)) return Em{"ys::num_I(ys::dr(ys::list_pop(" + recv.c + ", " + where + ")))", K::I, true, et};
-		if (lvalue && mn == "pop" && m->args.size() == 1 && !bigT(et) && (ek == K::S || ek == K::T || ek == K::NM || ek == K::U)) {
+		if (lvalue && mn == "pop" && m->args.size() == 1 && !bigT(et) && (ek == K::S || ek == K::T || ek == K::NM || ek == K::U || heldKind(ek))) {
 			Em i = ex(m->args[0]);
 			if (i.k != K::I || i.big) unsup("pop index", m->line, m->col);
 			return Em{"ys::dr(ys::list_pop_at(" + recv.c + ", " + i.c + ", " + where + "))", ek, false, et}; // a copy, as pop() returns

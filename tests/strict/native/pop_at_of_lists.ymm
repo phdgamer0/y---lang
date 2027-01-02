@@ -1,0 +1,38 @@
+#mode=strict
+~ pop(i) of a list of lists: as pop(), a value of its own; the other holder of the list keeps it
+define function first(@q: list[list[int]]) -> list[int]: { return q.pop(0) }
+define function main() -> None: {
+   let q: list[list[int]] = [[0, 0]]
+   let seen: int = 0
+   while length(q) > 0 do: {
+      let const at: list[int] = q.pop(0)
+      seen += 1
+      if at[0] < 3: { q.append([at[0] + 1, at[1]]) }
+      if at[1] < 1: { q.append([at[0], at[1] + 1]) }
+   }
+   println(seen)
+   let a: list[list[int]] = [[1], [2], [3]]
+   let b: list[list[int]] = []
+   b.append(a.pop(1))
+   b[0].append(7)
+   println(a, b)
+   let f: list[int] = first(@a)
+   f.append(8)
+   b.append([8, 1])
+   println(a, b)
+   let w: list[list[str]] = [["a", "b"], ["c"]]
+   let x: list[str] = w.pop(0)
+   x[0] += "!"
+   println(w, x, length(w.pop(0)), w)
+   let c3: list[list[list[int]]] = [[[1], [2]], [[3]]]
+   println(c3.pop(0), c3)
+   let ds: list[dict[str, int]] = [{"a": 1}, {"b": 2}]
+   let d: dict[str, int] = ds.pop(0)
+   d["z"] = 9
+   println(ds, d)
+   ds.pop(0)
+   println(ds, sum(c3.pop(0)[0]))
+   let n: int = 0
+   for const v in b.pop(0) do: { n += v }
+   println(n, b)
+}
