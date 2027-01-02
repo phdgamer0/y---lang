@@ -582,7 +582,7 @@ Em Emitter::elemTest(BinExpr *b) {
 				c += (c.empty() ? "" : " || ") + t;
 			}
 			if (c.empty()) c = "false";
-		} else if (L.k == K::LI || L.k == K::LF || L.k == K::LB || L.k == K::D) {
+		} else if (L.k == K::LI || L.k == K::LF || L.k == K::LB || L.k == K::G || L.k == K::D) {
 			std::string m = member(st);
 			c = m.empty() ? "((void)(" + L.c + "), false)" : "!(" + L.c + ").empty()";
 		} else if (L.k == K::T) {

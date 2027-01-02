@@ -208,6 +208,10 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 		for (long long i = 0; i < a.i(0); i++) r.push_back(Value::Dict({{Value::String("id"), Value::Int(i)}}));
 		return Value::List(r);
 	});
+	m.fn("Columns", {}, "list[dict[str, str | int | list[str]]]", "Two columns of a table: values of three kinds in one dict.", [](Args &) {
+		auto col = [](const char *n, long long k, std::vector<Value> c) { return Value::Dict({{Value::String("name"), Value::String(n)}, {Value::String("kind"), Value::Int(k)}, {Value::String("categories"), Value::List(c)}}); };
+		return Value::List({col("width", 1, {}), col("color", 3, {Value::String("blue"), Value::String("red")})});
+	});
 	m.fn("Extent", {{"scale?", "float"}}, "vector[float]", "A width and a height.", [](Args &a) {
 		const double k = a.has(0) ? a.f(0) : 1;
 		return Value::Vector({Value::Float(640 * k), Value::Float(480 * k)});
