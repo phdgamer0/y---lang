@@ -1,0 +1,83 @@
+#mode=strict
+~ bytes on the object's vector: element reads and stores, append / pop / extend / clear, bytes(...) builders, find / count / hex / to_str, ===, +, ordering, sharing and copies, and the VM's own errors
+let g: bytes = bytes([9, 8, 7])
+
+define function peek(const b: bytes, const i: int) -> int: { return int(b[i]) }
+define function sum_bytes(const b: bytes) -> int: {
+   let s: int = 0
+   for const x in b do: { s += int(x) }
+   return s
+}
+define function grow_global(const n: int) -> int: {
+   g.append(uint8(n))
+   return length(g)
+}
+define function read_while_global_grows(const b: bytes) -> int: {
+   let const before: int = length(b)
+   grow_global(1)
+   return before * 100 + length(b)
+}
+define function fill(@b: bytes, const n: int) -> None: {
+   for const i in 0..n do: { b.append(uint8(i)) }
+}
+define function attempt(const what: str, const b: bytes, const i: int) -> None: {
+   try: { println(what, b[i]) } catch IndexError as e do: { println(what, "IndexError", e.message) }
+}
+define function main() -> None: {
+   let b: bytes = bytes([10, 20, 30, 250])
+   println(b[0], b[3], b[-1], b[-4], peek(b, 2), peek(b, -2))
+   attempt("read 4", b, 4)
+   attempt("read -5", b, -5)
+   b[0] = 7
+   b[-1] = 255
+   b[1] = uint8(99)
+   b[2] += 1
+   println(b, length(b))
+   try: { b[4] = 1 } catch IndexError as e do: { println("IndexError", e.message) }
+   let big: int = 1000
+   try: { b[0] = uint8(big) } catch OverflowError as e do: { println("OverflowError", e.message) }
+   try: { b.append(uint8(big)) } catch OverflowError as e do: { println("OverflowError", e.message) }
+   b.append(uint8(5))
+   b.append(uint8(6))
+   println(b, b.pop(), b.pop(), b)
+   let e0: bytes = bytes()
+   try: { e0.pop() } catch Error as e do: { println(e.message) }
+   b.extend(bytes([1, 2]))
+   let ok: list[uint8] = [3, 4]
+   b.extend(ok)
+   b.extend(b)
+   println(b, length(b))
+   let c: bytes = b
+   c.append(uint8(1))
+   println(length(b), length(c))
+   b.clear()
+   println(b, length(b), length(c))
+   println(bytes(3), bytes("héllo"), bytes([1, 2, 3]), bytes(bytes([4, 5])))
+   try: { println(bytes(-1)) } catch ValueError as e do: { println("ValueError", e.message) }
+   let bad: list[int] = [5, 300, 6]
+   try: { println(bytes(bad)) } catch OverflowError as e do: { println("OverflowError", e.message) }
+   let fine: list[int] = [5, 200, 6]
+   println(bytes(fine), bytes(fine[1:]))
+   let t: bytes = bytes("abcabc")
+   println(t.find(uint8(99)), t.find(bytes("ca")), t.find(bytes("zz")), t.count(bytes("bc")), t.count(bytes("")), t.hex(), t.to_str(), t.find(bytes("")))
+   try: { println(bytes([255, 254]).to_str()) } catch ValueError as e do: { println("ValueError", e.message) }
+   println(t === bytes("abcabc"), t !== bytes("x"), t < bytes("abd"), t >= bytes("abcabc"), t + bytes("!"), bytes([1]) <= bytes([1, 0]))
+   println(uint8(97) is in t, 3 is in t, bytes("ca") is in t, uint8(1) is not in t, 99 is in t)
+   println(list(t), t[1:4], t[::-1], t[-2:])
+   let acc: list[int] = []
+   for const x in t do: { acc.append(int(x)) }
+   println(acc, sum_bytes(t), sum(t))
+   let w: bytes = bytes([1, 2, 3])
+   for const x in w do: { if length(w) < 6: { w.append(x) } }
+   println(w)
+   let f: bytes = bytes()
+   fill(@f, 5)
+   println(f, read_while_global_grows(g), g, read_while_global_grows(g), length(g))
+   let u: list[uint8] = [1, 2, 200]
+   println(bytes(u), bytes_of_sum(3))
+}
+define function bytes_of_sum(const n: int) -> bytes: {
+   let r: bytes = bytes(n)
+   for const i in 0..n do: { r[i] = uint8(i * 2) }
+   return r
+}

@@ -1757,7 +1757,13 @@ std::set<std::string> Emitter::mutatedNames(const std::vector<Stmt *> &body) {
 				if (anyRef) for (auto *c : f->collections) root(c);
 			}
 		}, [&](Expr *x) {
-			if (x->type == ExprType::METHOD_CALL) root(static_cast<MethodCallExpr *>(x)->object);
+			if (x->type == ExprType::METHOD_CALL) {
+				// a built-in method that only reads (`line.contains(x)`, `text.lines()`, `xs.sorted()`) does not change its receiver: a parameter that is only read through such calls stays `const &`
+				static const std::set<std::string> textReads = {"contains", "lines", "starts_with", "ends_with", "find", "rfind", "count", "split", "trimmed", "index"};
+				auto *mc = static_cast<MethodCallExpr *>(x);
+				const bool reads = x->res && x->res->kind == Resolved::BuiltinMethod && mc->object->sty && mc->object->sty->k == TK::Str && textReads.count(mc->method);
+				if (!reads) root(static_cast<MethodCallExpr *>(x)->object);
+			}
 			else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) root(static_cast<OwnershipExpr *>(x)->expr);
 			else if (x->type == ExprType::INC_DEC) root(static_cast<IncDecExpr *>(x)->expr);
 			else if (x->type == ExprType::CALL) {
@@ -1867,6 +1873,7 @@ std::string Emitter::paramDecl(const ParamSpec &p, const std::set<std::string> &
 		if (capBoxParam(p)) return t + " " + PN(p.name); // moved into a heap box at the top of the function (a closure holds it by reference)
 		if (k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM || k == K::U) return mut.count(p.name) ? t + " " + VN(p.name) : "const " + t + " &" + VN(p.name);
 		if (boxed) return t + " " + PN(p.name); // copied into a shared cell at the top of the function
+		if (k == K::RG && p.sty && p.sty->k == TK::Bytes && !mut.count(p.name)) return "const " + t + " &" + VN(p.name); // a bytes the function only reads: bound as it is (the call sites copy when the call can write a bytes)
 		if (isCellKind(k)) return mut.count(p.name) ? t + " " + VN(p.name) : "const " + t + " &" + VN(p.name);
 		return t + " " + VN(p.name);
 	}

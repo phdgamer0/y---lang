@@ -411,6 +411,8 @@ public:
 	bool raises(Expr *e);
 	std::string mcallText(MethodCallExpr *m, const std::string &pre, const std::string &recv, const std::string &post, const std::string &list, const std::string &where);
 	bool actsInTurn(MethodCallExpr *m) { std::vector<Expr *> xs = m->args; xs.push_back(m->object); return orderSeen(xs); }
+	void eachRefArg(Expr *x, const std::function<void(Expr *)> &fn);
+	bool turnSeen(Expr *reader, Expr *writer); // evaluating `writer` can change something `reader` reads: which of the two runs first shows in the value of `reader`
 	bool orderSeen(const std::vector<Expr *> &xs); // more than one of them can raise or run code: it shows which one is evaluated first, and C++ leaves the order of the arguments of a call open
 	bool quiet(Expr *e);
 	bool quietRow(Expr *e);

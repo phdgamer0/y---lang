@@ -818,6 +818,7 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 			else if (v.k == K::SE) v.c = "ys::scopy(" + v.c + ")";
 			else if (v.k == K::TL) v.c = "ys::tl_deep(" + v.c + ")";
 			else if (v.k == K::VC) v.c = "ys::Vec(" + v.c + ")"; // a new VectorObject (a temporary is the copy already)
+			else if (v.k == K::RG && v.ty && v.ty->k == TK::Bytes) v.c = "ys::bdup(" + v.c + ")";
 			// a tuple is immutable: `$t` is the tuple
 			return v;
 	}
@@ -1099,7 +1100,7 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 			std::string cv = conv(v, kindOf(et), sk, tl->elements[i]->line, tl->elements[i]->col, et); // braced list: left to right
 			if (kindOf(et) == K::O || kindOf(et) == K::U) cv = ctagIf(tl->elements[i], cv);
 			bool early = false; // the tuple constructor binds a variable by reference: a call in a later element must not change what it reads
-			for (size_t j = i + 1; j < tl->elements.size() && !early; j++) early = laterWrites(tl->elements[i], tl->elements[j]) == 1;
+			for (size_t j = i + 1; j < tl->elements.size() && !early; j++) early = laterWrites(tl->elements[i], tl->elements[j]) == 1 || turnSeen(tl->elements[i], tl->elements[j]);
 			bool var = false;
 			if (tr && !tupOwned(tl->elements[i], var)) unsup("a list, dict or set in a returned tuple that something else may hold too (the VM shares it)", tl->elements[i]->line, tl->elements[i]->col);
 			if (var) { s += (i ? ", " : "") + std::string("std::move(") + cv + ")"; continue; } // moved once every element is evaluated: what a later element does to the list shows, as in the VM
@@ -1737,19 +1738,31 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		if (it == fns.end() || !it->second.cls || !classOfType(ix->base->sty)) unsup("index method outside the file", ix->line, ix->col);
 		return bindCall(it->second, {ix->index}, ix->line, ix->col, objRef(ix->base), it->second.cpp, it->second.ret);
 	}
-	if (ix->base->sty && (ix->base->sty->k == TK::Bytes || libList(ix->base->sty) || (jsonT(ix->base->sty) && ix->base->sty->k != TK::Json) || (ix->base->sty->k == TK::Tuple && kindOf(ix->base->sty) == K::RG))) { // (a tuple of any length too) bytes: the VM's own indexing on the BytesObject (reads only; a store is refused where it is emitted)
+	if (ix->base->sty && ((ix->base->sty->k == TK::Bytes && (ix->index->type == ExprType::SLICE || ix->index->type == ExprType::RANGE)) || libList(ix->base->sty) || (jsonT(ix->base->sty) && ix->base->sty->k != TK::Json) || (ix->base->sty->k == TK::Tuple && kindOf(ix->base->sty) == K::RG))) { // (a tuple of any length too) bytes: the VM's own indexing on the BytesObject (reads only; a store is refused where it is emitted)
 		Em base = ex(ix->base);
 		if (ix->index->type == ExprType::SLICE) {
 			auto *sl = static_cast<SliceExpr *>(ix->index);
 			Expr *parts[3] = {sl->start, sl->end, sl->step};
-			std::string args;
-			for (int i = 0; i < 3; i++) {
-				if (!parts[i]) { args += ", ys::V::none()"; continue; }
-				Em v = ex(parts[i]);
-				if (v.k != K::I) unsup("slice bound of this type", ix->line, ix->col);
-				args += ", " + vOf(v, ix->line, ix->col);
+			bool calm = ix->base->sty->k == TK::Bytes && base.k == K::RG && !runsCode(ix->base);
+			int have = 0, busy = 0;
+			for (Expr *p : parts) if (p) {
+				have++;
+				if (p->type != ExprType::NUMBER && p->type != ExprType::VAR) busy++;
+				if (runsCode(p)) calm = false;
+				if (laterWrites(ix->base, p) == 1) unsup("a slice bound whose evaluation replaces the sliced value", ix->line, ix->col);
 			}
-			return Em{"ys::vm_slice(" + base.c + args + ", " + where + ")", K::RG, false, ix->sty};
+			// calm (bytes, nothing that runs code): C++ on the vector with the VM's slice indices. Several bounds are worked out in order: the first that fails is the error
+			std::string args, lets;
+			for (Expr *p : parts) {
+				if (!p) { args += calm ? ", false, ys::mk(0)" : ", ys::V::none()"; continue; }
+				Em v = ex(p);
+				if (v.k != K::I) unsup("slice bound of this type", ix->line, ix->col);
+				std::string c = calm ? asI(v) : vOf(v, ix->line, ix->col);
+				if (have > 1 && busy) { const std::string t = tmp(); lets += "auto " + t + " = " + c + "; "; c = t; }
+				args += (calm ? ", true, " : ", ") + c;
+			}
+			const std::string call = std::string(calm ? "ys::bytes_pslice(" : "ys::vm_slice(") + base.c + args + ", " + where + ")";
+			return Em{lets.empty() ? call : "[&]() { " + lets + "return " + call + "; }()", K::RG, false, ix->sty};
 		}
 		if (ix->index->type == ExprType::RANGE) unsup("a range as the index of bytes", ix->line, ix->col);
 		Em idx = ex(ix->index);
@@ -1888,11 +1901,13 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 	}
 	if (idx.k == K::B) unsup("bool index", ix->line, ix->col);
 	if (idx.k != K::I) unsup("index of this type", ix->line, ix->col);
+	const bool bytesBase = base.k == K::RG && ix->base->sty && ix->base->sty->k == TK::Bytes; // the element of a bytes: plain C++ on the object's vector (ys::at, the VM's own errors)
 	if (base.k != K::S) {
 		if (ftOk(idx)) ixNote(*idx.ft, rng::MAXLEN); // (the statement decides whether the index counts as proven)
 		else if (idx.k == K::I && !idx.big) { FT leaf; leaf.leaf = idx.c; ixNote(leaf, rng::MAXLEN); }
 		idx = ixNative(idx);
 	}
+	if (bytesBase && idx.big) return fromV("ys::vm_index(" + base.c + ", " + vOf(idx, ix->line, ix->col) + ", " + where + ")", ix->sty, ix->line, ix->col);
 	std::string iv = idx.c;
 	// `q[i][p[j]]`: the VM checks q[i] before it reads p[j]; the arguments of a C++ call have no order, so an index that only reads is handed over unevaluated
 	const bool inTurn = !verFast.count(ix) && orderSeen({ix->base, ix->index}), late = inTurn && quiet(ix->index) && (base.k != K::S || !verFlags.count(ix));
@@ -1900,6 +1915,11 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		if (base.k == K::S) {
 			std::string t = tmp(), i = tmp();
 			return Em{"\001 auto " + t + " = " + base.c + "; ys::IT " + i + " = " + asI(idx) + "; ys::str_at1(" + t + ", " + i + ", " + where + "); })", K::S};
+		}
+		if (bytesBase) {
+			if (laterWrites(ix->base, ix->index) == 1) unsup("an index whose evaluation replaces the bytes", ix->line, ix->col);
+			const std::string b = tmp(), i = tmp();
+			return Em{"\001 auto &&" + b + " = " + base.c + "; auto " + i + " = " + iv + "; ys::at(" + b + ", " + i + ", " + where + "); })", K::FX, false, ix->sty};
 		}
 		if (base.k == K::G || base.k == K::LO || base.k == K::LX || isList(base.k)) {
 			if (laterWrites(ix->base, ix->index) == 1) unsup("an index whose evaluation replaces the list", ix->line, ix->col);
@@ -1915,6 +1935,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		}
 	}
 	if (late) iv = "ys::later([&] { return " + iv + "; })";
+	if (bytesBase) return Em{atR(base.c, iv, where, ix, idx.big), K::FX, false, ix->sty};
 	if (base.k == K::G) {
 		TypeP et = base.ty->args[0];
 		if (plainBase(ix->base)) return Em{"ys::at(" + base.c + ", " + iv + ", " + where + ")", K::S, false, et};
@@ -2569,10 +2590,17 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 		bool both = lt && rt && ((lt->k == TK::Bytes && rt->k == TK::Bytes) || (tupRG(lt) && tupRG(rt)));
 		bool rep = op == TokenType::STAR && ((lt && lt->k == TK::Bytes && R.k == K::I && !R.big) || (rt && rt->k == TK::Bytes && L.k == K::I && !L.big));
 		if ((op == TokenType::IS_IN || op == TokenType::IS_NOT_IN) && rt && rt->k == TK::Bytes && ((L.k == K::I && !L.big) || L.k == K::FX || (lt && lt->k == TK::Bytes))) { // `x is in b`: a byte value or a sub-bytes
+			if (!runsCode(lexpr) && !runsCode(rexpr) && R.k == K::RG && ((L.k == K::I && !L.big) || (L.k == K::FX && L.ty && cppT(L.ty) == "uint8_t"))) return Em{std::string(op == TokenType::IS_NOT_IN ? "!" : "") + "ys::bhas(" + R.c + ", (int64_t)(" + L.c + "))", K::B};
+			if (!runsCode(lexpr) && !runsCode(rexpr) && R.k == K::RG && L.k == K::RG && lt && lt->k == TK::Bytes) return Em{std::string(op == TokenType::IS_NOT_IN ? "!" : "") + "ys::bhas_b(" + R.c + ", " + L.c + ")", K::B};
 			std::string a = tmp(), b2 = tmp();
 			return Em{"\001 ys::V " + a + " = " + vOf(L, line, col) + "; ys::V " + b2 + " = " + vOf(R, line, col) + "; " + (op == TokenType::IS_NOT_IN ? "!" : "") + "ys::bytes_has(" + a + ", " + b2 + "); })", K::B};
 		}
 		if (!((both && (op == TokenType::PLUS || eq || ord)) || rep)) unsup("operator on bytes", line, col);
+		if (both && lt->k == TK::Bytes && !runsCode(lexpr) && !runsCode(rexpr) && L.k == K::RG && R.k == K::RG) { // two bytes and nothing that runs code in between: C++ on the two vectors
+			if (eq) return Em{std::string(op == TokenType::STRICT_EQ ? "" : "!") + "ys::beq(" + L.c + ", " + R.c + ")", K::B};
+			if (ord) return Em{"(ys::bcmp(" + L.c + ", " + R.c + ") " + (op == TokenType::LT ? "< 0" : op == TokenType::LTE ? "<= 0" : op == TokenType::GT ? "> 0" : ">= 0") + ")", K::B};
+			return Em{"ys::bcat(" + L.c + ", " + R.c + ")", K::RG, false, lt};
+		}
 		std::string a = tmp(), b2 = tmp();
 		std::string head = "\001 ys::V " + a + " = " + vOf(L, line, col) + "; ys::V " + b2 + " = " + vOf(R, line, col) + "; ";
 		if (eq) return Em{head + (op == TokenType::STRICT_EQ ? "" : "!") + "ys::vm_streq(" + a + ", " + b2 + "); })", K::B};
@@ -3229,8 +3257,9 @@ Em Emitter::tlLit(TupleExpr *t) {
 				VarInfo *vi = find(n);
 				if (!cur || !cur->f || !vi || vi->boxed || vi->isAlias || vi->global) unsup("a list variable put in a tuple that the function also changes (the VM shares the list)", x->line, x->col);
 				if (mutatedNames(cur->f->body).count(n)) {
+					if (!isList(e.k)) unsup("a list of this type put in a tuple, and changed later (the VM shares the list)", x->line, x->col);
 					if (!tlLetOk || vi->dyn || vi->eref || !tlUsesOk(tlLetName, n, cur->f->body)) unsup("a list variable put in a tuple that the function also changes (the VM shares the list)", x->line, x->col);
-					tlPend.push_back({i, e.c});
+					tlPend.push_back({i, rawEm.count(x) ? vi->cpp : e.c}); // (read at every later use of the tuple: by the name of the variable, not by a temporary of this expression)
 				}
 				auto it = shared.find(n);
 				if (it == shared.end()) { std::string tv = tmp(); pre += "ys::V " + tv + " = " + vOf(e, x->line, x->col) + "; "; it = shared.emplace(n, tv).first; }

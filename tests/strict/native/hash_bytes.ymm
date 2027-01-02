@@ -1,0 +1,17 @@
+#mode=strict
+~ Hash functions take text or bytes; the bytes of a value give the same digest as the text with those bytes
+import Hash
+
+define function main() -> None: {
+   let const b: bytes = bytes("abc")
+   println(Hash.sha256(b))
+   println(Hash.sha256("abc"))
+   println(Hash.sha1(b), Hash.md5(b))
+   println(Hash.crc32(b), Hash.fast(b))
+   let z: bytes = bytes(4)
+   z[1] = uint8(200)
+   println(Hash.sha256(z))
+   println(Hash.crc32(z) === Hash.crc32(bytes([0, 200, 0, 0])))
+   println(Hash.sha256(bytes()))
+   println(Hash.md5(b + b))
+}

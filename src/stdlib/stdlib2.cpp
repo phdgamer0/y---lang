@@ -956,12 +956,13 @@ void Interpreter::registerStdlib2Modules() {
 	});
 #endif
 #if YLANG_WITH_HASH
+	static const auto hashText = [](const Value &v) { return v.type == ValueType::BYTES ? string(bytesOf(v).begin(), bytesOf(v).end()) : v.asString(); }; // a text, or the bytes themselves
 	mod("Hash", [](const Def &define) {
-		define("sha256", [](const vector<Value> &a, int, int) { return Value::String(ylt::Sha256(a[0].asString())); }, "text:s");
-		define("sha1", [](const vector<Value> &a, int, int) { return Value::String(ylt::Sha1(a[0].asString())); }, "text:s");
-		define("md5", [](const vector<Value> &a, int, int) { return Value::String(ylt::Md5(a[0].asString())); }, "text:s");
-		define("fast", [](const vector<Value> &a, int, int) { return Value::Int(ylt::Fnv(a[0].asString())); }, "text:s");
-		define("crc32", [](const vector<Value> &a, int, int) { return Value::Int(ylt::Crc32(a[0].asString())); }, "text:s");
+		define("sha256", [](const vector<Value> &a, int, int) { return Value::String(ylt::Sha256(hashText(a[0]))); }, "text:y");
+		define("sha1", [](const vector<Value> &a, int, int) { return Value::String(ylt::Sha1(hashText(a[0]))); }, "text:y");
+		define("md5", [](const vector<Value> &a, int, int) { return Value::String(ylt::Md5(hashText(a[0]))); }, "text:y");
+		define("fast", [](const vector<Value> &a, int, int) { return Value::Int(ylt::Fnv(hashText(a[0]))); }, "text:y");
+		define("crc32", [](const vector<Value> &a, int, int) { return Value::Int(ylt::Crc32(hashText(a[0]))); }, "text:y");
 		auto fileHash = [](const char *fn, string (*h)(const string &)) {
 			return [fn, h](const vector<Value> &a, int l, int c) {
 				const string path = a[0].asString();

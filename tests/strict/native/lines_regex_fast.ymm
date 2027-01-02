@@ -1,0 +1,64 @@
+#mode=strict
+~ text.lines() loops without a list of lines, Regex.span / Regex.count with their variants, length(Regex.span(...))
+import Regex
+
+define function count_hits(const text: str, const pat: str) -> int: {
+   let n: int = 0
+   for const line in text.lines() do: {
+      if length(Regex.span(pat, line)) > 0: { n += 1 }
+   }
+   return n
+}
+
+define function lens(const text: str) -> list[int]: {
+   let out: list[int] = []
+   for line in text.lines() do: {
+      line = line + "!"
+      out.append(length(line))
+   }
+   return out
+}
+
+define function all_lines(const text: str) -> list[str]: {
+   let out: list[str] = []
+   for const line in text.lines() do: { out.append(line) }
+   return out
+}
+
+define function shrink(text: str) -> int: {
+   let n: int = 0
+   for const line in text.lines() do: {
+      n += 1
+      text = "x"
+   }
+   return n + length(text)
+}
+
+define function spans(const s: str) -> None: {
+   println(Regex.span("(a)|(b)", s))
+   println(Regex.span("(a)|(b)", s, 2))
+   println(Regex.span("(a)|(b)", s, -1))
+   println(Regex.span("b+", s, 100))
+   println(Regex.count("a", s))
+   println(length(Regex.span("z", s)))
+   println(length(Regex.span("(a)|(b)", s)))
+}
+
+define function main() -> None: {
+   let const t: str = "void f(int)\r\n\r\nint x\nvoid g(int)\nlast void h("
+   println(count_hits(t, "void\\s+\\w+\\("))
+   println(lens("a\nbb\r\n\n\ncccc\n"))
+   println(all_lines("a\r\nb\n\nc"))
+   println(all_lines(""))
+   println(all_lines("\n"))
+   println(shrink("p\nq\nr"))
+   spans("xaxbab")
+   println(Regex.span("\\d+", "ab 123 45"))
+   println(Regex.span("\\d+", "ab 123 45", 6))
+   println(Regex.count("\\d+", "ab 123 45"))
+   try: {
+      println(Regex.span("(", "abc"))
+   } catch Error as e do: {
+      println(e.message)
+   }
+}

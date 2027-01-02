@@ -316,7 +316,61 @@ bool Emitter::otherCalls(Expr *e, bool pure) {
 	return r;
 }
 bool Emitter::raises(Expr *e) { globalReads = false; const bool r = effectful(e); globalReads = true; return r; }
-bool Emitter::orderSeen(const std::vector<Expr *> &xs) { return std::count_if(xs.begin(), xs.end(), [&](Expr *x) { return x && raises(x); }) > 1; }
+static const std::set<std::string> &readOnlyMethods();
+bool Emitter::orderSeen(const std::vector<Expr *> &xs) {
+	if (std::count_if(xs.begin(), xs.end(), [&](Expr *x) { return x && raises(x); }) > 1) return true;
+	for (Expr *w : xs) for (Expr *r : xs) if (w != r && turnSeen(r, w)) return true;
+	return false;
+}
+// the arguments that the call x gives by reference: `f(@a)`, and `f(a)` for a parameter `@x`
+void Emitter::eachRefArg(Expr *x, const std::function<void(Expr *)> &fn) {
+	if (x->type != ExprType::CALL && x->type != ExprType::METHOD_CALL) return;
+	const auto &as = x->type == ExprType::CALL ? static_cast<CallExpr *>(x)->args : static_cast<MethodCallExpr *>(x)->args;
+	const FuncStmt *d = x->res && fns.count(x->res->decl) ? x->res->decl : nullptr;
+	for (size_t i = 0; i < as.size(); i++) {
+		const bool marked = x->type == ExprType::CALL && i < static_cast<CallExpr *>(x)->modes.size() && static_cast<CallExpr *>(x)->modes[i] == CopyMode::REF;
+		if (marked || (d && i < d->params.size() && d->params[i].mode == CopyMode::REF)) fn(as[i]);
+	}
+}
+// `f(o.n, o.bump())`, `f($a, cut(@a))`, `(k, next(@k))`: only one of the two acts, but the other reads what it changes. (A reader that is a plain list, dict or object sees the
+// change in both orders: it is named here too, the call then keeps it as a place.)
+bool Emitter::turnSeen(Expr *reader, Expr *writer) {
+	if (!reader || !writer) return false;
+	std::set<std::string> touched, parts, types; // variables and fields the writer names with `@`, steps with `++` or changes by a built-in method; the types of what such a method changes
+	auto touch = [&](Expr *p) {
+		try { if (p->sty) types.insert(cppT(p->sty)); } catch (...) {}
+		for (; p; p = p->type == ExprType::GET ? static_cast<GetExpr *>(p)->object : p->type == ExprType::INDEX ? static_cast<IndexExpr *>(p)->base : nullptr) {
+			if (p->type == ExprType::GET) parts.insert(static_cast<GetExpr *>(p)->name);
+			else if (p->type == ExprType::VAR) touched.insert(static_cast<VarExpr *>(p)->name);
+		}
+	};
+	visit(writer, [&](Expr *x) {
+		eachRefArg(x, touch);
+		if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) touch(static_cast<OwnershipExpr *>(x)->expr);
+		else if (x->type == ExprType::INC_DEC) touch(static_cast<IncDecExpr *>(x)->expr);
+		else if (x->type == ExprType::METHOD_CALL && x->res && x->res->kind == Resolved::BuiltinMethod && !readOnlyMethods().count(static_cast<MethodCallExpr *>(x)->method)) touch(static_cast<MethodCallExpr *>(x)->object);
+	});
+	const Eff e = effOf({writer});
+	if (!e.all && touched.empty() && e.names.empty() && e.fields.empty() && e.refT.empty() && e.t.empty() && e.ip.empty()) return false;
+	auto typed = [&](Expr *x) { // a value of this type is changed somewhere
+		try { const std::string t = x->sty ? cppT(x->sty) : std::string(); return t.empty() || types.count(t) || e.ip.count(t) || e.refT.count(t); } catch (...) { return true; }
+	};
+	bool r = false;
+	visit(reader, [&](Expr *x) {
+		if (r) return;
+		if (x->type == ExprType::VAR) {
+			const std::string &n = static_cast<VarExpr *>(x)->name;
+			VarInfo *v = find(n);
+			if (touched.count(n)) r = true;
+			else if (v && (v->global || v->boxed || v->capBoxed || v->isAlias || v->viaRef)) r = e.all || e.names.count(n) || typed(x);
+		} else if (x->type == ExprType::GET) {
+			if (x->sty && x->sty->k == TK::Enum) return;
+			r = e.all || e.fields.count(static_cast<GetExpr *>(x)->name) || parts.count(static_cast<GetExpr *>(x)->name) || typed(x);
+		} else if (x->type == ExprType::INDEX) r = e.all || typed(static_cast<IndexExpr *>(x)->base);
+		else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode != CopyMode::REF && x->sty && kindOf(x->sty) != K::I && kindOf(x->sty) != K::F && kindOf(x->sty) != K::B) r = e.all || !e.fields.empty() || !e.ip.empty() || typed(x); // a copy reads all that it holds
+	});
+	return r;
+}
 bool Emitter::effectful(Expr *e) {
 		bool r = false;
 		visit(e, [&](Expr *x) {
@@ -592,7 +646,6 @@ bool Emitter::flatNoMark(TypeP t) {
 	return (t->k == TK::List && t->args.size() == 1 && t->args[0]->k == TK::Str) || (t->k == TK::Dict && t->args.size() == 2 && t->args[1]->k == TK::Str);
 }
 
-static const std::set<std::string> &readOnlyMethods();
 bool Emitter::fieldNeverMutated(const std::string &cls, const std::string &name) {
 	const std::string key = cls + "." + name;
 	auto it = fieldRO.find(key);
@@ -1525,7 +1578,7 @@ bool Emitter::freshContExpr(Expr *e) {
 		case ExprType::DICT: case ExprType::SET: case ExprType::COMPREHENSION: case ExprType::OWNERSHIP: return true;
 		case ExprType::CALL: {
 			if (!e->res) return false;
-			if (e->res->kind == Resolved::Builtin) return static_cast<CallExpr *>(e)->name == "set" || static_cast<CallExpr *>(e)->name == "dict";
+			if (e->res->kind == Resolved::Builtin) return static_cast<CallExpr *>(e)->name == "set" || static_cast<CallExpr *>(e)->name == "dict" || static_cast<CallExpr *>(e)->name == "bytes";
 			if (userFn(e->res)) { FuncStmt *f = const_cast<FuncStmt *>(e->res->decl); return f && ownedReturns(f); }
 			return false;
 		}
@@ -1535,6 +1588,8 @@ bool Emitter::freshContExpr(Expr *e) {
 			if (e->res->kind == Resolved::Method) { FuncStmt *f = const_cast<FuncStmt *>(e->res->decl); return f && classes.count(e->res->owner) && !descDefines(&classes[e->res->owner], f->name) && ownedReturns(f); }
 			return false;
 		}
+		case ExprType::INDEX: return e->sty && e->sty->k == TK::Bytes; // (a slice: a new object)
+		case ExprType::BINARY: return e->sty && e->sty->k == TK::Bytes && static_cast<BinExpr *>(e)->op == TokenType::PLUS;
 		default: return false;
 		}
 	}
@@ -3582,6 +3637,7 @@ int Emitter::laterWrites(Expr *reader, Expr *writer) {
 		bool unknown = false;
 		std::set<std::string> refNames;
 		visit(writer, [&](Expr *x) {
+			eachRefArg(x, [&](Expr *v) { if (v->type == ExprType::VAR) refNames.insert(static_cast<VarExpr *>(v)->name); });
 			if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && static_cast<OwnershipExpr *>(x)->expr->type == ExprType::VAR) { refNames.insert(static_cast<VarExpr *>(static_cast<OwnershipExpr *>(x)->expr)->name); }
 			if (x->type == ExprType::CALL && (static_cast<CallExpr *>(x)->callee || (x->res && x->res->kind == Resolved::FunctionValue))) unknown = true; // a closure may write any variable it captured
 		});
@@ -3609,7 +3665,7 @@ int Emitter::laterWrites(Expr *reader, Expr *writer) {
 		});
 		if (cands.empty()) return 0;
 		const std::set<std::string> &readM = readOnlyMethods();
-		static const std::set<std::string> pureFn = {"length", "len", "print", "println", "eprint", "eprintln", "string", "int", "float", "bool", "abs", "min", "max", "sum", "range", "typeof", "round", "sorted", "reversed", "enumerate", "zip", "chr", "ord", "any", "all", "list", "set", "dict", "tuple", "hash", "isinstance"};
+		static const std::set<std::string> pureFn = {"length", "len", "print", "println", "eprint", "eprintln", "string", "int", "float", "bool", "abs", "min", "max", "sum", "range", "typeof", "round", "sorted", "reversed", "enumerate", "zip", "chr", "ord", "any", "all", "list", "set", "dict", "tuple", "hash", "isinstance", "bytes"};
 		bool rebinds = false, inPlace = false;
 		visit(writer, [&](Expr *x) {
 			if (x->type == ExprType::INC_DEC) { rebinds = true; return; }

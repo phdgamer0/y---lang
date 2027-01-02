@@ -128,6 +128,10 @@ void set_field(V &recv, const char *name, const V &val, int line, int col); // `
 V reflect_ref(const V &v); // a const reference to a private copy of v: what the VM's __variable_pairs__ holds for a field
 V make_ref(V &target); // a reference value to `target`, for a library's @x out-parameter; read the result back from `target`
 V call_mod(const char *mod, const char *fn, std::initializer_list<V> args, int line, int col);
+template <class T> inline std::vector<i64> ivec(std::vector<T> &&v) { // list[int] from a library result (std::vector<long long>)
+	if constexpr (std::is_same_v<T, i64>) return std::move(v);
+	else return std::vector<i64>(v.begin(), v.end());
+}
 inline std::vector<ys::Cp<std::string>> strvec(const std::vector<std::string> &v) { // list[str] from a library result
 	std::vector<ys::Cp<std::string>> r;
 	r.reserve(v.size());

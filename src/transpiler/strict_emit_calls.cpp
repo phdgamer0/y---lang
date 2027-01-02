@@ -724,8 +724,10 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 		bool anyDecl = false;
 		for (auto &ar : args) if (!ar.refDecl.empty()) anyDecl = true;
 		bool clash = false; // one argument can write the place another one names: C++ gives them no order
-		if (eff) for (size_t i = 0; i < np && !clash; i++) {
-			if (args[i].ref || !bound[i] || !(isList(args[i].want) || args[i].want == K::G || args[i].want == K::LO || args[i].want == K::LX || args[i].want == K::D || args[i].want == K::SE || args[i].want == K::S)) continue;
+		for (size_t i = 0; i < np && !clash; i++) {
+			if (args[i].ref || !bound[i]) continue;
+			for (size_t q = 0; q < np && !clash; q++) if (q != i && bound[q]) clash = turnSeen(bound[i], bound[q]);
+			if (clash || !eff || !(isList(args[i].want) || args[i].want == K::G || args[i].want == K::LO || args[i].want == K::LX || args[i].want == K::D || args[i].want == K::SE || args[i].want == K::S || (args[i].want == K::RG && args[i].wantTy && args[i].wantTy->k == TK::Bytes))) continue;
 			for (size_t q = 0; q < np; q++) if (q != i && bound[q] && effectful(bound[q]) && laterWrites(bound[i], bound[q])) clash = true;
 		}
 		bool temps = clash || eff >= 2 || anyBig || (!recv.empty() && recv != "this" && eff >= 1) || gd.on || anyDecl;
@@ -756,14 +758,22 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 			auto trivial = [&](Expr *x) { return x && (x->type == ExprType::VAR || x->type == ExprType::NUMBER || x->type == ExprType::BOOL || x->type == ExprType::STRING); };
 			int effArgs = 0; // the arguments other than the one: none of them may raise while it is being evaluated
 			for (size_t i = 0; i < np; i++) if (!args[i].ref && !trivial(bound[i])) effArgs++;
+			std::vector<std::string> own(np); // the argument was evaluated into a temporary of its own: a parameter that takes a copy gets the value itself
 			for (size_t i : evalOrder) {
 				if (args[i].ref) { pre += args[i].refDecl; args[i].refDecl.clear(); continue; }
 				Em &e = args[i].e;
 				if (args[i].keep) continue;
+				if (Expr *tx = bound[i]; tx && tx->type == ExprType::TERNARY && (args[i].want == K::S || heldKind(args[i].want) || (args[i].wantTy && args[i].wantTy->k == TK::Bytes))) { // the VM passes the very list of the branch taken
+					bool past = false;
+					for (size_t k : evalOrder) {
+						if (past && !args[k].ref && bound[k] && laterWrites(tx, bound[k]) != 1) for (Expr *b : {static_cast<TernaryExpr *>(tx)->trueBranch, static_cast<TernaryExpr *>(tx)->falseBranch}) if ((b->type == ExprType::VAR || b->type == ExprType::GET || b->type == ExprType::INDEX) && turnSeen(b, bound[k])) unsup("a conditional argument whose list, dict or string a later argument changes in place", line, col);
+						if (k == i) past = true;
+					}
+				}
 				{ // a list, dict, set or string place the VM copies when the call binds it, after the other arguments ran (the copy at the parameter is the call's own); an argument that stores a new value into it is the exception: the VM kept the old object
 					Expr *bx = bound[i];
 					bool place = bx && (bx->type == ExprType::VAR || (bx->type == ExprType::GET && simpleObj(static_cast<GetExpr *>(bx)->object))) && args[i].e.k == args[i].want && !args[i].e.big && args[i].e.c.find('\001') == std::string::npos
-						&& (isList(args[i].want) || args[i].want == K::G || args[i].want == K::LO || args[i].want == K::D || args[i].want == K::SE || args[i].want == K::S);
+						&& (isList(args[i].want) || args[i].want == K::G || args[i].want == K::LO || args[i].want == K::D || args[i].want == K::SE || args[i].want == K::S || (args[i].want == K::RG && args[i].wantTy && args[i].wantTy->k == TK::Bytes));
 					bool seenMe = false;
 					for (size_t k : evalOrder) {
 						if (k == i) { seenMe = true; continue; }
@@ -780,13 +790,14 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				}
 				std::string ty = e.k == K::NL ? "std::nullptr_t" : e.big ? "ys::IT" : e.k == K::B ? "bool" : e.k == K::I ? "long long" : e.k == K::F ? "double" : cppK(e.k, e.ty);
 				pre += ty + " " + t + " = " + e.c + "; ";
-				e.c = t;
+				e.c = own[i] = t;
 			}
 			std::vector<std::string> conv2(np);
 			for (size_t i = 0; i < np; i++) {
 				if (args[i].ref) continue;
 				std::string cv = conv(args[i].e, args[i].want, args[i].sk, line, col, args[i].wantTy);
 				if (lateCopy[i]) cv = cppK(args[i].want, args[i].wantTy) + "(" + cv + ")";
+				else if (!own[i].empty() && cv == own[i] && !args[i].asIs && args[i].want != K::I && args[i].want != K::F && args[i].want != K::B && args[i].want != K::FX) cv = "std::move(" + cv + ")";
 				if (args[i].e.big || args[i].want != args[i].e.k) {
 					std::string t = tmp();
 					pre += cppK(args[i].want, args[i].wantTy) + " " + t + " = " + cv + "; ";
@@ -933,7 +944,7 @@ Em Emitter::callValue(CallExpr *c) {
 		if (effectful(c->args[i])) eff++;
 		as.push_back(a);
 	}
-	bool temps = eff >= 2 || (c->callee && eff >= 1);
+	const bool temps = eff >= 2 || (c->callee && eff >= 1) || orderSeen(c->args);
 	if (anyAt) { // the pointer form; falls back to the by-value call when the function has no `@` parameter
 		std::string fn = tmp(), pre2 = "const auto " + fn + " = " + fv.c + "; ", pa, va;
 		for (size_t i = 0; i < c->args.size(); i++) {
@@ -954,7 +965,11 @@ Em Emitter::callValue(CallExpr *c) {
 		Sink sk{"ys::S_PARAM", "", c->line, c->col};
 		cv[i] = conv(as[i], kindOf(want), sk, c->line, c->col, want);
 		if (kindOf(want) == K::O || kindOf(want) == K::U) cv[i] = ctagIf(c->args[i], cv[i]); // the function is not known here, it may write to the object
-		if (temps) { std::string t = tmp(); pre += cppT(want) + " " + t + " = " + cv[i] + "; "; cv[i] = t; }
+		const K wk = kindOf(want);
+		bool place = temps && (wk == K::S || heldKind(wk) || want->k == TK::Bytes) && (c->args[i]->type == ExprType::VAR || (c->args[i]->type == ExprType::GET && simpleObj(static_cast<GetExpr *>(c->args[i])->object)));
+		for (size_t j = i + 1; j < c->args.size() && place; j++) place = laterWrites(c->args[i], c->args[j]) != 1;
+		if (place) cv[i] = cppT(want) + "(" + cv[i] + ")"; // the VM passes the very list: what a later argument does to it in place shows
+		else if (temps) { std::string t = tmp(); pre += cppT(want) + " " + t + " = " + cv[i] + "; "; cv[i] = t; }
 		else if (Expr *x = c->args[i]; kindOf(want) != K::I && kindOf(want) != K::F && kindOf(want) != K::B && (x->type == ExprType::VAR || x->type == ExprType::GET || x->type == ExprType::INDEX || x->type == ExprType::TERNARY) && !localArg(x, kindOf(want)))
 			cv[i] = cppT(want) + "(" + cv[i] + ")"; // D227: the function is not known here, it may change the variable, field or element
 	}
@@ -1366,6 +1381,7 @@ const TypedLib typedLibs[] = {
 	{"System.ProcessId", "", 'I', "ylt::SysProcessId", false}, {"System.Platform", "", 'S', "ylt::SysPlatform", false}, {"System.Color", "SS", 'S', "ylt::SysColor", true},
 	{"Regex.match", "SS", 'B', "ylt::RegexMatch", true}, {"Regex.replace", "SSS", 'S', "ylt::RegexReplace", true},
 	{"Regex.search", "SS", 'V', "ylt::RegexSearch", true}, {"Regex.find_all", "SS", 'V', "ylt::RegexFindAll", true}, {"Regex.find_iter", "SS", 'W', "ylt::RegexFindIter", true},
+	{"Regex.span", "SS", 'L', "ylt::RegexSpan", true}, {"Regex.span", "SSI", 'L', "ylt::RegexSpan", true}, {"Regex.count", "SS", 'I', "ylt::RegexCount", true},
 	{"Random.RandFloat", "", 'F', "ylt::RandFloat", false},
 };
 } // namespace
@@ -1589,7 +1605,11 @@ Em Emitter::libCall0(const std::string &owner, const std::string &name, const st
 		if (t.pos) list += std::string(list.empty() ? "" : ", ") + where;
 		std::string call = std::string(t.fn) + "(" + list + ")";
 		if (key == "Regex.match" || key == "Regex.replace" || key == "Regex.find_all" || key == "Regex.find_iter") call = std::string(t.fn) + "At(ylt::rxSite<" + std::to_string(++uniq) + ">(), " + list + ")"; // the compiled pattern is kept at the call site
+		if (key == "Regex.span" || key == "Regex.count") call = std::string(t.fn) + "At(ylt::rxSite<" + std::to_string(++uniq) + ">(), " + tv[0] + ", " + tv[1] + (key == "Regex.span" ? ", " + (tv.size() == 3 ? tv[2] : std::string("0")) : std::string()) + ", " + where + ")"; // (from: 0 when it is not written)
 		if (const std::string sc = (key.compare(0, 6, "Regex.") == 0 && tv.size() >= 2) ? rxScanFor(args[0]) : std::string(); !sc.empty()) { // a pattern known now: a scanner in the program, not PCRE2
+			if (key == "Regex.span") call = "ylt::rxSpan<" + sc + ">(" + tv[1] + ", " + (tv.size() == 3 ? tv[2] : std::string("0")) + ")";
+			else if (key == "Regex.count") call = "ylt::rxCount<" + sc + ">(" + tv[1] + ")";
+			else
 			if (key == "Regex.match") call = "ylt::rxMatch<" + sc + ">(" + tv[1] + ")";
 			else if (key == "Regex.search") call = "ylt::rxSearch<" + sc + ">(" + tv[1] + ")";
 			else if (key == "Regex.find_all") call = "ylt::rxFindAll<" + sc + ">(" + tv[1] + ")";
@@ -1603,6 +1623,7 @@ Em Emitter::libCall0(const std::string &owner, const std::string &name, const st
 		case 'B': r.k = K::B; r.c = call; break;
 		case 'S': r.k = K::S; r.c = call; break;
 		case 'N': r.k = K::N; r.c = "((void)" + call + ")"; break;
+		case 'L': if (kindOf(sty) != K::LI) continue; r.k = K::LI; r.c = "ys::ivec(" + call + ")"; break;
 		case 'V': if (kindOf(sty) != K::G || cppT(sty) != "std::vector<ys::Cp<std::string>>") continue; r.k = K::G; r.c = "ys::strvec(" + call + ")"; break;
 		case 'W': if (kindOf(sty) != K::G || cppT(sty) != "std::vector<ys::Cp<std::vector<ys::Cp<std::string>>>>") continue; r.k = K::G; r.c = "ys::striter(" + call + ")"; break;
 		default: break;
@@ -1917,10 +1938,13 @@ Em Emitter::callExpr(CallExpr *c) {
 		if (n == "length" && c->args.size() == 1) {
 			Em v = ex(c->args[0]);
 			if (const std::string &t = tableOf(v, c->args[0]); !t.empty()) v.c = t;
+			if (const std::string pre = "ys::ivec(ylt::RegexSpanAt("; v.k == K::LI && v.c.compare(0, pre.size(), pre) == 0 && v.c.size() > pre.size() + 2 && v.c.compare(v.c.size() - 2, 2, "))") == 0) // length(Regex.span(p, s)): the size, no list built
+				return Em{"((long long)ylt::RegexSpanLenAt(" + v.c.substr(pre.size(), v.c.size() - pre.size() - 1) + ")", K::I};
 			if (v.k == K::S || v.k == K::M || isList(v.k) || v.k == K::G || v.k == K::LO || v.k == K::D || v.k == K::SE || v.k == K::LX) return Em{"((long long)(" + v.c + ").size())", K::I};
 			if (v.k == K::T || v.k == K::TO) return Em{"ys::tlen(" + v.c + ")", K::I};
 			if (v.k == K::VC) return Em{"ys::vec_len(" + v.c + ")", K::I};
 			if (v.k == K::TL) return Em{"((void)(" + v.c + "), (long long)" + std::to_string(v.ty->args.size()) + ")", K::I};
+			if (v.k == K::RG && c->args[0]->sty && c->args[0]->sty->k == TK::Bytes) return Em{"ys::blen(" + v.c + ")", K::I};
 			if (v.k == K::RG) return fromV("ys::call_func(\"length\", {" + v.c + "}, " + where + ")", c->sty, c->line, c->col);
 			if (v.k == K::O && v.ty) if (FnInfo *th = dunderOn(v.ty, "__count__")) { // the class's __count__: an int that is not negative and fits in 64 bits
 				K rk = kindOf(th->f->retSty);
@@ -2188,6 +2212,20 @@ Em Emitter::callExpr(CallExpr *c) {
 			}
 		}
 		if (banned.count(n)) unsup("built-in function " + n, c->line, c->col);
+		if (n == "bytes" && !c->callee && c->res && c->res->kind == Resolved::Builtin && c->args.size() <= 1 && c->sty && c->sty->k == TK::Bytes && (c->args.empty() || !named(c->args[0]))) { // bytes(...): built directly, the VM's errors come from the helpers' slow paths
+			if (c->args.empty()) return Em{"ys::Bytes(std::vector<uint8_t>())", K::RG, false, c->sty};
+			Em a = ex(c->args[0]);
+			TypeP at = c->args[0]->sty;
+			if (a.k == K::I && !a.big && at && at->k == TK::Int) return Em{"ys::bytes_n(" + a.c + ", " + where + ")", K::RG, false, c->sty};
+			if (a.k == K::S) return Em{"ys::bytes_str(" + a.c + ")", K::RG, false, c->sty};
+			if (a.k == K::RG && at && at->k == TK::Bytes) return Em{"ys::Bytes(" + a.c + ")", K::RG, false, c->sty};
+			if (a.k == K::LI && !a.big && at && at->k == TK::List && at->args.size() == 1 && !bigT(at->args[0])) return Em{"ys::bytes_ints(" + a.c + ", " + where + ")", K::RG, false, c->sty};
+			if (a.k == K::LX && at && at->k == TK::List && at->args.size() == 1 && cppT(at->args[0]) == "uint8_t") return Em{"ys::bytes_u8(" + a.c + ")", K::RG, false, c->sty};
+		}
+		if (n == "list" && !c->callee && c->res && c->res->kind == Resolved::Builtin && c->args.size() == 1 && c->args[0]->sty && c->args[0]->sty->k == TK::Bytes && c->sty && c->sty->k == TK::List && c->sty->args.size() == 1) { // list(b): the bytes as a plain vector
+			if (kindOf(c->sty) == K::LX && cppT(c->sty->args[0]) == "uint8_t") { Em a = ex(c->args[0]); if (a.k == K::RG) return Em{"ys::bytes_to_u8(" + a.c + ")", K::LX, false, c->sty}; }
+			if (kindOf(c->sty) == K::LI && !bigT(c->sty->args[0])) { Em a = ex(c->args[0]); if (a.k == K::RG) return Em{"ys::bytes_to_ints(" + a.c + ")", K::LI, false, c->sty}; }
+		}
 		if ((n == "sum" || n == "max" || n == "min") && c->args.size() == 1 && c->args[0]->type != ExprType::COMPREHENSION && c->args[0]->sty && c->args[0]->sty->k == TK::List && c->args[0]->sty->args.size() == 1 && !getenv("YMM_NO_METHODS")) { // N8: one list of int / float / str: plain C++
 			TypeP et = c->args[0]->sty->args[0];
 			K lk = kindOf(c->args[0]->sty);
@@ -2310,9 +2348,10 @@ void Emitter::constResult(Expr *x) {
 // the VM's own method: the receiver (pre + recv + post) first, then the arguments
 std::string Emitter::mcallText(MethodCallExpr *m, const std::string &pre, const std::string &recv, const std::string &post, const std::string &list, const std::string &where) {
 	auto text = [&](const std::string &r) { return "ys::mcall(" + pre + r + post + ", " + quote(m->method) + ", {" + list + "}, " + where + ")"; };
-	if (!actsInTurn(m) || std::any_of(m->args.begin(), m->args.end(), [&](Expr *x) { return laterWrites(m->object, x) == 1; })) return text(recv); // (an argument that replaces the receiver: a name for the old one would dangle)
+	if (!actsInTurn(m)) return text(recv);
+	const bool replaced = std::any_of(m->args.begin(), m->args.end(), [&](Expr *x) { return laterWrites(m->object, x) == 1; }); // an argument replaces the receiver: the VM still works on the old value
 	const std::string r = tmp();
-	return "\001 auto &&" + r + " = " + recv + "; " + text(r) + "; })";
+	return std::string("\001 auto ") + (replaced ? "" : "&&") + r + " = " + recv + "; " + text(r) + "; })";
 }
 
 Em Emitter::methodCall(MethodCallExpr *m) {
@@ -2859,6 +2898,32 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			std::string x = tmp();
 			Em slow = fromV("ys::call_method(ys_fv, " + quote(m->method) + ", {}, " + where + ")", m->sty, m->line, m->col);
 			return Em{"[&](double " + x + ") -> ys::I { if (__builtin_expect(std::fabs(" + x + ") < 9.0e18, 1)) return ys::mk((long long)std::" + m->method + "(" + x + ")); ys::V ys_fv = ys::V::of(" + x + "); return " + slow.c + "; }(" + recv.c + ")", K::I, true};
+		}
+		if (recv.k == K::RG && recv.ty && recv.ty->k == TK::Bytes && !copyAsked(m)) { // the hot methods of a bytes as plain C++ on the object's vector (the VM's own errors come from the slow paths of the helpers)
+			const std::string &mn = m->method;
+			auto u8 = [&](const Em &e) { return e.k == K::FX && e.ty && cppT(e.ty) == "uint8_t"; };
+			auto plainInt = [&](const Em &e) { return u8(e) || (e.k == K::I && !e.big); };
+			const bool place = isPlace(m->object), asStmt = m == discardExpr || (m->sty && m->sty->k == TK::None);
+			if (mn == "append" && m->args.size() == 1 && place && asStmt) {
+				Em a = ex(m->args[0]);
+				if (plainInt(a)) return Em{"((void)ys::bpush(" + recv.c + ", (int64_t)(" + a.c + "), " + where + "))", K::N};
+			}
+			if (mn == "pop" && m->args.empty() && place && m->sty && m->sty->k != TK::Bytes) return Em{"ys::bpop(" + recv.c + ", " + where + ")", K::FX, false, m->sty};
+			if (mn == "clear" && m->args.empty() && place && asStmt) return Em{"((void)ys::bclear(" + recv.c + "))", K::N};
+			if (mn == "extend" && m->args.size() == 1 && place && asStmt) {
+				Em a = ex(m->args[0]);
+				TypeP at = m->args[0]->sty;
+				if (a.k == K::RG && at && at->k == TK::Bytes) return Em{"((void)ys::bextend(" + recv.c + ", " + a.c + "))", K::N};
+				if (a.k == K::LI && !a.big && at && at->k == TK::List && at->args.size() == 1 && !bigT(at->args[0])) return Em{"((void)ys::bextend_ints(" + recv.c + ", " + a.c + ", " + where + "))", K::N};
+				if (a.k == K::LX && at && at->k == TK::List && at->args.size() == 1 && cppT(at->args[0]) == "uint8_t") return Em{"((void)ys::bextend_u8(" + recv.c + ", " + a.c + "))", K::N};
+			}
+			if ((mn == "find" || mn == "index" || mn == "count") && m->args.size() == 1 && m->sty && m->sty->k == TK::Int) {
+				Em a = ex(m->args[0]);
+				if (a.k == K::RG && m->args[0]->sty && m->args[0]->sty->k == TK::Bytes) return Em{std::string(mn == "count" ? "ys::bcount(" : "ys::bfind(") + recv.c + ", " + a.c + ")", K::I};
+				if (mn != "count" && plainInt(a)) return Em{"ys::bfind_i(" + recv.c + ", (int64_t)(" + a.c + "), " + where + ")", K::I};
+			}
+			if (mn == "hex" && m->args.empty()) return Em{"ys::bytes_hex(" + recv.c + ")", K::S};
+			if ((mn == "to_str" || mn == "decode") && m->args.empty()) return Em{"ys::bytes_to_str(" + recv.c + ", " + where + ")", K::S};
 		}
 		bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!' && !copyAsked(m);
 		if (mutating && recv.k == K::RG && recv.ty && recv.ty->k == TK::Bytes) { // an in-place method of a bytes: the VM's own, on the object of the variable

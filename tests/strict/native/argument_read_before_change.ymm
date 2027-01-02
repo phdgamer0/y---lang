@@ -1,0 +1,50 @@
+#mode=strict
+~ an argument that is read, copied or computed before a later argument changes what it came from (scripts/turn_check.py has every place and kind)
+define class Counter: {
+   #public:
+      define function __construct__() -> object: {
+         let self.n: int = 5
+         let self.name: str = "c"
+      }
+      define function bump() -> int: {
+         self.n += 1
+         self.name += "!"
+         return self.n
+      }
+      define function both(const v: int, const t: str, const n: int) -> None: { println(v, t, n) }
+      define function inside() -> None: {
+         self.both(self.n, self.name, self.bump())
+         self.both(self.n + 1, self.name + "?", self.bump())
+      }
+   #protected:
+   #private:
+}
+define function cut(@x: list[int]) -> int: {
+   x.pop()
+   return length(x)
+}
+define function step(@k: int) -> int: {
+   k += 7
+   return k
+}
+define function two(const v: int, const n: int) -> int: { return v * 100 + n }
+define function size(const v: list[int], const n: int) -> int: { return length(v) * 100 + n }
+define function own(v: list[int], const n: int) -> list[int]: {
+   if n > 100: { v = [0] }
+   return v
+}
+define function main() -> None: {
+   let const c := Counter()
+   println(two(c.n, 1), c.name)
+   let d := Counter()
+   println(two(d.n, d.bump()), two(d.bump(), d.n), d.name)
+   d.inside()
+   let xs: list[int] = [1, 2, 3, 4, 5, 6]
+   println(size($xs, cut(@xs)), size(xs, cut(@xs)), size(xs + [9], cut(@xs)), xs)
+   println(own($xs, cut(@xs)), own(xs, cut(@xs)), xs)
+   let k: int = 1
+   println(two(k, step(@k)), two(step(@k), k), two(-k, step(@k)))
+   let const pair_of: tuple[int, int] = (k, step(@k))
+   let const f: function[(int, int) -> int] = two
+   println(pair_of, f(k, step(@k)), f(step(@k), k))
+}

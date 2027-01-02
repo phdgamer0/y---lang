@@ -1001,7 +1001,8 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			if (!canHold && !simpleObj(g->object)) unsup("field assignment through a computed object", a->line, a->col);
 			if (canHold && (elem || !simpleObj(g->object) || (!calm && g->object->type == ExprType::GET) || objMoves(g->object, effOf({a->value})))) { throughHeld(g, calm); return; }
 			K fk = kindOf(tg->sty);
-			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::NM || fk == K::FN || fk == K::HD || fk == K::D || fk == K::SE || (fk == K::RG && (libValT(tg->sty) || libClassType(tg->sty) || fileUnionT(tg->sty) || isFxUnion(tg->sty) || isWideUnion(tg->sty) || libList(tg->sty))))) unsup("field of this type", a->line, a->col);
+			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::NM || fk == K::FN || fk == K::HD || fk == K::D || fk == K::SE || (fk == K::RG && (tg->sty->k == TK::Bytes || libValT(tg->sty) || libClassType(tg->sty) || fileUnionT(tg->sty) || isFxUnion(tg->sty) || isWideUnion(tg->sty) || libList(tg->sty))))) unsup("field of this type", a->line, a->col);
+			if (tg->sty->k == TK::Bytes && (a->op != TokenType::ASSIGN || fieldSrc(a->value) || !(freshContExpr(a->value) || deadLocal(a->value, a)))) unsup("a bytes field assigned a bytes that something else holds (the VM shares it) or a part of a const one (the VM keeps the mark)", a->line, a->col);
 			if (fk == K::D || fk == K::SE) { // D218: the VM stores the very dict / set (both places see later changes): only one that nothing else holds can be moved into the field
 				bool fresh = freshContExpr(a->value) || deadLocal(a->value, a);
 				if (a->op != TokenType::ASSIGN || !fresh) unsup(std::string("a ") + (fk == K::D ? "dict" : "set") + " field assigned a " + (fk == K::D ? "dict" : "set") + " that something else holds (the VM shares it)", a->line, a->col);
@@ -1351,9 +1352,25 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 					return;
 				}
 				if (ix->index->type == ExprType::RANGE) unsup("a range as the index of bytes", a->line, a->col);
-				Em idx = ex(ix->index);
+				Em idx = ixNative(ex(ix->index));
 				if (idx.k != K::I || idx.big) unsup("index of this type", a->line, a->col);
 				std::string iv = tmp(), vv = tmp();
+				{ // plain C++ on the object's vector: the index, then the value, then the store checks both (the VM's own errors come from ys::bput's slow path)
+					Em val = a->op == TokenType::ASSIGN ? ex(a->value) : Em{};
+					const bool u8 = val.k == K::FX && val.ty && cppT(val.ty) == "uint8_t";
+					if (a->op != TokenType::ASSIGN || u8 || (val.k == K::I && !val.big)) {
+						out += I + "{\n" + I + "    int64_t " + iv + " = " + idx.c + ";\n";
+						if (a->op == TokenType::ASSIGN) out += I + "    int64_t " + vv + " = (int64_t)(" + val.c + ");\n";
+						else {
+							Em cur2{"ys::at(" + base.c + ", " + iv + ", " + where2 + ")", K::FX, false, ix->sty};
+							Em res = compound(a, cur2);
+							if (res.k != K::FX || !res.ty || cppT(res.ty) != "uint8_t") unsup("compound store into a bytes", a->line, a->col);
+							out += I + "    int64_t " + vv + " = (int64_t)(" + res.c + ");\n";
+						}
+						out += I + "    ys::bput(" + base.c + ", " + iv + ", " + vv + ", " + where2 + ");\n" + I + "}\n";
+						return;
+					}
+				}
 				out += I + "{\n" + I + "    ys::V " + iv + " = " + vOf(idx, a->line, a->col) + ";\n";
 				if (a->op == TokenType::ASSIGN) {
 					Em val = ex(a->value);
@@ -1922,6 +1939,42 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		if ((gConstVar.count(rc) || selfPlace(rc) || fieldHeld(rc)) && cur && cur->f && (i < f->varStys.size() && kindOf(f->varStys[i]) == K::O ? reassigns(f->body, f->loopVars[i]) : writesParam(cur->f, f->loopVars[i]))) unsup("a written reference to the elements of a const (the VM raises ConstError)", f->line, f->col);
 	}
 	if (f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->sty && f->collections[0]->sty->k == TK::Vector) { vecLoop(f, out, d); return; }
+	// `for line in text.lines()` with text a local or parameter text that the body never changes and nothing else can reach: the lines are cut out of text one at a
+	// time into one std::string (no list of lines, no cell per line); the cut is splitLines (s_lines_raw) line by line
+	if (f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->type == ExprType::METHOD_CALL && !(f->isRef.size() && f->isRef[0])) {
+		auto *mc = static_cast<MethodCallExpr *>(f->collections[0]);
+		if (mc->method == "lines" && mc->args.empty() && mc->object->type == ExprType::VAR && mc->object->sty && mc->object->sty->k == TK::Str && f->varStys.size() == 1 && f->varStys[0] && f->varStys[0]->k == TK::Str && cur && cur->f) {
+			const std::string tn = static_cast<VarExpr *>(mc->object)->name;
+			VarInfo *tv = find(tn);
+			bool far = false; // `skip 2` needs the position of the general loop
+			visitStmts(f->body, [&](Stmt *s) { if (s->type == StmtType::SKIP) { Expr *n = static_cast<SkipStmt *>(s)->count; if (n && !(n->type == ExprType::NUMBER && static_cast<NumberExpr *>(n)->val == 1)) far = true; } }, [](Expr *) {});
+			if (tv && !far && tv->k == K::S && !tv->global && !tv->boxed && !tv->isAlias && !tv->capBoxed && !tv->dyn && !tv->eref && !tv->vref && !mutatedNames(f->body).count(tn) && !reassigns(cur->f->body, tn)) {
+				const size_t mark = out.size();
+				Em c = ex(mc->object);
+				const std::string src = tmp(), at = tmp(), pp = tmp(), ln = tmp("line"), end = tmp("stop");
+				out += I + "{\n" + I + "    const std::string &" + src + " = " + c.c + ";\n" + I + "    std::string " + ln + ";\n";
+				out += I + "    for (size_t " + at + " = 0; " + at + " < " + src + ".size();) {\n";
+				out += I + "        size_t " + pp + " = " + src + ".find('\\n', " + at + ");\n";
+				out += I + "        size_t " + end + " = " + pp + " == std::string::npos ? " + src + ".size() : " + pp + ";\n";
+				out += I + "        " + ln + ".assign(" + src + ", " + at + ", " + end + " - " + at + ");\n";
+				out += I + "        if (!" + ln + ".empty() && " + ln + ".back() == '\\r') " + ln + ".pop_back();\n";
+				out += I + "        " + at + " = " + pp + " == std::string::npos ? " + src + ".size() : " + pp + " + 1;\n";
+				push();
+				VarInfo &vi = declare(f->loopVars[0], K::S, false, f->line, f->col, f->varStys[0]);
+				if (vi.boxed) { out.resize(mark); pop(); } // the variable is put in a list: the general loop below
+				else {
+				const bool readOnly = !reassigns(f->body, f->loopVars[0]) && !mutatedNames(f->body).count(f->loopVars[0]); // then the variable is the buffer itself
+				out += I + "        " + (readOnly ? "const std::string &" : "std::string ") + vi.cpp + " = " + ln + ";\n";
+				loops.push_back({});
+				bodyOf(f, out, d + 2);
+				loops.pop_back();
+				pop();
+				out += I + "    }\n" + I + "}\n";
+				return;
+				}
+			}
+		}
+	}
 	// `for @v in xs`: matched only for ONE local list of int / float / bool that the body never mentions (so it cannot change size or be reassigned), the variable
 	// being the element itself; every other reference loop is refused (also `for k, @v in d`: S15 n01)
 	bool refLoop = false;
@@ -2710,11 +2763,13 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 	if (c.k == K::RG && c.ty && c.ty->k == TK::Bytes) { // a bytes: the loop reads the live object by position like the VM (the body may append)
 		if (refLoop) unsup("reference loop over a bytes", f->line, f->col);
 		if (vk != K::FX || !f->varStys[0]) unsup("bytes loop variable type", f->line, f->col);
+		const bool u8 = cppT(f->varStys[0]) == "uint8_t";
 		out += I + "{\n" + I + "    ys::V " + cc + " = " + c.c + ";\n";
-		out += I + "    for (long long " + ii + " = 0; " + ii + " < ys::bytes_len(" + cc + "); ++" + ii + ") {\n";
+		if (u8) out += I + "    const std::vector<uint8_t> *" + cc + "_d = ys::bytes_vp(" + cc + "); // (the object stays alive and is read by position, as the VM does; the body may append)\n";
+		out += I + "    for (long long " + ii + " = 0; " + ii + " < " + (u8 ? "(long long)" + cc + "_d->size()" : "ys::bytes_len(" + cc + ")") + "; ++" + ii + ") {\n";
 		push();
 		VarInfo &vi = declare(name, K::FX, false, f->line, f->col, f->varStys[0]);
-		out += I + "        " + cppT(f->varStys[0]) + " " + vi.cpp + " = ys::fx::from_v<" + cppT(f->varStys[0]) + ">(ys::bytes_at(" + cc + ", " + ii + "));\n";
+		out += I + "        " + cppT(f->varStys[0]) + " " + vi.cpp + " = " + (u8 ? "(*" + cc + "_d)[" + ii + "]" : "ys::fx::from_v<" + cppT(f->varStys[0]) + ">(ys::bytes_at(" + cc + ", " + ii + "))") + ";\n";
 		loops.push_back({ii + " += "});
 		bodyOf(f, out, d + 2);
 		loops.pop_back();
