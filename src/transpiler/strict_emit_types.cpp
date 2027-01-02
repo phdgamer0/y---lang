@@ -106,7 +106,7 @@ bool genAlt(TypeP a) { // a member that has a C++ type of its own and needs no s
 
 // every other union of members that have a C++ type: one std::variant of the members' own types (a list, dict or set member a shared cell), no special case per pair
 bool isGenUnion(TypeP t) {
-	if (!t || t->k != TK::Union || t->args.size() < 2 || isScalarUnion(t) || isClassUnion(t) || classOfType(t)) return false; // (`A | None` is the handle itself, K::O)
+	if (!t || t->k != TK::Union || t->args.size() < 2 || isScalarUnion(t) || isClassUnion(t) || (classOfType(t) && std::count_if(t->args.begin(), t->args.end(), [](TypeP a) { return a->k != TK::None; }) == 1)) return false; // (`A | None` is the handle itself, K::O)
 	std::vector<TypeP> cs;
 	int vm = 0;
 	for (auto *a : t->args) {
