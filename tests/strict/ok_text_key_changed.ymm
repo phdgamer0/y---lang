@@ -1,0 +1,22 @@
+#mode=strict
+~ a key and a later text that is changed in place are the same text: the key shows the change
+define function add(@s: str) -> str: {
+   s += "!"
+   return s
+}
+define function main() -> None: {
+   println({c: c.upper() for c in "ab"})
+   let k: str = "xy"
+   let d: dict[str, str] = {}
+   d[k] = k.upper()
+   println(d, k)
+   let n: dict[str, int] = {"a": 1}
+   let m: str = "mn"
+   n[m] = length(m.upper())
+   println(n, m)
+   let s: str = "st"
+   println({s, s.upper()}, s)
+   let u: str = "uv"
+   println({u: 1, "b": length(u.upper())}, u)
+   println([add(@c) for c in "pq"])
+}

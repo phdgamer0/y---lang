@@ -991,6 +991,7 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 	}
 	case ExprType::SET: { // OP_BUILD_SET adds the elements in source order (insertion-ordered table)
 		auto *sl = static_cast<SetExpr *>(e);
+		for (size_t i = 0; i < sl->elements.size(); i++) keyKeepsText(sl->elements[i], std::vector<Expr *>(sl->elements.begin() + i + 1, sl->elements.end()));
 		if (e == printArg && !sl->elements.empty() && e->sty->args.size() == 1 && e->sty->args[0]->k == TK::Class && classOfType(e->sty->args[0]) && kindOf(e->sty->args[0]) == K::O) { // 8H: `println({a, b})` of objects of one class
 			std::string parts, T;
 			for (size_t i = 0; i < sl->elements.size(); i++) {

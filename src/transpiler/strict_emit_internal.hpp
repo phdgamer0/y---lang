@@ -1047,6 +1047,7 @@ public:
 	bool plainTexts(const std::string &name, TypeP t, std::string &val);
 	bool plainBase(Expr *base) { VarInfo *v = base->type == ExprType::VAR ? find(static_cast<VarExpr *>(base)->name) : nullptr; return v && v->plainTexts; }
 	std::set<std::string> mutatedNames(const std::vector<Stmt *> &body);
+	void keyKeepsText(Expr *key, const std::vector<Expr *> &later);
 	bool writesParam(const FuncStmt *f, const std::string &name);
 	std::string rootName(Expr *x);
 	bool sharesInner(TypeP t);

@@ -70,6 +70,7 @@ Em Emitter::compExpr(CompExpr *c) {
 		if (i == cls.size()) {
 			if (rk == K::D) { // the key is evaluated first, then the value; the store is `d[k] = v`
 				TypeP kt = c->sty->args[0], vt = c->sty->args[1];
+				keyKeepsText(c->expression, {c->valueExpr});
 				Em k = ex(c->expression), v = ex(c->valueExpr);
 				if ((k.big && !safeInt(c->expression)) || (v.big && !safeInt(c->valueExpr))) unsup("dict comprehension with an int expression that can overflow", c->line, c->col);
 				std::string tk = tmp(), tv = tmp();
@@ -622,6 +623,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				if (!vi || vi->k != ar.want) unsup("reference argument of another type", line, col);
 				if (vi->k == K::P) unsup("reference argument of an optional type (the checker's narrowing would not hold)", line, col);
 				if (vi->boxed) unsup("reference argument that is put in a list", line, col);
+				if (bigT(p.sty) && !(vi->typedBig && vi->ty && vi->ty->k == TK::BigInt)) unsup("an int variable passed to a reference parameter of type bigint", line, col); // it keeps its own type: a store that does not fit raises
 				ar.ref = true;
 				ar.refName = vi->dyn && !bigT(p.sty) ? "ys::iref(" + vi->cpp + ", " + quote(p.name) + ", " + std::to_string(line) + ", " + std::to_string(col) + ")" : vi->cpp;
 				if (ar.want == K::O && vi->ty && p.sty && cppT(vi->ty) != cppT(p.sty)) { // a derived-class variable for an `@p: Base` parameter: the C++ reference cannot bind to another pointer type

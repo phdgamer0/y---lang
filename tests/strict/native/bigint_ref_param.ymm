@@ -8,6 +8,12 @@ define function twice(@s: bigint) -> None: {
    s += bigint(9000000000000000000)
    grow(@s)
 }
+define function elsewhere(@s: bigint) -> None: {
+   s += bigint(1)
+   let t: bigint = s
+   t = t * bigint(4000000000000000000)
+   println(t, typeof(s), s > bigint(3))
+}
 define function main() -> None: {
    let a: bigint = bigint(5)
    for const _i in 0..7 do: {
@@ -17,4 +23,8 @@ define function main() -> None: {
    let b: bigint = bigint(7)
    twice(@b)
    println(b)
+   let c: bigint = bigint(2)
+   elsewhere(@c)
+   elsewhere(@c)
+   println(c, typeof(c))
 }

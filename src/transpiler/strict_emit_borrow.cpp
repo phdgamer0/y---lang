@@ -53,6 +53,14 @@ int Emitter::textRefWrites(const FuncStmt *f, const std::string &n) {
 	return r;
 }
 
+// `d[k] = k.upper()`, `{k, k.upper()}`: on the VM the key is the text that is changed in place after it; here it would be a copy made before
+void Emitter::keyKeepsText(Expr *key, const std::vector<Expr *> &later) {
+	if (!key || key->type != ExprType::VAR || !key->sty || kindOf(key->sty) != K::S) return;
+	std::vector<Stmt *> body;
+	for (Expr *x : later) if (x) body.push_back(new ExprStmt(x));
+	if (mutatedNames(body).count(static_cast<VarExpr *>(key)->name)) unsup("a text key that is changed in place in the same expression", key->line, key->col);
+}
+
 // `for c in s`, `let c = s[i]`: body never changes c, so c can name the shared text of one letter (ys::letter)
 bool Emitter::letterStays(const std::vector<Stmt *> &body, const std::string &n) { return !handleRebound(body, n) && !mutatedNames(body).count(n); }
 bool Emitter::staysInFrame(const std::vector<Stmt *> &body) {

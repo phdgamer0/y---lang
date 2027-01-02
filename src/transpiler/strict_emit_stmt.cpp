@@ -1171,6 +1171,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				}
 				TypeP kt = base.ty->args[0], vt = base.ty->args[1];
 				K kk = kindOf(kt), vk = kindOf(vt);
+				keyKeepsText(ix->index, {a->value});
 				Em idx = ex(ix->index);
 				if (keyUnion(kt) && idx.k != K::U && !idx.big) { Sink uk{"ys::S_TYPED", "", a->line, a->col}; idx = Em{conv(idx, K::U, uk, a->line, a->col, kt), K::U, false, kt}; } // 8L
 				if (idx.k != kk || (idx.big && !safeInt(ix->index))) unsup("dict key of this kind", a->line, a->col);
@@ -2729,12 +2730,14 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + cc + ".size(); ++" + ii + ") {\n";
 		push();
 		VarInfo &vi = declare(name, K::S, false, f->line, f->col);
+		std::vector<Stmt *> seen = f->body;
+		if (auto cp = compParts.find(f); cp != compParts.end()) for (Expr *x : cp->second) if (x) seen.push_back(new ExprStmt(x)); // `[c.upper() for c in s]` changes c
 		if (vi.boxed) out += I + "        auto " + vi.cpp + " = ys::mkc<std::string>(std::string(1, " + cc + "[" + ii + "]));\n";
-		else if (!vi.dyn && letterStays(f->body, name) && staysInFrame(f->body)) { // only the byte is kept; the text of it is made where one is needed
+		else if (!vi.dyn && letterStays(seen, name) && staysInFrame(seen)) { // only the byte is kept; the text of it is made where one is needed
 			out += I + "        const char " + vi.cpp + " = " + cc + "[" + ii + "];\n";
 			vi.cpp = "ys::str_at1(" + vi.cpp + ")";
 			vi.aliasOk = false;
-		} else if (!vi.dyn && letterStays(f->body, name)) out += I + "        const std::string &" + vi.cpp + " = ys::letter(" + cc + "[" + ii + "]);\n";
+		} else if (!vi.dyn && letterStays(seen, name)) out += I + "        const std::string &" + vi.cpp + " = ys::letter(" + cc + "[" + ii + "]);\n";
 		else out += I + "        std::string " + vi.cpp + "(1, " + cc + "[" + ii + "]);\n";
 		loops.push_back({ii + " += "});
 		bodyOf(f, out, d + 2);

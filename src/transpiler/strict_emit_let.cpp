@@ -176,7 +176,8 @@ void Emitter::emitFunc0(FnInfo &fi) {
 			v.lockedDecl = p.mode != CopyMode::REF && v.k == K::I && !bigT(p.sty); // a by-value parameter is locked to its type in the VM: a store of a bigint says "locked variable"
 			v.locked = p.mode == CopyMode::REF; // a reference parameter is the caller's variable: the VM words a failed store as for a locked variable
 			v.boxed = isCellKind(v.k) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
-			if (bigT(p.sty)) { v.dyn = true; v.typedBig = true; prologue += "    ys::IOwn " + VN(p.name) + (p.sty->k == TK::BigInt ? "(ys::to_bg(" + PN(p.name) + "))" : "(" + PN(p.name) + ")") + ";\n"; } // (`int | bigint` keeps a small int as it is)
+			if (bigT(p.sty) && p.mode == CopyMode::REF) { v.dyn = v.typedBig = v.isAlias = true; }
+			else if (bigT(p.sty)) { v.dyn = true; v.typedBig = true; prologue += "    ys::IOwn " + VN(p.name) + (p.sty->k == TK::BigInt ? "(ys::to_bg(" + PN(p.name) + "))" : "(" + PN(p.name) + ")") + ";\n"; } // (`int | bigint` keeps a small int as it is)
 			if (fi.copyIn[i] && !v.boxed && !capBoxParam(p)) prologue += "    " + cppK(v.k, v.ty) + " " + VN(p.name) + " = " + PN(p.name) + ";\n";
 			if (p.mode == CopyMode::DEEP && v.k == K::G && deepScalarList(p.sty) && !frozenStrs(p.sty) && !v.boxed && !capBoxParam(p) && mutatedNames(f->body).count(p.name)) prologue += "    " + VN(p.name) + " = ys::deep(" + VN(p.name) + ");\n"; // `$p`: the callee's own cells
 			if (v.boxed) prologue += "    auto " + VN(p.name) + " = ys::mkc<" + cppK(v.k, p.sty) + ">(std::move(" + PN(p.name) + "));\n";
@@ -1563,13 +1564,16 @@ void Emitter::elemAlias(LetStmt *l, OwnershipExpr *o, std::string &out) {
 		if (idx.k != K::I || idx.big) unsup("reference index of this type", l->line, l->col);
 		if (numElem) {
 			std::string keep = tmp();
-			int refs = 0; // references to elements of this list in the function: each holds the cell, so `own` could not tell a second one from a list that shares it
+			int refs = 0; // references to elements of this list in the function: each holds its cell, so `own` could not tell a second one to the same element from a list that shares it
+			std::set<double> places;
 			visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *x) {
 				if (x->type != ExprType::OWNERSHIP || static_cast<OwnershipExpr *>(x)->mode != CopyMode::REF || static_cast<OwnershipExpr *>(x)->expr->type != ExprType::INDEX) return;
-				Expr *base = static_cast<IndexExpr *>(static_cast<OwnershipExpr *>(x)->expr)->base;
-				if (base->type == ExprType::VAR && static_cast<VarExpr *>(base)->name == ln) refs++;
+				auto *at = static_cast<IndexExpr *>(static_cast<OwnershipExpr *>(x)->expr);
+				if (at->base->type != ExprType::VAR || static_cast<VarExpr *>(at->base)->name != ln) return;
+				refs++;
+				if (at->index->type == ExprType::NUMBER) places.insert(static_cast<NumberExpr *>(at->index)->val);
 			});
-			if (refs > 1) unsup("several references to elements of one list of bigint", l->line, l->col);
+			if (refs > 1 && places.size() != (size_t)refs) unsup("several references to elements of one list of bigint", l->line, l->col);
 			out += ind(1) + "auto " + keep + " = ys::own(ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(l->value) + "));\n"; // the cell stays alive as long as the reference
 			VarInfo &nv = declare(l->name, K::I, true, l->line, l->col, l->sty);
 			nv.dyn = true; nv.typedBig = true; nv.isAlias = true; nv.aliasOk = false;

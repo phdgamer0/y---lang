@@ -1842,7 +1842,10 @@ std::string Emitter::paramDecl(const ParamSpec &p, const std::set<std::string> &
 		if (p.mode == CopyMode::DEEP && k == K::G && deepScalarList(p.sty) && !boxed && !capBoxParam(p)) { /* 8D: the callee copies the cells at the top of its body (prologue) */ }
 		else if (p.mode == CopyMode::DEEP && (k == K::G || k == K::D || k == K::SE || k == K::FN)) unsup("a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook)", line, col); // S17: it was passed as the caller's object
 		if (bigT(p.sty)) {
-			if (p.mode == CopyMode::REF) unsup("a reference parameter of type bigint", line, col);
+			if (p.mode == CopyMode::REF) { // the caller's own variable, declared bigint too
+				if (p.sty->k != TK::BigInt || p.isConst || capBoxParam(p)) unsup("a reference parameter of type bigint", line, col);
+				return "ys::IOwn &" + VN(p.name);
+			}
 			return "ys::I " + PN(p.name); // owned by the callee: turned into a ys::IOwn (a BigInt) at the top of its body
 		}
 		if (p.mode == CopyMode::REF) {

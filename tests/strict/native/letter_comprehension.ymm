@@ -1,0 +1,15 @@
+#mode=strict
+~ the letters of a text in a comprehension: changed in place, handed on, or only read
+define function main() -> None: {
+   let const t := "xyz"
+   println([c.upper() for c in "abc"])
+   println([c.append("!") for c in t if c !== "y"])
+   println([c for c in t if c.upper() !== "Y"])
+   println({c: c + c for c in "ab"})
+   println([c + d.upper() for c in t for d in "ab"])
+   println([c for c in t if c > "x"], t)
+   let const fs: list[function[() -> str]] = [define lambda function<<c>>() -> str: { return c + "." } for c in t]
+   for const f in fs do: {
+      println(f())
+   }
+}
