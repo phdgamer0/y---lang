@@ -1209,7 +1209,9 @@ V get_field(V &recv, const char *name, int line, int col) {
 		auto *inst = static_cast<InstanceObject *>(vp(recv)->ref.get());
 		auto it = inst->fields.find(name);
 		if (it == inst->fields.end()) throw AttributeError(std::string("'") + inst->klass->name + "' object has no attribute '" + name + "'", line, col);
-		return mk(it->second);
+		V r = mk(it->second);
+		if (vp(recv)->isConst) set_const(r); // what a const object holds is const
+		return r;
 	});
 	return V();
 }
@@ -1229,6 +1231,17 @@ void set_field(V &recv, const char *name, const V &val, int line, int col) {
 		if (it != inst->fields.end()) v.isLocked = it->second.isLocked;
 		inst->fields[name] = v;
 	});
+}
+void set_const(V &v) {
+	if (vp(v)->type == ValueType::INSTANCE) vp(v)->isConst = true;
+}
+bool obj_truthy(const V &v) {
+	const Value &x = *vp(v);
+	if (x.type == ValueType::INSTANCE) { // a hook of the library's class answers for the object
+		const auto *inst = static_cast<InstanceObject *>(x.ref.get());
+		if (inst->klass && inst->klass->methods.count("__to_bool__")) return vp(call_method(const_cast<V &>(v), "__to_bool__", {}, 0, 0))->isTruthy();
+	}
+	return x.isTruthy();
 }
 V reflect_ref(const V &v) {
 	auto cell = std::make_shared<ListObject>();

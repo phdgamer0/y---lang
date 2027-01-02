@@ -994,7 +994,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 					if (!(fk == K::I || fk == K::F || fk == K::S)) unsup("compound assignment to a library property of this type", a->line, a->col); // the type of an `any` property is not known here
 					nv = compound(a, ex(tg));
 				}
-				if (!(nv.k == K::I || nv.k == K::F || nv.k == K::B || nv.k == K::S || (nv.k == K::D && a->op == TokenType::ASSIGN && freshContExpr(a->value)))) unsup("a library property assigned a value of this type", a->line, a->col);
+				if (!(nv.k == K::I || nv.k == K::F || nv.k == K::B || nv.k == K::S || (nv.k == K::RG && a->op == TokenType::ASSIGN && libClassType(nv.ty)) || (nv.k == K::D && a->op == TokenType::ASSIGN && freshContExpr(a->value)))) unsup("a library property assigned a value of this type", a->line, a->col);
 				if (fk == K::F && nv.k != K::F) unsup("an int stored in a float library property (the VM keeps it an int)", a->line, a->col);
 				if (nv.k == K::S && a->op == TokenType::ASSIGN) { // the VM stores the very string cell of a variable, an element or a field (a later in-place change shows in the property): only a new string, or a program that changes no string in place, is told apart
 					ExprType vt = a->value->type;
@@ -2573,6 +2573,7 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		push();
 		VarInfo &vi = declare(f->loopVars[0], K::RG, false, f->line, f->col, f->varStys[0]);
 		out += I + "        ys::V " + vi.cpp + " = ys::V::at(" + lc + ", " + li + ");\n";
+		if (((!f->isConst.empty() && f->isConst[0]) || (gConstSrc.count(col) && !gConstMay.count(col))) && libClassType(f->varStys[0])) out += I + "        ys::set_const(" + vi.cpp + ");\n";
 		loops.push_back({li + " += "});
 		bodyOf(f, out, d + 2);
 		loops.pop_back();

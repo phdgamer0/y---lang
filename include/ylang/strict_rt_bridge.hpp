@@ -126,6 +126,9 @@ double bi_round_f(double d, i64 digits, int line, int col);
 I bi_floor(double d, int mode, const char *name, int line, int col);
 V get_field(V &recv, const char *name, int line, int col); // a field of a library object (the kit's `properties`)
 void set_field(V &recv, const char *name, const V &val, int line, int col); // `obj.name = val` of a library object: the VM's store (ConstError for a const object)
+void set_const(V &v); // a library object bound by `let const` or a const parameter: this handle and every copy of it refuse a store into a field, as in the VM
+inline V const_of(V v) { set_const(v); return v; }
+bool obj_truthy(const V &v); // the truth of a library object or of a union with one (`Event | bool | None`), as `if` sees it
 V reflect_ref(const V &v); // a const reference to a private copy of v: what the VM's __variable_pairs__ holds for a field
 V make_ref(V &target); // a reference value to `target`, for a library's @x out-parameter; read the result back from `target`
 V call_mod(const char *mod, const char *fn, std::initializer_list<V> args, int line, int col);
