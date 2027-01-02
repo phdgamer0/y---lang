@@ -21,6 +21,7 @@ headc() { [ "$1" -gt 0 ] && head -c "$1" || :; } # BSD head (macOS) refuses -c 0
 same() { [ "$1" = "$2" ]; }
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+mkdir "$work/no-yenv"; export YENV_HOME="$work/no-yenv" # an installed library replaces the built-in module of its name (json): the tests are about the built-in one
 cp "$here"/*.ymm "$work"/
 cp -r "$here/macros_data" "$work"/ # files the macro tests paste (<<import>>) or engrave
 cp -r "$here/modules_data" "$work"/ # the modules the module_* tests import (docs/modules.md)
