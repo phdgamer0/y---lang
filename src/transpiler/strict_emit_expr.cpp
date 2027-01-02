@@ -948,7 +948,7 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 		for (auto &el : l->elements) // LT8A: `[@l[0]]` holds a copy of the value (probed: the VM does not keep the reference)
 			if (el->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(el)->mode == CopyMode::REF && el->sty && (el->sty->k == TK::Int || el->sty->k == TK::Float || el->sty->k == TK::Bool || el->sty->k == TK::Str) && static_cast<OwnershipExpr *>(el)->expr->sty && static_cast<OwnershipExpr *>(el)->expr->sty->k == el->sty->k) el = static_cast<OwnershipExpr *>(el)->expr;
 		K k = kindOf(e->sty);
-		if (jsonT(e->sty)) { // a list literal of json values: the VM's list, filled in order
+		if (jsonT(e->sty) || (e->sty && e->sty->k == TK::List && e->sty->args.size() == 1 && e->sty->args[0]->k == TK::Any)) { // a list literal of json values, or one for a library's `any`: the VM's list, filled in order
 			std::string s2 = "([&]() { ys::V _l = ys::V::newlist();";
 			for (auto *x : l->elements) s2 += " ys::V::push(_l, " + vOf(ex(x), e->line, e->col) + ");";
 			return Em{s2 + " return _l; })()", K::RG, false, e->sty};
@@ -1139,7 +1139,7 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 	}
 	case ExprType::DICT: {
 		auto *dl = static_cast<DictExpr *>(e);
-		if (jsonT(e->sty) || (e->sty && e->sty->k == TK::Dict && e->sty->args.size() == 2 && e->sty->args[1]->k == TK::Any && !dl->items.empty())) { // a dict literal of json values, or one for a library's bare `dict` (functions too): the VM's dict, filled in order
+		if (jsonT(e->sty) || (e->sty && e->sty->k == TK::Dict && e->sty->args.size() == 2 && e->sty->args[1]->k == TK::Any)) { // a dict literal of json values, or one for a library's bare `dict` (functions too): the VM's dict, filled in order
 			std::string s2 = "([&]() { ys::V _d = ys::V::newdict();";
 			for (auto &kv : dl->items) s2 += " ys::V::dict_put(_d, " + vOf(ex(kv.first), e->line, e->col) + ", " + vOf(ex(kv.second), e->line, e->col) + ");";
 			return Em{s2 + " return _d; })()", K::RG, false, e->sty};

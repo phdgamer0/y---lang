@@ -1,5 +1,5 @@
 #mode=strict
-~ a dict literal for a library's bare `dict` holds values of several types, functions too; a callback with another number of parameters than the library gives raises
+~ a dict literal for a library's bare `dict`, and any literal for its `any`, holds values of several types, functions too; a callback with another number of parameters than the library gives raises
 import KitTest
 define function twice(const s: str) -> str: { return s + s }
 define function two(const a: str, const b: str) -> str: { return a + b }
@@ -15,6 +15,8 @@ define function main() -> None: {
    println(KitTest.Options("xy", {"seen": seen, "twice": twice, "width": 3, "sizes": [1, 2]}), calls)
    let const same: dict[str, int] = {"w": 1, "h": 2}
    println(KitTest.Options("typed", same))
+   let const n: int8 = 7
+   println(KitTest.Text({"a": 1, "b": [1, "x", None, [true, {}]], "c": {"d": 1.5, "e": []}, "n": n}), KitTest.Text([1, "x"]), KitTest.Text([]), KitTest.Text({}))
    let const none := define lambda function() -> int: { return 1 }
    try: { println(KitTest.Options("few", {"two": two})) } catch MissingArgumentError as e do: { println("too few arguments for it", e.line, e.col) }
    try: { println(KitTest.Options("many", {"none": none})) } catch TooManyArgumentsError as e do: { println(e.message, e.line, e.col) }

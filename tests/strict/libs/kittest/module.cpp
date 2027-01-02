@@ -135,6 +135,7 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 		return v;
 	});
 	P.property("x", "int", "The x coordinate.", true).property("tag", "str", "A label.").property("n", "int", "A count.").property("w", "float", "A weight.").property("ok", "bool", "A flag.").property("next", "Pt", "Another point (there once it is set).");
+	m.fn("Text", {{"value", "any"}}, "str", "Any value as print shows it.", [](Args &a) { return Value::String(valueToString(a.v(0))); });
 	m.fn("Options", {{"name", "str"}, {"options?", "dict"}}, "str", "The name and each option as key=value; an option that is a function is called with the name.", [call](Args &a) {
 		std::string r = a.s(0);
 		if (!a.has(1)) return Value::String(r);
