@@ -22,6 +22,54 @@ Native / hand for the heavy case, both sides built with the flags of `ymm -t`, b
 | snake | 5.42x | 2.49x | 1.78x | 1.46x | 4.04x | 2.26x | 2.02x | the list of free cells: 16 bytes for a point, 4 bytes in the hand version |
 | twenty48 | 8.44x | 3.72x | 2.88x | 2.88x | 5.20x | 3.16x | 3.13x | nothing since 1 Jan (the board is a fixed array: an app change, see the last section) |
 
+## 2 January: all 15 apps and the new programs
+
+Same method, machine otherwise idle, compiler ffa3ea4c. Millions of instructions and cycles. Geometric mean of the 15 apps: 1.02x in cycles, 1.10x in instructions.
+
+| app | instructions: y-- / C++ | ratio | cycles: y-- / C++ | ratio |
+|---|---|---|---|---|
+| sudoku | 3103 / 2302 | 1.35x | 1292 / 1200 | 1.08x |
+| wordle | 390 / 385 | 1.01x | 232 / 202 | 1.15x |
+| sweeper | 1137 / 1236 | 0.92x | 376 / 376 | 1.00x |
+| chess | 4384 / 4278 | 1.02x | 1569 / 1500 | 1.05x |
+| glimmer | 6838 / 5513 | 1.24x | 4380 / 3406 | 1.29x |
+| bourse | 1678 / 790 | 2.12x | 806 / 1750 | 0.46x |
+| tarn | 2529 / 1923 | 1.32x | 828 / 672 | 1.23x |
+| calc | 2091 / 2633 | 0.79x | 1040 / 1007 | 1.03x |
+| snake | 87 / 77 | 1.13x | 26 / 23 | 1.16x |
+| twenty48 | 1217 / 1296 | 0.94x | 462 / 435 | 1.06x |
+| topview | 613 / 719 | 0.85x | 326 / 313 | 1.04x |
+| logmill | 3638 / 3538 | 1.03x | 2032 / 2029 | 1.00x |
+| cavern | 3288 / 2507 | 1.31x | 1581 / 1618 | 0.98x |
+| ledger | 2233 / 2479 | 0.90x | 1291 / 1401 | 0.92x |
+| ydb | 2330 / 2123 | 1.10x | 1174 / 1031 | 1.14x |
+
+Thirteen of the fifteen are within 1.2x in cycles. glimmer (1.29x) and tarn (1.23x) are not; neither has one large cause left.
+
+Programs written on 2 January against C++ with the same algorithm (cycles, compiler fc1ab773; the outputs are the same):
+
+| program | ratio | program | ratio |
+|---|---|---|---|
+| yarc bench | 1.14x | pgr fixed text | 1.19x |
+| yarc pack | 0.97x | pgr regex | 1.22x |
+| yarc unpack | 1.19x | pgr regex, 4 jobs | 1.19x |
+| walkv fill | 1.38x | synth bench | 1.09x |
+| walkv recover | 0.79x | synth wav | 1.18x |
+| walkv gets | 1.14x | route dijkstra | 0.96x |
+| walkv compact | 0.79x | route astar | 0.99x |
+| ydiff diff | 1.16x | csvq group-by | 1.31x |
+| ydiff patch | 1.15x | csvq sort | 1.66x |
+| cloc, 1 job | 0.91x | csvq filter | 1.31x |
+| cloc, 4 jobs | 0.94x | | |
+
+csvq runs as many instructions as the C++ and loses its time in the memory: every text is a shared cell of its own.
+
+Programs that use the new libraries (compiler ffa3ea4c, cycles): tally summary 1.28x, hist 1.63x, fit 1.49x, report 2.16x; buildr plan 1.92x; difftool 1.27x; kb 2.33x; mdsite 1.59x; jobq 1.87x. The C++ of tally report has no template engine, so that row does not compare the same work. Their profiles are flat.
+
+What the compiler learned since 1 January: loops over bytes and loops that build a text are checked once in front; `let row = rows[i]` and `f(@rows[i])` work on the inner list itself; a program that imports a library starts with a third of the instructions; files are read inside tasks without going through the VM.
+
+Tried and dropped: larger free lists of the allocator for csvq (no gain), the shapes of glimmer inside each tree node or in place in the list (slower), values in place in the lists of tarn and ydb (slower).
+
 ## 1 January, later: the apps rewritten
 
 Ten apps were rewritten for speed and the faster version of each was kept. Where the rewrite changed the algorithm (sudoku, snake, glimmer) the handwritten C++ got the same algorithm, so the ratio says something about the language and not about the algorithm. Best of 5 to 11 runs, the three programs alternate, quiet machine. Millions; "before" is the app and the compiler of the night before.
