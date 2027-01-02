@@ -135,6 +135,10 @@ std::string RegexReplaceAt(RxSite &s, const std::string &pattern, const std::str
 std::vector<std::vector<std::string>> RegexFindIterAt(RxSite &s, const std::string &pattern, const std::string &subject, int l, int c);
 std::vector<std::string> RegexFindAllAt(RxSite &s, const std::string &pattern, const std::string &subject, int l, int c);
 void RegexSearchAt(RxSite &s, const std::string &pattern, const std::string &subject, RxM &out, int l, int c);
+std::vector<long long> RegexSpanAt(RxSite &s, const std::string &pattern, const std::string &subject, long long from, int l, int c); // Regex.span with the compiled pattern kept at the call site
+size_t RegexSpanLenAt(RxSite &s, const std::string &pattern, const std::string &subject, long long from, int l, int c); // length(Regex.span(...)) without the list
+long long RegexCountAt(RxSite &s, const std::string &pattern, const std::string &subject, int l, int c);
+bool RegexFoundAt(RxSite &s, const std::string &pattern, const std::string &subject, int l, int c); // Regex.span(pattern, subject) is not empty: nothing is built
 
 // A pattern the strict emitter turned into a scanner (src/transpiler/strict_emit_rxscan.cpp): a struct S with S::groups, S::bol (the pattern starts with ^), S::pattern /
 // S::patternLen, S::first(c) (a byte a match can start with) and S::at(s, n, p, ov): the match at p, its offsets in ov (RxUnset for a group that took no part).
@@ -148,6 +152,24 @@ template <class S> bool rxFind(const std::string &str, size_t from, size_t *ov) 
 	for (size_t p = from; p < n; p++)
 		if (S::first(s[p]) && S::at(s, n, p, ov)) return true;
 	return false;
+}
+// Regex.span(p, s, from): [start0, end0, start1, end1, ...] of the first match at or after `from` (-1 for a group that took no part); [] = none
+template <class S> std::vector<long long> rxSpan(const std::string &str, long long from) {
+	std::vector<long long> r;
+	if (from < 0) from += (long long)str.size();
+	if (from < 0 || from > (long long)str.size()) return r;
+	size_t ov[2 * S::groups + 2];
+	if (!rxFind<S>(str, (size_t)from, ov)) return r;
+	r.resize(2 * (size_t)S::groups + 2);
+	for (size_t i = 0; i < r.size(); i++) r[i] = ov[i] == RxUnset ? -1 : (long long)ov[i];
+	return r;
+}
+template <class S> bool rxFound(const std::string &str) { size_t ov[2 * S::groups + 2]; return rxFind<S>(str, 0, ov); }
+template <class S> long long rxCount(const std::string &str) {
+	size_t ov[2 * S::groups + 2];
+	long long n = 0;
+	for (size_t pos = 0; rxFind<S>(str, pos, ov); pos = ov[1]) n++;
+	return n;
 }
 template <class S> std::string rxGroup(const std::string &str, const size_t *ov, size_t g) { return ov[2 * g] == RxUnset ? std::string() : str.substr(ov[2 * g], ov[2 * g + 1] - ov[2 * g]); }
 template <class S> bool rxMatch(const std::string &str) { // the whole text

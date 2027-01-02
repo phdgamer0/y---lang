@@ -1425,11 +1425,11 @@ serial.close() -> None
 @Process.read(handle: int, stream: int, block: bool? = false) -> str
 @Process.stream_open(handle: int, stream: int) -> bool
 @Process.free(handle: int, grace: float? = 0.5) -> None
-@Hash.sha256(text: str) -> str
-@Hash.sha1(text: str) -> str
-@Hash.md5(text: str) -> str
-@Hash.fast(text: str) -> int
-@Hash.crc32(text: str) -> int
+@Hash.sha256(text: str | bytes) -> str
+@Hash.sha1(text: str | bytes) -> str
+@Hash.md5(text: str | bytes) -> str
+@Hash.fast(text: str | bytes) -> int
+@Hash.crc32(text: str | bytes) -> int
 @Hash.sha256_file(path: str) -> str
 @Hash.md5_file(path: str) -> str
 @Encoding.base64_encode(text: str, url_safe: bool? = false) -> str

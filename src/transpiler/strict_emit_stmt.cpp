@@ -1934,6 +1934,40 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		if ((gConstVar.count(rc) || selfPlace(rc) || fieldHeld(rc)) && cur && cur->f && (i < f->varStys.size() && kindOf(f->varStys[i]) == K::O ? reassigns(f->body, f->loopVars[i]) : writesParam(cur->f, f->loopVars[i]))) unsup("a written reference to the elements of a const (the VM raises ConstError)", f->line, f->col);
 	}
 	if (f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->sty && f->collections[0]->sty->k == TK::Vector) { vecLoop(f, out, d); return; }
+	// `for line in text.lines()` with text a local or parameter text that the body never changes and nothing else can reach: the lines are cut out of text one at a
+	// time into one std::string (no list of lines, no cell per line); the cut is splitLines (s_lines_raw) line by line
+	if (f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->type == ExprType::METHOD_CALL && !(f->isRef.size() && f->isRef[0])) {
+		auto *mc = static_cast<MethodCallExpr *>(f->collections[0]);
+		if (mc->method == "lines" && mc->args.empty() && mc->object->type == ExprType::VAR && mc->object->sty && mc->object->sty->k == TK::Str && f->varStys.size() == 1 && f->varStys[0] && f->varStys[0]->k == TK::Str && cur && cur->f) {
+			const std::string tn = static_cast<VarExpr *>(mc->object)->name;
+			VarInfo *tv = find(tn);
+			if (tv && tv->k == K::S && !tv->global && !tv->boxed && !tv->isAlias && !tv->capBoxed && !tv->dyn && !tv->eref && !tv->vref && !mutatedNames(f->body).count(tn) && !reassigns(cur->f->body, tn)) {
+				const size_t mark = out.size();
+				Em c = ex(mc->object);
+				std::string src = tmp(), at = tmp(), pp = tmp();
+				out += I + "{\n" + I + "    const std::string &" + src + " = " + c.c + ";\n" + I + "    std::string _ln;\n";
+				out += I + "    for (size_t " + at + " = 0; " + at + " < " + src + ".size();) {\n";
+				out += I + "        size_t " + pp + " = " + src + ".find('\\n', " + at + ");\n";
+				out += I + "        size_t _e = " + pp + " == std::string::npos ? " + src + ".size() : " + pp + ";\n";
+				out += I + "        _ln.assign(" + src + ", " + at + ", _e - " + at + ");\n";
+				out += I + "        if (!_ln.empty() && _ln.back() == '\\r') _ln.pop_back();\n";
+				out += I + "        " + at + " = " + pp + " == std::string::npos ? " + src + ".size() : " + pp + " + 1;\n";
+				push();
+				VarInfo &vi = declare(f->loopVars[0], K::S, false, f->line, f->col, f->varStys[0]);
+				if (vi.boxed) { out.resize(mark); pop(); } // the variable is put in a list: the general loop below
+				else {
+				const bool readOnly = !reassigns(f->body, f->loopVars[0]) && !mutatedNames(f->body).count(f->loopVars[0]); // then the variable is the buffer itself
+				out += I + "        " + (readOnly ? "const std::string &" : "std::string ") + vi.cpp + " = _ln;\n";
+				loops.push_back({});
+				bodyOf(f, out, d + 2);
+				loops.pop_back();
+				pop();
+				out += I + "    }\n" + I + "}\n";
+				return;
+				}
+			}
+		}
+	}
 	// `for @v in xs`: matched only for ONE local list of int / float / bool that the body never mentions (so it cannot change size or be reassigned), the variable
 	// being the element itself; every other reference loop is refused (also `for k, @v in d`: S15 n01)
 	bool refLoop = false;

@@ -1746,7 +1746,13 @@ std::set<std::string> Emitter::mutatedNames(const std::vector<Stmt *> &body) {
 				if (anyRef) for (auto *c : f->collections) root(c);
 			}
 		}, [&](Expr *x) {
-			if (x->type == ExprType::METHOD_CALL) root(static_cast<MethodCallExpr *>(x)->object);
+			if (x->type == ExprType::METHOD_CALL) {
+				// a built-in method that only reads (`line.contains(x)`, `text.lines()`, `xs.sorted()`) does not change its receiver: a parameter that is only read through such calls stays `const &`
+				static const std::set<std::string> textReads = {"contains", "lines", "starts_with", "ends_with", "find", "rfind", "count", "split", "trimmed", "index"};
+				auto *mc = static_cast<MethodCallExpr *>(x);
+				const bool reads = x->res && x->res->kind == Resolved::BuiltinMethod && mc->object->sty && mc->object->sty->k == TK::Str && textReads.count(mc->method);
+				if (!reads) root(static_cast<MethodCallExpr *>(x)->object);
+			}
 			else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) root(static_cast<OwnershipExpr *>(x)->expr);
 			else if (x->type == ExprType::INC_DEC) root(static_cast<IncDecExpr *>(x)->expr);
 			else if (x->type == ExprType::CALL) {

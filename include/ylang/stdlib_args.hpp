@@ -74,6 +74,7 @@ inline NativeFunc guardNative(const std::string &fn, const std::string &spec, Na
 			const char *want = "a value";
 			switch (p.type) {
 			case 's': ok = a.type == ValueType::STRING; want = "a string"; break;
+			case 'y': ok = a.type == ValueType::STRING || a.type == ValueType::BYTES; want = "a string or bytes"; break; // text or the bytes of a value
 			case 'i': ok = a.type == ValueType::INT; want = "an integer"; break;
 			case 'n': ok = a.type == ValueType::INT || a.type == ValueType::FLOAT || a.type == ValueType::BIGINT; want = "a number"; break;
 			case 'b': ok = a.type == ValueType::BOOL; want = "a bool"; break;

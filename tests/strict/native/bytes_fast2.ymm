@@ -1,0 +1,81 @@
+#mode=strict
+~ bytes in fields, globals, closures, returns and by-reference parameters with the inline element and method paths
+define class Buf: {
+   #public:
+      define function __construct__() -> object: {
+         let self.data: bytes = bytes()
+         let self.pos: int = 0
+      }
+      define function put(const x: uint8) -> None: { self.data.append(x) }
+      define function put_all(const xs: bytes) -> None: { self.data.extend(xs) }
+      define function next() -> uint8: {
+         let v: uint8 = self.data[self.pos]
+         self.pos += 1
+         return v
+      }
+      define function peek_at(const i: int) -> uint8: { return self.data[i] }
+      define function set_at(const i: int, const x: uint8) -> None: { self.data[i] = x }
+      define function size() -> int: { return length(self.data) }
+      define function copy_data() -> bytes: { return self.data }
+      define function take_last() -> uint8: { return self.data.pop() }
+   #protected:
+   #private:
+}
+let total: int = 0
+let table: bytes = bytes([1, 2, 3, 4])
+define function bump(const i: int) -> None: { table[i] = table[i] + uint8(1) }
+define function make(const n: int) -> bytes: {
+   let r: bytes = bytes(n)
+   for const i in 0..n do: { r[i] = uint8(i * 3 % 256) }
+   return r
+}
+define function swap_ends(@b: bytes) -> None: {
+   let t: uint8 = b[0]
+   b[0] = b[-1]
+   b[-1] = t
+}
+define function modify_copy(b: bytes) -> int: {
+   b.append(uint8(1))
+   b[0] = uint8(77)
+   return length(b)
+}
+define function main() -> None: {
+   let buf := Buf()
+   buf.put(uint8(5))
+   buf.put(uint8(6))
+   buf.put_all(bytes("hey"))
+   println(buf.size(), buf.next(), buf.next(), buf.peek_at(2), buf.copy_data())
+   buf.set_at(0, uint8(200))
+   let const c: bytes = buf.copy_data()
+   buf.put(uint8(9))
+   let const d: bytes = buf.copy_data()
+   let const last: uint8 = buf.take_last()
+   println(c, d, last, buf.size())
+   try: { println(buf.peek_at(99)) } catch IndexError as e do: { println("IndexError", e.message, e.line) }
+   try: { buf.set_at(-99, uint8(1)) } catch IndexError as e do: { println("IndexError", e.message) }
+   bump(1)
+   bump(-1)
+   println(table)
+   let m: bytes = make(6)
+   swap_ends(@m)
+   println(m, modify_copy(m), m)
+   let const counter := define lambda function<<@m>>(const x: uint8) -> int: {
+      m.append(x)
+      return length(m)
+   }
+   println(counter(uint8(1)), counter(uint8(2)), m)
+   let const frozen := define lambda function<<m>>() -> int: { return length(m) }
+   m.append(uint8(0))
+   println(frozen(), length(m))
+   let q: bytes = bytes()
+   for let i = 0 if i < 300 then i++ do: { q.append(uint8(i % 256)) }
+   let s: int = 0
+   for let i = 0 if i < length(q) then i++ do: { s += int(q[i]) }
+   println(s, q[255], q[256 - 1], q[length(q) - 1])
+   let z: bytes = bytes(3)
+   z[1] = 5
+   z[2] += uint8(250)
+   println(z)
+   try: { z[2] += uint8(250) } catch OverflowError as e do: { println("OverflowError", e.message) }
+   println(z)
+}

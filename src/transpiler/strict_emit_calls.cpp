@@ -1341,6 +1341,7 @@ const TypedLib typedLibs[] = {
 	{"System.ProcessId", "", 'I', "ylt::SysProcessId", false}, {"System.Platform", "", 'S', "ylt::SysPlatform", false}, {"System.Color", "SS", 'S', "ylt::SysColor", true},
 	{"Regex.match", "SS", 'B', "ylt::RegexMatch", true}, {"Regex.replace", "SSS", 'S', "ylt::RegexReplace", true},
 	{"Regex.search", "SS", 'V', "ylt::RegexSearch", true}, {"Regex.find_all", "SS", 'V', "ylt::RegexFindAll", true}, {"Regex.find_iter", "SS", 'W', "ylt::RegexFindIter", true},
+	{"Regex.span", "SS", 'L', "ylt::RegexSpan", true}, {"Regex.span", "SSI", 'L', "ylt::RegexSpan", true}, {"Regex.count", "SS", 'I', "ylt::RegexCount", true},
 	{"Random.RandFloat", "", 'F', "ylt::RandFloat", false},
 };
 } // namespace
@@ -1564,7 +1565,11 @@ Em Emitter::libCall0(const std::string &owner, const std::string &name, const st
 		if (t.pos) list += std::string(list.empty() ? "" : ", ") + where;
 		std::string call = std::string(t.fn) + "(" + list + ")";
 		if (key == "Regex.match" || key == "Regex.replace" || key == "Regex.find_all" || key == "Regex.find_iter") call = std::string(t.fn) + "At(ylt::rxSite<" + std::to_string(++uniq) + ">(), " + list + ")"; // the compiled pattern is kept at the call site
+		if (key == "Regex.span" || key == "Regex.count") call = std::string(t.fn) + "At(ylt::rxSite<" + std::to_string(++uniq) + ">(), " + tv[0] + ", " + tv[1] + (key == "Regex.span" ? ", " + (tv.size() == 3 ? tv[2] : std::string("0")) : std::string()) + ", " + where + ")"; // (from: 0 when it is not written)
 		if (const std::string sc = (key.compare(0, 6, "Regex.") == 0 && tv.size() >= 2) ? rxScanFor(args[0]) : std::string(); !sc.empty()) { // a pattern known now: a scanner in the program, not PCRE2
+			if (key == "Regex.span") call = "ylt::rxSpan<" + sc + ">(" + tv[1] + ", " + (tv.size() == 3 ? tv[2] : std::string("0")) + ")";
+			else if (key == "Regex.count") call = "ylt::rxCount<" + sc + ">(" + tv[1] + ")";
+			else
 			if (key == "Regex.match") call = "ylt::rxMatch<" + sc + ">(" + tv[1] + ")";
 			else if (key == "Regex.search") call = "ylt::rxSearch<" + sc + ">(" + tv[1] + ")";
 			else if (key == "Regex.find_all") call = "ylt::rxFindAll<" + sc + ">(" + tv[1] + ")";
@@ -1578,6 +1583,7 @@ Em Emitter::libCall0(const std::string &owner, const std::string &name, const st
 		case 'B': r.k = K::B; r.c = call; break;
 		case 'S': r.k = K::S; r.c = call; break;
 		case 'N': r.k = K::N; r.c = "((void)" + call + ")"; break;
+		case 'L': if (kindOf(sty) != K::LI) continue; r.k = K::LI; r.c = "ys::ivec(" + call + ")"; break;
 		case 'V': if (kindOf(sty) != K::G || cppT(sty) != "std::vector<ys::Cp<std::string>>") continue; r.k = K::G; r.c = "ys::strvec(" + call + ")"; break;
 		case 'W': if (kindOf(sty) != K::G || cppT(sty) != "std::vector<ys::Cp<std::vector<ys::Cp<std::string>>>>") continue; r.k = K::G; r.c = "ys::striter(" + call + ")"; break;
 		default: break;
@@ -1892,6 +1898,8 @@ Em Emitter::callExpr(CallExpr *c) {
 		if (n == "length" && c->args.size() == 1) {
 			Em v = ex(c->args[0]);
 			if (const std::string &t = tableOf(v, c->args[0]); !t.empty()) v.c = t;
+			if (const std::string pre = "ys::ivec(ylt::RegexSpanAt("; v.k == K::LI && v.c.compare(0, pre.size(), pre) == 0 && v.c.size() > pre.size() + 2 && v.c.compare(v.c.size() - 2, 2, "))") == 0) // length(Regex.span(p, s)): the size, no list built
+				return Em{"((long long)ylt::RegexSpanLenAt(" + v.c.substr(pre.size(), v.c.size() - pre.size() - 1) + ")", K::I};
 			if (v.k == K::S || v.k == K::M || isList(v.k) || v.k == K::G || v.k == K::LO || v.k == K::D || v.k == K::SE || v.k == K::LX) return Em{"((long long)(" + v.c + ").size())", K::I};
 			if (v.k == K::T || v.k == K::TO) return Em{"ys::tlen(" + v.c + ")", K::I};
 			if (v.k == K::VC) return Em{"ys::vec_len(" + v.c + ")", K::I};

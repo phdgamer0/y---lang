@@ -510,6 +510,7 @@
 "is_float",
 "is_none",
 "itruthy",
+"ivec",
 "ix_apart",
 "ix_of",
 "ix_vals",

@@ -229,15 +229,36 @@ void RegexSearchAt(RxSite &s, const std::string &pattern, const std::string &sub
 }
 std::vector<std::vector<std::string>> RegexFindIter(const std::string &pattern, const std::string &subject, int l, int c) { return findIterCode(*compiled(pattern, l, c), subject, l, c); }
 std::vector<std::vector<std::string>> RegexFindIterAt(RxSite &s, const std::string &pattern, const std::string &subject, int l, int c) { return findIterCode(siteCode(s, pattern, l, c), subject, l, c); }
-std::vector<long long> RegexSpan(const std::string &pattern, const std::string &subject, long long from, int l, int c) {
-	CodeP cd = compiled(pattern, l, c);
+namespace {
+std::vector<long long> spanCode(Code &cd, const std::string &subject, long long from, int l, int c) {
 	std::vector<long long> sp;
 	if (from < 0) from += (long long)subject.size();
 	if (from < 0 || from > (long long)subject.size()) return sp;
-	MatchData m(*cd);
-	if (exec(*cd, cd->search, m, subject, (size_t)from, 0, l, c)) spansOf(*cd, m, sp);
+	MatchData m(cd);
+	if (exec(cd, cd.search, m, subject, (size_t)from, 0, l, c)) spansOf(cd, m, sp);
 	return sp;
 }
+long long countCode(Code &cd, const std::string &subject, int l, int c) {
+	long long n = 0;
+	each(cd, subject, (size_t)-1, l, c, [&](const std::vector<long long> &) { n++; });
+	return n;
+}
+} // namespace
+std::vector<long long> RegexSpan(const std::string &pattern, const std::string &subject, long long from, int l, int c) { return spanCode(*compiled(pattern, l, c), subject, from, l, c); }
+std::vector<long long> RegexSpanAt(RxSite &s, const std::string &pattern, const std::string &subject, long long from, int l, int c) { return spanCode(siteCode(s, pattern, l, c), subject, from, l, c); }
+size_t RegexSpanLenAt(RxSite &s, const std::string &pattern, const std::string &subject, long long from, int l, int c) {
+	Code &cd = siteCode(s, pattern, l, c);
+	if (from < 0) from += (long long)subject.size();
+	if (from < 0 || from > (long long)subject.size()) return 0;
+	MatchData m(cd);
+	return exec(cd, cd.search, m, subject, (size_t)from, 0, l, c) ? 2 * (size_t)cd.groups + 2 : 0;
+}
+bool RegexFoundAt(RxSite &s, const std::string &pattern, const std::string &subject, int l, int c) {
+	Code &cd = siteCode(s, pattern, l, c);
+	MatchData m(cd);
+	return exec(cd, cd.search, m, subject, 0, 0, l, c);
+}
+long long RegexCountAt(RxSite &s, const std::string &pattern, const std::string &subject, int l, int c) { return countCode(siteCode(s, pattern, l, c), subject, l, c); }
 std::vector<std::vector<long long>> RegexSpans(const std::string &pattern, const std::string &subject, int l, int c) {
 	CodeP cd = compiled(pattern, l, c);
 	std::vector<std::vector<long long>> r;
@@ -255,12 +276,7 @@ std::vector<std::string> RegexNamed(const std::string &pattern, const std::strin
 	});
 	return r;
 }
-long long RegexCount(const std::string &pattern, const std::string &subject, int l, int c) {
-	CodeP cd = compiled(pattern, l, c);
-	long long n = 0;
-	each(*cd, subject, (size_t)-1, l, c, [&](const std::vector<long long> &) { n++; });
-	return n;
-}
+long long RegexCount(const std::string &pattern, const std::string &subject, int l, int c) { return countCode(*compiled(pattern, l, c), subject, l, c); }
 std::vector<std::string> RegexSplit(const std::string &pattern, const std::string &subject, long long maxsplit, int l, int c) {
 	CodeP cd = compiled(pattern, l, c);
 	std::vector<std::string> r;
