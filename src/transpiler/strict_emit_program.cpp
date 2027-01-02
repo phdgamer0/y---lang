@@ -1545,6 +1545,7 @@ void Emitter::checkNoCalls(Expr *e, Stmt *at) {
 			auto *c = static_cast<CallExpr *>(x);
 			if (c->nativeSpec) return; // `bitset[N]()`
 			if (mainTop && at && c->sty && kindOf(c->sty) == K::HD && (c->name == "Channel" || c->name == "Mutex" || c->name == "RwLock" || c->name == "Atomic")) return; // D214: a global that all tasks share
+			if (mainTop && at && !c->res && c->sty && (c->name == "Channel" || c->name == "Mutex" || c->name == "RwLock" || c->name == "Atomic")) unsup("a global " + c->name + " of " + c->sty->str() + ": the tasks cannot copy what it holds natively (a class with a field of function type, for example, is not transferred between tasks)", x->line, x->col);
 			if (!mainTop || !at || !c->res) unsup("call in a top-level initialiser", x->line, x->col);
 			auto k = c->res->kind;
 			if (k == Resolved::Builtin || k == Resolved::ModuleFunction) return;
