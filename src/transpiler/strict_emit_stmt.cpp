@@ -1720,20 +1720,23 @@ void Emitter::forStmt(ForStmt *f, std::string &out, int d) {
 			letStmt(static_cast<LetStmt *>(s), init, false);
 		}
 		out += init;
-		std::string steps;
-		for (Stmt *s : f->steps) {
-			AssignStmt *a = nullptr;
-			if (s->type == StmtType::ASSIGN) a = static_cast<AssignStmt *>(s);
-			else if (s->type == StmtType::EXPR && static_cast<ExprStmt *>(s)->expr->type == ExprType::INC_DEC) a = incToAssign(static_cast<IncDecExpr *>(static_cast<ExprStmt *>(s)->expr));
-			if (!a) unsup("for-step", s->line, s->col);
-			if (a->target->type != ExprType::VAR) unsup("for-step on an element", s->line, s->col);
-			steps += (steps.empty() ? "" : ", ") + varAssignExpr(a);
-		}
-		out += I + "    for (; " + (f->condition ? condOf(f->condition) : std::string("true")) + "; " + steps + ") {\n";
-		loops.push_back({});
-		{ std::string b; scoped(f->body, b, d + 2); wrapBody(b, out, d + 2); }
-		loops.pop_back();
-		out += I + "    }\n";
+		auto loop = [&](std::string &o, int dd) {
+			std::string steps;
+			for (Stmt *s : f->steps) {
+				AssignStmt *a = nullptr;
+				if (s->type == StmtType::ASSIGN) a = static_cast<AssignStmt *>(s);
+				else if (s->type == StmtType::EXPR && static_cast<ExprStmt *>(s)->expr->type == ExprType::INC_DEC) a = incToAssign(static_cast<IncDecExpr *>(static_cast<ExprStmt *>(s)->expr));
+				if (!a) unsup("for-step", s->line, s->col);
+				if (a->target->type != ExprType::VAR) unsup("for-step on an element", s->line, s->col);
+				steps += (steps.empty() ? "" : ", ") + varAssignExpr(a);
+			}
+			o += ind(dd) + "for (; " + (f->condition ? condOf(f->condition) : std::string("true")) + "; " + steps + ") {\n";
+			loops.push_back({});
+			{ std::string b; scoped(f->body, b, dd + 1); wrapBody(b, o, dd + 1); }
+			loops.pop_back();
+			o += ind(dd) + "}\n";
+		};
+		if (f->condition) versioned(f, out, d + 1, loop); else loop(out, d + 1);
 		out += I + "}\n";
 		pop();
 	}

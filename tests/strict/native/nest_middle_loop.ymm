@@ -1,0 +1,84 @@
+#mode=strict
+~ The loop around the innermost ones and the C-style `for` get a copy without index checks when the questions in front of them hold; otherwise the loop runs as written and the error comes in the same round.
+define function rows(const starts: list[int], const cols: list[int], const x: list[int], @out: list[int], const n: int) -> int: {
+   let total: int = 0
+   for const i in 0..n do: {
+      let row: int = 0
+      for const j in starts[i]..starts[i + 1] do: { row += x[cols[j]] }
+      out[i] = row
+      total += row
+   }
+   return total
+}
+define function furthest(const a: list[int], const b: list[int], @v: list[int], const d: int, const off: int) -> int: {
+   for let k = -d if k <= d then k += 2 do: {
+      let x: int = v[off + k - 1] if k === d or (k !== -d and v[off + k - 1] > v[off + k + 1]) else v[off + k + 1]
+      let y: int = x - k
+      while x < length(a) and y >= 0 and y < length(b) and a[x] === b[y] do: {
+         x += 1
+         y += 1
+      }
+      v[off + k] = x
+   }
+   return v[off]
+}
+~ `continue` runs the step as well: it reads w[6], which the questions about the body do not cover
+define function step_reads(const w: list[int], const n: int) -> int: {
+   let t: int = 0
+   for let i = 0 if i < n then i++, t += w[i] do: {
+      if i > 2: { continue }
+      t += w[i] * 10
+   }
+   return t
+}
+~ the `i` of the body is another one than the `i` of the step
+define function own_name(const w: list[int], const n: int) -> int: {
+   let t: int = 0
+   let z: int = 0
+   for let i = 0 if i < n then i++, z += 2 do: {
+      let const z: int = i % 3
+      t += w[z]
+   }
+   return t * 100 + z
+}
+define function down(@grid: list[list[int]], const n: int, const first: int) -> int: {
+   let t: int = 0
+   for let i = first if i >= 0 then i-- do: {
+      grid[i][0] = i
+      for let j = 0 if j < n then j++ do: {
+         grid[i][j] += j
+         t += grid[i][j]
+      }
+   }
+   return t
+}
+define function attempt(const name: str, const f: function[() -> int]) -> None: {
+   try: { println(name, f()) } catch Error as e do: { println(name, e.__class_name__, e.message, e.line) }
+}
+define function main() -> None: {
+   let const starts: list[int] = [0, 2, 2, 5]
+   let const broken: list[int] = [0, 2, 2, 9]
+   let const cols: list[int] = [0, 1, 2, 0, 1]
+   let const x: list[int] = [10, 20, 30]
+   let out: list[int] = [0, 0, 0]
+   attempt("rows", define lambda function<<@const starts, @const cols, @const x, @out>>() -> int: { return rows(starts, cols, x, @out, 3) })
+   println(out)
+   attempt("rows, a start too large", define lambda function<<@const broken, @const cols, @const x, @out>>() -> int: { return rows(broken, cols, x, @out, 3) })
+   attempt("rows, out too short", define lambda function<<@const starts, @const cols, @const x>>() -> int: {
+      let short: list[int] = [7, 7]
+      try: { return rows(starts, cols, x, @short, 3) } finally do: { println(short) }
+   })
+   let v: list[int] = [0] * 9
+   for d in 0..4 do: { println(furthest([1, 2, 3, 4, 5], [1, 2, 9, 4, 5], @v, d, 4), v) }
+   attempt("furthest, outside", define lambda function<<@v>>() -> int: { return furthest([1, 2], [1, 3], @v, 6, 4) })
+   println(v)
+   let const w: list[int] = [1, 2, 3, 4, 5, 6]
+   attempt("step", define lambda function<<@const w>>() -> int: { return step_reads(w, 5) })
+   attempt("step, outside", define lambda function<<@const w>>() -> int: { return step_reads(w, 6) })
+   attempt("own name", define lambda function<<@const w>>() -> int: { return own_name(w, 20) })
+   let grid: list[list[int]] = [[5, 5, 5], [5, 5, 5], [5, 5, 5]]
+   attempt("down", define lambda function<<@grid>>() -> int: { return down(@grid, 3, 2) })
+   attempt("down, a row too many", define lambda function<<@grid>>() -> int: { return down(@grid, 3, 3) })
+   attempt("down, a column too many", define lambda function<<@grid>>() -> int: { return down(@grid, 4, 2) })
+   println(grid)
+}

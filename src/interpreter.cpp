@@ -176,26 +176,34 @@ bool Interpreter::builtinModule(const std::string &name) const { return modules.
 
 #ifndef _WIN32
 // The stamp of this library. On Linux an inline variable is a "unique" symbol: dlsym() answers with the copy of the library that was loaded first, so an outdated
-// library passed the check whenever an up-to-date one came before it. The library's own symbol table gives its own copy.
+// library passed the check whenever an up-to-date one came before it. The hash table of the library itself (DT_GNU_HASH, already in memory) gives its own copy.
 static const YlangAbiStamp *ownStamp(void *handle) {
 #ifdef __linux__
 	struct link_map *lm = nullptr;
-	if (dlinfo(handle, RTLD_DI_LINKMAP, &lm) == 0 && lm && lm->l_name[0]) {
-		std::ifstream in(lm->l_name, std::ios::binary);
-		const std::string f((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-		auto at = [&](size_t off, void *to, size_t n) { return off <= f.size() && n <= f.size() - off && (std::memcpy(to, f.data() + off, n), true); };
-		ElfW(Ehdr) eh;
-		if (at(0, &eh, sizeof eh) && std::memcmp(eh.e_ident, ELFMAG, SELFMAG) == 0)
-			for (size_t i = 0; i < eh.e_shnum; i++) {
-				ElfW(Shdr) sh, str;
-				if (!at(eh.e_shoff + i * sizeof sh, &sh, sizeof sh) || sh.sh_type != SHT_DYNSYM || !at(eh.e_shoff + sh.sh_link * sizeof str, &str, sizeof str)) continue;
-				ElfW(Sym) sy;
-				for (size_t k = 0; k < sh.sh_size / sizeof sy && at(sh.sh_offset + k * sizeof sy, &sy, sizeof sy); k++)
-					// NOLINTNEXTLINE(bugprone-string-constructor): with the 0 that ends the name
-					if (sy.st_shndx != SHN_UNDEF && f.compare(std::min<size_t>(str.sh_offset + sy.st_name, f.size()), 16, std::string("ylang_abi_stamp", 16)) == 0)
-						return reinterpret_cast<const YlangAbiStamp *>(lm->l_addr + sy.st_value);
-				return nullptr;
+	if (dlinfo(handle, RTLD_DI_LINKMAP, &lm) == 0 && lm && lm->l_ld) {
+		const ElfW(Sym) *syms = nullptr;
+		const char *strs = nullptr;
+		const uint32_t *hash = nullptr;
+		for (const ElfW(Dyn) *d = lm->l_ld; d->d_tag != DT_NULL; d++) {
+			const ElfW(Addr) at = d->d_un.d_ptr < lm->l_addr ? d->d_un.d_ptr + lm->l_addr : d->d_un.d_ptr; // (glibc has put the address of the loaded library in, musl has not)
+			if (d->d_tag == DT_SYMTAB) syms = reinterpret_cast<const ElfW(Sym) *>(at);
+			else if (d->d_tag == DT_STRTAB) strs = reinterpret_cast<const char *>(at);
+			else if (d->d_tag == DT_GNU_HASH) hash = reinterpret_cast<const uint32_t *>(at);
+		}
+		if (syms && strs && hash) {
+			const char *name = "ylang_abi_stamp";
+			uint32_t h = 5381;
+			for (const char *c = name; *c; c++) h = h * 33 + (unsigned char)*c;
+			const uint32_t buckets = hash[0], first = hash[1]; // [2], [3]: the size and the shift of the filter between the header and the buckets
+			const uint32_t *bucket = reinterpret_cast<const uint32_t *>(reinterpret_cast<const ElfW(Addr) *>(hash + 4) + hash[2]), *chain = bucket + buckets;
+			uint32_t i = buckets ? bucket[h % buckets] : 0;
+			if (i < first) return nullptr;
+			for (;; i++) {
+				const uint32_t x = chain[i - first];
+				if ((x | 1) == (h | 1) && std::strcmp(strs + syms[i].st_name, name) == 0) return reinterpret_cast<const YlangAbiStamp *>(lm->l_addr + syms[i].st_value);
+				if (x & 1) return nullptr;
 			}
+		}
 	}
 #endif
 	return (const YlangAbiStamp *)dlsym(handle, "ylang_abi_stamp");

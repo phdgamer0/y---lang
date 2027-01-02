@@ -290,6 +290,20 @@ class Ival:
             out.append(f"{pad}for {v} in {head} do: {{")
             tail = []
             vs.append(v)
+        elif self.r.random() < 0.5:  # `for let k = a if k < b then k++ do: {`: `continue` runs the steps, and a name of the body is not the one they change
+            up = self.r.random() < 0.65
+            vs.append(v)
+            g = f"{v} {self.pick(['<', '<', '<='])} {hi}" if up else f"{v} {self.pick(['>=', '>'])} {self.pick(['0', '0', lo])}"
+            if self.r.random() < 0.3:
+                g = self.pick([f"{g} and {self.cond(vs)}", f"{self.cond(vs)} and {g}"])
+            step = self.pick([f"{v}++" if up else f"{v}--", f"{v} {'+=' if up else '-='} {self.pick(['1', '2', '3'])}", f"{v} {'+=' if up else '-='} {self.pick(['1', '2', '3'])}"])
+            step += self.pick(["", "", "", ", z++", ", z -= 2", f", t += {self.place(vs)}", f", z = {self.ix(vs)}"])
+            out += [f"{pad}for let {v} = {lo if up else hi} if {g} then {step} do: {{", f"{inner}fuse += 1", f"{inner}if fuse > 400: {{ return -1 }}"]
+            if self.r.random() < 0.3:
+                out.append(f"{inner}if {self.cond(vs)}: {{ continue }}")
+            if self.r.random() < 0.1:
+                out += [f"{inner}let z: int = {self.ix(vs)}", f"{inner}t += {self.pick(['v', 'u', 'p'])}[z]"]
+            tail = []
         else:
             up = self.r.random() < 0.65
             step = self.pick(["1", "1", "1", "2"])
@@ -440,8 +454,12 @@ class Values:
         v, xs, inner = self.name("k"), list(xs), pad + "   "
         hi = self.pick(["n", "n", "n", "m", "length(v)", "length(a)"])
         body = []
-        if self.r.random() < 0.7:
+        if self.r.random() < 0.6:
             out, tail = [f"{pad}for {v} in {self.pick(['0', '0', '0', '1'])}{self.pick(['..', '..', '..', '...'])}{hi} do: {{"], []
+        elif self.r.random() < 0.4:
+            out, tail = [f"{pad}for let {v} = {self.pick(['0', '0', '1'])} if {v} < {hi} then {v}{self.pick(['++', '++', ' += 2'])}{self.pick(['', '', ', t++', ', h -= 1'])} do: {{"], []
+            if self.r.random() < 0.3:
+                body = [f"{inner}if {self.cond(vs + [v], xs)}: {{ s += 1 continue }}"]
         else:
             out, tail = [f"{pad}let {v}: int = 0", f"{pad}while {v} < {hi} do: {{"], [f"{inner}{v} += 1"]
             if self.r.random() < 0.3:

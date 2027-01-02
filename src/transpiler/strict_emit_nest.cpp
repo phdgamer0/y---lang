@@ -1,6 +1,6 @@
-// Strict native backend, B8 for nests (reports D226, D235): bounds checks of list accesses in the innermost loops of a loop nest, hoisted by versioning.
+// Strict native backend, B8 for nests (reports D226, D235): bounds checks of list accesses in the inner loops of a loop nest, hoisted by versioning.
 //
-// A "region" is a loop (`for` over a range, or `while`) whose whole body (nested loops included) can neither resize, replace nor free a list: only scalar
+// A "region" is a loop (`for` over a range, `while`, or `for init if cond then step` with constant steps) whose whole body (nested loops included) can neither resize, replace nor free a list: only scalar
 // `let`s, scalar, scalar-field and scalar-element stores, `if`, loops, `break` / `continue` and a few built-ins on scalars (`pureStmt` below). Nothing in it
 // runs user code, so no alias, closure, method, destructor or other task can change a list while it runs.
 // `Planner` walks the region once and gives every int expression it understands an interval that is worked out at run time in front of the region (`ys::Rg`,
@@ -8,6 +8,8 @@
 // `max`, `abs`, elements of lists the region does not store into; an `if` narrows the variables it compares. `ys::rg_fit(list, intervals..)` then says once
 // whether every index lies inside the list. Each innermost loop is written twice: `if (fits) { loop with ys::atu } else { the loop as written }`. The question
 // only answers yes or no and raises nothing, so an error still comes from the original loop at the same iteration, after the same effects.
+// The loop around the innermost ones (`mid`) is written twice as well when two or more of its own accesses gain by it (`v[off + k]` around a run of equal
+// elements); inside its unchecked copy the innermost loops ask their own questions (`nestOwn`), its other copy is the plain text (`nestPlain`).
 //
 // Sound because an interval holds at least every value the expression takes: a name that is changed in a loop has no interval at the start of the loop's body
 // (except a counter with one constant step), arithmetic that could leave 64 bits has none either, and an access whose index has none keeps its check.
@@ -18,7 +20,7 @@ namespace ysemit {
 namespace {
 bool scalarT(const SType *t) { return t && (t->k == TK::Int || t->k == TK::Float || t->k == TK::Bool || t->k == TK::Fixed); }
 bool intT(TypeP t) { return t && ((t->k == TK::Int && !bigT(t)) || (t->k == TK::Fixed && !fwIsFloat(fxK(t)) && fxK(t) != FW_U64)); } // its values are 64-bit ints
-bool listT(const SType *t) { return t && t->k == TK::List; }
+bool listT(const SType *t) { return t && t->k == TK::List && !isSpan(t); } // (a span is a view of a list that goes by another name)
 
 struct Pure {
 	std::set<std::string> assigned; // names a `let`, an assignment, `++` or a loop header of the region binds
@@ -112,6 +114,27 @@ bool numberCall(Expr *e, Pure &p) {
 	return !as.empty();
 }
 bool pureBlock(const std::vector<Stmt *> &b, Pure &p);
+bool intLit(Expr *x, long long &v) {
+	bool neg = false;
+	if (x && x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->unary && static_cast<BinExpr *>(x)->op == TokenType::MINUS) { neg = true; x = static_cast<BinExpr *>(x)->right; }
+	auto *n = x && x->type == ExprType::NUMBER ? static_cast<NumberExpr *>(x) : nullptr;
+	if (!n || n->isFloat || !(n->val >= 0 && n->val < 9007199254740992.0)) return false;
+	v = neg ? -(long long)n->val : (long long)n->val;
+	return true;
+}
+bool plainSteps(ForStmt *f) { // `i++`, `k += 2`: the planner reads the steps as the end of the body, but `continue` runs them too and a name the body declares is not theirs
+	for (Stmt *s : f->steps) {
+		long long v;
+		Expr *t = nullptr;
+		if (s->type == StmtType::ASSIGN) {
+			auto *a = static_cast<AssignStmt *>(s);
+			if ((a->op == TokenType::PLUS_EQ || a->op == TokenType::MINUS_EQ) && intLit(a->value, v)) t = a->target;
+		} else if (s->type == StmtType::EXPR && static_cast<ExprStmt *>(s)->expr->type == ExprType::INC_DEC) t = static_cast<IncDecExpr *>(static_cast<ExprStmt *>(s)->expr)->expr;
+		if (!t || t->type != ExprType::VAR) return false;
+		for (Stmt *b : f->body) if (b->type == StmtType::LET && static_cast<LetStmt *>(b)->name == static_cast<VarExpr *>(t)->name) return false;
+	}
+	return true;
+}
 bool pureStmt(Stmt *s, Pure &p) {
 	switch (s->type) {
 	case StmtType::BREAK:
@@ -156,6 +179,11 @@ bool pureStmt(Stmt *s, Pure &p) {
 		auto *w = static_cast<WhileStmt *>(s);
 		p.hasLoop = true;
 		return pureExpr(w->condition, p) && pureBlock(w->body, p);
+	}
+	case StmtType::FOR: {
+		auto *f = static_cast<ForStmt *>(s);
+		p.hasLoop = true;
+		return f->condition && plainSteps(f) && pureBlock(f->inits, p) && pureExpr(f->condition, p) && pureBlock(f->body, p) && pureBlock(f->steps, p);
 	}
 	case StmtType::FOR_EACH: {
 		auto *f = static_cast<ForEachStmt *>(s);
@@ -213,7 +241,8 @@ struct Planner {
 	std::map<CallExpr *, RgV> results; // what a call returns
 	RgV *ret = nullptr;
 	struct Ent { std::string name; RgV v; std::set<std::string> deps; bool pool = false; }; // a name, or `l - r` of two compared expressions (then deps: the names in it)
-	struct Loop { Stmt *s; bool inner; std::string turns; bool counted; }; // turns: the interval of its variable; counted: the loop makes at most as many turns as that interval has values
+	struct Loop { Stmt *s; bool inner; std::string turns; bool counted, mid; }; // turns: the interval of its variable; counted: the loop makes at most as many turns as that interval has values; mid: it holds innermost loops only, and its own accesses are looked at too
+	std::set<Stmt *> mids;
 	struct Acc { Stmt *loop; std::vector<IndexExpr *> chain; std::vector<RgV> idx; Expr *root; std::string list; size_t depth; bool intElem; std::string work; };
 	std::vector<Ent> scope;
 	std::vector<Loop> loops;
@@ -391,14 +420,6 @@ struct Planner {
 		r.take(a);
 		r.take(b);
 		return r;
-	}
-	static bool intLit(Expr *x, long long &v) {
-		bool neg = false;
-		if (x && x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->unary && static_cast<BinExpr *>(x)->op == TokenType::MINUS) { neg = true; x = static_cast<BinExpr *>(x)->right; }
-		auto *n = x && x->type == ExprType::NUMBER ? static_cast<NumberExpr *>(x) : nullptr;
-		if (!n || n->isFloat || !(n->val >= 0 && n->val < 9007199254740992.0)) return false;
-		v = neg ? -(long long)n->val : (long long)n->val;
-		return true;
 	}
 	// the text of an index expression that reads only names, literals and fields: equal texts have equal values at one place ("" : anything else)
 	static std::string canon(Expr *x) {
@@ -783,9 +804,16 @@ struct Planner {
 	}
 	static size_t size(const std::vector<Stmt *> &b) { size_t n = 0; Emitter::visitStmts(b, [&](Stmt *) { n++; }, [&](Expr *) { n++; }); return n; }
 	static bool exactCopy(Stmt *l) { return size(l->type == StmtType::FOR_EACH ? static_cast<ForEachStmt *>(l)->body : static_cast<WhileStmt *>(l)->body) <= 400; } // (the loop is written once more)
+	static bool isLoop(Stmt *s) { return s->type == StmtType::FOR_EACH || s->type == StmtType::WHILE || s->type == StmtType::FOR; }
+	static const std::vector<Stmt *> &bodyOf(Stmt *l) { return l->type == StmtType::FOR_EACH ? static_cast<ForEachStmt *>(l)->body : l->type == StmtType::FOR ? static_cast<ForStmt *>(l)->body : static_cast<WhileStmt *>(l)->body; }
+	static bool midLoop(const std::vector<Stmt *> &b) { // the loops in b hold no loop (b is written twice)
+		bool any = false, ok = true;
+		Emitter::visitStmts(b, [&](Stmt *s) { if (isLoop(s)) { any = true; if (hasLoop(bodyOf(s))) ok = false; } }, [](Expr *) {});
+		return any && ok && size(b) <= 400;
+	}
 	static bool hasLoop(const std::vector<Stmt *> &b) {
 		bool r = false;
-		Emitter::visitStmts(b, [&](Stmt *s) { if (s->type == StmtType::FOR_EACH || s->type == StmtType::WHILE) r = true; }, [](Expr *) {});
+		Emitter::visitStmts(b, [&](Stmt *s) { if (isLoop(s)) r = true; }, [](Expr *) {});
 		return r;
 	}
 	void expr(Expr *x) { // the list accesses of an expression, in the order and under the conditions they are evaluated
@@ -878,7 +906,8 @@ struct Planner {
 			calcs.push_back(c);
 			return;
 		}
-		if (loops.empty() || !loops.back().inner || !rootPlace(r)) return;
+		if (loops.empty() || !(loops.back().inner || loops.back().mid) || !rootPlace(r)) return;
+		if (loops.back().mid) mids.insert(loops.back().s);
 		Acc a;
 		a.loop = loops.back().s; a.root = r; a.depth = loops.size();
 		for (IndexExpr *c : chain) {
@@ -974,6 +1003,13 @@ struct Planner {
 		}
 		case StmtType::FOR_EACH: forLoop(static_cast<ForEachStmt *>(s)); return;
 		case StmtType::WHILE: whileLoop(static_cast<WhileStmt *>(s)); return;
+		case StmtType::FOR: {
+			const size_t n = scope.size();
+			for (Stmt *i : static_cast<ForStmt *>(s)->inits) stmt(i);
+			whileLoop(e.forAsWhile(static_cast<ForStmt *>(s)));
+			while (scope.size() > n) scope.pop_back();
+			return;
+		}
 		default: return;
 		}
 	}
@@ -1005,7 +1041,7 @@ struct Planner {
 		std::set<std::string> ch;
 		assignedIn(b, ch);
 		const std::vector<Ent> keep = scope;
-		loops.push_back({s, !hasLoop(b), turns, s->type == StmtType::FOR_EACH || !skips(b)}); // (a `while` whose `continue` jumps over the step can run on)
+		loops.push_back({s, !hasLoop(b), turns, s->type == StmtType::FOR_EACH || !skips(b), midLoop(b)}); // (a `while` whose `continue` jumps over the step can run on)
 		if (loops.size() > deepest.first) {
 			deepest = {loops.size(), ""};
 			for (const Loop &l : loops) deepest.second += (deepest.second.empty() ? "" : ", ") + (l.turns.empty() ? "ys::rg_bad" : l.turns);
@@ -1026,6 +1062,7 @@ struct Planner {
 			if (cl->args.size() == 1) b = cl->args[0];
 			else { a = cl->args[0]; b = cl->args[1]; if (cl->args.size() == 3) st = cl->args[2]; }
 		}
+		for (Expr *x : {a, b, st}) expr(x); // (`for j in starts[i]..starts[i + 1]`: accesses of the loop around this one)
 		RgV lo = a ? rg(a) : of("ys::rg_at(0)"), hi = rg(b), v;
 		long long sv = 1;
 		if (!st || (intLit(st, sv) && sv != 0)) v = two(sv > 0 ? "rg_up" : "rg_down", lo, hi, incl ? ", true" : ", false");
@@ -1143,6 +1180,14 @@ struct Planner {
 	}
 	// the turns of a loop nest with literal bounds, 0 when they are not known: for 3 x 3 neighbours the questions cost more than the checks
 	static long long literalTurns(Stmt *s) {
+		if (s->type == StmtType::FOR) { // `for let i = 0 if i < 3 then i++`, without a loop in it
+			auto *f = static_cast<ForStmt *>(s);
+			auto *c = f->condition && f->condition->type == ExprType::BINARY ? static_cast<BinExpr *>(f->condition) : nullptr;
+			long long from, to, by = 1;
+			if (!c || c->unary || c->left->type != ExprType::VAR || !intLit(c->right, to) || f->inits.size() != 1 || f->inits[0]->type != StmtType::LET || !intLit(static_cast<LetStmt *>(f->inits[0])->value, from) || f->steps.size() != 1 || hasLoop(f->body)) return 0;
+			if (f->steps[0]->type == StmtType::ASSIGN && (!intLit(static_cast<AssignStmt *>(f->steps[0])->value, by) || !by)) return 0;
+			return std::llabs(to - from) / std::llabs(by) + 1;
+		}
 		if (s->type != StmtType::FOR_EACH) return 0;
 		auto *f = static_cast<ForEachStmt *>(s);
 		if (f->collections[0]->type != ExprType::RANGE) return 0;
@@ -1161,7 +1206,7 @@ struct Planner {
 		if (!lit(r->start, a) || !lit(r->end, b) || r->step) return 0;
 		bool known = true;
 		Emitter::visitStmts(f->body, [&](Stmt *q) {
-			if (q->type != StmtType::FOR_EACH && q->type != StmtType::WHILE) return;
+			if (!isLoop(q)) return;
 			const long long t = literalTurns(q);
 			if (!t) known = false; else in = std::max(in, t);
 		}, [](Expr *) {});
@@ -1271,10 +1316,14 @@ void Emitter::emitExact(FuncStmt *f) {
 	exactMode = false;
 }
 
-struct NestGuard { // the state of one region, reset also when emission throws
+struct NestGuard { // the state of one region, set back also when emission throws (a region can lie in the copy of a loop around it)
 	Emitter *e;
-	explicit NestGuard(Emitter *em) : e(em) {}
-	~NestGuard() { e->nestInner.clear(); e->verFast.clear(); e->verSafe.clear(); e->verDiv.clear(); e->verCalc.clear(); e->inNest = false; }
+	decltype(Emitter::nestInner) inner;
+	std::set<const void *> fast, safe, div, calc;
+	decltype(Emitter::verRow) rows;
+	bool in, own, plain;
+	explicit NestGuard(Emitter *em) : e(em), inner(std::move(em->nestInner)), fast(em->verFast), safe(em->verSafe), div(em->verDiv), calc(em->verCalc), rows(em->verRow), in(em->inNest), own(em->nestOwn), plain(em->nestPlain) { e->nestInner.clear(); e->inNest = e->nestOwn = false; }
+	~NestGuard() { e->nestInner = std::move(inner); e->verFast = std::move(fast); e->verSafe = std::move(safe); e->verDiv = std::move(div); e->verCalc = std::move(calc); e->verRow = std::move(rows); e->inNest = in; e->nestOwn = own; e->nestPlain = plain; }
 };
 
 void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
@@ -1302,10 +1351,29 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 	out += ind(d) + "}\n";
 }
 
+WhileStmt *Emitter::forAsWhile(ForStmt *f) {
+	WhileStmt *&w = forWhile[f];
+	if (!w) {
+		std::vector<Stmt *> b = f->body;
+		b.insert(b.end(), f->steps.begin(), f->steps.end());
+		w = new WhileStmt(f->condition, b);
+		w->line = f->line; w->col = f->col;
+	}
+	return w;
+}
+
 // a loop: the plan of its region in front of it when it is the outermost loop of one, then the loop (an innermost one twice: the unchecked copy behind the flags, and as written)
 void Emitter::versioned(Stmt *f, std::string &out, int d, const std::function<void(std::string &, int)> &emit) {
-	if (!proofsOn || gSpawnTicks || exactMode) { emit(out, d); return; }
-	if (inNest) { versionedInner(f, out, d, emit); return; }
+	if (!proofsOn || gSpawnTicks || exactMode || nestPlain) { emit(out, d); return; }
+	if (f->type == StmtType::FOR) {
+		if (const long long t = Planner::literalTurns(f); (t && t <= 10) || !plainSteps(static_cast<ForStmt *>(f))) { emit(out, d); return; } // (the questions cost more than the checks)
+		f = forAsWhile(static_cast<ForStmt *>(f));
+	}
+	if (inNest) { // an innermost loop the questions in front of the nest say nothing about can have its own, unless it is likely to end after a few turns (`while i < n and a[i] === b[i]`)
+		bool own = nestOwn && !nestInner.count(f) && !Planner::hasLoop(Planner::bodyOf(f));
+		if (own && f->type == StmtType::WHILE) visit(static_cast<WhileStmt *>(f)->condition, [&](Expr *x) { if (x->type == ExprType::INDEX) own = false; });
+		if (!own) { versionedInner(f, out, d, emit); return; }
+	}
 	NestGuard g(this);
 	std::string pre;
 	struct Reads { Emitter *e; std::vector<Expr *> v; ~Reads() { for (Expr *x : v) e->rawEm.erase(x); } } reads{this, hoistFields(f, pre, d)};
@@ -1327,6 +1395,8 @@ void Emitter::versionedInner(Stmt *f, std::string &out, int d, const std::functi
 		for (const void *n : pl.nodes) verFast.insert(n);
 		for (const void *n : pl.safe) verSafe.insert(n);
 		for (const void *n : pl.div) verDiv.insert(n);
+		auto rows = verRow;
+		auto calcs = verCalc;
 		if (calc) verCalc.insert(pl.calc.begin(), pl.calc.end());
 		std::map<std::string, std::string> ptr; // the rows that stay the same through the loop, fetched once: place -> pointer (null: no such row, then no access names it)
 		for (auto &r : pl.rows) {
@@ -1341,19 +1411,23 @@ void Emitter::versionedInner(Stmt *f, std::string &out, int d, const std::functi
 			}
 			for (const void *n : r.nodes) verRow[n] = "(*" + have->second + ")";
 		}
+		const bool val = verVal;
 		verVal = pl.valued && !calc;
 		emit(out, d + 1);
-		verVal = false;
-		verRow.clear();
+		verVal = val;
+		verRow = std::move(rows);
 		for (const void *n : pl.nodes) verFast.erase(n);
 		for (const void *n : pl.safe) verSafe.erase(n);
 		for (const void *n : pl.div) verDiv.erase(n);
-		verCalc.clear();
+		verCalc = std::move(calcs);
 	};
 	if (!pl.calc.empty()) fast(pl.guard.empty() ? pl.calcGuard : pl.guard + " && " + pl.calcGuard, true);
 	if (!pl.guard.empty() && (pl.gain || pl.calc.empty())) fast(pl.guard, false);
 	out += I + "} else {\n";
+	const bool plain = nestPlain;
+	nestPlain = plain || pl.mid;
 	emit(out, d + 1);
+	nestPlain = plain;
 	out += I + "}\n";
 }
 
@@ -1410,6 +1484,7 @@ void Emitter::nestPlan(Stmt *f, std::string &out, int d) {
 	std::map<Stmt *, std::vector<std::string>> need;
 	std::map<Stmt *, NestInner> plans;
 	std::map<Stmt *, bool> gain;
+	std::map<Stmt *, int> open; // the accesses nothing is known about yet
 	std::map<Stmt *, std::set<std::string>> changes;
 	auto want = [&](Stmt *l, const std::string &fl) { auto &v = need[l]; if (std::find(v.begin(), v.end(), fl) == v.end()) v.push_back(fl); };
 	for (auto &a : pn.accs) {
@@ -1424,7 +1499,7 @@ void Emitter::nestPlan(Stmt *f, std::string &out, int d) {
 			for (const void *n : a.idx[i].div) { pl.div.push_back(n); if (!rf.nonneg.count(n)) gain[a.loop] = true; }
 			for (const std::string &fl : a.idx[i].flags) want(a.loop, flag(fl, "apart"));
 		}
-		if (!proven) gain[a.loop] = true;
+		if (!proven && ++open[a.loop] && !pn.mids.count(a.loop)) gain[a.loop] = true;
 		want(a.loop, flag(q + ")", "fits"));
 		// `x[i][k]` with i the same in every turn of this loop: the row is fetched once in front of the unchecked copy
 		if (!changes.count(a.loop)) {
@@ -1470,7 +1545,7 @@ void Emitter::nestPlan(Stmt *f, std::string &out, int d) {
 		if (ok && inFn) for (auto &a : pn.accs) {
 			unsigned mask = 0;
 			for (auto &v : a.idx) mask |= v.mask;
-			if (exact.count(a.loop) || !a.intElem || a.depth < 3 || a.chain.size() > 2 || std::bitset<32>(mask).count() >= a.depth) continue;
+			if (exact.count(a.loop) || pn.mids.count(a.loop) || !a.intElem || a.depth < 3 || a.chain.size() > 2 || std::bitset<32>(mask).count() >= a.depth) continue;
 			std::vector<std::string> aps;
 			if (!pn.stable(a.root, aps)) continue;
 			std::string q = "ys::ix_vals(0, 2147483647, " + a.work + ", " + a.list;
@@ -1502,6 +1577,13 @@ void Emitter::nestPlan(Stmt *f, std::string &out, int d) {
 		if (c.node && c.q == "ys::leaf_ok()") pl.calc.push_back(c.node);
 	}
 	std::set<std::string> used;
+	bool inner = false;
+	for (auto &kv : plans) {
+		kv.second.mid = pn.mids.count(kv.first);
+		if (kv.second.mid) gain[kv.first] = open[kv.first] >= 2;
+		else if (gain[kv.first] || !kv.second.calc.empty()) inner = true;
+	}
+	if (!inner && !pn.mids.count(f)) return; // a loop inside this one is its own region, with the questions in front of it
 	for (auto it = plans.begin(); it != plans.end();) {
 		NestInner &pl = it->second;
 		pl.gain = gain[it->first];
@@ -1533,6 +1615,7 @@ void Emitter::nestPlan(Stmt *f, std::string &out, int d) {
 	for (size_t n : live) out += ind(d + 1) + (pn.works.count(n) ? "const int64_t " : "const ys::Rg ") + nm[n] + " = " + fill(pn.defs[n]) + ";\n";
 	for (auto &o : order) if (used.count(o.first)) out += ind(d + 1) + "const bool " + o.first + " = " + fill(o.second) + ";\n";
 	inNest = true;
+	nestOwn = !inner;
 	for (auto &kv : plans) nestInner[kv.first] = std::move(kv.second);
 }
 } // namespace ysemit

@@ -1,0 +1,43 @@
+#mode=strict
+~ loops over a span written with `while` and with `for init if cond then step`, also nested ones
+define function total(@const xs: span[int]) -> int: {
+   let t: int = 0
+   let i: int = 0
+   while i < length(xs) do: {
+      t += xs[i]
+      i += 1
+   }
+   return t
+}
+define function pairs(@const xs: span[int], @const ys: span[int]) -> int: {
+   let t: int = 0
+   for let i = 0 if i < length(xs) then i++ do: {
+      for let j = 0 if j < length(ys) then j += 2 do: { t += xs[i] * ys[j] }
+   }
+   return t
+}
+define function smooth(@xs: span[float], const rounds: int) -> None: {
+   let r: int = 0
+   while r < rounds do: {
+      let i: int = 1
+      while i + 1 < length(xs) do: {
+         xs[i] = (xs[i - 1] + xs[i + 1]) / 2.0
+         i += 1
+      }
+      r += 1
+   }
+}
+define function past(@const xs: span[int]) -> int: {
+   let t: int = 0
+   for let i = 0 if i <= length(xs) then i++ do: { t += xs[i] }
+   return t
+}
+define function main() -> None: {
+   let xs: list[int] = [1, 2, 3, 4]
+   let ys: stack_array[int, 3] = [10, 20, 30]
+   println(total(@xs), total(@ys), pairs(@xs, @ys))
+   let fs: list[float] = [0.0, 4.0, 8.0, 2.0, 6.0]
+   smooth(@fs, 3)
+   println(fs)
+   try: { println(past(@xs)) } catch Error as e do: { println(e, e.line, e.col) }
+}

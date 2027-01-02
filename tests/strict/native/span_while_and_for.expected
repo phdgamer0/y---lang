@@ -1,0 +1,5 @@
+10 60 400
+[0.0, 1.5, 3.0, 4.5, 6.0]
+IndexError: List index out of range 32 59
+Program finished successfully in X seconds with code 0
+rc=0
