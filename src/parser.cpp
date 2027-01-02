@@ -375,6 +375,10 @@ static string describe(const Token &t) {
 	Token t = peek();
 	SyntaxError e(message, t.line, t.col);
 	e.label = "found " + describe(t);
+	// a reserved word where a name is wanted: say so, the word looks like a name
+	if (t.type != TokenType::IDENTIFIER && t.type != TokenType::STRING && t.type != TokenType::FSTRING && !t.value.empty() && std::isalpha((unsigned char)t.value[0]) && message.rfind("Expected ", 0) == 0 &&
+		(message.find("name") != string::npos || message.find("loop variable") != string::npos))
+		e.help("'" + t.value + "' is a reserved word of the language and cannot be a name: choose another one, such as '" + t.value + "_'");
 	if (message.rfind("'in' cannot be used on its own", 0) == 0)
 		e.fix(t.line, t.col, "in", "is in", "write `is in`");
 	// "Expected ':' after try": say what to write

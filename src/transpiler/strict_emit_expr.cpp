@@ -2936,12 +2936,12 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 				type = "";
 				return q;
 			};
-			std::string lt, rt;
-			const std::string l = num(L.c, lt), r = num(R.c, rt);
-			if (!l.empty() && !r.empty() && (lt == "char" || rt == "char")) {
+			std::string lch, rch;
+			const std::string l = num(L.c, lch), r = num(R.c, rch);
+			if (!l.empty() && !r.empty() && (lch == "char" || rch == "char")) {
 				auto lit = [](const std::string &q) { return "ys::only_ch(" + q + ")"; };
-				if (rt.empty()) return Em{"((unsigned char)" + l + s + lit(r) + ")", K::B};
-				if (lt.empty()) return Em{"(" + lit(l) + s + "(unsigned char)" + r + ")", K::B};
+				if (rch.empty()) return Em{"((unsigned char)" + l + s + lit(r) + ")", K::B};
+				if (lch.empty()) return Em{"(" + lit(l) + s + "(unsigned char)" + r + ")", K::B};
 				return Em{seq(l, "char", r, "char", [&](std::string a, std::string c) { return "((unsigned char)" + a + s + "(unsigned char)" + c + ")"; }), K::B};
 			}
 		}

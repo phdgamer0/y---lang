@@ -1122,7 +1122,9 @@ void StrictTc::checkImport(ImportStmt *s) {
 		std::string why;
 		strictLibrary(lib, &why);
 		bool installed = why.find("has no signature file") != std::string::npos || why.find("not valid JSON") != std::string::npos; // the library is there, its description is not
-		Diagnostic &d = err("no-signature", "the library '" + lib + "' has no strict signatures" + (installed ? "" : " yet"), s->line, s->col, lib, "no signatures");
+		const bool absent = !installed && libraryFile(lib).empty();
+		Diagnostic &d = err("no-signature", absent ? "the library '" + lib + "' is not installed" : "the library '" + lib + "' has no strict signatures" + (installed ? "" : " yet"), s->line, s->col, lib, absent ? "not installed" : "no signatures");
+		if (absent) d.helps.push_back("install it with `yenv install " + lib + "`, or to import a file name it with its extension: import \"" + lib + ".ymm\"");
 		if (installed) {
 			d.helps.push_back("covered: the modules of the standard library and every library with a signature file (docs/libraries.md); the rest need a file without `#mode=strict`");
 			d.helps.push_back(why);

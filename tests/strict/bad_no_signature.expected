@@ -1,8 +1,9 @@
-error[S0027 no-signature]: the library 'Socket' has no strict signatures yet
+error[S0027 no-signature]: the library 'Socket' is not installed
  --> bad_no_signature.Y:2:8
   |
 2 | import Socket
-  |        ^^^^^^ no signatures
+  |        ^^^^^^ not installed
+  = help: install it with `yenv install Socket`, or to import a file name it with its extension: import "Socket.Y"
   = help: covered: the modules of the standard library and every library with a signature file (docs/libraries.md); the rest need a file without `#mode=strict`
 
 warning[W0044 never-changed]: 'f' is never changed

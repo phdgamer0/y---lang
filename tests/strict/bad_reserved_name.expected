@@ -1,0 +1,9 @@
+error[E0008 SyntaxError]: Expected parameter name
+ --> bad_reserved_name.Y:2:19
+  |
+2 | define function f(from: int) -> int: { return 1 }
+  |                   ^^^^ found 'from'
+  = help: 'from' is a reserved word of the language and cannot be a name: choose another one, such as 'from_'
+
+error: could not compile bad_reserved_name.Y (1 error)
+rc=1
