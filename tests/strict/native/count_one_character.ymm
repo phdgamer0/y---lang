@@ -1,0 +1,22 @@
+#mode=strict
+~ count of one character against a count by hand, around the lengths of a block
+define function by_hand(const s: str, const c: str, const a: int, const b: int) -> int: {
+   let n: int = 0
+   for const i in a..(b if b < length(s) else length(s)) do: { if s[i] === c: { n += 1 } }
+   return n
+}
+define function main() -> None: {
+   let bad: int = 0
+   for const size in [0, 1, 2, 15, 16, 17, 31, 254, 255, 256, 257, 509, 510, 511, 1000] do: {
+      let s: str = ""
+      for const i in 0..size do: { s += "," if i * 7 % 5 < 3 else "x" }
+      let const full: str = "," * size
+      if s.count(",") !== by_hand(s, ",", 0, size): { bad += 1 }
+      if full.count(",") !== size: { bad += 1 }
+      for const a in [0, 1, 16, 255, 300] do: {
+         if a > size: { continue }
+         for const b in [a, a + 1, a + 255, a + 256, 5000] do: { if s.count(",", a, b) !== by_hand(s, ",", a, b): { bad += 1 } }
+      }
+   }
+   println(bad, "a,b,,c".count(","), "a,b,,c".count(",,"), "aaaa".count("aa"), "abc".count(""), "é,é".count("é"), "\xff\xfe\xff".count("\xff"))
+}

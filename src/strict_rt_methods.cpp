@@ -51,7 +51,7 @@ bool s_isnumeric(const std::string &s) { // methods_ext_str.cpp isNumeric
 i64 s_find(const std::string &s, const std::string &sub, i64 start) {
 	if (start < 0) start = std::max<i64>(0, (i64)s.size() + start);
 	if (start > (i64)s.size()) return -1;
-	size_t p = s.find(sub, (size_t)start);
+	size_t p = sub.size() == 1 ? s.find(sub[0], (size_t)start) : s.find(sub, (size_t)start);
 	return p == std::string::npos ? -1 : (i64)p;
 }
 i64 s_rfind(const std::string &s, const std::string &sub) {

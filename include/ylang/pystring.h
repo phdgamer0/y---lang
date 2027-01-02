@@ -103,6 +103,18 @@ inline int count(const string &s, const string &target, size_t start = 0, size_t
 		return 0;
 
 	int count = 0;
+	if (target.size() == 1) { // blocks short enough for a sum in one byte: the compiler adds 16 or more characters at a time, however often the character occurs
+		const char c = target[0];
+		for (const char *p = s.data() + start, *const e = s.data() + end; p < e;) {
+			const size_t n = std::min<size_t>(255, (size_t)(e - p));
+			unsigned char hits = 0;
+			for (size_t i = 0; i < n; i++)
+				hits = (unsigned char)(hits + (p[i] == c));
+			count += hits;
+			p += n;
+		}
+		return count;
+	}
 	// Optimization: find() is much faster than manual iteration
 	while ((start = s.find(target, start)) != string::npos) {
 		if (start + target.size() > end)
