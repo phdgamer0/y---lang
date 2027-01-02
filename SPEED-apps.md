@@ -46,27 +46,27 @@ Same method, machine otherwise idle, compiler ffa3ea4c. Millions of instructions
 
 Thirteen of the fifteen are within 1.2x in cycles. glimmer (1.29x) and tarn (1.23x) are not; neither has one large cause left.
 
-Programs written on 2 January against C++ with the same algorithm (cycles, compiler fc1ab773; the outputs are the same):
+Programs written on 2 January against C++ with the same algorithm (cycles, compiler b3c6c732; the outputs are the same):
 
 | program | ratio | program | ratio |
 |---|---|---|---|
-| yarc bench | 1.14x | pgr fixed text | 1.19x |
-| yarc pack | 0.97x | pgr regex | 1.22x |
+| yarc bench | 1.14x | pgr fixed text | 1.09x |
+| yarc pack | 0.98x | pgr regex | 1.24x |
 | yarc unpack | 1.19x | pgr regex, 4 jobs | 1.19x |
 | walkv fill | 1.38x | synth bench | 1.09x |
-| walkv recover | 0.79x | synth wav | 1.18x |
-| walkv gets | 1.14x | route dijkstra | 0.96x |
-| walkv compact | 0.79x | route astar | 0.99x |
-| ydiff diff | 1.16x | csvq group-by | 1.31x |
-| ydiff patch | 1.15x | csvq sort | 1.66x |
-| cloc, 1 job | 0.91x | csvq filter | 1.31x |
-| cloc, 4 jobs | 0.94x | | |
+| walkv recover | 0.80x | synth wav | 1.18x |
+| walkv gets | 1.16x | route dijkstra | 0.95x |
+| walkv compact | 0.79x | route astar | 1.02x |
+| ydiff diff | 1.14x | csvq group-by | 1.32x |
+| ydiff patch | 1.15x | csvq sort | 1.67x |
+| cloc, 1 job | 0.90x | csvq filter | 1.28x |
+| cloc, 4 jobs | 0.91x | | |
 
 csvq runs as many instructions as the C++ and loses its time in the memory: every text is a shared cell of its own.
 
-Programs that use the new libraries (compiler ffa3ea4c, cycles): tally summary 1.28x, hist 1.63x, fit 1.49x, report 2.16x; buildr plan 1.92x; difftool 1.27x; kb 2.33x; mdsite 1.59x; jobq 1.87x. The C++ of tally report has no template engine, so that row does not compare the same work. Their profiles are flat.
+Programs that use the new libraries (compiler b3c6c732, cycles): tally summary 1.10x, hist 1.20x, fit 1.19x, report 2.05x; buildr plan 1.76x; difftool 1.30x; kb 2.24x; mdsite 1.56x; jobq 1.83x. The C++ of tally report has no template engine, so that row does not compare the same work. Their profiles are flat.
 
-What the compiler learned since 1 January: loops over bytes and loops that build a text are checked once in front; `let row = rows[i]` and `f(@rows[i])` work on the inner list itself; a program that imports a library starts with a third of the instructions; files are read inside tasks without going through the VM.
+What the compiler learned since 1 January: loops over bytes and loops that build a text are checked once in front; `let row = rows[i]` and `f(@rows[i])` work on the inner list itself; a program that imports a library starts with a third of the instructions; files are read inside tasks without going through the VM; a text parameter that only some calls store is not copied by the others; `count()` of one character adds up blocks of characters (tally hist 1.63x to 1.20x).
 
 Tried and dropped: larger free lists of the allocator for csvq (no gain), the shapes of glimmer inside each tree node or in place in the list (slower), values in place in the lists of tarn and ydb (slower).
 
