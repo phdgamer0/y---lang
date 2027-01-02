@@ -1809,7 +1809,7 @@ void Emitter::collectClasses(const std::vector<Stmt *> &program) {
 				for (FuncStmt *f : ci->ctors) {
 					bool sup = false;
 					visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::METHOD_CALL && x->res && x->res->kind == Resolved::SuperCall) sup = true; });
-					if (sup) unsup("constructor of " + ci->name + " calling super() though no ancestor has a constructor", f->line, f->col);
+					if (sup && !isErrC(ci)) unsup("constructor of " + ci->name + " calling super() though no ancestor has a constructor", f->line, f->col);
 				}
 			} else if (all) {
 				int nsk = 0;

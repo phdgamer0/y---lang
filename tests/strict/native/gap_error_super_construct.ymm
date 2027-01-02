@@ -1,0 +1,21 @@
+#mode=strict
+define class AppError: inherits Error: { #public: #protected: #private: }
+define class CycleError: inherits AppError: {
+   #public:
+      define function __construct__(const message: str, const node: int) -> object: {
+         super().__construct__(message)
+         let self.node: int = node
+      }
+   #protected:
+   #private:
+}
+define class PlainError: inherits Error: {
+   #public:
+      define function __construct__(const message: str) -> object: { super().__construct__(message) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   try: { throw CycleError("loop", 3) } catch CycleError as e do: { println(e.message, e.node) }
+   try: { throw PlainError("plain") } catch Error as e do: { println(e.message) }
+}

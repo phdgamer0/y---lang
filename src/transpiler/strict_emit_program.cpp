@@ -687,12 +687,14 @@ bool Emitter::dfltDiff(FuncStmt *f, size_t i) {
 		bool diff = false;
 		for (CInfo *oc : classOrder)
 			for (FuncStmt *g : oc->methods)
-				if (g != f && g->name == f->name && g->params.size() == f->params.size() && g->params[i].defaultValue) {
+				if (g != f && (!owner || classRelated(oc->name, owner->name)) && g->name == f->name && g->params.size() == f->params.size() && g->params[i].defaultValue) {
 					if (!lit(g->params[i].defaultValue) || !lit(f->params[i].defaultValue)) return false;
 					if (!same(g->params[i].defaultValue, f->params[i].defaultValue)) diff = true;
 				}
 		return diff;
 	}
+		const CInfo *owner = nullptr; // only the classes of one family matter: an unrelated class with a method of the same name has its own defaults
+		for (CInfo *oc : classOrder) for (FuncStmt *g : oc->methods) if (g == f) owner = oc;
 
 // N7: the lambdas that are the body of a `spawn<<..>>` / `Thread.start<<..>>` (an ordinary closure is not)
 static std::set<const Expr *> spawnLambdas(const std::vector<FuncStmt *> &all) {

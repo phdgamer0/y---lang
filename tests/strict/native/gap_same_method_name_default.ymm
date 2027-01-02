@@ -1,0 +1,16 @@
+#mode=strict
+define class A: {
+   #public:
+      define function __construct__() -> object: { let self.x: int = 0 }
+      define function add(const u: int, const w: int = 1) -> int: { return u + w }
+   #protected:
+   #private:
+}
+define class B: {
+   #public:
+      define function __construct__() -> object: { let self.x: int = 0 }
+      define function add(const u: int, const w: int) -> int: { return u * w }
+   #protected:
+   #private:
+}
+define function main() -> None: { println(A().add(1), B().add(2, 3)) }
