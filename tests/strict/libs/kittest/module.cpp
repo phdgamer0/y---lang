@@ -135,8 +135,57 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 		return v;
 	});
 	P.property("x", "int", "The x coordinate.", true).property("tag", "str", "A label.").property("n", "int", "A count.").property("w", "float", "A weight.").property("ok", "bool", "A flag.").property("next", "Pt", "Another point (there once it is set).");
+	static const auto bytesOrStr = [](const std::string &s) { return Value::Bytes(std::vector<uint8_t>(s.begin(), s.end())); };
+	// fields and arguments of every shape a library describes: a list, a dict, unions with bytes and lists, objects inside them
+	static const auto xOf = [](const Value &v) { return v.type == ValueType::INT ? v.asInt() : static_cast<InstanceObject *>(v.ref.get())->fields["x"].asInt(); };
+	static const auto pt = [&P](long long x) { Value v = P.make(nullptr); static_cast<InstanceObject *>(v.ref.get())->fields["x"] = Value::Int(x); return v; };
+	P.method("__plus__", {{"other", "Pt | int"}}, "Pt", "The sum of two points, or of a point and a number.", [](Args &a) { return pt(xOf(a.all[0]) + xOf(a.v(0))); });
+	P.method("__minus__", {{"other", "Pt | int"}}, "Pt", "The difference.", [](Args &a) { return pt(xOf(a.all[0]) - xOf(a.v(0))); });
+	P.method("__negative__", {}, "Pt", "The point on the other side.", [](Args &a) { return pt(-xOf(a.all[0])); });
+	Class &X = m.cls("Box", "An object with fields of many types.");
+	X.ctor({{"name", "str"}}, "A box.", [&P](Args &a) -> void * {
+		auto point = [&](long long x) { Value v = P.make(nullptr); static_cast<InstanceObject *>(v.ref.get())->fields["x"] = Value::Int(x); return v; };
+		auto &f = a.self()->fields;
+		f["tags"] = Value::List({a.v(0), Value::String("box")});
+		f["meta"] = Value::Dict(ValueMap{{Value::String("name"), a.v(0)}, {Value::String("kind"), Value::String("test")}});
+		f["near"] = Value::None();
+		f["value"] = Value::String("text");
+		f["grid"] = Value::List({Value::List({Value::Int(1), Value::Int(2)}), Value::List({Value::Int(3)})});
+		f["points"] = Value::Dict(ValueMap{{Value::String("a"), point(1)}, {Value::String("b"), point(2)}});
+		f["weights"] = Value::List({Value::Float(0.5)});
+		f["origin"] = Value::Vector({Value::Float(1.5), Value::Float(2)});
+		f["limit"] = Value::None();
+		return nullptr;
+	});
+	X.property("tags", "list[str]", "Words.").property("meta", "dict[str, str]", "Notes.").property("near", "Pt | None", "A point, or None.").property("value", "str | bytes | list[int]", "Anything.");
+	X.property("grid", "list[list[int]]", "Rows.", true).property("points", "dict[str, Pt]", "Points by name.", true).property("weights", "list[float]", "Numbers.").property("origin", "vector[float]", "Two numbers.").property("limit", "num | None", "A number, or None.");
+	X.method("measure", {{"scale", "float"}, {"@w", "int"}, {"@label?", "str"}, {"@at?", "Pt"}}, "bool", "Writes a width, a label and a point; the answer is whether the scale is above 0.", [&P](Args &a) {
+		*a.v(1).get_ptr_safe() = Value::Int((long long)(a.f(0) * 10));
+		if (a.has(2)) *a.v(2).get_ptr_safe() = Value::String(a.s(2) + "+");
+		if (a.has(3)) { Value v = P.make(nullptr); static_cast<InstanceObject *>(v.ref.get())->fields["x"] = Value::Int(77); *a.v(3).get_ptr_safe() = v; }
+		return Value::Bool(a.f(0) > 0);
+	});
+	X.method("text", {}, "str", "Every field as text.", [](Args &a) {
+		std::string s;
+		for (const char *n : {"tags", "meta", "value", "grid", "weights"}) s += (s.empty() ? "" : " ") + valueToString(a.self()->fields[n]);
+		return Value::String(s);
+	});
+	m.fn("Describe", {{"parts", "dict[str, str | int | float | bool]"}, {"lists?", "dict[str, list[int]]"}}, "str", "The dict as text.", [](Args &a) { return Value::String(valueToString(a.v(0)) + (a.has(1) ? valueToString(a.v(1)) : "")); });
+	m.fn("Mixed", {{"i", "int"}}, "Pt | int | bytes | None", "A result of several kinds.", [&P](Args &a) -> Value {
+		if (a.i(0) == 0) return Value::None();
+		if (a.i(0) == 1) return Value::Int(7);
+		if (a.i(0) == 2) return bytesOrStr("ab");
+		Value v = P.make(nullptr);
+		static_cast<InstanceObject *>(v.ref.get())->fields["x"] = Value::Int(a.i(0));
+		return v;
+	});
+	m.fn("Send", {{"fn", "function[(str | bytes | int | None) -> Pt | int | None]"}}, "str", "Calls fn with a value of each kind.", [call](Args &a) {
+		std::string s;
+		for (const Value &v : {Value::String("s"), bytesOrStr("b"), Value::Int(3), Value::None()}) s += valueToString(call(a.v(0), {v}, a.line, a.col)) + ";";
+		return Value::String(s);
+	});
 	m.fn("Text", {{"value", "any"}}, "str", "Any value as print shows it.", [](Args &a) { return Value::String(valueToString(a.v(0))); });
-	m.fn("Options", {{"name", "str"}, {"options?", "dict"}}, "str", "The name and each option as key=value; an option that is a function is called with the name.", [call](Args &a) {
+	m.fn("Options", {{"name", "str"}, {"options?", "dict"}, {"%width", "int"}, {"%title", "str"}, {"%scale", "float"}, {"%on_change", "function[(str) -> int]"}, {"%sizes", "list[int]"}}, "str", "The name and each option as key=value; an option that is a function is called with the name.", [call](Args &a) {
 		std::string r = a.s(0);
 		if (!a.has(1)) return Value::String(r);
 		for (auto &kv : static_cast<DictObject *>(a.v(1).ref.get())->items) {
@@ -144,6 +193,66 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 			r += " " + kv.first.asString() + "=" + valueToString(v);
 		}
 		return Value::String(r);
+	});
+	m.fn("Window", {{"title", "str"}, {"width?", "int"}, {"height?", "int"}, {"color?", "Pt | list[num]"}, {"on_close?", "function[() -> None]"}}, "str", "What was given; the ones left out as -.", [](Args &a) {
+		std::string r = a.s(0);
+		for (size_t i = 1; i < 5; i++) r += a.has(i) ? i == 4 ? " f" : " " + valueToString(a.v(i)) : " -";
+		return Value::String(r);
+	});
+	// results and parameters with full types
+	m.fn("Format", {}, "dict[str, int | str | bool]", "A dict with values of several types.", [](Args &) {
+		return Value::Dict({{Value::String("rate"), Value::Int(48000)}, {Value::String("name"), Value::String("s16")}, {Value::String("planar"), Value::Bool(false)}});
+	});
+	m.fn("Rows", {{"n", "int"}}, "list[dict[str, int]]", "n dicts.", [](Args &a) {
+		std::vector<Value> r;
+		for (long long i = 0; i < a.i(0); i++) r.push_back(Value::Dict({{Value::String("id"), Value::Int(i)}}));
+		return Value::List(r);
+	});
+	m.fn("Extent", {{"scale?", "float"}}, "vector[float]", "A width and a height.", [](Args &a) {
+		const double k = a.has(0) ? a.f(0) : 1;
+		return Value::Vector({Value::Float(640 * k), Value::Float(480 * k)});
+	});
+	m.fn("Named", {{"n", "int"}}, "tuple[str, int]", "A name and its number.", [](Args &a) { return Value::Tuple({Value::String("n" + std::to_string(a.i(0))), a.v(0)}); });
+	m.fn("Length", {{"at", "Pt | vector[num] | list[num]"}}, "float", "x + y of a point, a vector or a list.", [](Args &a) {
+		if (a.v(0).type == ValueType::INSTANCE) return Value::Float((double)static_cast<InstanceObject *>(a.v(0).ref.get())->fields["x"].asInt());
+		double s = 0;
+		for (const auto &e : a.v(0).type == ValueType::LIST ? static_cast<ListObject *>(a.v(0).ref.get())->elements : static_cast<VectorObject *>(a.v(0).ref.get())->elements) s += e.asFloat();
+		return Value::Float(s);
+	});
+	m.fn("Each", {{"n", "int"}, {"fn", "function[(Pt, int) -> bool]"}}, "int", "Calls fn with a point and its index until it answers false; how many calls were made.", [&P, call](Args &a) {
+		long long i = 0;
+		for (; i < a.i(0); i++) {
+			Value v = P.make(nullptr);
+			auto &f = static_cast<InstanceObject *>(v.ref.get())->fields;
+			f["x"] = Value::Int(i * 10), f["tag"] = Value::String("each"), f["n"] = Value::Int(0), f["w"] = Value::Float(0), f["ok"] = Value::Bool(true);
+			if (!call(a.v(1), {v, Value::Int(i)}, a.line, a.col).asBool()) return Value::Int(i + 1);
+		}
+		return Value::Int(i);
+	});
+	m.fn("Measure", {{"text", "str"}, {"@w?", "int"}, {"@h?", "float"}, {"@name?", "str"}}, "bool", "Writes the width, height and name of a text; the ones not wanted are left out.", [](Args &a) {
+		if (a.has(1)) *a.v(1).get_ptr_safe() = Value::Int((long long)a.s(0).size());
+		if (a.has(2)) *a.v(2).get_ptr_safe() = Value::Float(1.5);
+		if (a.has(3)) *a.v(3).get_ptr_safe() = Value::String(a.s(0) + "!");
+		return Value::Bool(true);
+	});
+	m.fn("Twice", {{"x", "int | str"}}, "int | str", "x and x: the result is of the kind of x.", [](Args &a) { return a.v(0).type == ValueType::INT ? Value::Int(2 * a.i(0)) : Value::String(a.s(0) + a.s(0)); })
+		.forms({{{{"x", "int"}}, "int"}, {{{"x", "str"}}, "str"}});
+	m.fn("First", {{"xs", "list[list[list[float]]] | list[list[float]] | list[float]"}}, "list[list[float]] | list[float] | float", "The first element of xs.", [](Args &a) { return static_cast<ListObject *>(a.v(0).ref.get())->elements.at(0); })
+		.forms({{{{"xs", "list[list[list[float]]]"}}, "list[list[float]]"}, {{{"xs", "list[list[float]]"}}, "list[float]"}, {{{"xs", "list[float]"}}, "float"}});
+	m.fn("Fill", {{"@xs?", "list[float]"}, {"n", "int"}}, "int", "Writes a list of n numbers to xs (an optional parameter in front of a required one).", [](Args &a) {
+		std::vector<Value> r;
+		for (long long i = 0; i < a.i(1); i++) r.push_back(Value::Float(0.5 + (double)i));
+		if (a.has(0)) *a.v(0).get_ptr_safe() = Value::List(r);
+		return Value::Int(a.has(0) ? a.i(1) : 0);
+	});
+	m.fn("Shape", {{"rows", "list[list[Pt | str | int]]"}, {"options?", "dict"}, {"%colors", "list[vector[num] | Pt | int]"}}, "str", "The kinds of the cells, row by row, and the number of colors.", [](Args &a) {
+		auto items = [](const Value &v) { return static_cast<ListObject *>(v.ref.get())->elements; };
+		std::string s;
+		for (const Value &row : items(a.v(0))) {
+			for (const Value &c : items(row)) s += c.type == ValueType::INT ? 'i' : c.type == ValueType::STRING ? 's' : 'p';
+			s += '/';
+		}
+		return Value::String(s + std::to_string(a.has(1) ? items(static_cast<DictObject *>(a.v(1).ref.get())->items.begin()->second).size() : 0));
 	});
 	m.fn("Take", {{"n", "int"}, {"@p", "Pt"}}, "Pt | bool | None", "While n is above 0: p becomes the point at n, and the answer is true.", [&P](Args &a) {
 		if (a.i(0) <= 0) return Value::Bool(false);

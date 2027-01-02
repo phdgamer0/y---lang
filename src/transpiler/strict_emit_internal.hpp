@@ -1480,6 +1480,7 @@ public:
 	void ixNote(const FT &f, rng::W bound);
 	bool ftIv(const FT &f, rng::W &lo, rng::W &hi);
 	bool ftOk(const Em &e) { return e.k == K::I && e.big && e.ft && e.ftc == e.c; }
+	std::map<const BinExpr *, MethodCallExpr *> libOps; // the operators of library objects as the method calls they are
 	Em binExpr(BinExpr *b);
 	Em fxBinary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col);
 	Em fxCall(CallExpr *c, uint8_t k);
@@ -1551,6 +1552,13 @@ public:
 	bool isPlace(Expr *x);
 	std::string vOf(const Em &v, int line, int col);
 	Em fromV(const std::string &v, TypeP t, int line, int col);
+	static bool libHeldT(Expr *e); // a list or dict that a library object holds (strict_emit_libheld.cpp)
+	bool libHeld(Expr *e, std::string &v);
+	std::string heldArg(Expr *e, TypeP want); // a value put into such a list or dict, or into a property
+	bool libHeldMethod(MethodCallExpr *m, Em &out);
+	bool libHeldIn(BinExpr *b, Em &out);
+	bool libHeldStore(AssignStmt *a, std::string &out, const std::string &I);
+	void checkLibHeld(const std::vector<Stmt *> &body);
 	std::string loc(Expr *e) { return std::to_string(e->line) + ", " + std::to_string(e->col); }
 	Em libCall(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col);
 	bool rxLet(LetStmt *l, std::string &out);
@@ -1560,6 +1568,9 @@ public:
 	std::map<std::string, std::string> constStrs;  // `let const NAME = "text"` (a plain literal), by name: a name bound once in the program is that text everywhere
 	std::map<std::string, std::string> rxScans;	  // Regex pattern text -> the name of its scanner struct, empty when PCRE2 keeps it
 	std::string rxScanFor(Expr *pat);			  // the scanner of a pattern known at compile time (a literal or a global const text), or empty
+	Em libLit(Expr *e);
+	Em libArg(Expr *a, std::string &refDecls, std::string &refBack);
+	Em withRefs(const Em &res, const std::string &refDecls, const std::string &refBack);
 	Em libCall0(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col);
 	// FFI (docs/ffi.md): `extern` functions are direct calls through function pointers that are resolved when the program starts (src/transpiler/ffi_emit.inc)
 	std::set<uint64_t> ffiDeclared;

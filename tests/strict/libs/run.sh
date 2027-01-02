@@ -4,6 +4,7 @@
 #  ok_*.ymm   the strict checker accepts the file with the library's signatures, the VM prints <name>.expected, and the native
 #             executable (ymm -t: the library is loaded through the VM value bridge) prints the same
 #  vm_*.ymm   the checker accepts the file and the VM prints <name>.expected; the native backend refuses it
+#  plain_*.ymm a file without #mode=strict: the VM prints <name>.expected and the native executable the same
 #  bad_*.ymm  the checker refuses the file: the diagnostics equal <name>.expected
 #  nosig_*.ymm the library is installed without its description file: the file is refused with the reason
 # Two lanes on Linux: the library as usual, and compiled with -DYLANG_LIBRARY -DYLANG_HOST_TABLE (what a library is on Windows: the functions and shared variables of ymm
@@ -62,18 +63,18 @@ lane() { # lane NAME: everything below, with the library built as the lane says
 	[ -f KitTest.json ] || { echo "FAIL: the library wrote no KitTest.json"; return 1; }
 	# the native builds are the slow part: YMM_TEST_JOBS at once
 	export to ymm
-	[ $update = 1 ] || ls ok_*.ymm | xargs -P "${YMM_TEST_JOBS:-1}" -I{} ${YMM_SLOT:-} bash -c '$to "$ymm" -t "$1" > "${1%.ymm}.build.log" 2>&1' _ {}
-	for f in ok_*.ymm bad_*.ymm vm_*.ymm; do
+	[ $update = 1 ] || ls ok_*.ymm plain_*.ymm | xargs -P "${YMM_TEST_JOBS:-1}" -I{} ${YMM_SLOT:-} bash -c '$to "$ymm" -t "$1" > "${1%.ymm}.build.log" 2>&1' _ {}
+	for f in ok_*.ymm bad_*.ymm vm_*.ymm plain_*.ymm; do
 		name="${f%.ymm}"
 		n=$((n + 1))
 		case "$name" in
-		ok_*)
+		ok_* | plain_*)
 			out="$($to "$ymm" "$f" 2>&1 </dev/null | norm)"
 			if [ $update = 1 ]; then printf '%s\n' "$out" > "$here/$name.expected"; continue; fi
 			if [ "$out" != "$(norm < "$here/$name.expected")" ]; then
 				echo "FAIL $name: the VM output differs from $name.expected"; diff <(printf '%s\n' "$out") <(norm < "$here/$name.expected") | head -10; fail=1; continue
 			fi
-			rep="$("$ymm" --emit-cpp --strict-report "$f" -o /dev/null 2>&1 </dev/null | grep '^strict-native')"
+			rep="strict-native: yes"; [ "${name#ok_}" = "$name" ] || rep="$("$ymm" --emit-cpp --strict-report "$f" -o /dev/null 2>&1 </dev/null | grep '^strict-native')"
 			[ $win = 1 ] && case "$rep" in "strict-native: no: concurrency"* | "strict-native: no: "*"type Mutex["*) continue ;; esac # tasks and locks are VM-only on Windows
 		[ "$rep" = "strict-native: yes" ] || { echo "FAIL $name: not on the native backend ($rep)"; fail=1; continue; }
 			grep -q "^Successfully built native executable" "$name.build.log" || { echo "FAIL $name: native build"; tail -5 "$name.build.log"; fail=1; continue; }

@@ -653,6 +653,24 @@ static bool fixedTuple(TypeP t, bool in = false) { // a tuple with a fixed-width
 }
 static bool setInside(TypeP t) { return t && t->k != TK::Func && std::any_of(t->args.begin(), t->args.end(), [](TypeP a) { return kindOf(a) == K::SE || setInside(a); }); }
 
+static bool vmForm(TypeP t) { // ys::vof makes the VM's value of it (the parts of a dict, an optional or a union given to a library)
+	switch (kindOf(t)) {
+	case K::I: case K::LI: return !bigT(t) && !(t->k == TK::List && bigT(t->args[0]));
+	case K::F: case K::B: case K::S: case K::N: case K::NM: case K::LF: case K::LB: case K::RG: return true;
+	case K::D: case K::G: case K::T: case K::P: case K::U: return !isClassUnion(t) && !fixedTuple(t) && !setInside(t) && !noVmForm(t) && std::all_of(t->args.begin(), t->args.end(), vmForm);
+	default: return false;
+	}
+}
+static bool strCells(TypeP t) { return t && t->k != TK::Func && ((t->k == TK::List && t->args.size() == 1 && t->args[0]->k == TK::Str) || std::any_of(t->args.begin(), t->args.end(), strCells)); }
+static bool fromVm(TypeP t, bool frozen) { // ys::read_back knows it (the values of a dict, the members of a union)
+	switch (kindOf(t)) {
+	case K::I: case K::LI: return !bigT(t) && !(t->k == TK::List && bigT(t->args[0]));
+	case K::F: case K::B: case K::S: case K::N: case K::NM: case K::LF: case K::LB: case K::RG: return true;
+	case K::D: case K::G: case K::T: case K::U: case K::P: return !isClassUnion(t) && !fixedTuple(t) && !setInside(t) && !noVmForm(t) && (frozen || !strCells(t)) && std::all_of(t->args.begin(), t->args.end(), [&](TypeP a) { return fromVm(a, frozen); });
+	default: return false;
+	}
+}
+
 std::string Emitter::vOf(const Em &v, int line, int col) {
 		if (v.k == K::FN && v.ty ? noVmForm(v.ty->ret) || std::any_of(v.ty->args.begin(), v.ty->args.end(), [](TypeP a) { return noVmForm(a); }) : noVmForm(v.ty)) unsup("a function, bitset or ordered map that the VM's own code would work on", line, col);
 		switch (v.k) {
@@ -677,10 +695,10 @@ std::string Emitter::vOf(const Em &v, int line, int col) {
 			const std::string call = "f.f(" + as + ")";
 			return "ys::V::native([f = " + v.c + "](const std::vector<ys::V> &a) -> ys::V { " + (kindOf(v.ty->ret) == K::N ? call + "; return ys::V::none();" : "return " + (fixed(v.ty->ret) || fixedTuple(v.ty->ret) ? vOf(Em{call, kindOf(v.ty->ret), false, v.ty->ret}, line, col) : "ys::vof(" + call + ")") + ";") + " }, " + std::to_string(v.ty->args.size()) + ", \"\")";
 		}
-		case K::D: { K dk = kindOf(v.ty->args[0]), dv = kindOf(v.ty->args[1]); if (!(dk == K::I || dk == K::S) || !(dv == K::I || dv == K::F || dv == K::B || dv == K::S || dv == K::LI || dv == K::LF || dv == K::LB) || bigT(v.ty->args[0]) || bigT(v.ty->args[1])) unsup("argument of this type for a library call", line, col); return "ys::vof(" + v.c + ")"; }
+		case K::D: if (!vmForm(v.ty)) unsup("argument of this type for a library call", line, col); return "ys::vof(" + v.c + ")";
 		case K::NL: return "((void)(" + v.c + "), ys::V::none())";
 		case K::SE: if (kindOf(v.ty->args[0]) != K::I) unsup("argument of this type for a library call", line, col); return "ys::vof(ys::ssnap(" + v.c + "))"; // a set[int] as a list, in the table's order
-		case K::P: { K ik = kindOf(optInner(v.ty)); if (!(ik == K::I || ik == K::F || ik == K::B || ik == K::S)) unsup("argument of this type for a library call", line, col); return "ys::vof(" + v.c + ")"; }
+		case K::P: if (!vmForm(optInner(v.ty))) unsup("argument of this type for a library call", line, col); return "ys::vof(" + v.c + ")";
 		case K::RG: return v.c;
 		case K::VC: return "(" + v.c + ").v";
 		case K::TL: return v.c;
@@ -708,14 +726,12 @@ Em Emitter::fromV(const std::string &v, TypeP t, int line, int col) {
 		case K::G: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::NM: r.c = "ys::from<ys::Num>(" + v + ")"; break;
 		case K::U:
-			for (TypeP a : t->args) { // ys::read_back knows the scalar members
-				const K ak = kindOf(a);
-				if (ak != K::I && ak != K::F && ak != K::B && ak != K::S && ak != K::N) unsup("a union with a member of type " + a->str() + " from a library call", line, col);
-			}
-		 r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
+			for (TypeP a : t->args) if (kindOf(a) != K::I && !fromVm(a, strFrozen)) unsup("a union with a member of type " + a->str() + " from a library call", line, col);
+			r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::T: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::SE: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
-		case K::D: if ((dictCell(t->args[1]) && !(t->args[1]->k == TK::List && (kindOf(t->args[1]) == K::LI || kindOf(t->args[1]) == K::LF || kindOf(t->args[1]) == K::LB || (strFrozen && t->args[1]->args.size() == 1 && t->args[1]->args[0]->k == TK::Str)))) || bigT(t->args[1]) || kindOf(t->args[1]) == K::NM || kindOf(t->args[1]) == K::U) unsup("library result of type " + t->str(), line, col); r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; r.ty = t; break;
+		case K::VC: r.c = "ys::Vec(ys::vec_dup(" + v + "))"; r.ty = t; break; // (a field of a library object: the VM copies it too, except where checkLibHeld refuses)
+		case K::D: if (!fromVm(t, strFrozen)) unsup("library result of type " + t->str(), line, col); r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; r.ty = t; break;
 		case K::RG: r.c = v; r.ty = t; break;
 		case K::P: r.c = "ys::from_opt<" + cppT(optInner(t)) + ">(" + v + ")"; break;
 		case K::N: r.c = "((void)" + v + ")"; break;
@@ -1797,6 +1813,11 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		if (idx.k != K::I && !(idx.k == K::S && ix->base->sty->k == TK::Dict && jsonT(ix->base->sty))) unsup("index of this type", ix->line, ix->col);
 		return fromV("ys::vm_index(" + base.c + ", " + vOf(idx, ix->line, ix->col) + ", " + where + ")", ix->sty, ix->line, ix->col);
 	}
+	if (std::string held; ix->index->type != ExprType::SLICE && ix->index->type != ExprType::RANGE && libHeld(ix->base, held)) { // `req.headers["host"]`: the one element, out of the dict the library object holds
+		Em idx = ex(ix->index);
+		if (idx.k != K::I && idx.k != K::S) unsup("index of this type", ix->line, ix->col);
+		return fromV("ys::vm_index(" + held + ", " + vOf(idx, ix->line, ix->col) + ", " + where + ")", ix->sty, ix->line, ix->col);
+	}
 	if (ix->base->sty && ix->base->sty->k == TK::Range && ix->index->type != ExprType::SLICE && ix->index->type != ExprType::RANGE) { // LT-B1: r[i] on a range value: the VM's own indexing
 		if (!intRangeExpr(ix->base) && !(ix->base->sty->args.size() == 1 && (ix->base->sty->args[0]->k == TK::Int || ix->base->sty->args[0]->k == TK::Float) && ix->sty && ix->sty->k == ix->base->sty->args[0]->k)) unsup("indexing a range of unknown element type", ix->line, ix->col);
 		Em base = ex(ix->base);
@@ -1987,7 +2008,19 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 }
 
 Em Emitter::binExpr(BinExpr *b) {
+	if (b->op == TokenType::COLON && b->argForm == '%') // `%name = value` that stays named: an option of a library function
+		return Em{"ys::named_arg(" + quote(static_cast<StringExpr *>(b->left)->val) + ", " + vOf(libLit(b->right), b->line, b->col) + ")", K::RG};
+	if (b->res && b->res->kind == Resolved::BuiltinMethod) { // an operator of a library object: `v + w` is `v.__plus__(w)`
+		MethodCallExpr *&call = libOps[b];
+		if (!call) {
+			const bool one = !b->left || b->unary;
+			call = new MethodCallExpr(one ? b->right : b->left, b->res->name, one ? std::vector<Expr *>{} : std::vector<Expr *>{b->right});
+			call->line = b->line, call->col = b->col, call->sty = b->sty, call->res = b->res;
+		}
+		return ex(call);
+	}
 	{ Em nb; if (nativeBinEmit(b, nb)) return nb; } // D187
+	{ Em nb; if (libHeldIn(b, nb)) return nb; }
 	if (b->sty && isStackArray(b->sty) && b->op == TokenType::STAR && b->left && b->left->type == ExprType::LIST) return stackRep(b); // `[v] * N` (D187)
 	// S23: an operand written `@a` is the value of a (scalar variable): `@a + 1`, `-@a`, `@a === 1`
 	for (Expr **opd : {&b->left, &b->right})
@@ -2122,6 +2155,12 @@ Em Emitter::binExpr(BinExpr *b) {
 			if (r->type == ExprType::VAR && enumDecls.count(static_cast<VarExpr *>(r)->name) && r->sty && r->sty->k == TK::ClassObj && b->left->sty && b->left->sty->k != TK::ClassObj) // no value is an instance of an enum: its members are ints or strings
 				return Em{"((void)(" + ex(b->left).c + "), " + (neg ? "true" : "false") + ")", K::B};
 			{ StrictTest st; if (strictTestParse(b, st) && st.src->sty && (tagKind(kindOf(st.src->sty)) || st.src->sty->k == TK::Json || fileUnionT(st.src->sty) || isFxUnion(st.src->sty) || isWideUnion(st.src->sty) || fxOrNone(st.src->sty))) return tagTest(st, b->line, b->col); }
+			if (TypeP lt = b->left->sty; lt && fileUnionT(lt) && r->sty && r->sty->k == TK::ClassObj) { // `p is Raylib.Image` of an `Image | None`: the one library object among the members
+				int objs = 0;
+				bool same = false;
+				for (TypeP a : lt->args) if (libValT(a) || libClassType(a)) { objs++; same = same || a->name == r->sty->name; }
+				if (objs == 1 && same) return tagTest(StrictTest{b->left, neg, [n = r->sty->name](TypeP a) { return a->k == TK::Class && a->name == n; }}, b->line, b->col);
+			}
 			if (r->type == ExprType::VAR && gUserClasses.count(static_cast<VarExpr *>(r)->name) && b->left->sty && (isClassUnion(b->left->sty) || isGenUnion(b->left->sty) || [&] { VarInfo *lv = b->left->type == ExprType::VAR ? find(static_cast<VarExpr *>(b->left)->name) : nullptr; return lv && lv->k == K::U && b->left->sty->k == TK::Union; }())) { // (also a union narrowed to `A | None` that the variable still holds as its variant)
 				std::string cn = static_cast<VarExpr *>(r)->name;
 				bool exact = false, related = false;

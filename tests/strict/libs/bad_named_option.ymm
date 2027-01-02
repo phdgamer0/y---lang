@@ -1,0 +1,11 @@
+#mode=strict
+~ the entries of an options dict have types: a wrong one, an unknown name and a function with other parameters are errors
+import KitTest
+define function two(const a: str, const b: str) -> int: { return length(a + b) }
+define function main() -> None: {
+   println(KitTest.Options("a", %width = "3"))
+   println(KitTest.Options("a", %widht = 3))
+   println(KitTest.Options("a", %on_change = two))
+   println(KitTest.Window("a", %color = ["red"]))
+   println(KitTest.Window("a", %height = "3"))
+}

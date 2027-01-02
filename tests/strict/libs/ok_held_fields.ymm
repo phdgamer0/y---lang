@@ -1,0 +1,79 @@
+#mode=strict
+~ lists, dicts and unions that a library object holds: an element, a method and a store reach the library's own value; whole values of every described shape
+import KitTest
+define function kind(const v: str | bytes | int | None) -> KitTest.Pt | int | None: {
+   if v is str as const s: { return length(s) }
+   if v is bytes as const b: { return KitTest.Pt.at(length(b)) }
+   if v is int as const n: { return n * 2 }
+   return None
+}
+define function shape(const v: str | bytes | list[int]) -> str: {
+   if v is str as const s: { return "text " + s }
+   if v is bytes as const b: { return "bytes " + string(length(b)) }
+   if v is list as const xs: { return "list " + string(sum(xs)) }
+   return "?"
+}
+define function change(xs: list[str]) -> None: {
+   xs.append("c")
+   println(xs)
+}
+define function main() -> None: {
+   let box := KitTest.Box("one")
+   println(box.tags[0], box.meta["name"], box.grid[0][1], box.grid[-1], box.points["b"].x, box.near === None, shape(box.value))
+   box.meta["name"] = "two"
+   box.meta["new"] = f"n{1 + 1}"
+   box.tags[1] = "bag"
+   box.tags.append("x")
+   box.grid[0][1] = 20
+   box.grid[1].append(4)
+   box.grid[1][0] += 30
+   box.weights[0] += 1.0
+   box.weights.append(2.5)
+   println(box.text())
+   println("name" is in box.meta, "nope" is in box.meta, "nope" is not in box.meta, box.meta.get("kind", "-"), box.meta.get("k", "-"), box.meta.keys())
+   println(length(box.meta), length(box.tags), box.tags.join("+"), "bag" is in box.tags, box.weights.sorted(true))
+   box.meta.pop("new")
+   box.tags.pop(0)
+   println(box.meta, box.tags)
+   for const k, v in box.meta do: { print(k, v, "") }
+   for const row in box.grid do: { print(row, "") }
+   println()
+   box.value = bytes("abc")
+   println(shape(box.value))
+   box.value = [1, 2, 3]
+   println(shape(box.value), box.value)
+   box.value = "t" + "u"
+   println(shape(box.value))
+   box.near = KitTest.Pt.at(9)
+   let const near: KitTest.Pt | None = box.near
+   if near is not None: {
+      println(near.x)
+   }
+   box.near = None
+   println(box.near === None)
+   box.meta = {"only": "this"}
+   box.tags = ["a", "b"]
+   let const meta: dict[str, str] = box.meta
+   let const points: dict[str, KitTest.Pt] = box.points
+   println(meta, points["a"].x, length(points), box.tags)
+   try: { println(box.meta["gone"]) } catch Error as e do: { println(e.__class_name__, e.message) }
+   try: { box.tags[5] = "x" } catch Error as e do: { println(e.__class_name__, e.message) }
+   let const rate := 2.5
+   let const parts: dict[str, str | int | float | bool] = {"a": 1, "b": "x", "c": rate, "d": true}
+   println(KitTest.Describe(parts), KitTest.Describe({"n": 1}), KitTest.Describe({"k": "v"}, %lists = {"p": [1, 2]}))
+   let const words: dict[str, str] = {"w": "z"}
+   println(KitTest.Describe(words))
+   for let i = 0 if i < 4 then i++ do: {
+      let const got: KitTest.Pt | int | bytes | None = KitTest.Mixed(i)
+      if got is None: { println("none") }
+      elif got is int as const n: { println("int", n) }
+      elif got is bytes as const b: { println("bytes", b) }
+      else: { println("point") }
+   }
+   println(KitTest.Send(kind))
+   let copied := box.tags
+   copied.append("mine")
+   let const rows: list[list[str]] = [$box.tags]
+   change(box.tags)
+   println(box.tags, copied, rows)
+}

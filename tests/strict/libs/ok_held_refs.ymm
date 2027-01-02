@@ -1,0 +1,39 @@
+#mode=strict
+~ reference arguments of a library method, a vector and a number-or-None in a field, type tests of a call's own result
+import KitTest
+define function main() -> None: {
+   let box := KitTest.Box("b")
+   let w := 1
+   let label := "l"
+   let at := KitTest.Pt.origin()
+   println(box.measure(2.5, @w), w)
+   println(box.measure(%scale = -1, %w = @w, %at = @at), w, at.x)
+   box.measure(1, @w, @label)
+   println(w, label)
+   if box.measure(3, @w, @label, @at): { println(w, label, at.x) }
+   println(KitTest.Mixed(0) is None, KitTest.Mixed(1) is None, KitTest.Mixed(1) is int, KitTest.Mixed(2) is bytes, KitTest.Mixed(3) is not None)
+   println(KitTest.Pick(0) is None, KitTest.Pick(1) is str, KitTest.Pick(2) is str)
+   println(KitTest.Take(2, @at) is bool, at.x)
+   let point: KitTest.Pt | None = None
+   let text: str | None = None
+   println(box.measure(2.5, @w, %at = @point), w, text)
+   if point is KitTest.Pt as const p: { println(p.x, point is KitTest.Pt, point is not KitTest.Pt) }
+   println(KitTest.Take(3, @point), KitTest.Measure("abc", %name = @text), text)
+   let xs: list[float] = [9.5]
+   let const before := xs
+   println(KitTest.Fill(@xs, 2), xs, before)
+   println(KitTest.Fill(None, 2), KitTest.Fill(%n = 2), KitTest.Fill(%n = 1, %xs = @xs), xs)
+   if KitTest.Pick(1) is not None: { println("there") }
+   let v: vector[float] = box.origin
+   v.expand(2)
+   println(v, box.origin, box.origin[1], box.origin.dimension())
+   box.origin = <3.5, 4.5>
+   println(box.origin + <1.0, 1.0>, v)
+   println(box.limit is None, box.limit)
+   let open := KitTest.Box("c")
+   open.limit = 2.5
+   let const limit: int | float | None = open.limit
+   if limit is not None: { println(limit + 1) }
+   open.limit = 4
+   println(open.limit)
+}

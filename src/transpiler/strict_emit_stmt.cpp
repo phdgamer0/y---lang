@@ -760,6 +760,7 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 		std::string I = ind(d);
 		if (a->lockType) unsup("typed field assignment", a->line, a->col);
 		Expr *tg = a->target;
+		if (tg->type == ExprType::INDEX && libHeldStore(a, out, I)) return;
 		if (tg->type == ExprType::INDEX) constResult(static_cast<IndexExpr *>(tg)->base);
 		if (a->op == TokenType::ASSIGN && (tg->type == ExprType::INDEX || tg->type == ExprType::GET)) aliasStore(a->value); // N9
 		if (a->op == TokenType::ASSIGN && tg->type == ExprType::GET && sharedResult(a->value) && aliasOf(a->value).key != aliasKey(tg)) unsup("the result of a method that hands out a list, dict or set something else holds, stored in a field (the VM shares it)", a->line, a->col); // (`self.xs = self.xs.sort()` is fine)
@@ -989,18 +990,14 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				K fk = kindOf(tg->sty);
 				Em recv = ex(g->object);
 				Em nv;
-				if (a->op == TokenType::ASSIGN) nv = ex(a->value);
+				if (a->op == TokenType::ASSIGN) nv.k = kindOf(a->value->sty);
 				else {
 					if (!(fk == K::I || fk == K::F || fk == K::S)) unsup("compound assignment to a library property of this type", a->line, a->col); // the type of an `any` property is not known here
 					nv = compound(a, ex(tg));
 				}
-				if (!(nv.k == K::I || nv.k == K::F || nv.k == K::B || nv.k == K::S || (nv.k == K::RG && a->op == TokenType::ASSIGN && libClassType(nv.ty)) || (nv.k == K::D && a->op == TokenType::ASSIGN && freshContExpr(a->value)))) unsup("a library property assigned a value of this type", a->line, a->col);
 				if (fk == K::F && nv.k != K::F) unsup("an int stored in a float library property (the VM keeps it an int)", a->line, a->col);
-				if (nv.k == K::S && a->op == TokenType::ASSIGN) { // the VM stores the very string cell of a variable, an element or a field (a later in-place change shows in the property): only a new string, or a program that changes no string in place, is told apart
-					ExprType vt = a->value->type;
-					if (!(vt == ExprType::STRING || vt == ExprType::FSTRING || (vt == ExprType::BINARY && static_cast<BinExpr *>(a->value)->op == TokenType::PLUS)) && !strFrozen) unsup("a library property assigned a string that something else holds (the VM shares the string cell)", a->line, a->col);
-				}
-				out += I + "{ ys::V _o = " + recv.c + "; ys::set_field(_o, " + quote(g->name) + ", " + vOf(nv, a->line, a->col) + ", " + std::to_string(g->line) + ", " + std::to_string(g->col) + "); }\n";
+				const std::string val = a->op == TokenType::ASSIGN ? heldArg(a->value, pt) : vOf(nv, a->line, a->col);
+				out += I + "{ ys::V _o = " + recv.c + "; ys::set_field(_o, " + quote(g->name) + ", " + val + ", " + std::to_string(g->line) + ", " + std::to_string(g->col) + "); }\n";
 				return;
 			}
 			if (!g->object->sty || !classOfType(g->object->sty)) unsup("assignment to this attribute", a->line, a->col);
@@ -1432,6 +1429,13 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 				out += I + "    auto " + iv + " = " + idx.c + ";\n";
 				out += I + "    " + cppT(rt) + " " + vv + " = " + ex(a->value).c + ";\n";
 				out += I + "    ys::at_w(" + base.c + ", " + iv + ", " + where + ") = " + vv + ";\n" + I + "}\n";
+				return;
+			}
+			if (base.k == K::RG && libList(ix->base->sty) && a->op == TokenType::ASSIGN && ix->index->type != ExprType::SLICE && ownVmList(ix->base) && !runsCode(ix->index)) { // a list of library objects: the VM's list, whose element becomes the object itself
+				Em idx = ex(ix->index), v = ex(a->value);
+				if (idx.k != K::I) unsup("index of this type", a->line, a->col);
+				const std::string bv = tmp();
+				out += I + "{ const ys::V " + bv + " = " + base.c + ", " + bv + "i = " + vOf(idx, ix->line, ix->col) + "; ys::vm_store(" + bv + ", " + bv + "i, " + vOf(v, a->line, a->col) + ", " + std::to_string(a->line) + ", " + std::to_string(a->col) + "); }\n";
 				return;
 			}
 			if (!isList(base.k)) unsup("element assignment on this type", a->line, a->col);

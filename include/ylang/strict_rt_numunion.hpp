@@ -114,15 +114,49 @@ template <class A, class B> inline bool utreq(const A &a, const B &b) { return u
 // `===`: the same alternative and the same value (std::variant's own ==)
 template <class... T> inline bool ustrict(const std::variant<T...> &a, const std::variant<T...> &b) { return ueq(a, b); }
 // the value of a union read back from the VM's own value
+template <class T> struct is_cell : std::false_type {}; // a list or dict member of a union
+template <class T> struct is_cell<ys::Cp<T>> : std::true_type { using type = T; };
+template <class T> struct is_vec : std::false_type {};
+template <class T> struct is_vec<std::vector<T>> : std::true_type {};
+template <class T> inline bool elem_fits(const V &v) { // can this element be read as a T (which of two list members the VM's list is)
+	const int f = V::form(v);
+	if constexpr (std::is_same_v<T, i64>) return f == 1;
+	else if constexpr (std::is_same_v<T, double>) return f == 1 || f == 3;
+	else if constexpr (std::is_same_v<T, B8> || std::is_same_v<T, bool>) return f == 4;
+	else if constexpr (std::is_same_v<T, std::string>) return f == 5;
+	else if constexpr (is_cell<T>::value) return f == (is_vec<typename is_cell<T>::type>::value ? 7 : 8);
+	else return true;
+}
+template <class A, class U> inline bool read_cell(const V &v, int f, U &dst) { // the list or dict member A, when v is one
+	if constexpr (is_cell<A>::value) {
+		using S = typename is_cell<A>::type;
+		if constexpr (is_vec<S>::value) {
+			if (f != 7) return false;
+			for (size_t i = 0, n = V::len(v); i < n; i++) if (!elem_fits<typename S::value_type>(V::at(v, i))) return false;
+		} else if (f != 8) return false;
+		auto c = ys::mkcell<S>();
+		read_back(v, *c);
+		dst = std::move(c);
+		return true;
+	} else return false;
+}
+template <class... T> inline void read_back(const V &v, std::variant<T...> &dst);
+template <class... T> inline void read_other(const V &v, std::variant<T...> &dst) { // bytes, a list, a dict or an object of a library class
+	const int f = V::form(v);
+	if constexpr ((std::is_same_v<T, Bytes> || ...)) if (f == 6) { dst = Bytes(v); return; }
+	if constexpr ((is_cell<T>::value || ...)) if ((read_cell<T>(v, f, dst) || ...)) return;
+	if constexpr ((std::is_same_v<T, V> || ...)) { dst = v; return; }
+	else raise("TypeError", "internal: a value of another kind in a union", 0, 0);
+}
 template <class... T> inline void read_back(const V &v, std::variant<T...> &dst) {
 	switch (V::tag(v)) {
 	case 0: if constexpr ((std::is_same_v<T, std::monostate> || ...)) dst = std::monostate{}; break;
-	case 1: if constexpr ((std::is_same_v<T, i64> || ...)) dst = as_int(v, S_ELEM, "", 0, 0); else if constexpr ((std::is_same_v<T, Num> || ...)) dst = Num(as_I(v)); break; // (a small int in a union with a bigint member and no int member is that bigint)
+	case 1: if constexpr ((std::is_same_v<T, i64> || ...)) dst = as_int(v, S_ELEM, "", 0, 0); else if constexpr ((std::is_same_v<T, Num> || ...)) dst = Num(as_I(v)); else if constexpr ((std::is_same_v<T, double> || ...)) dst = as_f(v); break; // (a small int in a union with a bigint member and no int member is that bigint)
 	case 2: if constexpr ((std::is_same_v<T, Num> || ...)) dst = Num(as_I(v)); break;
 	case 3: if constexpr ((std::is_same_v<T, double> || ...)) dst = as_f(v); break;
 	case 4: if constexpr ((std::is_same_v<T, bool> || ...)) dst = as_b(v); break;
 	case 5: if constexpr ((std::is_same_v<T, std::string> || ...)) dst = as_s(v); break;
-	default: raise("TypeError", "internal: a value of another kind in a union", 0, 0);
+	default: read_other(v, dst);
 	}
 }
 // a value of another union (or a scalar, None, an optional) as a union of this type: every alternative of the source exists in the target

@@ -1,0 +1,13 @@
+#mode=strict
+~ an operator the library does not describe, or an operand it does not take
+import KitTest
+define function main() -> None: {
+   let const a := KitTest.Pt.at(3)
+   let const b0 := KitTest.Pt.at(4)
+   println(a * 2, a + "x", 2 + a, a < b0)
+   let b := KitTest.Buffer(4)
+   b += 1
+   println(-b)
+   let const n: int = a + a
+   println(n)
+}

@@ -1,0 +1,11 @@
+#mode=strict
+~ what a library writes through a reference must fit the variable
+import KitTest
+define function main() -> None: {
+   let w := 1
+   println(KitTest.Measure("abc", %h = @w), w)
+   let p: KitTest.Pt | None = None
+   println(KitTest.Take(1, @p))
+   let s := "x"
+   println(KitTest.Divmod(7, 2, @s), KitTest.Fill(3))
+}

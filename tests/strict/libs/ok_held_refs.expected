@@ -1,0 +1,18 @@
+true 25
+false -10 77
+10 +
+30 + 77
+true false true true true
+true false true
+true 2
+true 25 None
+77 true false
+true true abc!
+2 [0.5, 1.5] [9.5]
+0 0 1 [0.5]
+there
+<1.5, 2.0, 0.0, 0.0> <1.5, 2.0> 2.0 2
+<4.5, 5.5> <1.5, 2.0, 0.0, 0.0>
+true None
+3.5
+4

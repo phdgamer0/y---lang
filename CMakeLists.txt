@@ -245,6 +245,7 @@ set(CORE_SOURCES
     src/transpiler/strict_emit_alias.cpp
     src/transpiler/strict_emit_rxscan.cpp
     src/transpiler/strict_emit_borrow.cpp
+    src/transpiler/strict_emit_libheld.cpp
     src/transpiler/strict_emit_levels.cpp
     src/transpiler/strict_emit_value.cpp
     src/transpiler/strict_emit_nest.cpp

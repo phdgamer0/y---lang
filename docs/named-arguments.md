@@ -24,6 +24,25 @@ default (the table says which). A positional argument after a named one is a syn
 Errors (the same for user and built-in functions): unknown name (with a "did you mean"), a name given twice, a required parameter missing, a skipped parameter
 without a default.
 
+### `%sep` of the print functions
+
+`print`, `println`, `eprint` and `eprintln` are `(*values: any, sep: str = " ") -> None`:
+
+```
+println(1, 2, 3, %sep = ", ")             ~ 1, 2, 3
+print("a", "b", %sep = "")                ~ ab
+```
+
+`sep` stands after `*values`, so it can only be given by name: a text without the name is one more value. Only a `str` is taken.
+
+### Library functions
+
+Every parameter a library declares has a name (`docs/libraries.md`). An optional one that is left out between two given ones needs no default
+in the table: the library sees it as not given. None given for an optional parameter means the same.
+
+Settings that a library function takes as a dict can be given one by one: `Tui.Input("", "name", %password = true)` and
+`Tui.Input("", "name", {"password": true})` are the same call when the library declares the setting. Such a setting is by name only, and its type is checked.
+
 ### The bare form `a = 1`
 
 * a call of your own function, constructor or method: still a named argument, with the warning W0051 `bare-named-argument` (an error with `--release`); `ymm fix` rewrites it.
@@ -60,10 +79,10 @@ Channel(*args: any) -> channel[any]
 Mutex(*args: any) -> mutex[any]
 RwLock(*args: any) -> rwlock[any]
 Atomic(*args: any) -> atomic[any]
-println(*values: any) -> None
-print(*values: any) -> None
-eprintln(*values: any) -> None
-eprint(*values: any) -> None
+println(*values: any, sep: str = " ") -> None
+print(*values: any, sep: str = " ") -> None
+eprintln(*values: any, sep: str = " ") -> None
+eprint(*values: any, sep: str = " ") -> None
 length(value: sized) -> int
 input() -> str
 input(prompt: any) -> str
@@ -203,6 +222,10 @@ atomic[T].fetch_sub(value: T) -> T
 
 ```
 bigint.round() -> bigint
+bigint.digit_sum() -> int
+bigint.digits() -> list[int]
+bigint.is_even() -> bool
+bigint.is_odd() -> bool
 ```
 
 ### bytes
@@ -376,6 +399,7 @@ fixed.to_string() -> str
 ```
 float.round() -> int
 float.round(digits: int) -> float
+float.base(base: int) -> str
 float.pow(exp: num) -> float
 ```
 
@@ -390,11 +414,26 @@ instream.lines() -> list[str]
 ### int
 
 ```
+int.bit_count() -> int
+int.bit_length() -> int
 int.round() -> int
 int.round(digits: int) -> int
+int.digit_sum() -> int
+int.digits() -> list[int]
+int.base(base: int) -> str
 int.divmod(other: int) -> tuple[int, int]
+int.factorial() -> int
+int.gcd(other: int) -> int
+int.lcm(other: int) -> int
+int.is_even() -> bool
+int.is_odd() -> bool
+int.is_prime() -> bool
 int.pow(exp: int) -> int
 int.times(fn: function[(int) -> None]) -> int
+int.to_base(base: int) -> str
+int.to_binary() -> str
+int.to_hex() -> str
+int.to_octal() -> str
 ```
 
 ### list[T]
@@ -482,29 +521,13 @@ mutex[T].try_lock() -> T | None
 
 ```
 num.abs() -> self
-int.bit_count() -> int
-int.bit_length() -> int
 num.ceil() -> int
 num.floor() -> int
 num.trunc() -> int
 num.clamp(lo: self, hi: self) -> self
 num.degrees() -> float
 num.radians() -> float
-int.digit_sum() -> int
-bigint.digit_sum() -> int
-int.digits() -> list[int]
-bigint.digits() -> list[int]
-int.base(base: int) -> str
-float.base(base: int) -> str
-int.factorial() -> int
-int.gcd(other: int) -> int
-int.lcm(other: int) -> int
 num.is_between(lo: num, hi: num) -> bool
-int.is_even() -> bool
-bigint.is_even() -> bool
-int.is_odd() -> bool
-bigint.is_odd() -> bool
-int.is_prime() -> bool
 num.is_integer() -> bool
 num.is_inf() -> bool
 num.is_nan() -> bool
@@ -512,10 +535,6 @@ num.lerp(a: num, b: num) -> float
 num.percent_of(total: num) -> float
 num.sign() -> int
 num.sqrt() -> float
-int.to_base(base: int) -> str
-int.to_binary() -> str
-int.to_hex() -> str
-int.to_octal() -> str
 num.to_string() -> str
 num.to_string(base: int) -> str
 ```
@@ -597,7 +616,7 @@ permission.to_string() -> str
 ```
 range.min() -> int | float
 range.max() -> int | float
-range.step() -> int
+range.step() -> int | float
 range.reverse() -> range
 range.reverse(mutate: bool = true) -> range
 ```
@@ -955,6 +974,7 @@ vector[T].dimension() -> int
 vector[T].magnitude() -> float
 vector[T].unitVec() -> vector[float]
 vector[T].vector_reversal() -> self
+vector[T].expand(n: int) -> self
 vector[T].shrink(n: int) -> self
 vector[T].dot(other: vector[U]) -> float
 vector[T].cross(other: vector[U]) -> float | vector[float]
@@ -975,7 +995,6 @@ vector[T].map(fn: function[(T) -> U]) -> list[U]
 ### vector[int]
 
 ```
-vector[T].expand(n: int) -> self
 vector[int].dot(other: vector[int]) -> int
 vector[int].cross(other: vector[int]) -> float | vector[int]
 ```
@@ -1094,11 +1113,11 @@ vector[int].cross(other: vector[int]) -> float | vector[int]
 ### @Hash
 
 ```
-@Hash.sha256(text: str) -> str
-@Hash.sha1(text: str) -> str
-@Hash.md5(text: str) -> str
-@Hash.fast(text: str) -> int
-@Hash.crc32(text: str) -> int
+@Hash.sha256(text: str | bytes) -> str
+@Hash.sha1(text: str | bytes) -> str
+@Hash.md5(text: str | bytes) -> str
+@Hash.fast(text: str | bytes) -> int
+@Hash.crc32(text: str | bytes) -> int
 @Hash.sha256_file(path: str) -> str
 @Hash.md5_file(path: str) -> str
 ```

@@ -3188,6 +3188,8 @@ bool ByteCodeCompiler::rewriteNamedBuiltin(vector<Expr *> &args, vector<CopyMode
 		lit->col = col;
 		pos.push_back(lit);
 	}
+	for (auto *a : args) // `println(a, b, %sep = ", ")`: the built-in itself takes the name
+		if (isPctE(a) && std::find(rows[0]->kwNames.begin(), rows[0]->kwNames.end(), static_cast<StringExpr *>(static_cast<BinExpr *>(a)->left)->val) != rows[0]->kwNames.end()) pos.push_back(a);
 	args = pos;
 	if (modes) modes->assign(pos.size(), CopyMode::SHALLOW);
 	return true;

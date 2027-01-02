@@ -41,17 +41,19 @@ are read; the other keys (`params`, `doc`, ...) are for the language server and 
 The notation of the built-in tables (`src/strict_sigs.cpp`):
 
 ```
-@KitTest.Add(int, int) -> int              a module function
-@KitTest.Scale(float, float?) -> float     `T?`: an optional parameter (only at the end)
-@KitTest.Combine(int, *Opt | list | int) -> int    `*T`: the last parameter repeats (none included)
-@KitTest.Buffer(int) -> Buffer             a constructor: the module name, the class name
-@KitTest.Pt.at(int) -> Pt                  a static function of a class
+@KitTest.Add(a: int, b: int) -> int        a module function; the names can be used in a call (`%b = 2`)
+@KitTest.Scale(x: float, k: float?) -> float     `T?`: an optional parameter (no required one may follow)
+@KitTest.Combine(base: int, *flags: Opt | list | int) -> int    `*T`: this parameter repeats (none included)
+@KitTest.Options(name: str, options: dict?, *, width: int?, title: str?) -> str    after a `*`: by name only, an entry of the options dict
+@KitTest.Buffer(n: int) -> Buffer          a constructor: the module name, the class name
+@KitTest.Pt.at(x: int) -> Pt               a static function of a class
 @KitTest.Buffer.size() -> int              a method (in "methods"); in `signatures` written without the '@': KitTest.Buffer.size() -> int
 ```
 
 Types: `int float num str bool bigint None any json bytes`, `list[T] set[T] dict[K, V] tuple[...]`, unions `A | B`, the
-classes and enums of the library by their bare name (`Buffer`) or qualified (`KitTest.Buffer`), and a bare `function`
-(any function value). A bare `list`, `dict`, `set`, `tuple`, `vector` is that collection of any element type.
+classes and enums of the library by their bare name (`Buffer`) or qualified (`KitTest.Buffer`), function types
+(`function[(Pt, int) -> bool]`) and a bare `function` (any function value). A row without names is accepted, but its
+arguments cannot be named. A bare `list`, `dict`, `set`, `tuple`, `vector` is that collection of any element type.
 
 Typing rules in strict code:
 
@@ -67,8 +69,15 @@ Typing rules in strict code:
   several types at every level: `Json.stringify({"a": 1, "b": [1, "x"]})`, `Tui.Checkbox("x", false, {"on_change": f})`.
 - A property (`properties` of a class, the fields the constructor sets) reads as its type: `q.version`. A `readonly`
   property cannot be assigned (`const-write`). A parent's properties are inherited.
+- A function listed several times under one name has several forms: the arguments choose the row, and the result is the one of that
+  row (`OpenNN`'s `calculate_outputs` of a `list[list[float]]` is a `list[list[float]]`). A value of a union type fits only a form that takes
+  the whole union. The kit writes the rows with `forms()` (see its README).
+- The operators of an object are its methods `__plus__`, `__minus__`, `__times__`, `__divide__`, ... and `__negative__`: `v + w`, `v * 2` and `-v` of
+  a `Raylib.Vector2` have the type the row says, and `v += w` is `v = v + w` (a new object, as in the VM).
 - A parameter with `"ref": true` is a reference out-parameter (`@T` in a row). The call must pass a writable variable
-  as `@x` (`KitTest.Divmod(17, 5, @rem)`); a plain value, or a const variable, is refused.
+  as `@x` (`KitTest.Divmod(17, 5, @rem)`); a plain value, or a const variable, is refused. What the library writes must fit the
+  variable: `@float` takes a `float` variable, not an `int` one; `@Pt` takes a `Pt` or a `Pt | None` variable, so
+  `let p: KitTest.Pt | None = None` can be filled. An optional one is left out with None or by naming the later ones.
 - `json` (2026-12-19, docs/json-type.md) is the built-in type of JSON-shaped data: `None`, `bool`, `int`, `bigint`, `float`,
   `str`, a list of json, a dict of `str` to json. A library result typed `json` is narrowed with `is dict as d`
   (`dict[str, json]`), `is list as l`, `is int as n`, ...; a parameter typed `json` takes any such value (the checker refuses
@@ -77,6 +86,11 @@ Typing rules in strict code:
 - A result written as a union (`dict | list | str | int | float | bool | None`) is a union type: narrow it with `is`.
   A bare `list` or `dict` member has unknown elements, and a union that has one is not checked against the declared
   type it is assigned to (the checker accepts it, the native backend refuses it); a union of scalars is checked.
+- An optional parameter may be skipped or given None; both mean "not given" to the library.
+- A callback may take wider types than the library gives it, and may return something where `-> None` is asked.
+- A property that holds a list or a dict reads and writes the library's own one: `o.tags[0]`, `o.tags[0] = "x"`, `o.meta["k"]`,
+  `"k" is in o.meta`, `o.tags.append("y")`. `let t: list[str] = o.tags` is a copy. Putting `o.tags` itself into a field or a container
+  shares it in the VM and is refused natively: write `$o.tags`.
 - A class constant (`Pt.LIMIT`) and a module value (`ANSWER`) have the type written in the file.
 
 ### The manifest form
@@ -118,16 +132,16 @@ and every call goes through the VM's value bridge:
   enum and constant reads go through the library's own functions;
 - an error the library raises is an ordinary error of the program (`try` / `catch` as in the VM);
 - a function value (`define function`, a lambda) passed to a `function` parameter is a callable the library's `Caller`
-  can call; an error raised in it passes through the library back to the program;
+  can call; an error raised in it reaches the library as the VM's error does (a library may answer it, as an Http server does with
+  500) and, if the library lets it pass, arrives in the program unchanged, a user error class with its fields included;
 - the library's `__destruct__` runs (on the VM's stand-in object, as the VM does) when the last reference dies, at the
   end of the scope that held it, and the survivors at the end of the program; an object kept in a global lives to the end.
 
 Current limits (the program falls back to the old backend, or is refused with the reason, when it uses them):
 
-- a library object in a list or dict, or compared;
-- `delete`, `$obj` (copy) and `@obj` on a library object;
 - `any` results used for anything but showing;
-- a reference out-parameter of any type but `int`, `float`, `bool`, `str` held in a plain local variable.
+- a reference out-parameter of any type but a scalar, a list of numbers or bools, an object of the library, or `T | None` of a scalar
+  or an object, in a plain local variable.
 
 ## Tests
 

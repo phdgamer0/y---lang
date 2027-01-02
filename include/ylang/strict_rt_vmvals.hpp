@@ -15,6 +15,7 @@ template <class T, class = std::enable_if_t<fx::is_lx<T>>, class = void> inline 
 inline void read_back(const V &v, uint8_t &dst) { dst = fx::from_v<uint8_t>(v); } // (the list element of a uint8 is a type of its own)
 V binop(int tok, const V &a, const V &b, int line, int col);
 // `bytes` (docs/bytes-type.md): the VM's own BytesObject held as a ys::V; only operations that never change it are emitted (a program that changes one is refused)
+void vm_store(const V &base, const V &idx, const V &val, int line, int col); // base[i] = val on a list or dict that a library object holds
 V vm_index(const V &base, const V &idx, int line, int col);									 // base[i]: a uint8 (as a V)
 V vm_slice(const V &base, const V &lo, const V &hi, const V &step, int line, int col); // base[lo:hi:step]; None for a missing part
 bool vm_ord(int mode, const V &a, const V &b);													 // < <= > >= on two bytes (0 1 2 3)

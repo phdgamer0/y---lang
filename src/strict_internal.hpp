@@ -229,6 +229,7 @@ struct StrictTc {
 	std::vector<AsRef> pendingAsRef, asRefAll;
 	std::map<std::string, std::pair<int, int>> narrowAt; // where the test that produced the narrowing of a name is
 	TestInfo *asTest = nullptr;									 // set while the `as` binding of an if / while is checked
+	TypeP testedLibClass(Expr *right);
 	bool parseTest(Expr *c, TestInfo &t);
 	int decideTest(Expr *cond);					 // generics 3: 1 / 0 when a type test is decided by concrete types, -1 unknown, -2 refused (reported)
 	bool testableElems(TypeP t, std::string &why); // generics 6: an element type a test can check
@@ -249,6 +250,7 @@ struct StrictTc {
 	FuncInfo *overloadFor(const std::vector<std::shared_ptr<FuncInfo>> &ms, const std::string &name, TypeP arg, int line, int col, bool &atRunTime, Expr *operand = nullptr);
 	void checkOverrides(const std::string &cls, const std::string &name, Resolved *res, std::vector<Expr *> *args, const std::vector<TypeP> &types, const std::vector<std::string> &names, int line, int col);
 	int chooseOverload(const std::vector<std::shared_ptr<FuncInfo>> &cands, const std::vector<TypeP> &types, const std::vector<std::string> &names, bool &atRunTime, const std::vector<Expr *> *args = nullptr);
+	TypeP libOperator(const char *name, TypeP obj, std::vector<Expr *> args, BinExpr *node);
 	TypeP magicBinary(TokenType op, TypeP L, TypeP R, BinExpr *node, bool *handled, bool inplace);
 	TypeP list(ListExpr *e, TypeP expected);
 	TypeP unionMemberFor(Expr *lit, TypeP expected, TK kind); // D198: the member of a union that a collection literal fits
@@ -310,6 +312,7 @@ struct StrictTc {
 	TypeP classHookResult(CallExpr *c);
 	TypeP methodCall(MethodCallExpr *m, TypeP expected);
 	TypeP builtinMethod(MethodCallExpr *m, TypeP recv, TypeP expected);
+	bool literalFits(Expr *e, TypeP t);
 	TypeP sigCallRows(const std::vector<const SigRow *> &rows, const std::vector<const SigRow *> &all, const std::string &scope, const std::string &name, const std::string &shown, std::vector<Expr *> &args, TypeP recv, Expr *node, bool *found, Resolved::Kind kind, const std::string &owner, bool declaredReceiverConst);
 	bool bindNamedArgs(const std::vector<const SigRow *> &rows, const std::string &shown, std::vector<Expr *> &args, std::vector<const SigRow *> &chosen, Expr *node);
 	TypeP sigCall(const std::string &scope, const std::string &name, const std::string &shown, std::vector<Expr *> &args, TypeP recv, Expr *node, bool *found, Resolved::Kind kind, const std::string &owner, bool declaredReceiverConst);

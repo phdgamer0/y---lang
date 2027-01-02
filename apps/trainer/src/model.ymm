@@ -45,8 +45,7 @@ define function answers(net: OpenNN.NeuralNetwork, const problem: Problem) -> li
    let const inputs: list[list[float]] = [r[:-1] for r in problem.rows]
    let const raw := net.calculate_outputs(inputs)
    let out: list[float] = []
-   for const row in raw do: { if row is list as cells: { let const v := cells[0]
-      if v is float as f: { out.append(f) } } }
+   for const row in raw do: { out.append(row[0]) }
    return out
 }
 define function error_of(net: OpenNN.NeuralNetwork, const problem: Problem) -> float: {

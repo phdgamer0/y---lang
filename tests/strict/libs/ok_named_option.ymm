@@ -1,0 +1,21 @@
+#mode=strict
+~ optional parameters of a library are skipped by naming a later one, None leaves one out, and the entries of an options dict are given as `%name = value`
+import KitTest
+define function main() -> None: {
+   println(KitTest.Window("a", %height = 3))
+   println(KitTest.Window("b", %on_close = define lambda function() -> None: { return None }, %width = 1))
+   println(KitTest.Window(%title = "c", %color = [1, 2.5]), KitTest.Window("d", None, 4))
+   let const w: int | None = None
+   println(KitTest.Window("e", w, 5, %color = [1, 2]))
+   let total := 0
+   let const seen := define lambda function<<@total>>(const s: str) -> int: {
+      total += length(s)
+      return total
+   }
+   println(KitTest.Options("plain"), KitTest.Options("one", %width = 3))
+   println(KitTest.Options("abc", %title = "t", %scale = 2.5, %on_change = seen), total)
+   let const base: dict[str, int] = {"width": 1}
+   println(KitTest.Options("both", base, %sizes = [1, 2]), base)
+   println(KitTest.Options("none", %width = None))
+   try: { println(KitTest.Options("twice", base, %width = 2)) } catch TooManyArgumentsError as e do: { println(e.message) }
+}

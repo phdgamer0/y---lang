@@ -1,0 +1,19 @@
+~ the same calls in a plain file, where the receiver is not known before the program runs: the library itself binds the names
+import KitTest
+define function fill(b, i): {
+   b.set(i, %x = 2.5)
+   b.set(%x = i + 0.5, %i = 0)
+   return b.get(%i = i) + b.get(0)
+}
+define function opt(const f, name): { return f(name, %width = 3, %title = "t") }
+define function main(): {
+   println(fill(KitTest.Buffer(%n = 3), 1))
+   println(opt(KitTest.Options, "one"), KitTest.Options("two", {"a": 1}, %width = 2))
+   let const w = KitTest.Window
+   println(w("a", 1, %color = [1]), w(%title = "b"))
+   let const c = KitTest.Combine
+   println(c(1, 2, 4))
+   try: { println(opt(KitTest.Window, "x")) } catch Error as e do: { println(e.__class_name__, e.message) }
+   try: { println(KitTest.Options("x", %width = "3")) } catch Error as e do: { println(e.__class_name__, e.message) }
+   try: { println(KitTest.Options("x", {"width": 1}, %width = 3)) } catch Error as e do: { println(e.__class_name__, e.message) }
+}

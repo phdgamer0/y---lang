@@ -1,0 +1,17 @@
+#mode=strict
+~ a list that a library object holds, put into a field: the VM shares it, a native program would have a copy (refused there; `$box.tags` is a copy in both)
+import KitTest
+define class Keeper: {
+   #public:
+   define function __construct__(const box: KitTest.Box) -> object: {
+      let self.tags: list[str] = box.tags
+   }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const box := KitTest.Box("one")
+   let k := Keeper(box)
+   k.tags.append("more")
+   println(box.text(), k.tags)
+}

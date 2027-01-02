@@ -394,6 +394,8 @@ bool strictAssignable(TypeP from, TypeP to) {
 		return true;
 	if (isSpan(to) && from->k == TK::List && (from->name.empty() || isStackArray(from) || isSpan(from)) && from->args[0] == to->args[0]) // a list, a stack_array or a span goes where a span is wanted
 		return true;
+	if ((to->k == TK::Vector || to->k == TK::List) && from->k == to->k && to->args.size() == 1 && from->args.size() == 1 && to->args[0]->k == TK::Any && to->args[0]->name == "num" && from->name == to->name && from->args[0]->isNum()) // `vector[num]` of a library's parameter, inside a list or a union: a vector of any numbers
+		return true;
 	if (from->k == TK::Range && to->k == TK::Range)
 		return to->args.empty() || (!from->args.empty() && from->args[0] == to->args[0]);
 	if (from->k == TK::Class && to->k == TK::Class) {
@@ -576,9 +578,9 @@ bool strictUnify(TypeP p, TypeP a, Bindings &b) {
 		if (a->k != TK::Func || a->args.size() != p->args.size())
 			return false;
 		for (size_t i = 0; i < p->args.size(); i++)
-			if (!strictUnify(p->args[i], a->args[i], b))
+			if (!strictUnify(p->args[i], a->args[i], b) && !(b.lib && strictAssignable(p->args[i], a->args[i])))
 				return false;
-		return strictUnify(p->ret, a->ret, b);
+		return (b.lib && p->ret->k == TK::None) || strictUnify(p->ret, a->ret, b);
 	default:
 		return strictAssignable(a, p);
 	}
@@ -651,10 +653,10 @@ static const char *kRows = R"ROWS(
 .__select_new(flag: bool, arms: any) -> selecth
 .__ffi_bind(id: int, spec: str) -> int
 .__ffi_struct(id: int, name: str, spec: any) -> int
-.println(*values: any) -> None
-.print(*values: any) -> None
-.eprintln(*values: any) -> None
-.eprint(*values: any) -> None
+.println(*values: any, sep: str = " ") -> None
+.print(*values: any, sep: str = " ") -> None
+.eprintln(*values: any, sep: str = " ") -> None
+.eprint(*values: any, sep: str = " ") -> None
 .length(value: sized) -> int
 .input() -> str
 .input(prompt: any) -> str
@@ -1865,8 +1867,10 @@ struct Tables {
 		std::string params = line.substr(open + 1, close - open - 1);
 		RowParser pp(params);
 		pp.ws();
+		bool byName = false; // after a bare `*`
 		while (pp.i < params.size()) {
 			bool var = pp.eat("*");
+			if (var && pp.eat(",")) { byName = true; continue; }
 			std::string pname; // `name: type`: the public name of the parameter (D211)
 			{
 				pp.ws();
@@ -1894,6 +1898,12 @@ struct Tables {
 					while (pp.i < params.size() && params[pp.i] != ',') pp.i++;
 				dflt = params.substr(b, pp.i - b);
 				while (!dflt.empty() && dflt.back() == ' ') dflt.pop_back();
+			}
+			if (r->variadic || byName) { // by name only
+				r->kwNames.push_back(pname);
+				r->kwTypes.push_back(t);
+				if (!pp.eat(",")) break;
+				continue;
 			}
 			r->names.push_back(pname);
 			r->defaults.push_back(dflt);
@@ -1994,10 +2004,21 @@ std::vector<std::string> strictMethodSignatureNames() {
 }
 
 // ---- rows of libraries with a signature file (src/strict_libs.cpp)
+// `num` in what a library gives back (a result, a field) is an int or a float; as a parameter it stays "any number"
+static TypeP givenNum(TypeP t) {
+	if (!t) return t;
+	if (t->k == TK::Any && t->name == "num") return tUnion({tInt(), tFloat()});
+	if (t->k != TK::Union && t->k != TK::List && t->k != TK::Dict) return t;
+	std::vector<TypeP> args;
+	for (TypeP a : t->args) args.push_back(givenNum(a));
+	return t->k == TK::Union ? tUnion(args, t->flex) : args.size() == 1 ? tList(args[0]) : args.size() == 2 ? tDict(args[0], args[1]) : t;
+}
 void strictAddLibRow(const std::string &sig, bool instanceMethod, const std::map<std::string, TypeP> &typeNames) {
 	gLibNames = &typeNames;
 	// an instance method "@Mod.Class.name(...)" is a row of the scope "Mod.Class" (the opaque class); a function, constructor or static one keeps its "@Mod.Class" scope
 	tables().parse(instanceMethod && sig[0] == '@' ? sig.substr(1) : sig);
+	tables().rows.back()->lib = true;
+	tables().rows.back()->ret = givenNum(tables().rows.back()->ret);
 	gLibNames = nullptr;
 }
 TypeP strictParseLibType(const std::string &text, const std::map<std::string, TypeP> &typeNames) {
@@ -2005,7 +2026,7 @@ TypeP strictParseLibType(const std::string &text, const std::map<std::string, Ty
 	RowParser p(text);
 	TypeP t = p.type();
 	gLibNames = nullptr;
-	return t;
+	return givenNum(t);
 }
 static std::map<std::string, std::map<std::string, std::pair<TypeP, bool>>> &libFields() {
 	static std::map<std::string, std::map<std::string, std::pair<TypeP, bool>>> m;
@@ -2061,6 +2082,10 @@ NamedBind strictBindNames(const SigRow *r, const std::vector<std::string> &given
 	for (size_t i = 0; i < k; i++) nb.src[i] = (int)i;
 	size_t high = k; // one past the last position that is given
 	for (size_t j = k; j < given.size(); j++) {
+		if (std::find(r->kwNames.begin(), r->kwNames.end(), given[j]) != r->kwNames.end()) {
+			if (std::find(given.begin() + k, given.begin() + j, given[j]) != given.begin() + j) { nb.kind = "twice"; nb.name = given[j]; nb.problem = "got '" + given[j] + "' twice"; return nb; }
+			continue;
+		}
 		size_t idx = P;
 		for (size_t p = 0; p < P; p++)
 			if (r->names[p] == given[j]) { idx = p; break; }
@@ -2074,6 +2099,7 @@ NamedBind strictBindNames(const SigRow *r, const std::vector<std::string> &given
 		if (nb.src[p] >= 0) continue;
 		bool var = r->variadic && p + 1 == P;
 		if (p < high) {
+			if (r->defaults[p].empty() && r->lib && r->optional[p]) { nb.fill[p] = "None"; continue; }
 			if (r->defaults[p].empty()) { nb.kind = r->optional[p] ? "skip" : "missing"; nb.name = r->names[p]; nb.problem = r->optional[p] ? "cannot skip '" + r->names[p] + "' (it has no default value): pass it" : "needs '" + r->names[p] + "'"; return nb; }
 			nb.fill[p] = r->defaults[p];
 		} else if (!r->optional[p] && !var && r->defaults[p].empty()) { nb.kind = "missing"; nb.name = r->names[p]; nb.problem = "needs '" + r->names[p] + "'"; return nb; }
@@ -2103,8 +2129,9 @@ char strictDefaultKind(const std::string &t, std::string *str) {
 std::vector<std::string> strictParamNames(const std::vector<const SigRow *> &rows) {
 	std::vector<std::string> r;
 	for (auto *row : rows)
-		for (auto &n : row->names)
-			if (!n.empty() && std::find(r.begin(), r.end(), n) == r.end()) r.push_back(n);
+		for (auto *from : {&row->names, &row->kwNames})
+			for (auto &n : *from)
+				if (!n.empty() && std::find(r.begin(), r.end(), n) == r.end()) r.push_back(n);
 	return r;
 }
 

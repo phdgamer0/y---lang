@@ -948,6 +948,8 @@ bool StrictTc::bindNamedArgs(const std::vector<const SigRow *> &rows, const std:
 		lit->col = node->col;
 		pos.push_back(lit);
 	}
+	for (auto *a : args) // `println(a, b, %sep = ", ")`: stays a named argument, sigCall checks its type
+		if (isPctArg(a) && std::find(chosen[0]->kwNames.begin(), chosen[0]->kwNames.end(), argNameOf(a)) != chosen[0]->kwNames.end()) pos.push_back(a);
 	args = std::move(pos);
 	return true;
 }
@@ -958,9 +960,36 @@ TypeP StrictTc::sigCall(const std::string &scope, const std::string &name, const
 	if (!all.empty() && std::any_of(args.begin(), args.end(), isPctArg)) {
 		std::vector<const SigRow *> chosen;
 		if (!bindNamedArgs(all, shown, args, chosen, node)) return tInvalid();
-		return sigCallRows(chosen, all, scope, name, shown, args, recv, node, found, kind, owner, constRecv);
+		const std::vector<Expr *> byName(std::find_if(args.begin(), args.end(), isPctArg), args.end());
+		args.resize(args.size() - byName.size());
+		TypeP r = sigCallRows(chosen, all, scope, name, shown, args, recv, node, found, kind, owner, constRecv);
+		for (auto *a : byName) {
+			auto *b = static_cast<BinExpr *>(a);
+			const size_t k = std::find(chosen[0]->kwNames.begin(), chosen[0]->kwNames.end(), argNameOf(a)) - chosen[0]->kwNames.begin();
+			TypeP want = chosen[0]->kwTypes[k], got = expr(b->right, want->k == TK::Any ? nullptr : want);
+			Bindings none;
+			none.lib = chosen[0]->lib;
+			if (got->k != TK::Invalid && !strictUnify(want, got, none) && !strictAssignable(got, want) && !(chosen[0]->lib && got->k == TK::None))
+				err("type-mismatch", "'" + argNameOf(a) + "' of " + shown + " takes " + want->str() + ", not " + got->str(), b->right->line, b->right->col, "", got->str());
+			a->sty = tAny();
+			args.push_back(a);
+		}
+		return r;
 	}
 	return sigCallRows(all, all, scope, name, shown, args, recv, node, found, kind, owner, constRecv);
+}
+
+// Can this literal be a value of type t, as far as its shape tells (`[[x, 1.5]]` is a list[list[float]], not a list[list[list[float]]])?
+bool StrictTc::literalFits(Expr *e, TypeP t) {
+	if (t->k == TK::Any || hasVars(t)) return true;
+	if (t->k == TK::Union) return std::any_of(t->args.begin(), t->args.end(), [&](TypeP m) { return literalFits(e, m); });
+	const bool list = e->type == ExprType::LIST, box = t->k == TK::List || t->k == TK::Dict || t->k == TK::Set || t->k == TK::Tuple;
+	if (list && t->k == TK::List) return static_cast<ListExpr *>(e)->elements.empty() || literalFits(static_cast<ListExpr *>(e)->elements[0], t->args[0]);
+	if (list || e->type == ExprType::DICT || e->type == ExprType::SET) return e->type == ExprType::DICT ? t->k == TK::Dict : e->type == ExprType::SET && t->k == TK::Set;
+	if (e->type == ExprType::NUMBER) return !box && t->k != TK::Str && !(t->k == TK::Int && static_cast<NumberExpr *>(e)->isFloat);
+	if (e->type == ExprType::STRING) return !box && t->k != TK::Int && t->k != TK::Float;
+	if (VarInfo *v = e->type == ExprType::VAR ? lookup(static_cast<VarExpr *>(e)->name) : nullptr; v && v->type && v->type->k != TK::Invalid) return strictAssignable(varType(static_cast<VarExpr *>(e)->name, v), t);
+	return true;
 }
 
 TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::vector<const SigRow *> &all, const std::string &scope, const std::string &name, const std::string &shown, std::vector<Expr *> &args, TypeP recv, Expr *node, bool *found, Resolved::Kind kind, const std::string &owner, bool constRecv) {
@@ -983,8 +1012,10 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 		}
 		TypeP hint = nullptr, asIs = nullptr;
 		if (a->type == ExprType::LIST || a->type == ExprType::DICT || a->type == ExprType::SET || a->type == ExprType::LAMBDA) {
+			auto fits = [&](const SigRow *r) { return i < r->params.size() && literalFits(a, r->params[i]); };
+			const bool byShape = ofLibrary && rows.size() > 1 && a->type != ExprType::LAMBDA && std::any_of(rows.begin(), rows.end(), fits); // the forms of a library function: the first one the literal fits
 			for (const SigRow *r : rows)
-				if (i < r->params.size() || r->variadic) {
+				if ((i < r->params.size() || r->variadic) && (!byShape || fits(r))) {
 					Bindings b;
 					if (recv)
 						strictUnify(r->recv, recv, b);
@@ -1004,6 +1035,11 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 						asIs = pt;
 						break;
 					}
+					if (r->lib && pt->k == TK::Union) // `Pt | dict[str, int | str]`: the literal is typed by the member it can be
+						for (TypeP m : pt->args)
+							if (m->k == (a->type == ExprType::LIST ? TK::List : a->type == ExprType::DICT ? TK::Dict : a->type == ExprType::SET ? TK::Set : TK::Func) && !hint) hint = m;
+					if (hint && hint->k != TK::Func && !hint->args.empty() && hint->args[0]->k != TK::Any) break;
+					hint = nullptr;
 					if (pt->k == TK::Any || pt->k == TK::Union || pt->k == TK::Func)
 						break;
 					Bindings b2 = b;
@@ -1083,6 +1119,7 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 		if (args.size() < req || (!r->variadic && args.size() > r->params.size()))
 			continue;
 		Bindings b;
+		b.lib = r->lib;
 		if (recv) {
 			b.v["$self"] = recv;
 			// a concrete scalar receiver pattern (`int`, `float`) must match exactly: `float.round(int)` is not `int.round(int)`
@@ -1095,6 +1132,14 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 		for (size_t i = 0; i < args.size() && ok; i++) {
 			TypeP pat = r->params[std::min(i, r->params.size() - 1)];
 			ok = strictUnify(pat, types[i], b);
+			if (!ok && r->lib && i < r->optional.size() && (r->optional[i] || (i < r->ref.size() && r->ref[i]))) { // None leaves an optional parameter of a library out; a variable it writes to may hold None before
+				if (types[i]->k == TK::None) ok = true;
+				else if (types[i]->k == TK::Union && types[i]->hasNone()) {
+					std::vector<TypeP> rest;
+					for (TypeP m : types[i]->args) if (m->k != TK::None) rest.push_back(m);
+					ok = strictUnify(pat, rest.size() == 1 ? rest[0] : tUnion(rest), b);
+				}
+			}
 		}
 		if (!ok)
 			continue;
@@ -1127,10 +1172,23 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 	for (size_t i = 0; i < args.size() && i < chosen->ref.size(); i++) // a library reference out-parameter: the call writes `@x`, and x must be writable
 		if (chosen->ref[i]) {
 			Expr *a = args[i];
+			if (chosen->lib && chosen->optional[i] && types[i]->k == TK::None) continue; // left out
 			if (a->type != ExprType::OWNERSHIP || static_cast<OwnershipExpr *>(a)->mode != CopyMode::REF || !lvalue(static_cast<OwnershipExpr *>(a)->expr)) {
 				err("bad-call", "argument " + std::to_string(i + 1) + " of " + shown + " is a reference parameter: pass a variable written `@x`", a->line, a->col, "", "reference parameter");
 				return tInvalid();
 			}
+			auto fits = [](TypeP part, TypeP var) { // the library stores the value as it is: nothing turns an int into a float there
+				for (TypeP v : var->k == TK::Union ? var->args : std::vector<TypeP>{var})
+					if (v->k == TK::Invalid || v->k == TK::Any || v->k == TK::Json || v->str() == part->str()) return true;
+				return false;
+			};
+			TypeP gives = strictSubst(chosen->params[i], chosenB, recv ? recv : tInvalid());
+			for (TypeP part : gives->k == TK::Union ? gives->args : std::vector<TypeP>{gives})
+				if (part->k != TK::Any && part->k != TK::Invalid && part->k != TK::Class && !hasVars(part) && !fits(part, types[i])) {
+					Diagnostic &d = err("type-mismatch", shown + " writes " + gives->str() + " through argument " + std::to_string(i + 1) + ", which is " + types[i]->str(), a->line, a->col, "", types[i]->str());
+					d.helps.push_back("declare the variable as " + gives->str());
+					return tInvalid();
+				}
 			std::string cw;
 			if (isConstTarget(static_cast<OwnershipExpr *>(a)->expr, &cw, true))
 				err("const-write", shown + " writes through argument " + std::to_string(i + 1) + ", which is const (ConstError at run time)", a->line, a->col, "", "const");

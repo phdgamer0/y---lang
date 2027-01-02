@@ -274,10 +274,22 @@ size_t room_wanted(size_t size, double more, size_t bytes) {
 	}
 }
 
+// an error that a callback of this program raises, on its way through a library (which catches it as the VM's error: an Http server answers 500) or through the VM's own code
+struct CarriedError : LangError {
+	Error native;
+	CarriedError(const LangError &e, const Error &n) : LangError(e), native(n) { message = n.message(); }
+};
+static thread_local int in_library = 0; // a call into a library is running: what its callbacks raise may be caught there
+struct InLibrary {
+	InLibrary() { in_library++; }
+	~InLibrary() { in_library--; }
+};
 // translate whatever the VM library threw into a ys::Error
 [[noreturn]] static void convertCurrent(int line, int col) {
 	try {
 		throw;
+	} catch (const CarriedError &e) {
+		ythrow(e.native);
 	} catch (const LangError &e) {
 		LangError c = e;
 		if (c.line == 0 && line) { c.line = line; c.col = col; }
@@ -1037,6 +1049,10 @@ int V::tag(const V &v) {
 	default: return -1;
 	}
 }
+int V::form(const V &v) {
+	const Value &x = deref(v);
+	return x.type == ValueType::BYTES ? 6 : x.type == ValueType::LIST ? 7 : x.type == ValueType::DICT ? 8 : tag(v);
+}
 bool V::is_none(const V &v) { return vp(v)->type == ValueType::NONE; }
 bool V::is_float(const V &v) { const Value *x = vp(v); if (x->type == ValueType::REFERENCE && x->get_ptr_safe()) x = x->get_ptr_safe(); return x->type == ValueType::FLOAT; }
 V V::native(std::function<V(const std::vector<V> &)> f, size_t takes, const char *name) {
@@ -1047,8 +1063,15 @@ V V::native(std::function<V(const std::vector<V> &)> f, size_t takes, const char
 		v.reserve(a.size());
 		for (const Value &x : a) v.push_back(mk(x));
 		bridge::Release rel; // the callback is y-- code of this program: it may park or take a long time, and it may call the bridge again
-		V r = f(v);
-		return *vp(r);
+		static const std::vector<const char *> any = {""};
+		try {
+			std::optional<TryReg> caught; // (no object is swept while the library may still take the error)
+			if (in_library) caught.emplace(&any);
+			V r = f(v);
+			return *vp(r);
+		} catch (const Error &e) {
+			throw CarriedError(le(e), e);
+		}
 	}));
 }
 V V::slice(const V &lo, const V &hi, const V &step) { return mk(Value::Slice(*vp(lo), *vp(hi), *vp(step))); }
@@ -1132,6 +1155,7 @@ void read_back(const V &v, std::vector<B8> &dst) { dst = as_lb(v); }
 // a method of an object of a library class (a native method of the class, called as the VM's OP_INVOKE does: self, the class, the arguments)
 static Value instance_call(const Value &self, const char *name, std::initializer_list<V> args, int line, int col) {
 	YS_BRIDGE;
+	InLibrary lib;
 	auto *inst = static_cast<InstanceObject *>(self.ref.get());
 	for (auto *k : inst->klass->mro) {
 		auto it = k->methods.find(name);
@@ -1251,6 +1275,11 @@ V reflect_ref(const V &v) {
 	Value r = Value::Reference(&cell->elements[0], cell);
 	r.isConst = true;
 	return mk(r);
+}
+V named_arg(const char *name, const V &value) {
+	Value p = Value::Paired({{Value::String(name), *vp(value)}});
+	static_cast<PairedObject *>(p.ref.get())->pct = true;
+	return mk(std::move(p));
 }
 V make_ref(V &target) { return mk(Value::Reference(vp(target), nullptr)); }
 // A built-in that only reads scalar arguments (or the type / length of a container) touches no interpreter state: it runs without the bridge lock, from a per-thread copy of the built-in's
@@ -1384,6 +1413,7 @@ V call_mod(const char *mod, const char *fn, std::initializer_list<V> args, int l
 	static thread_local Hit hits[64];
 	Hit &hit = hits[((uintptr_t)fn >> 3 ^ (uintptr_t)mod >> 5) & 63];
 	YS_BRIDGE;
+	InLibrary lib;
 	GUARD(line, col, {
 		std::vector<Value> a;
 		a.reserve(args.size() + 2);
@@ -1477,6 +1507,23 @@ V vm_index(const V &base, const V &idx, int line, int col) {
 	YS_BRIDGE;
 	GUARD(line, col, return mk(indexValue(*vp(base), *vp(idx), line, col)););
 	return V();
+}
+void vm_store(const V &basev, const V &idx, const V &valv, int line, int col) { // vm.cpp: OP_SET_INDEX on a list or a dict
+	YS_BRIDGE;
+	GUARD(line, col, {
+		const Value &base = deref(basev);
+		const Value &val = *vp(valv);
+		if (vp(basev)->isConst || base.isConst || base.frozen) throw ConstError("Cannot modify a const value", line, col);
+		if (base.type == ValueType::DICT) {
+			static_cast<DictObject *>(base.ref.get())->items[*vp(idx)] = val;
+			return;
+		}
+		auto &xs = static_cast<ListObject *>(base.ref.get())->elements;
+		long long k = vp(idx)->asInt();
+		if (k < 0) k += (long long)xs.size();
+		if (k < 0 || k >= (long long)xs.size()) throw IndexError("List assignment index out of range", line, col);
+		xs[(size_t)k] = val;
+	});
 }
 V vm_slice(const V &base, const V &lo, const V &hi, const V &step, int line, int col) {
 	YS_BRIDGE;

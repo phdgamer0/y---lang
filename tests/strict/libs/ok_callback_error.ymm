@@ -1,0 +1,36 @@
+#mode=strict
+~ an error raised in a callback that a library calls: the same error, with its fields, arrives behind the library
+import KitTest
+define class Broken: inherits Error: {
+   #public:
+   define function __construct__(const n: int) -> object: {
+      super().__construct__("broken " + string(n))
+      let self.n: int = n
+   }
+   #protected:
+   #private:
+}
+define class Gone: {
+   #public:
+   define function __construct__(const name: str) -> object: { let self.name: str = name }
+   define function __destruct__() -> None: { println("gone", self.name) }
+   #protected:
+   #private:
+}
+define function bad(const v: str | bytes | int | None) -> KitTest.Pt | int | None: {
+   let const g := Gone("inner")
+   if v is int as const n: { throw Broken(n) }
+   return length(g.name)
+}
+define function worse(const x: int) -> int: { throw Broken(x) }
+define function none(_v: str | bytes | int | None) -> KitTest.Pt | int | None: {
+   let const d: dict[str, int] = {}
+   return d["nothing"]
+}
+define function main() -> None: {
+   let const g := Gone("outer")
+   try: { println(KitTest.Send(bad)) } catch Broken as e do: { println("caught", e.n, e.message) }
+   try: { println([3, 2].map(worse)) } catch Broken as e do: { println("caught", e.n) }
+   try: { println(KitTest.Send(none)) } catch KeyError as e do: { println("caught", e.message, e.line) }
+   println(g.name)
+}

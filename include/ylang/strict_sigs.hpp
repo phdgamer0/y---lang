@@ -85,6 +85,9 @@ struct SigRow {
 	TypeP recv = nullptr;
 	bool needsNumeric = false; // sum/average/...: the element type must be a number
 	std::vector<std::string> names;	   // the public parameter name of each position ("" in a row written without names): `%name = value` binds by these (D211)
+	bool lib = false; // a row of an external library: None for an optional parameter means "left out" (so does skipping it by name)
+	std::vector<std::string> kwNames; // the parameters after `*values` (`println(*values: any, sep: str = " ")`) or after a bare `*` in a library row: given by name only, they stay named arguments of the call
+	std::vector<TypeP> kwTypes;
 	std::vector<std::string> defaults; // the default of a parameter as source text (`true`, `" "`, `None`, `0`), "" none: fills a parameter that a named call skips
 };
 
@@ -116,6 +119,7 @@ std::vector<std::string> strictParamNames(const std::vector<const SigRow *> &row
 
 struct Bindings {
 	std::map<std::string, TypeP> v;
+	bool lib = false; // the row of an external library: a callback may take more than it is given (`Pt | None` for a `Pt`) and may return what is not used
 };
 bool strictUnify(TypeP pattern, TypeP actual, Bindings &b);
 TypeP strictSubst(TypeP pattern, const Bindings &b, TypeP self);

@@ -1,0 +1,9 @@
+a - 3 - -
+b 1 - - f
+c - - [1, 2.5] - d - 4 - -
+e - 5 [1, 2] -
+plain one width=3
+abc title=t scale=2.5 on_change=3 3
+both width=1 sizes=[1, 2] {"width" : 1}
+none
+Argument 'width' given twice

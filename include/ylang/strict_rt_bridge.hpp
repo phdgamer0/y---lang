@@ -77,6 +77,7 @@ public:
 	static bool is_float(const V &v);
 	static bool is_none(const V &v);
 	static int tag(const V &v); // 0 None, 1 int, 2 BigInt, 3 float, 4 bool, 5 string, -1 anything else
+	static int form(const V &v); // like tag(), and 6 bytes, 7 list, 8 dict
 	static V tup(const std::vector<V> &e); // a tuple value
 	template <class T> static V el(const T &x) { // an element of a tuple
 		if constexpr (std::is_same_v<T, float>) return fx::vfxf(FW_F32, (double)x);
@@ -130,6 +131,7 @@ void set_const(V &v); // a library object bound by `let const` or a const parame
 inline V const_of(V v) { set_const(v); return v; }
 bool obj_truthy(const V &v); // the truth of a library object or of a union with one (`Event | bool | None`), as `if` sees it
 V reflect_ref(const V &v); // a const reference to a private copy of v: what the VM's __variable_pairs__ holds for a field
+V named_arg(const char *name, const V &value); // `%name = value`, as the VM hands it to a library function
 V make_ref(V &target); // a reference value to `target`, for a library's @x out-parameter; read the result back from `target`
 V call_mod(const char *mod, const char *fn, std::initializer_list<V> args, int line, int col);
 template <class T> inline std::vector<i64> ivec(std::vector<T> &&v) { // list[int] from a library result (std::vector<long long>)

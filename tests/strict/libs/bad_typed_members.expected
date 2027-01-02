@@ -1,0 +1,32 @@
+error[S0028 overload-resolution]: no signature of KitTest.Length takes (list[str])
+ --> bad_typed_members.Y:6:19
+  |
+6 |    println(KitTest.Length(["a"]))
+  |                   ^
+  = help: the signatures are:
+  @KitTest.Length(at: Pt | vector[num] | list[num]) -> float
+
+error[S0028 overload-resolution]: no signature of KitTest.Each takes (int, function[(KitTest.Pt) -> bool])
+ --> bad_typed_members.Y:7:19
+  |
+7 |    println(KitTest.Each(5, one))
+  |                   ^
+  = help: the signatures are:
+  @KitTest.Each(n: int, fn: function[(Pt, int) -> bool]) -> int
+
+error[S0028 overload-resolution]: no signature of KitTest.Measure takes (str, float)
+ --> bad_typed_members.Y:9:19
+  |
+9 |    println(KitTest.Measure("abc", @w))
+  |                   ^
+  = help: the signatures are:
+  @KitTest.Measure(text: str, w: @int?, h: @float?, name: @str?) -> bool
+
+error[S0017 type-mismatch]: cannot initialise 's': found int | bool | str, expected str
+  --> bad_typed_members.Y:10:39
+   |
+10 |    let const s: str = KitTest.Format()["rate"]
+   |                                       ^ int | bool | str
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error: could not compile bad_typed_members.Y (4 errors)

@@ -1,0 +1,23 @@
+error[S0017 type-mismatch]: 'sep' of 'println' takes str, not int
+ --> bad_print_sep.Y:3:25
+  |
+3 |    println(1, 2, %sep = 5)
+  |                         ^ int
+
+error[S0019 bad-call]: 'println' has no parameter 'sp'
+ --> bad_print_sep.Y:4:19
+  |
+4 |    println(1, 2, %sp = ",")
+  |                   ^^ named argument
+  = help: did you mean '%sep'?
+  = help: the signatures are:
+  println(*values: any, sep: str = " ") -> None
+
+error[S0017 type-mismatch]: 'sep' of 'println' takes str, not None
+ --> bad_print_sep.Y:5:22
+  |
+5 |    println(1, %sep = None)
+  |                      ^^^^ None
+
+error: could not compile bad_print_sep.Y (3 errors)
+rc=1

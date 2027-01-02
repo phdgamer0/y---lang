@@ -30,7 +30,7 @@ define class GameServer: {
          let self.secret: str = secret
          let self.done: Channel[bool] = Channel[bool](1)
          let self.server: Http.Server = Http.Server()
-         self.server.websocket("/play", define lambda function<<@self>>(line: Http.WebSocketConnection, event: Http.WebSocketEvent, data: str | bytes | None) -> None: { self.heard(line, event, string(data)) })
+         self.server.websocket("/play", define lambda function<<@self>>(line: Http.WebSocketConnection, event: Http.WebSocketEvent, data: str | bytes | int | None) -> None: { self.heard(line, event, string(data)) })
          self.server.get("/score", define lambda function<<@self>>(_req: Http.Request, res: Http.ServerResponse) -> None: { res.set_json(self.score()) })
       }
       define function start(const port: int = 0) -> int: { return self.server.start("127.0.0.1", port) }

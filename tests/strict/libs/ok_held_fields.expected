@@ -1,0 +1,23 @@
+one one 2 [3] 2 true text text
+["one", "bag", "x"] {"name" : "two", "kind" : "test", "new" : "n2"} text [[1, 20], [33, 4]] [1.5, 2.5]
+true false true test - ["name", "kind", "new"]
+3 3 one+bag+x true [2.5, 1.5]
+{"name" : "two", "kind" : "test"} ["bag", "x"]
+name two kind test [1, 20] [33, 4] 
+bytes 3
+list 6 [1, 2, 3]
+text tu
+9
+true
+{"only" : "this"} 1 2 ["a", "b"]
+KeyError Key not found: gone
+IndexError List assignment index out of range
+{"a" : 1, "b" : "x", "c" : 2.5, "d" : true} {"n" : 1} {"k" : "v"}{"p" : [1, 2]}
+{"w" : "z"}
+none
+int 7
+bytes bytes([97, 98])
+point
+1;<Pt instance>;6;None;
+["a", "b", "c"]
+["a", "b"] ["a", "b", "mine"] [["a", "b"]]
