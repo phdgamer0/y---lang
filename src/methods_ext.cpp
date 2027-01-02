@@ -209,6 +209,22 @@ const std::vector<Value> &XCtx::seq() const {
 }
 std::vector<Value> &XCtx::elems() const { return static_cast<ListObject *>(self.ref.get())->elements; }
 
+// a method of extFileTable with its arguments already evaluated (the native backend's ys::call_method); false: the older code has the method
+bool extFileCall(Interpreter &in, Value file, const char *name, size_t n, const std::function<const Value &(size_t)> &arg, int line, int col, Value &out) {
+	const XTable &t = extFileTable();
+	auto it = t.find(name);
+	if (it == t.end())
+		return false;
+	MethodCallExpr m(nullptr, name, {});
+	m.line = line;
+	m.col = col;
+	XCtx x(in, &m, file, false);
+	x.a.reserve(n);
+	for (size_t i = 0; i < n; i++)
+		x.a.push_back(deref(arg(i)));
+	out = it->second(x);
+	return !x.declined;
+}
 bool extDispatch(Interpreter &in, MethodCallExpr *m, Value &target, bool cv, Value &out) {
 	const XTable *t = nullptr;
 	switch (target.type) {

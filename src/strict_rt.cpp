@@ -16,6 +16,7 @@
 #include "ylang/vm.hpp"
 #include "ylang/conc.hpp"
 #include "ylang/fixed.hpp"
+#include "methods_ext.hpp"
 #include "ylang/strict_types.hpp"
 #include "ylang/conv_parse.hpp"
 #include <cerrno>
@@ -1102,7 +1103,10 @@ static Value instance_call(const Value &self, const char *name, std::initializer
 		Value cls;
 		cls.type = ValueType::CLASS;
 		cls.ref = std::shared_ptr<HeapObject>(inst->klass, [](HeapObject *) {});
-		std::vector<Value> a{self, cls};
+		std::vector<Value> a;
+		a.reserve(args.size() + 2);
+		a.push_back(self);
+		a.push_back(cls);
 		for (const V &x : args) a.push_back(*vp(x));
 		return static_cast<NativeFunctionObject *>(it->second.func.ref.get())->func(a, line, col);
 	}
@@ -1124,6 +1128,7 @@ V call_method(V &recv, const char *name, std::initializer_list<V> args, int line
 				n++;
 			}
 			if (fileOp(file, name, av, n, line, col, out)) return mk(out);
+			if (extFileCall(boot().interp, file, name, args.size(), [&](size_t i) -> const Value & { return *vp(args.begin()[i]); }, line, col, out)) return mk(out);
 		}
 		Boot &b = boot();
 		std::vector<ValueExpr> holders;

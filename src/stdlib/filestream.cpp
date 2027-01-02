@@ -700,6 +700,40 @@ Value handleMethod(XCtx &x) {
 		if (!f->canWrite)
 			throw PermissionError("file was not opened for writing: " + f->path, g.l, g.c).help("open it with Direction.WRITE or Direction.READ_WRITE");
 	};
+	if (name == "flush" || name == "write_bytes")
+		f->stream.clear();
+	if (name == "flush") { g.argc(0, 0); concFileOp(f, [&] { f->stream.flush(); }, g.l, g.c); return Value::None(); }
+	if (name == "write_bytes") { // a bytes, a list or tuple of ints 0..255, or a string (its bytes); returns how many bytes it wrote
+		g.argc(1, 1);
+		needWrite();
+		string buf;
+		const Value &d = g.a[0];
+		if (d.type == ValueType::STRING)
+			buf = d.asString();
+		else if (d.type == ValueType::BYTES)
+			buf.assign(bytesOf(d).begin(), bytesOf(d).end());
+		else if (d.type == ValueType::LIST || d.type == ValueType::TUPLE) {
+			const auto &el = d.type == ValueType::LIST ? static_cast<ListObject *>(d.ref.get())->elements : static_cast<TupleObject *>(d.ref.get())->elements;
+			buf.reserve(el.size());
+			for (auto &e : el) {
+				const Value b = e.type == ValueType::FIXED ? fixedToPlain(e) : e; // a list of uint8 holds bytes too
+				if (b.type != ValueType::INT)
+					throw TypeError("file.write_bytes() needs ints, got " + nativeTypeName(e) + " in the list", g.l, g.c);
+				if (b.iVal < 0 || b.iVal > 255)
+					throw ValueError("file.write_bytes() needs bytes between 0 and 255, got " + std::to_string(b.iVal), g.l, g.c);
+				buf.push_back((char)(unsigned char)b.iVal);
+			}
+		} else
+			throw TypeError("file.write_bytes() needs a bytes, a list of ints or a string, got " + nativeTypeName(d), g.l, g.c);
+		concFileOp(f, [&] {
+			if (f->append) {
+				f->stream.seekp(0, std::ios::end);
+			}
+			if (!f->stream.write(buf.data(), (std::streamsize)buf.size()))
+				throw PermissionError("Failed to write to file", g.l, g.c);
+		}, g.l, g.c, buf.size() >= 16384);
+		return Value::Int((long long)buf.size());
+	}
 	Value out;
 	if (name == "size" || name == "modified_time" || name == "permissions" || name == "set_permissions" || name == "add_permissions" || name == "remove_permissions" || name == "owner_id" || name == "group_id" || name == "set_owner" ||
 		 name == "set_modified_time" || name == "copy_to" || name == "move_to" || name == "remove") {
@@ -710,7 +744,6 @@ Value handleMethod(XCtx &x) {
 	if (name == "path") { g.argc(0, 0); return makePath(f->path); }
 	if (name == "is_binary") { g.argc(0, 0); return Value::Bool(f->binary); }
 	if (name == "flags") { g.argc(0, 0); return Value::Int(f->flags); }
-	if (name == "flush") { g.argc(0, 0); concFileOp(f, [&] { f->stream.flush(); }, g.l, g.c); return Value::None(); }
 	if (name == "tell") { g.argc(0, 0); return Value::Int((long long)f->stream.tellg()); }
 	if (name == "rewind") { g.argc(0, 0); f->stream.seekg(0); f->stream.seekp(0); return Value::None(); }
 	if (name == "eof") { g.argc(0, 0); needRead(); return Value::Bool(f->stream.peek() == std::char_traits<char>::eof()); }
@@ -774,37 +807,6 @@ Value handleMethod(XCtx &x) {
 		if (name == "read_raw")
 			return Value::String(buf);
 		return Value::Bytes(std::vector<uint8_t>(buf.begin(), buf.end()));
-	}
-	if (name == "write_bytes") { // a bytes, a list or tuple of ints 0..255, or a string (its bytes); returns how many bytes it wrote
-		g.argc(1, 1);
-		needWrite();
-		string buf;
-		const Value &d = g.a[0];
-		if (d.type == ValueType::STRING)
-			buf = d.asString();
-		else if (d.type == ValueType::BYTES)
-			buf.assign(bytesOf(d).begin(), bytesOf(d).end());
-		else if (d.type == ValueType::LIST || d.type == ValueType::TUPLE) {
-			const auto &el = d.type == ValueType::LIST ? static_cast<ListObject *>(d.ref.get())->elements : static_cast<TupleObject *>(d.ref.get())->elements;
-			buf.reserve(el.size());
-			for (auto &e : el) {
-				const Value b = e.type == ValueType::FIXED ? fixedToPlain(e) : e; // a list of uint8 holds bytes too
-				if (b.type != ValueType::INT)
-					throw TypeError("file.write_bytes() needs ints, got " + nativeTypeName(e) + " in the list", g.l, g.c);
-				if (b.iVal < 0 || b.iVal > 255)
-					throw ValueError("file.write_bytes() needs bytes between 0 and 255, got " + std::to_string(b.iVal), g.l, g.c);
-				buf.push_back((char)(unsigned char)b.iVal);
-			}
-		} else
-			throw TypeError("file.write_bytes() needs a bytes, a list of ints or a string, got " + nativeTypeName(d), g.l, g.c);
-		concFileOp(f, [&] {
-			if (f->append) {
-				f->stream.seekp(0, std::ios::end);
-			}
-			if (!f->stream.write(buf.data(), (std::streamsize)buf.size()))
-				throw PermissionError("Failed to write to file", g.l, g.c);
-		}, g.l, g.c, buf.size() >= 16384);
-		return Value::Int((long long)buf.size());
 	}
 	if (name == "truncate") { // cut the file to n bytes (default 0); the position stays where it was
 		g.argc(0, 1);

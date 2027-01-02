@@ -58,6 +58,7 @@ const XTable &extDictTable();
 const XTable &extSetTable();
 const XTable &extNumberTable();
 const XTable &extFileTable(); // src/stdlib/filestream.cpp
+bool extFileCall(Interpreter &in, Value file, const char *name, size_t n, const std::function<const Value &(size_t)> &arg, int line, int col, Value &out);
 long long fileSizeOf(FileObject *f, int l, int c); // length(file)
 Value fileLines(FileObject *f, int l, int c);		 // for line in file
 const XTable &extBytesTable(); // src/methods_bytes.cpp
