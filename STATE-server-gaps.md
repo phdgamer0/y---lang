@@ -14,6 +14,15 @@
 - Enums in unions (`Level | int`): not done (VM: an enum member is a plain int/str, `is Level` is always false).
 - Printing a union that has a function or handle member is refused at emit time.
 
+- Item 5 (apps): arena, kvd and plotd are strict native and give the VM's output on every line of their `cases`. Library-side and emitter changes: dicts of library objects, `dict[str, json]` methods,
+  `d.pop(k)` with the result dropped, a list comprehension over task handles, `===` of two library objects, `<<@self>>` captures, an `@` argument of a plain object, a property the library file does not list, `x is in d` with a key that may be a bigint.
+  The apps needed small source edits where a deep refusal remains (see Open): a `let const` for the lock guard, `up: int = -self.width`, a typed key, a hoisted operand, `enumerate` over a json list.
+- S0030 for a library that is not installed says so and names `yenv install NAME`.
+- NATIVE-GAPS-2 item 5 (strFrozen): an `@s: str` parameter no longer turns the whole-program analysis off; only a call that hands it a cell something else can hold does (or a use of the function as a value).
+
 ## Open
-- `m.data` on a `Http.WebSocketMessage`: checker type is `<error>`, http.json of the library has no `properties` for WebSocketMessage (library side).
-- Item 5 and NATIVE-GAPS-2.md not started.
+- `tickets` cannot be tried: the libraries QRgen and Tui are in no yenv I may use (~/.yenv is read only).
+- Tuple with an element that may overflow (`[(Move.UP, -self.width)]`) is refused; and the VM / native differ for `let xs := [(1, -w)]` with w = INT64_MIN (VM raises a type mismatch, native prints the big number) - this predates my work (installed ymm does the same).
+- `x.lock().field.method()` (a lock guard used as a temporary) is refused by the const-mark analysis; `enumerate(json list)` and a dict literal with a call operand that changes text are refused.
+- Enums in unions (`Level | int`).
+- NATIVE-GAPS-2 items 1-4, 6 (rest), 7-13 not started.

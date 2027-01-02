@@ -1,0 +1,13 @@
+warning[W0044 never-changed]: 'xs' is never changed
+  --> gap_str_ref_param_one_call.Y:12:8
+   |
+12 |    let xs: list[str] = [t.name]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const xs = ...`; a later write is then an error
+   = suggestion: make it const: `let const xs`
+12 ~    let const xs: list[str] = [t.name]
+
+warning: gap_str_ref_param_one_call.Y (1 warning)
+["a"] ["a"] x!
+Program finished successfully in X seconds with code 0
+rc=0
