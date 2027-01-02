@@ -1142,6 +1142,12 @@ public:
 	bool toEligible(const FnInfo &fi);
 	std::string wrTwin(Expr *x, const std::string &text, const std::string &w);
 	bool slotMode = false; // S24: emitting the `__slot` variant of a function that returns an element reference
+	std::vector<Unsup> refused; // the functions the emitter refused (emitFuncKeep): reported together
+	void emitFuncKeep(FnInfo &fi) { // emit one function; a refusal is kept and the next function is tried, so one run names every refused function
+		const size_t nProtos = protos.size(), nDefs = defs.size(), nScopes = scopes.size(), nLoops = loops.size(), nBlk = blkPos.size(), nSm = smStack.size();
+		try { emitFunc(fi); }
+		catch (const Unsup &u) { refused.push_back(u); scopes.resize(nScopes); loops.resize(nLoops); blkPos.resize(nBlk); smStack.resize(nSm); protos.resize(std::min(protos.size(), nProtos)); defs.resize(std::min(defs.size(), nDefs)); cur = nullptr; slotMode = cellMode = refMode = false; }
+	}
 	void emitFunc(FnInfo &fi) {
 		if (fi.retElem >= 0 && !slotMode) { emitFunc0(fi); slotMode = true; emitFunc0(fi); slotMode = false; return; }
 		if (fi.cellTwin && !cellMode && !refMode) { emitFunc0(fi); cellMode = true; try { emitFunc0(fi); } catch (...) { cellMode = false; throw; } cellMode = false; return; }
@@ -1329,13 +1335,13 @@ public:
 	bool aliasConflict(Expr *x);
 	bool aliasChangedAfter(const std::string &key, Expr *v, const std::vector<Stmt *> *body = nullptr);
 	void checkStrCells(const std::vector<Stmt *> &program);
+	bool listStrChanged = true; // set by checkStrCells: a text held by a list (or joined with one) is changed in place somewhere
 	void aliasStore(Expr *v);
 	Em aliasEmit(Expr *x, bool discard);
 	Em ex(Expr *e, bool discard = false);
 	Em ex0(Expr *e, bool discard);
 	Em compExpr(CompExpr *c);
 	Em lambdaExpr(LambdaExpr *l);
-	bool listStrChanged = true; // set by checkStrCells: a text held by a list (or joined with one) is changed in place somewhere
 	Em methodValue(GetExpr *g);
 	// a tuple literal that is the value of a `return` or of a typed `let`: an int element that outgrows 64 bits makes the VM raise a tuple type mismatch with a text
 	// that depends on that statement (docs/strict-mode-log-s8.md); everywhere else such a literal makes the file fall back
