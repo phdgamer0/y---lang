@@ -24,7 +24,7 @@ namespace sm {
 
 using SL = std::vector<ys::Cp<std::string>>; // list[str]
 
-inline std::string &lv(std::string &&s) { return s; } // a temporary string as the receiver of an in-place method: it lives to the end of the full expression
+inline std::string &lv(std::string &&s) { return static_cast<std::string &>(s); } // a temporary string as the receiver of an in-place method: it lives to the end of the full expression
 
 // the VM's own method raises the error (and would do the work); never returns
 [[noreturn]] void vm_raise(const std::string &s, const char *name, std::initializer_list<V> args, int line, int col);
