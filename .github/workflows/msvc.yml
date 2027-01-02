@@ -100,7 +100,7 @@ jobs:
           for f in $(ls ../tests/strict/native/*.ymm | awk 'NR % 20 == 1') ../tests/strict/native/{long_text,literals_32_bits,long_chain,bom,braces_in_turn,print_objects_in_turn,alone_lambda,alone_list_order,alone_tuple_of_objects}.ymm; do # the last nine: limits and habits of Windows
             n=$(basename $f .ymm); [ -f "../tests/strict/native/$n.expected" ] || continue
             grep -q "Program finished" "$n.expected" || continue # an expected-error test
-            grep -qE '\<(spawn|Task|Channel|Thread)\>' "$f" && continue # no native tasks with cl
+            grep -qE '\<(spawn|Task|Channel|Thread|Mutex|RwLock)\>' "$f" && continue # no native tasks with cl
             # .expected is the VM's stdout+stderr plus its "Program finished" and rc= lines: compare without those two
             # errors compare by their header line, like scripts/transpile_check.py: cut both at the first ` -->` source pointer
             # compile warnings come first in .expected (the VM compiles then runs); ymm -t prints them at build time: drop them

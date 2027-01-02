@@ -18,12 +18,12 @@ flag="--expected --strict"
 fail=0
 log="$(mktemp)"
 cd "$here"
-# Windows: native tasks need Linux x86-64 / macOS (the backend reports VM-only), so programs with tasks are left out there; and native_methods_all_types: the cl.exe build has no
+# Windows: native tasks need Linux x86-64 / macOS (the backend reports VM-only), so programs with tasks and locks are left out there; and native_methods_all_types: the cl.exe build has no
 # __int128, so no range proofs (strict_range.hpp) and `fill(k * 2)` may overflow
 windows=""
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) windows=1 ;; esac
 for f in *.ymm; do
-	[ -n "$windows" ] && { [ $f = native_methods_all_types.ymm ] || grep -qE '\<spawn\>|\<(Task|Channel|Thread)\>' $f; } && continue
+	[ -n "$windows" ] && { [ $f = native_methods_all_types.ymm ] || grep -qE '\<spawn\>|\<(Task|Channel|Thread|Mutex|RwLock)\>' $f; } && continue
 	rep="$("$ymm" --emit-cpp --strict-report "$f" -o /dev/null 2>&1 </dev/null | grep '^strict-native')"
 	if [ "$rep" != "strict-native: yes" ]; then echo "FAIL native/${f%.ymm}: not on the native backend ($rep)"; fail=$((fail + 1)); fi
 done

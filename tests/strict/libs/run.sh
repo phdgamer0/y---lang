@@ -74,7 +74,7 @@ lane() { # lane NAME: everything below, with the library built as the lane says
 				echo "FAIL $name: the VM output differs from $name.expected"; diff <(printf '%s\n' "$out") <(norm < "$here/$name.expected") | head -10; fail=1; continue
 			fi
 			rep="$("$ymm" --emit-cpp --strict-report "$f" -o /dev/null 2>&1 </dev/null | grep '^strict-native')"
-			[ $win = 1 ] && case "$rep" in "strict-native: no: concurrency"*) continue ;; esac # tasks are VM-only on Windows
+			[ $win = 1 ] && case "$rep" in "strict-native: no: concurrency"* | "strict-native: no: "*"type Mutex["*) continue ;; esac # tasks and locks are VM-only on Windows
 		[ "$rep" = "strict-native: yes" ] || { echo "FAIL $name: not on the native backend ($rep)"; fail=1; continue; }
 			grep -q "^Successfully built native executable" "$name.build.log" || { echo "FAIL $name: native build"; tail -5 "$name.build.log"; fail=1; continue; }
 			nat="$($to "./$name" 2>&1 </dev/null | norm)"
