@@ -798,7 +798,7 @@ int run_main(const char *script, void (*body)(), const char *flags) {
 		ys::set_context_hooks(&kHooks);
 		ys::dtor_hook = destructor_run;
 		g_concDestructor = destructor_run;
-		g_concNative = ConcNativeHooks{native_can_yield, native_wait_fd, native_spawn, [] { if (ys::bridge::g_on) ys::bridge::lock_slow(); }, [] { if (ys::bridge::g_on) ys::bridge::unlock_slow(); }, [] { if (!g_det && ys::in_task() && ys::g_budget > 0) ys::g_budget = 0; }};
+		g_concNative = ConcNativeHooks{native_can_yield, native_wait_fd, native_spawn, [] { if (ys::bridge::g_on) ys::bridge::lock_slow(); }, [] { if (ys::bridge::g_on) ys::bridge::unlock_slow(); }, [] { if (!g_det && ys::in_task() && ys::g_budget > 0) ys::g_budget = 0; }, ys::call_done, [](const std::function<void()> &fn) { ys::bridge::Release rel; fn(); }};
 		ys::ffi_rt::thread_ident = thread_ident;
 		ys::set_quiesce_hook(on_quiesce);
 		const size_t sz = (size_t)1 << 30;

@@ -219,6 +219,7 @@
 "bytes_u8",
 "bytes_vp",
 "c_",
+"call_done",
 "call_func",
 "call_method",
 "call_mod",

@@ -1,0 +1,52 @@
+#mode=strict
+~ tasks that write and read files of their own at the same time: every kind of read (the data are in the page cache, or only in the buffer of the stream), errors, and a file that grows
+import FileStream
+import Os
+
+define function name_of(const k: int) -> str: { return f"files_in_tasks_{k}.tmp" }
+
+define function work(const k: int, const lines: int) -> str: {
+   let const path := name_of(k)
+   let const w := FileStream.open(path, FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
+   for const i in 0..lines do: { w.write(f"{k}:{i}:{'x' * (i % 50)}\n") }
+   w.write_bytes(bytes("tail of ") + bytes(string(k)))
+   w.flush()
+   let out := ""
+   let const r := FileStream.open(path, FileStream.Direction.READ)
+   let n: int = 0
+   let total: int = 0
+   let line: str | None = r.read_line()
+   while line !== None do: {
+      if line is str: { total += length(line) }
+      n += 1
+      line = r.read_line()
+   }
+   out += f"{n} lines {total} "
+   w.write("\nmore")                            ~ the reader stands at the end: it sees what comes after
+   let const more := r.read()
+   out += f"{length(more)} "
+   r.seek(0)
+   let const head := r.read_bytes(5)
+   let const rest := r.read()
+   out += f"{head.to_str()} {length(rest)} {r.tell()} "
+   r.seek(-8, FileStream.Whence.END)
+   out += r.read().replace("\n", "/") + " "
+   r.close()
+   r.close()
+   try: { println(r.read()) } catch Error as e do: { out += e.message + " " }
+   try: { w.read_line() } catch Error as e do: { out += string(length(e.message) > 0) }
+   w.close()
+   let const again := FileStream.open(path, FileStream.Direction.READ)
+   out += f" {length(again.read_lines())}"
+   again.close()
+   Os.Remove(path)
+   return out
+}
+
+define function main() -> None: {
+   println(work(9, 3))
+   let ts: list[Task[str]] = []
+   for const k in 0..8 do: { ts.append(spawn work(k, 40 + k * 300)) }
+   for const t in ts do: { println(t.join()) }
+   try: { let const f := FileStream.open(name_of(77), FileStream.Direction.READ) println(f.read()) } catch FileNotFoundError do: { println("not there") }
+}

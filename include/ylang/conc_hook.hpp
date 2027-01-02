@@ -10,6 +10,8 @@ struct ConcNativeHooks {
 	void (*bridge_lock)();
 	void (*bridge_unlock)();
 	void (*turn_due)(); // concTurnDue
+	void (*call_done)(); // ys::call_done
+	void (*unbridged)(const std::function<void()> &fn); // runs fn, which touches no VM value, with the bridge lock given back: the other workers go on calling libraries
 };
 extern ConcNativeHooks g_concNative;
 // A __destruct__ begins (true) or has ended (false) in the running task (src/vm_ops.cpp, runDestructor): what waits in the scope that dropped the object is put aside, and in a cancelled

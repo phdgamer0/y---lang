@@ -1,0 +1,21 @@
+4 lines 24 5 9:0:
+ 27 32 f 9/more Cannot perform operation on closed file true 5
+41 lines 979 5 0:0:
+ 1019 1024 f 0/more Cannot perform operation on closed file true 42
+341 lines 10069 5 1:0:
+ 10409 10414 f 1/more Cannot perform operation on closed file true 342
+641 lines 19219 5 2:0:
+ 19859 19864 f 2/more Cannot perform operation on closed file true 642
+941 lines 28369 5 3:0:
+ 29309 29314 f 3/more Cannot perform operation on closed file true 942
+1241 lines 37759 5 4:0:
+ 38999 39004 f 4/more Cannot perform operation on closed file true 1242
+1541 lines 47209 5 5:0:
+ 48749 48754 f 5/more Cannot perform operation on closed file true 1542
+1841 lines 56659 5 6:0:
+ 58499 58504 f 6/more Cannot perform operation on closed file true 1842
+2141 lines 66109 5 7:0:
+ 68249 68254 f 7/more Cannot perform operation on closed file true 2142
+not there
+Program finished successfully in X seconds with code 0
+rc=0

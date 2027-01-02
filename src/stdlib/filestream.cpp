@@ -702,7 +702,7 @@ Value handleMethod(XCtx &x) {
 	};
 	if (name == "flush" || name == "write_bytes")
 		f->stream.clear();
-	if (name == "flush") { g.argc(0, 0); concFileOp(f, [&] { f->stream.flush(); }, g.l, g.c); return Value::None(); }
+	if (name == "flush") { g.argc(0, 0); concFileOp(f, [&] { f->stream.flush(); }, g.l, g.c, false); return Value::None(); } // (at most the 8 KiB of the stream buffer)
 	if (name == "write_bytes") { // a bytes, a list or tuple of ints 0..255, or a string (its bytes); returns how many bytes it wrote
 		g.argc(1, 1);
 		needWrite();
@@ -771,14 +771,14 @@ Value handleMethod(XCtx &x) {
 		concFileOp(f, [&] {
 			got = (bool)std::getline(f->stream, line);
 			hadNewline = got && !f->stream.eof();
-		}, g.l, g.c, f->stream.rdbuf()->in_avail() <= 0); // a line that is already in the stream buffer is read here
+		}, g.l, g.c, f->stream.rdbuf()->in_avail() <= 0, 8192); // a line that is already in the stream buffer is read here
 		if (!got)
 			return Value::None();
 		if (!f->binary && !line.empty() && line.back() == '\r')
 			line.pop_back();
 		if (keep && hadNewline)
 			line += '\n';
-		return Value::String(line);
+		return Value::String(std::move(line));
 	}
 	if (name == "read_bytes" || name == "read_raw") { // n bytes (fewer at the end of the file) as a bytes (one byte per element), or (ReadRaw) as a string of raw bytes; no argument: the rest of the file
 		g.argc(0, 1);
@@ -803,9 +803,9 @@ Value handleMethod(XCtx &x) {
 					break;
 			}
 			f->stream.clear();
-		}, g.l, g.c, all ? left < 0 || left >= 4096 : n >= 4096);
+		}, g.l, g.c, all ? left < 0 || left >= 4096 : n >= 4096, all ? LLONG_MAX : n);
 		if (name == "read_raw")
-			return Value::String(buf);
+			return Value::String(std::move(buf));
 		return Value::Bytes(std::vector<uint8_t>(buf.begin(), buf.end()));
 	}
 	if (name == "truncate") { // cut the file to n bytes (default 0); the position stays where it was
@@ -871,7 +871,7 @@ Value fileLines(FileObject *f, int l, int c) {
 			raw.push_back(line);
 		}
 		f->stream.clear();
-	}, l, c);
+	}, l, c, true, LLONG_MAX);
 	vector<Value> lines;
 	lines.reserve(raw.size());
 	for (auto &r : raw)

@@ -47,7 +47,7 @@ void concOffload(const std::function<void()> &fn, int line, int col);
 // every other use of the stream (tell, seek, size, a loop over the lines...) calls this first: it waits while another task's operation is on the stream
 void concFileWait(FileObject *f, int line, int col);
 // `worth` false: the operation is known to be short (a small write into the stream buffer, a line already buffered): it runs here, after the wait for the stream, without the helper's cost (about 20 us)
-void concFileOp(FileObject *f, const std::function<void()> &fn, int line, int col, bool worth = true);
+void concFileOp(FileObject *f, const std::function<void()> &fn, int line, int col, bool worth = true, long long reads = 0); // reads: fn reads up to that many bytes, which needs no helper thread when they lie in the page cache
 #endif
 // native programs (src/strict_task_rt.cpp) register how a native task waits; the VM's own tasks do not use this
 #include "conc_hook.hpp"

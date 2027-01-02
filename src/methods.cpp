@@ -158,13 +158,13 @@ bool fileOp(const Value &file, const string &method, const Value *args, size_t n
 				}
 			} catch (const std::ios_base::failure &) {} // a read error of the disk ends the text, as it did for `<< rdbuf()`
 			text.resize(got_n);
-		}, line, col, true);
-		out = Value::String(text);
+		}, line, col, true, LLONG_MAX);
+		out = Value::String(std::move(text));
 		return true;
 	}
 	if (method == "close") {
 		if (f->isOpen) {
-			concFileOp(f, [&] { f->stream.close(); }, line, col);
+			concFileOp(f, [&] { f->stream.close(); }, line, col, f->canWrite);
 			f->isOpen = false;
 		}
 		out = Value::None();
@@ -2036,7 +2036,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 					raw.push_back(line);
 				}
 				f->stream.clear(); // the position stays at the end, so tell() and write() work
-			}, m->line, m->col);
+			}, m->line, m->col, true, LLONG_MAX);
 			vector<Value> lines;
 			lines.reserve(raw.size());
 			for (auto &r : raw)

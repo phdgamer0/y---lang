@@ -121,6 +121,7 @@ struct Value {
 	static Value Bool(bool v, bool locked = false, bool isConst = false);
 	static Value String(const string &v, bool locked = false,
 		bool isConst = false);
+	static Value String(string &&v);
 	static Value None();
 	static Value NoType();
 	static Value List();
@@ -264,6 +265,7 @@ inline TaskCtx &taskCtx() {
 	return *c;
 }
 
+YLANG_SHARED(bool, g_vmGcOff, = false); // the VM's cycle collector marks from one thread's roots: off in a native program, whose objects then stay out of its list too (several workers make and free them)
 struct HeapObject {
 	ValueType type;
 	bool typeLocked = false;
@@ -272,6 +274,8 @@ struct HeapObject {
 	HeapObject *gc_prev = nullptr;
 
 	void gcLink() {
+		if (g_vmGcOff)
+			return;
 		if (g_hot.gcHead) {
 			g_hot.gcHead->gc_prev = this;
 			this->gc_next = g_hot.gcHead;
@@ -347,6 +351,7 @@ struct StringObject : HeapObject {
 	bool literal = false; // lives in a constant pool: in-place methods must work on a copy
 	StringObject(const string &v, bool locked = false)
 		 : HeapObject(ValueType::STRING, locked), value(v) {}
+	StringObject(string &&v) : HeapObject(ValueType::STRING), value(std::move(v)) {}
 };
 // A list's storage. `gen` changes whenever elements can vanish or shift, so a reference
 // made earlier (`@list[i]`) can tell it is dead instead of coming back to life when the list regrows.
@@ -1093,6 +1098,12 @@ inline Value Value::String(const string &v, bool locked, bool /*isConst*/) {
 	x.ref = std::make_shared<StringObject>(v, locked);
 	return x;
 }
+inline Value Value::String(string &&v) {
+	Value x;
+	x.type = ValueType::STRING;
+	x.ref = std::make_shared<StringObject>(std::move(v));
+	return x;
+}
 inline Value Value::None() {
 	Value x;
 	x.type = ValueType::NONE;
@@ -1359,7 +1370,6 @@ struct ShapeCtr {
 	}
 };
 YLANG_SHARED(ShapeCtr, g_envShape, );
-YLANG_SHARED(bool, g_vmGcOff, = false); // the VM's cycle collector marks from one thread's roots: off while a native program runs several threads
 struct VarMap : unordered_map<string, Var> {
 	using Base = unordered_map<string, Var>;
 	using Base::Base;

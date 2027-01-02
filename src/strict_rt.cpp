@@ -927,8 +927,9 @@ std::string fmt_num(const Num &a) { return a.isF ? fmt_f(a.f) : fmt_i(clone(a.i)
 // ------------------------------------------------------------------------------------------------ boxed values
 static Value *vp(const V &v) { return static_cast<Value *>(v.p); }
 // Freeing a heap value can run a library object's __destruct__, and an object in a collector list touches its neighbours there: both need the bridge lock. A string outside the lists needs nothing (its
-// reference count is atomic once a second thread runs), so a string that this runtime makes leaves the list at once: the VM's collector never runs in a strict native program.
-static bool needs_bridge(const Value &v) { return v.ref && (v.type != ValueType::STRING || v.ref->gc_next || v.ref->gc_prev); }
+// reference count is atomic once a second thread runs), nor does a bytes or a file. The VM's collector never runs in a strict native program, so only objects made before its start, or by a
+// library built with an older y--, are in the list.
+static bool needs_bridge(const Value &v) { return v.ref && ((v.type != ValueType::STRING && v.type != ValueType::BYTES && v.type != ValueType::FILE) || v.ref->gc_next || v.ref->gc_prev); }
 static void unlist(const Value &v) { // v: a string this thread has just made (nobody else refers to it)
 	if (v.type != ValueType::STRING || v.ref.use_count() != 1) return;
 	HeapObject *h = v.ref.get();
@@ -1066,6 +1067,12 @@ std::string as_s(const V &v) {
 	if (x.type == ValueType::STRING) return x.asString();
 	return valueToString(x);
 }
+std::string as_s(V &&v) {
+	Value &x = *vp(v);
+	if (x.type == ValueType::STRING && x.ref.use_count() == 1)
+		if (auto *s = static_cast<StringObject *>(x.ref.get()); !s->literal) return std::move(s->value);
+	return as_s(static_cast<const V &>(v));
+}
 template <class T, class F> static std::vector<T> asList(const V &v, F conv) {
 	const Value &x = deref(v);
 	std::vector<T> r;
@@ -1112,8 +1119,29 @@ static Value instance_call(const Value &self, const char *name, std::initializer
 	}
 	throw AttributeError(std::string("object has no method '") + name + "'", line, col);
 }
+struct CallDone { ~CallDone() { if (g_concNative.call_done) g_concNative.call_done(); } }; // first in a function: after the lock went back
+static Interpreter &interp_of_file_calls() { // (the file methods do not look at it)
+	static std::atomic<Interpreter *> in{nullptr};
+	if (!in.load(std::memory_order_acquire)) { YS_BRIDGE; in.store(&boot().interp, std::memory_order_release); }
+	return *in.load(std::memory_order_acquire);
+}
+static bool plain_args(std::initializer_list<V> args) { // numbers, None, texts and bytes: nothing of the interpreter is behind them
+	for (const V &x : args) {
+		const Value &v = *vp(x);
+		if (v.ref && v.type != ValueType::STRING && v.type != ValueType::BYTES) return false;
+	}
+	return true;
+}
+// the methods of an open file that touch its stream and nothing of the interpreter: a task reads and writes its file without the bridge lock (a FileStream never crosses to another task)
+static bool lock_free_file(const Value &recv, const char *name, std::initializer_list<V> args) {
+	if (recv.type != ValueType::FILE) return false;
+	static constexpr const char *names[] = {"read", "read_line", "write", "close", "write_bytes", "flush", "read_bytes", "read_raw", "seek", "tell", "is_open"};
+	for (const char *n : names) if (std::strcmp(n, name) == 0) return plain_args(args);
+	return false;
+}
 V call_method(V &recv, const char *name, std::initializer_list<V> args, int line, int col) {
-	YS_BRIDGE;
+	CallDone done_;
+	bridge::Guard ys_bridge_guard_(!bridge::g_on || !lock_free_file(*vp(recv), name, args));
 	GUARD(line, col, {
 		if (vp(recv)->type == ValueType::INSTANCE) return mk(instance_call(*vp(recv), name, args, line, col));
 		const Value *t = vp(recv);
@@ -1128,7 +1156,7 @@ V call_method(V &recv, const char *name, std::initializer_list<V> args, int line
 				n++;
 			}
 			if (fileOp(file, name, av, n, line, col, out)) return mk(out);
-			if (extFileCall(boot().interp, file, name, args.size(), [&](size_t i) -> const Value & { return *vp(args.begin()[i]); }, line, col, out)) return mk(out);
+			if (extFileCall(interp_of_file_calls(), file, name, args.size(), [&](size_t i) -> const Value & { return *vp(args.begin()[i]); }, line, col, out)) return mk(out);
 		}
 		Boot &b = boot();
 		std::vector<ValueExpr> holders;
@@ -1197,6 +1225,7 @@ static bool lock_free_builtin(const char *name, std::initializer_list<V> args) {
 	return true;
 }
 V call_func(const char *name, std::initializer_list<V> args, int line, int col) {
+	CallDone done_;
 	const bool free_ = bridge::g_on && lock_free_builtin(name, args);
 	bridge::Guard guard(!free_);
 	GUARD(line, col, {
@@ -1279,12 +1308,13 @@ static Value construct_instance(const Value &cls, const std::vector<Value> &a, i
 }
 // Json, Hash, Encoding and Csv only read their arguments and build new values (src/stdlib/json.cpp, stdlib2.cpp: no interpreter state, no y-- code; the hashes of a file wait for the
 // disk and keep the lock): with several workers they run without the bridge lock, from a namespace of this thread's own (the reference counts of a shared one are not atomic)
-static const Value *lock_free_mod(const char *mod, const char *fn) {
+static const Value *lock_free_mod(const char *mod, const char *fn, std::initializer_list<V> args) {
 	if (!bridge::g_on) return nullptr;
-	static constexpr const char *names[] = {"Json", "Hash", "Encoding", "Csv"};
+	static constexpr const char *names[] = {"Json", "Hash", "Encoding", "Csv", "FileStream"};
 	size_t i = 0;
 	while (i < std::size(names) && std::strcmp(mod, names[i]) != 0) i++;
 	if (i == std::size(names) || (i == 1 && std::strstr(fn, "_file"))) return nullptr;
+	if (i == 4 && (std::strcmp(fn, "open") || !plain_args(args))) return nullptr; // (a Path is an object)
 	static thread_local Value spaces[std::size(names)];
 	Value &ns = spaces[i];
 	if (ns.type != ValueType::CLASS) {
@@ -1296,7 +1326,8 @@ static const Value *lock_free_mod(const char *mod, const char *fn) {
 	return it != sf.end() && it->second.type == ValueType::NATIVE_FUNCTION ? &it->second : nullptr;
 }
 V call_mod(const char *mod, const char *fn, std::initializer_list<V> args, int line, int col) {
-	if (const Value *f = lock_free_mod(mod, fn))
+	CallDone done_;
+	if (const Value *f = lock_free_mod(mod, fn, args))
 		GUARD(line, col, {
 			std::vector<Value> a;
 			a.reserve(args.size());

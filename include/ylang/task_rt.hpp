@@ -235,6 +235,7 @@ void wake_all(WaitList &wl);
 // and returns at once when nothing else could run.
 inline YS_TLS int g_budget = 10000;
 void tick_slow();
+void call_done(); // after a call into the VM's library (a file, a module), which can take as long as thousands of back-edges: a millisecond after the last time, the next back-edge offers a turn
 void chunk_poll(); // between the elements of a split Task.each / map / fold chunk: a leaf function with a counted loop never ticks, so at most once a millisecond this gives the scheduler its chance (start the pool, let a thief in, cancel)
 inline void task_tick() {
 	if (__builtin_expect(--g_budget < 0, 0)) tick_slow();

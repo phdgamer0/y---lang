@@ -52,6 +52,8 @@ using nfds_t = ULONG;
 static int sysPoll(pollfd *f, nfds_t n, int ms) { return WSAPoll(f, n, ms); }
 #else
 #include <sys/mman.h>
+#include <sys/stat.h>
+#include <sys/uio.h>
 #include <ucontext.h>
 #ifndef MAP_ANONYMOUS
 #define MAP_ANONYMOUS MAP_ANON
@@ -2622,7 +2624,7 @@ void registerConcurrency(Env &env) {
 // ---- I/O that yields (docs/concurrency.md "I/O"): the caller is about to do a blocking read or write on `fd`; when other tasks exist this one
 // parks until the descriptor is ready, so they keep running. The blocking call itself then returns at once. Without a second task and in
 // --deterministic mode this returns immediately (the call just blocks, as before). On Windows concWaitFd always does: the descriptors of the core are no sockets.
-ConcNativeHooks g_concNative{nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+ConcNativeHooks g_concNative{nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
 void concTurnDue() {
 	if (g_concNative.turn_due) g_concNative.turn_due();
 	else if (g_concActive && !S().det && g_hot.backedgeBudget > 1) g_hot.backedgeBudget = 1; // (not under --deterministic: there only the seed decides)
@@ -2823,7 +2825,35 @@ void concFileWait(FileObject *f, int line, int col) {
 	(void)f; (void)line; (void)col;
 #endif
 }
-void concFileOp(FileObject *f, const std::function<void()> &fn, int line, int col, bool worth) {
+// Do the next `n` bytes of the file (or all that is left of it, at most 1 MiB) lie in the page cache? Then a read does not wait for the disk, and the trip to a helper
+// thread would cost more than the read. They are copied into one small buffer that nobody looks at; the stream does not notice
+static bool inPageCache(FileObject *f, long long n) {
+#if defined(__linux__) && defined(__GLIBCXX__) && defined(RWF_NOWAIT)
+	struct Fb : std::filebuf {
+		static int fd(std::filebuf &b) { return (b.*(&Fb::_M_file)).fd(); }
+	};
+	const int fd = Fb::fd(*f->stream.rdbuf());
+	struct stat st;
+	if (fd < 0 || ::fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size == 0) // (a file below /proc says 0)
+		return false;
+	const long long at = ::lseek(fd, 0, SEEK_CUR), want = std::min<long long>(n, (long long)st.st_size - at);
+	if (at < 0 || want > (1 << 20))
+		return false;
+	if (want <= 0)
+		return true;
+	constexpr long long kPart = 1 << 16;
+	static thread_local std::unique_ptr<char[]> sink(new char[kPart]);
+	iovec io[16];
+	int k = 0;
+	for (long long left = want; left > 0; left -= kPart)
+		io[k++] = {sink.get(), (size_t)std::min(left, kPart)};
+	return ::preadv2(fd, io, k, at, RWF_NOWAIT) == want;
+#else
+	(void)f; (void)n;
+	return false;
+#endif
+}
+void concFileOp(FileObject *f, const std::function<void()> &fn, int line, int col, bool worth, long long reads) {
 #ifndef _WIN32
 	if (!concCanYield()) {
 		fn();
@@ -2843,9 +2873,19 @@ void concFileOp(FileObject *f, const std::function<void()> &fn, int line, int co
 		fn();
 		return;
 	}
+	if (reads > 0) {
+		bool done = false;
+		const auto now = [&] { if ((done = inPageCache(f, reads))) fn(); };
+		if (g_concNative.unbridged)
+			g_concNative.unbridged(now);
+		else
+			now();
+		if (done)
+			return;
+	}
 	concOffload(fn, line, col);
 #else
-	(void)line; (void)col;
+	(void)line; (void)col; (void)worth; (void)reads;
 	fn();
 #endif
 }

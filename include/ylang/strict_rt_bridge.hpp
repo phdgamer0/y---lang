@@ -100,6 +100,7 @@ inline i64 as_int(const V &v, int sink, const char *name, int line, int col) { r
 double as_f(const V &v);
 bool as_b(const V &v);
 std::string as_s(const V &v);
+std::string as_s(V &&v); // what a call has just returned: its text is moved out when nobody else holds it
 std::vector<i64> as_li(const V &v);
 std::vector<double> as_lf(const V &v);
 std::vector<B8> as_lb(const V &v);
