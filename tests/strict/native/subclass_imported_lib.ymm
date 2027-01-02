@@ -1,0 +1,17 @@
+#mode=strict
+define class Sink: {
+   #public:
+      define function __construct__() -> object: { let self.n: int = 0 }
+      define function write(const line: str) -> None: { self.n += length(line) }
+      define function total() -> int: { return self.n }
+   #protected:
+   #private:
+}
+define class Logger: {
+   #public:
+      define function __construct__() -> object: { let self.sinks: list[Sink] = [] }
+      define function add(s: Sink) -> None: { self.sinks.append(s) }
+      define function info(const line: str) -> None: { for s in self.sinks do: { s.write(line) } }
+   #protected:
+   #private:
+}

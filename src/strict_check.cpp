@@ -1,4 +1,6 @@
 #include "ylang/strict_check.hpp"
+#include "ylang/strict_sigs.hpp"
+#include "strict_walk.hpp"
 #include <algorithm>
 #include <functional>
 #include <map>
@@ -779,6 +781,26 @@ std::vector<Diagnostic> strictCheck(const std::vector<Stmt *> &program) {
 	return ck.out;
 }
 
+// Marks what starts a task that has a result type: `spawn f(x)`, `spawn<<>>: {...}`, `Thread.start(f)`. In the body of a generic function no expression has a type (only its
+// instances are checked): there every start is marked, and `__task_result` (src/conc.cpp) looks at the function that was started.
+static void markTasks(const std::vector<Stmt *> &body) {
+	sw::visitStmts(body, [](Stmt *s) {
+		if (s->type == StmtType::FUNC) markTasks(static_cast<FuncStmt *>(s)->body);
+		if (s->type == StmtType::CLASS) for (auto *b : {&static_cast<ClassStmt *>(s)->publicBody, &static_cast<ClassStmt *>(s)->privateBody, &static_cast<ClassStmt *>(s)->protectedBody}) markTasks(*b);
+	}, [](Expr *e) {
+		if (e->type == ExprType::LAMBDA) markTasks(static_cast<LambdaExpr *>(e)->body);
+		bool starts = false;
+		if (e->type == ExprType::CALL) {
+			const std::string &n = static_cast<CallExpr *>(e)->name;
+			starts = (n.compare(0, 7, "__spawn") == 0 && n.find("detached") == std::string::npos) || n == "__thread_block";
+		} else if (e->type == ExprType::METHOD_CALL) {
+			auto *m = static_cast<MethodCallExpr *>(e);
+			starts = m->method == "start" && m->object->type == ExprType::VAR && static_cast<VarExpr *>(m->object)->name == "Thread";
+		}
+		e->startsTask = starts && (!e->sty || (e->sty->k == TK::Class && (e->sty->name == "task" || e->sty->name == "thread") && !e->sty->args.empty() && e->sty->args[0]->k != TK::None));
+	});
+}
+
 std::vector<Diagnostic> strictCheckAll(const std::vector<Stmt *> &program, const StrictOptions &opts) {
 	std::vector<Diagnostic> all = strictCheck(program);
 	size_t n1 = all.size();
@@ -792,6 +814,7 @@ std::vector<Diagnostic> strictCheckAll(const std::vector<Stmt *> &program, const
 	std::stable_sort(all.begin(), all.end(), [](const Diagnostic &a, const Diagnostic &b) {
 		return a.line != b.line ? a.line < b.line : a.col < b.col;
 	});
+	if (all.empty()) markTasks(program);
 	return all;
 }
 

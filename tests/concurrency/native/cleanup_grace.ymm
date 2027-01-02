@@ -1,6 +1,11 @@
 #mode=strict
 ~ flags: --cleanup-grace=0.05
 ~ The grace time of a cleanup counts from the cancellation, or from the start of the cleanup when the cancellation came before; then a wait raises CancelledError. A scope in the cleanup still waits for its task.
+define function wait_end[T](const t: Task[T]) -> None: { ~ a cancelled task has no result: join() raises
+   try: { t.join() } catch TaskFailedError as e do: {
+      if not e.message.ends_with("it has no result"): { throw e }
+   }
+}
 define function hang(const n: int) -> int: {
    try: { println("work", n) } finally do: {
       try: { sleep(3.0) } catch CancelledError as e do: { println("cut:", e.message) }
@@ -61,7 +66,7 @@ define function parent(const n: int) -> int: {
 define function stop(const name: str, const t: Task[int]) -> None: {
    sleep(0.003)
    t.cancel()
-   t.join()
+   wait_end(t)
    println("--", name, t.cancelled())
 }
 define function main() -> None: {

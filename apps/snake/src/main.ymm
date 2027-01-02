@@ -83,8 +83,8 @@ define class Snake: {
       define function tick() -> None: {
          self.ticks++
          let const head := self.body.peek_back()
-         let x := head.x + STEP_X[self.heading]
-         let y := head.y + STEP_Y[self.heading]
+         let x: int = head.x + STEP_X[self.heading]
+         let y: int = head.y + STEP_Y[self.heading]
          if x < 0 or y < 0 or x >= self.opt.w or y >= self.opt.h: {
             if not self.opt.wrap: { throw GameOver("hit the wall", Point(x, y)) }
             x = (x + self.opt.w) % self.opt.w
@@ -98,38 +98,41 @@ define class Snake: {
             return
          }
          let const tail := self.body.pop_front()
-         if self.occupied[self.__cell(tail)]: { self.free[tail.y] += 1 }
-         self.occupied[self.__cell(tail)] = false
+         let const left := self.__cell(tail)
+         if self.occupied[left]: { self.free[tail.y] += 1 }
+         self.occupied[left] = false
          if self.occupied[self.__cell(next)]: { throw GameOver("bit itself", next) }
          self.__grow(next)
       }
       define function __display__() -> str: {
-         let rows: list[str] = ["+" + "-" * self.opt.w + "+"]
+         let const bar := "+" + "-" * self.opt.w + "+"
          let const head := self.body.peek_back()
+         let out := bar + "\n"
          for const y in 0..self.opt.h do: {
-            let row := "|"
+            out += "|"
             for const x in 0..self.opt.w do: {
-               if head.x === x and head.y === y: { row += "@" }
-               elif self.occupied[y * self.opt.w + x]: { row += "o" }
-               elif self.food.x === x and self.food.y === y: { row += "*" }
-               else: { row += " " }
+               if head.x === x and head.y === y: { out += "@" }
+               elif self.occupied[y * self.opt.w + x]: { out += "o" }
+               elif self.food.x === x and self.food.y === y: { out += "*" }
+               else: { out += " " }
             }
-            rows.append(row + "|")
+            out += "|\n"
          }
-         rows.append(rows[0])
-         return rows.join("\n") + f"\nscore {self.score:04d}  length {length(self.body)}  tick {self.ticks}"
+         out += f"{bar}\nscore {self.score:04d}  length {length(self.body)}  tick {self.ticks}"
+         return out
       }
    #protected:
    #private:
       define function __cell(const p: Point) -> int: { return p.y * self.opt.w + p.x }
       define function __grow(const p: Point) -> None: {
          self.body.push_back(p)
-         if not self.occupied[self.__cell(p)]: { self.free[p.y] -= 1 }
-         self.occupied[self.__cell(p)] = true
+         let const at := self.__cell(p)
+         if not self.occupied[at]: { self.free[p.y] -= 1 }
+         self.occupied[at] = true
       }
       ~ a free cell picked with rng.below(number of free cells): the k-th free cell in row order, found with the counts of the rows, with no list of them
       define function __drop_food() -> Point: {
-         let const free := sum(self.free)
+         let const free: int = sum(self.free)
          if free === 0: { throw GameOver("no room left", self.body.peek_back()) }
          let k := self.rng.below(free)
          let y := 0

@@ -78,8 +78,6 @@ void Interpreter::init() {
 		env = std::make_shared<Env>();
 		env->set("None", Value::None(), true);
 		registerStdLib();
-		for (auto it = modules.begin(); it != modules.end();) // an installed library wins over the built-in module of the same name (owner, 2026-12-23)
-			it = libraryFile(it->first).empty() ? std::next(it) : modules.erase(it);
 		registerBuiltinClasses(*env);
 		if (!builtinEnv) {
 			builtinEnv = std::make_shared<Env>();
@@ -174,6 +172,8 @@ std::string libraryFile(const std::string &module) {
 	return found[module] = file;
 }
 
+bool Interpreter::builtinModule(const std::string &name) const { return modules.count(name) && libraryFile(name).empty(); } // an installed library wins (owner, 2026-12-23)
+
 #ifndef _WIN32
 // The stamp of this library. On Linux an inline variable is a "unique" symbol: dlsym() answers with the copy of the library that was loaded first, so an outdated
 // library passed the check whenever an up-to-date one came before it. The library's own symbol table gives its own copy.
@@ -256,7 +256,7 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 			return;
 		}
 	}
-	if (this->modules.count(lib)) {
+	if (builtinModule(lib)) {
 		// importing the same module again is a no-op (its name is a constant)
 		if (sym.empty() && targetEnv->existsLocal(lib) && targetEnv->vars.at(lib).isConst)
 			return;

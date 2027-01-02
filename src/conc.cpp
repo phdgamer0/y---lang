@@ -128,6 +128,7 @@ struct TaskRec {
 	// outcome
 	Value result;
 	bool failed = false, cancelledEnd = false, taken = false;
+	bool hasResult = false; // started in a strict file with a result type: join() raises when the task was cancelled (`__task_result`, markTaskResult in src/compiler.cpp)
 	bool detached = false; // `spawn detached<<f()>>`: no handle, cancelled when main ends, a failure is printed to stderr
 	std::unique_ptr<LangError> err;
 	// cancellation
@@ -1302,6 +1303,8 @@ Value joinTask(const TaskP &t, int l, int c) {
 	if (t->cancelledEnd) {
 		if (me->cancelReq && !g_hot.shielded)
 			throwCancelled(l);
+		if (t->hasResult)
+			raise("TaskFailedError", "task '" + t->name + "' was cancelled: it has no result", l, c);
 		return Value::None();
 	}
 	if (t->failed) {
@@ -2484,6 +2487,11 @@ void registerConcurrency(Env &env) {
 	env.set("__spawn", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, false); }), false);
 	env.set("__spawn_block", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, true); }), false); // `spawn<<caps>>: {...}`: the closure was written right here
 	env.set("__thread_block", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, true, -1, true); }), false); // `Thread.start<<caps>>: {...}`
+	env.set("__task_result", Value::Native([](const std::vector<Value> &a, int, int) { // (in a generic function only the function that was started tells a `-> None`)
+		TaskRec *t = static_cast<SyncObject *>(a[0].ref.get())->task.get();
+		t->hasResult = t->fn.type != ValueType::FUNCTION || static_cast<FunctionObject *>(t->fn.ref.get())->returnType != ValueType::NONE;
+		return a[0];
+	}), false);
 	env.set("__spawn_detached", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, false, -1, false, true); }), false);
 	env.set("__spawn_block_detached", Value::Native([](const std::vector<Value> &a, int l, int c) { return spawnImpl(a, l, c, true, -1, false, true); }), false);
 	static const auto prioOf = [](const std::vector<Value> &a, int l, int c) { // the compiler passes 0, 1 or 2; source code that names the helper or a damaged .ymc can pass anything, and the number indexes the run queues

@@ -645,6 +645,11 @@ bool unify(TypeP p, TypeP a, std::map<std::string, TypeP> &b) {
 			for (auto &kv : S().byName)
 				if (kv.second.generic == pi->generic && !kv.second.hasVar && gStrictDescends(a->name, kv.first)) { ai = &kv.second; break; }
 		}
+		if (!pi && a->k == TK::Class && a->name == p->name && a->args.size() == p->args.size()) { // Task[T], Channel[T], Mutex[T], RwLock[T], Atomic[T]
+			for (size_t i = 0; i < p->args.size(); i++)
+				if (!unify(p->args[i], a->args[i], b)) return false;
+			return true;
+		}
 		if (!pi || !ai || pi->generic != ai->generic) return false; // invariant: only the same generic class
 		for (size_t i = 0; i < pi->args.size(); i++) {
 			if (hasVar(pi->args[i])) {

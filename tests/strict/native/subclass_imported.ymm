@@ -1,0 +1,19 @@
+#mode=strict
+~ a class may inherit a class of an imported file (it was refused natively: "written later in the file")
+import Sink, Logger from "subclass_imported_lib.ymm"
+define class CountSink: inherits Sink: {
+   #public:
+      define function __construct__() -> object: { super().__construct__() let self.lines: list[str] = [] }
+      define function write(const line: str) -> None: { self.lines.append(line) super().write(line) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let log := Logger()
+   let c := CountSink()
+   log.add(c)
+   log.add(Sink())
+   log.info("hello")
+   log.info("you")
+   println(c.lines, c.total())
+}

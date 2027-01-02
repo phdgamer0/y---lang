@@ -1,0 +1,100 @@
+#mode=strict
+~ Functions that cannot come back to themselves do not count their calls natively (src/transpiler/strict_emit_levels.cpp). The RecursionError must still come at the VM's depth, whatever stands
+~ at the end of the recursion: helpers that call helpers, constructors, operators, overrides, super() calls, `===`
+define class Vec: {
+   #public:
+      define function __construct__(const x: float, const y: float) -> object: { let self.x: float = x let self.y: float = y }
+      define function __plus__(const o: Vec) -> Vec: { return Vec(self.x + o.x, self.y + o.y) }
+      define function __identical__(const o: Vec) -> bool: { return self.x === o.x and self.y === o.y }
+      define function size() -> float: { return self.dot(self) }
+      define function dot(const o: Vec) -> float: { return self.x * o.x + self.y * o.y }
+   #protected:
+   #private:
+}
+define class Shape: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function area() -> int: { return self.n }
+      define function twice() -> int: { return self.area() * 2 }
+      define function __count__() -> int: { return self.n }
+   #protected:
+   #private:
+}
+define class Square: inherits Shape: {
+   #public:
+      define function __construct__(const n: int) -> object: { super().__construct__(n + 1) }
+      define function area() -> int: { return self.side() * super().area() }
+      define function side() -> int: { return self.n }
+   #protected:
+   #private:
+}
+~ an override that can come back to itself, below a method that cannot
+define class Tower: inherits Square: {
+   #public:
+      define function __construct__(const n: int, const floors: int) -> object: { super().__construct__(n) let self.floors: int = floors }
+      define function area() -> int: {
+         if self.floors === 0: { return super().area() }
+         self.floors -= 1
+         let const below := self.area()
+         self.floors += 1
+         return below + 1
+      }
+   #protected:
+   #private:
+}
+define class Oops: inherits Error: {
+   #public:
+      define function __construct__(const at: int) -> object: { super().__construct__(f"oops at {at}") let self.at: int = at }
+   #protected:
+   #private:
+}
+define function add(const a: int, const b: int) -> int: { return a + b }
+define function add3(const a: int, const b: int, const c: int) -> int: { return add(add(a, b), c) }
+define function vectors(const n: int) -> int: {
+   let const v := Vec(1.0, 2.0) + Vec(float(n), 1.0)
+   return 1 if v.size() > 1.0 and v === v + Vec(0.0, 0.0) else 0
+}
+define function shapes(s: Shape) -> int: { return s.twice() + (1 if s else 0) }
+define function fails(const n: int) -> int: {
+   if n < 0: { throw Oops(n) }
+   return add(n, 1)
+}
+define function at_end(const kind: int) -> int: {
+   if kind === 0: { return add3(1, 2, 3) }
+   if kind === 1: { return vectors(3) }
+   if kind === 2: { return shapes(Square(3)) }
+   if kind === 3: { return shapes(Tower(2, 4)) }
+   if kind === 4: { return fails(1) }
+   return 0
+}
+define function down(const kind: int, const n: int) -> int: {
+   if n === 0: { return at_end(kind) }
+   let const more := down(kind, n - 1)
+   return add(more, add3(0, 0, 0))
+}
+define function limit(const kind: int) -> int: {
+   let lo := 19900
+   let hi := 20100
+   while lo < hi do: {
+      let const at := (lo + hi) // 2
+      try: {
+         down(kind, at)
+         lo = at + 1
+      } catch RecursionError as _e do: { hi = at }
+   }
+   return lo
+}
+define function in_task(const xs: list[int], const n: int) -> int: {
+   if n === 0: { return at_end(2) }
+   return add(in_task(xs, n + 1), length(xs))
+}
+define function caught(const xs: list[int]) -> str: {
+   try: { return string(in_task(xs, 1)) } catch RecursionError as _e do: { return "RecursionError in a task" }
+}
+define function main() -> None: {
+   for const kind in 0..6 do: { println(kind, at_end(kind), down(kind, 10), limit(kind)) }
+   println(Tower(1, 3).twice(), Square(1).twice(), Shape(1).twice())
+   try: { println(fails(-2)) } catch Oops as e do: { println(e.message, e.at) }
+   let const t := spawn caught([1])
+   println(t.join())
+}

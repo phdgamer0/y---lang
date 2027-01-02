@@ -1006,7 +1006,7 @@ int main(int argc, char *argv[]) {
 			sopts.moduleNames = [&interp](const std::string &lib) { // the members of a built-in module, loaded into a scratch environment
 				std::vector<std::string> out;
 				auto it = interp.modules.find(lib);
-				if (it == interp.modules.end()) return out;
+				if (!interp.builtinModule(lib)) return out;
 				auto scratch = std::make_shared<Env>();
 				try { it->second(scratch, std::vector<std::string>{"*"}); } catch (...) { return out; }
 				for (auto &kv : scratch->vars) out.push_back(kv.first);
@@ -1137,7 +1137,7 @@ int main(int argc, char *argv[]) {
 			}
 #if YLANG_WITH_OLD_BACKEND
 			CppTranspiler transpiler(&chunk);
-			transpiler.isBuiltinModule = [&interp](const std::string &lib) { return interp.modules.count(lib) > 0; };
+			transpiler.isBuiltinModule = [&interp](const std::string &lib) { return interp.builtinModule(lib); };
 			for (const char *prop : {".line", ".col"}) // does the program read an error's position?
 				for (size_t at = code.find(prop); at != std::string::npos; at = code.find(prop, at + 1)) {
 					size_t after = at + strlen(prop);

@@ -14,7 +14,9 @@ struct Counter final : ys::Obj {
 
     void ys_init_Counter();
     void ctor_0(int64_t start);
+    void ctor_0__in(int64_t start);
     int64_t bump(int64_t by);
+    int64_t bump__in(int64_t by);
     const char *ys_cname() const override { return "Counter"; }
     const ys::ClassId *ys_clsid() const override;
     bool ys_ideq(const ys::Obj &) const override;
@@ -31,9 +33,14 @@ inline const ys::ClassId ys_cid_Counter{"Counter",
 
 inline const ys::ClassId *Counter::ys_clsid() const { return &ys_cid_Counter; }
 static ys::op<Counter> new_Counter(int64_t start);
+static ys::op<Counter> new_Counter__in(int64_t start);
 static __attribute__((hot)) double area(double w_, double h);
+static __attribute__((hot)) double area__in(double w_, double h);
 
 static __attribute__((hot)) int64_t a_function_with_a_long_head(const std::vector<ys::Cp<std::vector<int64_t>>> &first_list,
+    const std::vector<ys::Cp<std::vector<int64_t>>> &second_list, int64_t n);
+
+static __attribute__((hot)) int64_t a_function_with_a_long_head__in(const std::vector<ys::Cp<std::vector<int64_t>>> &first_list,
     const std::vector<ys::Cp<std::vector<int64_t>>> &second_list, int64_t n);
 
 static __attribute__((hot)) void main();
@@ -76,34 +83,54 @@ static ys::op<Counter> new_Counter(int64_t start) {
     return ys_new;
 }
 
-__attribute__((hot)) void Counter::ctor_0(int64_t start) {
-    ys::leaf_check();
+static ys::op<Counter> new_Counter__in(int64_t start) {
+    auto ys_new = ys::omk<Counter>();
+    ys_new->ctor_0__in(start);
+    return ys_new;
+}
+
+__attribute__((hot)) void Counter::ctor_0__in(int64_t start) {
     ys_init_Counter();
     this->n = start;
 }
 
-__attribute__((hot)) int64_t Counter::bump(int64_t by) {
+__attribute__((always_inline)) inline void Counter::ctor_0(int64_t start) {
     ys::leaf_check();
+    return Counter::ctor_0__in(start);
+}
+
+__attribute__((hot)) int64_t Counter::bump__in(int64_t by) {
     this->n = ys::addk<ys::S_FIELD, 9, 17>(this->n, by, "n");
     return this->n;
 }
 
-static __attribute__((hot)) double area(double w_, double h) {
+__attribute__((always_inline)) inline int64_t Counter::bump(int64_t by) {
     ys::leaf_check();
-    return (w_ * h) * 0.1;
+    return Counter::bump__in(by);
 }
 
-static __attribute__((hot)) int64_t a_function_with_a_long_head(const std::vector<ys::Cp<std::vector<int64_t>>> &first_list,
-    const std::vector<ys::Cp<std::vector<int64_t>>> &second_list, int64_t n) {
+static __attribute__((hot)) double area__in(double w_, double h) { return (w_ * h) * 0.1; }
+
+static __attribute__((always_inline)) inline double area(double w_, double h) {
     ys::leaf_check();
+    return area__in(w_, h);
+}
+
+static __attribute__((hot)) int64_t a_function_with_a_long_head__in(const std::vector<ys::Cp<std::vector<int64_t>>> &first_list,
+    const std::vector<ys::Cp<std::vector<int64_t>>> &second_list, int64_t n) {
     return [&]() __attribute__((always_inline)) {
         int64_t operand = ((int64_t)(first_list).size()) + ((int64_t)(second_list).size());
         return ys::addk<ys::S_RETURN, 17, 4>(operand, n, "a_function_with_a_long_head");
     }();
 }
 
+static __attribute__((always_inline)) inline int64_t a_function_with_a_long_head(const std::vector<ys::Cp<std::vector<int64_t>>> &first_list,
+    const std::vector<ys::Cp<std::vector<int64_t>>> &second_list, int64_t n) {
+    ys::leaf_check();
+    return a_function_with_a_long_head__in(first_list, second_list, n);
+}
+
 static __attribute__((hot)) void main() {
-    ys::Frame _frame;
     Counter so_c;
     so_c.rc = UINT64_C(1) << 40;
     Counter *c = &so_c;
@@ -114,7 +141,7 @@ static __attribute__((hot)) void main() {
         if ((i % 2) == INT64_C(0)) {
             total = [&]() __attribute__((always_inline)) {
                 int64_t operand = total;
-                return ys::addk<ys::S_TYPED, 23, 31>(operand, c->bump(i), "total");
+                return ys::addk<ys::S_TYPED, 23, 31>(operand, c->bump__in(i), "total");
             }();
         } else {
             total = ys::subk_c<ys::S_TYPED, 23, 60>(total, INT64_C(1), "total");
@@ -123,11 +150,11 @@ static __attribute__((hot)) void main() {
     while ((int64_t)(total) > (int64_t)(100)) {
         total = total - 7;
     }
-    ys::Line{a_function_with_a_long_head(std::vector<ys::Cp<std::vector<int64_t>>>{ys::mkc<std::vector<int64_t>>(std::vector<int64_t>{1})},
+    ys::Line{a_function_with_a_long_head__in(std::vector<ys::Cp<std::vector<int64_t>>>{ys::mkc<std::vector<int64_t>>(std::vector<int64_t>{1})},
         std::vector<ys::Cp<std::vector<int64_t>>>{ys::mkc<std::vector<int64_t>>(std::vector<int64_t>{2}),
-        ys::mkc<std::vector<int64_t>>(std::vector<int64_t>{3})}, 4)}.println();
+        ys::mkc<std::vector<int64_t>>(std::vector<int64_t>{3})}, INT64_C(4))}.println();
     ys::Line{c->label, c->n, total}.println();
-    ys::Line{ys::fmt_f(area(2.5, 1e-07)), std::string("line\n{next;}", 12), std::string("x", 1)}.println();
+    ys::Line{ys::fmt_f(area__in(2.5, 1e-07)), std::string("line\n{next;}", 12), std::string("x", 1)}.println();
 }
 
 static void y_top() { main(); }

@@ -177,6 +177,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 			v.locked = p.mode == CopyMode::REF; // a reference parameter is the caller's variable: the VM words a failed store as for a locked variable
 			v.boxed = isCellKind(v.k) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
 			if (bigT(p.sty)) { v.dyn = true; v.typedBig = true; prologue += "    ys::IOwn " + VN(p.name) + (p.sty->k == TK::BigInt ? "(ys::to_bg(" + PN(p.name) + "))" : "(" + PN(p.name) + ")") + ";\n"; } // (`int | bigint` keeps a small int as it is)
+			if (fi.copyIn[i] && !v.boxed && !capBoxParam(p)) prologue += "    " + cppK(v.k, v.ty) + " " + VN(p.name) + " = " + PN(p.name) + ";\n";
 			if (p.mode == CopyMode::DEEP && v.k == K::G && deepScalarList(p.sty) && !frozenStrs(p.sty) && !v.boxed && !capBoxParam(p) && mutatedNames(f->body).count(p.name)) prologue += "    " + VN(p.name) + " = ys::deep(" + VN(p.name) + ");\n"; // `$p`: the callee's own cells
 			if (v.boxed) prologue += "    auto " + VN(p.name) + " = ys::mkc<" + cppK(v.k, p.sty) + ">(std::move(" + PN(p.name) + "));\n";
 			else if (capBoxParam(p)) {
@@ -299,6 +300,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 				defs += sig + " {\n" + depthCheck(inner) + "    return " + memo + "(" + first + ", " + args + ");\n}\n";
 			} else defs += sig + " {\n" + depthCheck(inner) + memoWrap(f->params, fi.ret, fi.retTy, inner, "    ", false) + "}\n";
 		}
+		else if (!slotMode && !cellMode && !refMode && !toMode && !exactMode && (hasTwin(fi) || asksOnce(fi))) defs += depthTwins(fi, sig, inner, fi.cls ? csParams(fi, false) : fi.params);
 		else defs += sig + " {\n" + inner + "}\n";
 		cur = nullptr;
 		fnConsts = nullptr;
@@ -1842,6 +1844,13 @@ void Emitter::finishLet(const std::string &name, K k, bool locked, const std::st
 			vi.aliasOk = false;
 			if (obj != "this") { const std::string h = tmp("held"); out += ind(1) + "const auto " + h + " = " + obj + ";\n"; obj = h; }
 			out += ind(1) + "const " + ty + " &" + vi.cpp + " = " + obj + field + ";\n";
+		} else if (!vi.boxed && !dyn && cur && k == K::S && isOneStrAt(val) && !capBox.count(name) && !boxedNames.count(name) && letNow && letNow->name == name && !blkPos.empty() && blkPos.back().second < blkPos.back().first->size() && (*blkPos.back().first)[blkPos.back().second] == letNow
+			&& letterStays(std::vector<Stmt *>(blkPos.back().first->begin() + blkPos.back().second + 1, blkPos.back().first->end()), name)) {
+			vi.aliasOk = false;
+			if (staysInFrame(*blkPos.back().first)) { // only the byte is kept; the text of it is made where one is needed
+				out += ind(1) + "const char " + vi.cpp + " = " + oneCh(val) + ";\n";
+				vi.cpp = "ys::str_at1(" + vi.cpp + ")";
+			} else out += ind(1) + "const std::string &" + vi.cpp + " = " + val + ";\n";
 		} else if (!vi.boxed && !dyn && k == K::O && !capBox.count(name) && !boxedNames.count(name) && lentLet(name, sty)) { // `let n = self.nodes[i]`: the list keeps the object as long as n is used
 			vi.aliasOk = false;
 			const std::string T = ty.substr(7, ty.size() - 8), l = tmp("lent");
@@ -1853,7 +1862,9 @@ void Emitter::finishLet(const std::string &name, K k, bool locked, const std::st
 				else if ((x = inCall(in, "ys::ctag_if(")).compare(0, cs.size(), cs) == 0) { x = x.substr(cs.size()); if (mark.empty()) mark = "ys_cs"; }
 				else break;
 			}
-			if (mark.empty() || (inCall(in, "ys::at(").empty() && !std::regex_match(in, path))) out += ind(1) + "const " + ty + " &" + vi.cpp + " = " + val + ";\n";
+			const bool place = !inCall(in, "ys::at(").empty() || std::regex_match(in, path);
+			if (!mark.empty() && place && constUnread(std::vector<Stmt *>(blkPos.back().first->begin() + blkPos.back().second + 1, blkPos.back().first->end()), name)) { mark.clear(); val = in; }
+			if (mark.empty() || !place) out += ind(1) + "const " + ty + " &" + vi.cpp + " = " + val + ";\n";
 			else out += ind(1) + "const ys::Lent<" + T + "> " + l + "(" + in + ", " + mark + ");\n" + ind(1) + "const " + ty + " &" + vi.cpp + " = " + l + ".v;\n";
 		} else {
 			if (k == K::G && !vi.boxed && !dyn && plainTexts(name, sty, val)) { vi.plainTexts = true; vi.aliasOk = false; ty = "std::vector<std::string>"; }

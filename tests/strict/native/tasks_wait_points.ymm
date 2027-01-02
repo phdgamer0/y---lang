@@ -2,6 +2,11 @@
 ~ A cancellation that came during a cleanup is raised by the next operation that may wait, also when that operation would go through at once; an operation that never waits goes on.
 
 ~ ---- pending ops
+define function wait_end[T](const t: Task[T]) -> None: { ~ a cancelled task has no result: join() raises
+   try: { t.join() } catch TaskFailedError as e do: {
+      if not e.message.ends_with("it has no result"): { throw e }
+   }
+}
 define function quick_ag(const n: int) -> int: { return n * 2 }
 ~ part_ag cancels the task between the two messages: always during the finally block
 define function clean_ag(@begun: Channel[int], @go: Channel[int]) -> None: {
@@ -58,7 +63,7 @@ define function part_ag() -> None: {
       begun.recv()
       t.cancel()
       go.send(1)
-      t.join()
+      wait_end(t)
       println(n, t.cancelled())
    }
 }
@@ -116,7 +121,7 @@ define function pending_ae(const n: int, @begun: Channel[int], @go: Channel[int]
 define function stop_ae(const name: str, const t: Task[int], const s: float) -> None: {
    sleep(s)
    t.cancel()
-   t.join()
+   wait_end(t)
    println(name, t.cancelled())
 }
 define function part_ae() -> None: {
@@ -129,7 +134,7 @@ define function part_ae() -> None: {
    begun.recv()
    t.cancel()
    go.send(1)
-   t.join()
+   wait_end(t)
    println("pending", t.cancelled())
 }
 

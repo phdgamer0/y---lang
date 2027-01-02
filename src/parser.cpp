@@ -2917,9 +2917,18 @@ Stmt *Parser::parseStmt() {
 						"or "
 						"#protected block.");
 				}
+				const Token first = peek();
 				Stmt *stmt = parseStmtRecovering(true);
 				if (!stmt)
 					continue;
+				if (stmt->type != StmtType::LET && stmt->type != StmtType::MULTI_LET && stmt->type != StmtType::FUNC && stmt->type != StmtType::CLASS) { // it would never run (ruling of 2 Jan 2027)
+					SyntaxError e("only `let` and `define` can stand directly in a class body: this statement would never run", first.line, first.col);
+					if (first.value == "static") e.help("a static field has no keyword of its own: `let n: int = 0` directly in a section is one, `let self.n` in `__construct__` is a field of each object");
+					else e.help("move it into `__construct__` (it then runs for every new object) or into a method");
+					if (errors.size() < 100) errors.push_back(e);
+					else droppedErrors++;
+					continue;
+				}
 				if (currentMode == TokenType::PUBLIC)
 					pushStmt(publicBody, stmt, true);
 				else if (currentMode == TokenType::PRIVATE)

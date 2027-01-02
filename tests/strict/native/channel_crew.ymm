@@ -53,6 +53,6 @@ define function main() -> None: {
    let const stuck := [spawn count(never) for _i in 0..5]
    for t in stuck do: { t.cancel() }
    let ended: int = 0
-   for t in stuck do: { try: { let const _r := t.join() } catch CancelledError as _e do: { ended++ } }
+   for t in stuck do: { try: { let const _r := t.join() } catch TaskFailedError as _e do: { ended++ } }
    println("cancelled", ended)
 }

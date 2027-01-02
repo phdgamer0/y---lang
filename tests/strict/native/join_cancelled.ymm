@@ -1,0 +1,58 @@
+#mode=strict
+~ join() of a cancelled task: a task with a result type has none to give (TaskFailedError, an Error); a task without one just ends
+define function number(@const ch: Channel[int]) -> int: { return ch.recv() }
+define function text(@const ch: Channel[int]) -> str: { return string(ch.recv()) }
+define function maybe(@const ch: Channel[int]) -> int | None: { return ch.recv() }
+define function numbers(@const ch: Channel[int]) -> list[int]: { return [ch.recv()] }
+define function waits(@const ch: Channel[int]) -> None: { let const _v: int = ch.recv() }
+define function caught(@const ch: Channel[int]) -> int: {
+	try: { return ch.recv() } catch CancelledError do: { return -1 }
+}
+define function show[T](const t: Task[T]) -> None: {
+	try: { println("result", t.join()) } catch Error as e do: { println(e.__class_name__, e.message) }
+}
+define function started_here[T](const f: function[() -> T]) -> None: { ~ the spawn is in the generic function too
+	let const t := spawn f()
+	t.cancel()
+	show(t)
+}
+define function three() -> int: { return 3 }
+define function nothing() -> None: { return }
+define function main() -> None: {
+	let const ch := Channel[int](1)
+	let const a := spawn number(@ch)
+	let const b := spawn text(@ch)
+	let const c := spawn maybe(@ch)
+	let const d := spawn numbers(@ch)
+	let const e := spawn waits(@ch)
+	let const f := spawn caught(@ch)
+	yield()
+	a.cancel()
+	f.cancel()
+	b.cancel()
+	c.cancel()
+	d.cancel()
+	e.cancel()
+	show(a)
+	show(a)
+	show(b)
+	show(c)
+	show(d)
+	e.join()
+	println("waits ended", e.cancelled())
+	show(f)
+	let const late := spawn<<>>: { sleep(5.0) 
+		return 3 }
+	late.cancel_after(0.01)
+	try: { println(late.join()) } catch TaskFailedError as err do: { println(err.message, late.timed_out()) }
+	let const never := spawn number(@ch)
+	never.cancel()
+	show(never)
+	started_here(three)
+	started_here(nothing)
+	let const os := Thread.start(number, @ch)
+	os.cancel()
+	try: { println(os.join()) } catch Error as err do: { println(err.__class_name__) }
+	ch.send(7)
+	println((spawn number(@ch)).join())
+}

@@ -1,45 +1,3 @@
-warning[W0016 useless-expression]: this expression has no effect
- --> incdec_targets.Y:4:7
-  |
-4 |       static n: int = 0
-  |       ^^^^^^
-  = help: naming a variable alone does nothing; did you mean to call it, or to assign it?
-
-warning[W0002 undefined-name]: 'static' is not defined
- --> incdec_targets.Y:4:7
-  |
-4 |       static n: int = 0
-  |       ^^^^^^ not found in this scope
-  = help: define it with `let static = ...` before this line
-
-warning[W0016 useless-expression]: this expression has no effect
- --> incdec_targets.Y:5:7
-  |
-5 |       static let const K = 3
-  |       ^^^^^^
-  = help: naming a variable alone does nothing; did you mean to call it, or to assign it?
-
-warning[W0002 undefined-name]: 'static' is not defined
- --> incdec_targets.Y:5:7
-  |
-5 |       static let const K = 3
-  |       ^^^^^^ not found in this scope
-  = help: define it with `let static = ...` before this line
-
-warning[W0016 useless-expression]: this expression has no effect
- --> incdec_targets.Y:6:7
-  |
-6 |       static u: uint8 = 254u8
-  |       ^^^^^^
-  = help: naming a variable alone does nothing; did you mean to call it, or to assign it?
-
-warning[W0002 undefined-name]: 'static' is not defined
- --> incdec_targets.Y:6:7
-  |
-6 |       static u: uint8 = 254u8
-  |       ^^^^^^ not found in this scope
-  = help: define it with `let static = ...` before this line
-
 warning[W0044 never-changed]: 'i' is never changed
  --> incdec_targets.Y:8:30
   |
@@ -76,7 +34,7 @@ warning[W0044 never-changed]: 'f' is never changed
    = suggestion: make it const: `const f`
 19 ~ define function t(const f): { try: { println(f()) } catch Error as e do: { println(e.message) } }
 
-warning: incdec_targets.Y (10 warnings)
+warning: incdec_targets.Y (4 warnings)
 (1, 1)
 (1, 3, 2)
 Cannot assign to const field 'A.K'

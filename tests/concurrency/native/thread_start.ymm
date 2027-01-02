@@ -1,4 +1,9 @@
 #mode=strict
+define function wait_end[T](const t: Thread[T]) -> None: { ~ a cancelled task has no result: join() raises
+   try: { t.join() } catch TaskFailedError as e do: {
+      if not e.message.ends_with("it has no result"): { throw e }
+   }
+}
 define function worker(const n: int, const label: str) -> str: {
    sleep(0.01)
    return label + " " + string(n * 2)
@@ -21,10 +26,10 @@ define function main() -> None: {
    println(log.lock())
    let t3 := Thread.start(worker, 1, "late")
    t3.cancel()
-   t3.join()
+   wait_end(t3)
    let t4 := Thread.start(worker, 1, "never")
    t4.cancel_after(0.001)
-   t4.join()
+   wait_end(t4)
    println(t4.timed_out())
    let t5 := Thread.start<<>>: { throw ValueError, "thread failed" }
    try: { t5.join() } catch ValueError as e do: { println(e.message) }

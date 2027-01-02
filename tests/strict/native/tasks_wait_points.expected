@@ -1,11 +1,11 @@
 warning[W0001 unused-variable]: 'e' is never read
-  --> tasks_wait_points.Y:77:48
+  --> tasks_wait_points.Y:82:48
    |
-77 |    try: { sleep(1.0) } catch CancelledError as e do: {
+82 |    try: { sleep(1.0) } catch CancelledError as e do: {
    |                                                ^
    = help: remove it, or start its name with '_' if it is unused on purpose
    = suggestion: mark it as unused on purpose: `_e`
-77 ~    try: { sleep(1.0) } catch CancelledError as _e do: {
+82 ~    try: { sleep(1.0) } catch CancelledError as _e do: {
 
 warning: tasks_wait_points.Y (1 warning)
 -- pending ops

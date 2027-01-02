@@ -1,0 +1,15 @@
+TaskFailedError task 'task 1' was cancelled: it has no result
+TaskFailedError task 'task 1' was cancelled: it has no result
+TaskFailedError task 'task 2' was cancelled: it has no result
+TaskFailedError task 'task 3' was cancelled: it has no result
+TaskFailedError task 'task 4' was cancelled: it has no result
+waits ended true
+result -1
+task 'task 7' was cancelled: it has no result true
+TaskFailedError task 'task 8' was cancelled: it has no result
+TaskFailedError task 'task 9' was cancelled: it has no result
+result None
+TaskFailedError
+7
+Program finished successfully in X seconds with code 0
+rc=0

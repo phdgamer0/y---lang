@@ -245,6 +245,7 @@ set(CORE_SOURCES
     src/transpiler/strict_emit_alias.cpp
     src/transpiler/strict_emit_rxscan.cpp
     src/transpiler/strict_emit_borrow.cpp
+    src/transpiler/strict_emit_levels.cpp
     src/transpiler/strict_emit_value.cpp
     src/transpiler/strict_emit_nest.cpp
     src/transpiler/strict_emit_conc.cpp
@@ -386,14 +387,15 @@ else()
     )
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_link_libraries(ylang_core PUBLIC rt)
+        target_link_options(ylang_core PRIVATE -Wl,-Bsymbolic-functions) # calls inside the core need no symbol lookup at the start of a program
     endif()
-    # X11/XTest only power the Events module; without them it builds as a no-op
+    # X11/XTest only power the Events module, which loads them when it is imported; without their headers it builds as a no-op
     if(YLANG_WITH_EVENTS)
         find_package(X11)
     endif()
     if(YLANG_WITH_EVENTS AND X11_FOUND AND X11_XTest_FOUND AND NOT YLANG_NO_X11) # YLANG_NO_X11: a static program that does not import Events
         target_compile_definitions(ylang_core PRIVATE YLANG_HAS_XTEST)
-        target_link_libraries(ylang_core PUBLIC X11::X11 X11::Xtst)
+        target_include_directories(ylang_core PRIVATE ${X11_INCLUDE_DIR})
     elseif(YLANG_WITH_EVENTS)
         message(STATUS "X11/XTest not found: Events module will be a no-op")
     endif()

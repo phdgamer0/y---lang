@@ -70,6 +70,15 @@ bool Emitter::strMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bo
 		if (nonCalm == 1 && n > 0) c.seq = true;
 		if (n > 0 && !c.seq) c.seq = actsInTurn(m);
 	}
+	if (mn == "append" && n == 1 && isS(0) && disc && lvalue && simpleObj(m->object) && laterWrites(m->object, m->args[0]) != 1 && !(strChange(m->object, m->args) & 1)) { // `out.append(x)`: written like `out += x`, piece by piece
+		VarInfo *vi = m->object->type == ExprType::VAR ? find(static_cast<VarExpr *>(m->object)->name) : nullptr;
+		if (!(vi && vi->global && effectful(m->args[0]))) {
+			Em e = ex(m->args[0]);
+			if (e.k != K::S) return false;
+			out = Em{"(" + strAppend(recv.c, e.c) + ", 0)", K::N};
+			return true;
+		}
+	}
 	bool ok = true;
 	auto S = [&](size_t i) { Em e = ownedArg(*this, c, m->args[i]); if (e.k != K::S) ok = false; c.args.push_back(e.c); c.isInt.push_back(false); return (int)i; };
 	auto I = [&](size_t i) { Em e = ex(m->args[i]); if (e.k != K::I || e.big) ok = false; c.args.push_back("(ys::i64)(" + e.c + ")"); c.isInt.push_back(true); return (int)i; };
@@ -192,6 +201,11 @@ bool Emitter::strMethodNative(MethodCallExpr *m, const Em &recv, bool lvalue, bo
 		S(1);
 		c.recv = rlv;
 		c.tmpl = "ys::sm::s_replace($R, $0, $1, " + std::string(mn == "replace" ? "0" : mn == "replace_first" ? "1" : "2") + ", " + quote(mn) + ", " + wh + ")";
+		inplace = true;
+	} else if (mn == "append" && n == 1 && isS(0)) {
+		S(0);
+		c.recv = rlv;
+		c.tmpl = "ys::sm::s_append($R, $0)";
 		inplace = true;
 	} else if ((mn == "remove_prefix" || mn == "remove_suffix") && n == 1 && isS(0)) {
 		S(0);

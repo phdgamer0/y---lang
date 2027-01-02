@@ -28,6 +28,17 @@ bool Emitter::handleRebound(const std::vector<Stmt *> &body, const std::string &
 	return bad;
 }
 
+// `for c in s`, `let c = s[i]`: body never changes c, so c can name the shared text of one letter (ys::letter)
+bool Emitter::letterStays(const std::vector<Stmt *> &body, const std::string &n) { return !handleRebound(body, n) && !mutatedNames(body).count(n); }
+bool Emitter::staysInFrame(const std::vector<Stmt *> &body) {
+	bool r = true;
+	visitStmts(body, [&](Stmt *s) { if (s->type == StmtType::FUNC || s->type == StmtType::CLASS) r = false; }, [&](Expr *x) {
+		if (x->type == ExprType::LAMBDA) r = false;
+		if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->name.compare(0, 2, "__") == 0) r = false; // __spawn..., __thread_block
+	});
+	return r;
+}
+
 // parameter i of f is an object handle the function only reads, whatever happens to the object
 bool Emitter::objParamOwn(const FuncStmt *f, size_t i) {
 	if (i >= f->params.size()) return false;
@@ -134,6 +145,34 @@ bool Emitter::lentPath(Expr *x, const std::vector<Stmt *> &rest) {
 	if (n == "self") return cur->cls != nullptr && cur->f->name != "__construct__";
 	VarInfo *vi = find(n);
 	return vi && vi->k == K::O && !vi->global && !vi->isAlias && !vi->boxed && !vi->dyn && !vi->eref && !vi->capBoxed && !vi->viaRef && !vi->refElem && !refNames.count(n) && !handleRebound(rest, n);
+}
+
+// Is the object `name` only looked into: numbers and texts of its fields (or of objects in them) are read and methods run that do not care whether they run on a const object?
+// Then nobody asks for the const mark of its handle.
+bool Emitter::constUnread(const std::vector<Stmt *> &rest, const std::string &name) {
+	std::set<const Expr *> fine;
+	bool ok = true;
+	auto root = [](Expr *x) { while (x->type == ExprType::GET) x = static_cast<GetExpr *>(x)->object; return x; };
+	auto of = [&](Expr *x) { return x && x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == name; };
+	visitStmts(rest, [&](Stmt *s) {
+		if (s->type == StmtType::FUNC || s->type == StmtType::CLASS || s->type == StmtType::DELETE || s->type == StmtType::MULTI_ASSIGN) ok = false;
+		if (s->type == StmtType::ASSIGN && of(root(static_cast<AssignStmt *>(s)->target))) ok = false;
+	}, [&](Expr *x) {
+		if (x->type == ExprType::LAMBDA) ok = false;
+		else if (x->type == ExprType::INC_DEC) ok = ok && !of(root(static_cast<IncDecExpr *>(x)->expr));
+		else if (x->type == ExprType::OWNERSHIP) ok = ok && !of(root(static_cast<OwnershipExpr *>(x)->expr));
+		else if (x->type == ExprType::METHOD_CALL) {
+			auto *m = static_cast<MethodCallExpr *>(x);
+			Expr *o = root(m->object);
+			if (!of(o)) return;
+			if (x->res && x->res->kind == Resolved::Method && !constLeak.count(m->method)) fine.insert(o);
+			else ok = false;
+		} else if (x->type == ExprType::GET && x->sty) {
+			const K k = kindOf(x->sty);
+			if (k == K::I || k == K::F || k == K::B || k == K::S) fine.insert(root(x));
+		} else if (of(x) && !fine.count(x)) ok = false;
+	});
+	return ok;
 }
 
 // `let n = xs[i]` / `let n = self.f.g`: n can name the object without counting it: nothing that the rest of the block runs takes the object out of the list (loopElemStable: the rule of

@@ -2730,6 +2730,11 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		push();
 		VarInfo &vi = declare(name, K::S, false, f->line, f->col);
 		if (vi.boxed) out += I + "        auto " + vi.cpp + " = ys::mkc<std::string>(std::string(1, " + cc + "[" + ii + "]));\n";
+		else if (!vi.dyn && letterStays(f->body, name) && staysInFrame(f->body)) { // only the byte is kept; the text of it is made where one is needed
+			out += I + "        const char " + vi.cpp + " = " + cc + "[" + ii + "];\n";
+			vi.cpp = "ys::str_at1(" + vi.cpp + ")";
+			vi.aliasOk = false;
+		} else if (!vi.dyn && letterStays(f->body, name)) out += I + "        const std::string &" + vi.cpp + " = ys::letter(" + cc + "[" + ii + "]);\n";
 		else out += I + "        std::string " + vi.cpp + "(1, " + cc + "[" + ii + "]);\n";
 		loops.push_back({ii + " += "});
 		bodyOf(f, out, d + 2);

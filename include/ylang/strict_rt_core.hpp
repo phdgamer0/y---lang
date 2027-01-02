@@ -342,20 +342,21 @@ inline YS_TLS bool small_stack = false; // in a task (64 KB)
 #if defined(__clang__) && (defined(__x86_64__) || defined(__aarch64__))
 register char *sp_now __asm__(YS_SP); // clang gives a local variable no value of its own here: without optimization it wrote garbage into the stack pointer
 #endif
-__attribute__((always_inline)) inline bool stack_low() {
+__attribute__((always_inline)) inline bool stack_low(size_t need = 0) { // `need`: bytes that must be free as well
 #if defined(__clang__) && (defined(__x86_64__) || defined(__aarch64__))
-	return sp_now < stack_floor;
+	return sp_now - need < stack_floor;
 #elif defined(__GNUC__) && !defined(__MINGW32__) && (defined(__x86_64__) || defined(__aarch64__))
 	register char *sp __asm__(YS_SP);
 	__asm__("" : "+r"(sp));
-	return sp < stack_floor;
+	return sp - need < stack_floor;
 #else
-	return (char *)__builtin_frame_address(0) < stack_floor;
+	return (char *)__builtin_frame_address(0) - need < stack_floor;
 #endif
 }
 [[noreturn]] __attribute__((noinline, cold)) void frame_raise(int file); // (it never returns: a call that could come back would cost every function registers)
 #ifdef __MINGW32__
 __attribute__((noinline)) void frame_slow(int file);
+__attribute__((noinline)) bool room_slow(size_t bytes);
 #endif
 struct Frame {
 	__attribute__((always_inline)) explicit Frame(int file = 0) { // inline in every function: counting down makes the count and its test one instruction and a branch
@@ -377,6 +378,14 @@ inline bool rec_ok(int64_t p0, int64_t lo) {
 	return d < left - 4 && !small_stack;
 }
 inline bool leaf_ok() { return frames_left > 0; }
+// Are `levels` nested calls and the stack they need free? Then the functions below this entry neither count nor ask (src/transpiler/strict_emit_levels.cpp)
+__attribute__((always_inline)) inline bool room(int levels, size_t bytes) {
+#ifdef __MINGW32__
+	return __builtin_expect(frames_left >= levels, 1) && (__builtin_expect(!small_stack, 1) || room_slow(bytes)); // (out of line: see Frame)
+#else
+	return __builtin_expect(frames_left >= levels, 1) && __builtin_expect(!stack_low(bytes), 1);
+#endif
+}
 inline void leaf_check(int file = 0) { if (__builtin_expect(frames_left <= 0, 0)) raise_recursion(file); }
 
 // ---------------------------------------------------------------------------------------------------- ints with growth
@@ -810,14 +819,18 @@ inline char str_ch(const std::string &s, I i, int line, int col) {
 }
 struct Fit { bool ok; }; // the loop in front proved `0 <= i < s.size()`: no check
 inline char str_ch(Fit f, const std::string &s, I i, int line, int col) { return f.ok ? s[(size_t)i.v] : str_ch(s, i, line, col); }
-inline std::string str_at1(Fit f, const std::string &s, I i, int line, int col) { std::string r; r.push_back(str_ch(f, s, i, line, col)); return r; }
-inline std::string str_at1(const std::string &s, I i, int line, int col) { // `s[i]` as a string of one byte
-	std::string r;
-	r.push_back(str_ch(s, i, line, col));
-	return r;
-}
+// a text of one byte: one of 256 that exist once, so that `s[i]` and `for c in s` make no text of their own
+extern const std::string *const letters;
+inline const std::string &letter(char c) { return letters[(unsigned char)c]; }
+template <size_t N> constexpr int only_ch(const char (&s)[N]) { return N == 2 ? (unsigned char)s[0] : -1; }
+inline int only_ch(const std::string &s) { return s.size() == 1 ? (unsigned char)s[0] : -1; } // the byte of a text of one byte, -1 for every other text
+inline const std::string &str_at1(Fit f, const std::string &s, I i, int line, int col) { return letter(str_ch(f, s, i, line, col)); } // `s[i]`
+inline const std::string &str_at1(const std::string &s, I i, int line, int col) { return letter(str_ch(s, i, line, col)); }
 // sp16: libstdc++'s append / construct of a literal of a few bytes is a call into the library; up to 8 bytes the bytes are pushed one by one (push_back checks the room inline); a string that is not a literal keeps `+=` (a memcpy is fewer instructions than 5 pushes)
 inline void sapp(std::string &d, const char *p, size_t n) { if (n <= 8) { for (size_t i = 0; i < n; i++) d.push_back(p[i]); } else d.append(p, n); }
+inline char str_ch(char c) { return c; } // a letter kept as its byte (`for c in s`)
+inline const std::string &str_at1(char c) { return letter(c); }
+inline void sapp(std::string &d, char c) { d.push_back(c); }
 inline void sapp(std::string &d, const std::string &s) { if (s.size() == 1) d.push_back(s[0]); else d += s; } // (a character of a string is a string of one byte)
 inline std::string slit(const char *p, size_t n) { std::string r; if (n <= 8) { for (size_t i = 0; i < n; i++) r.push_back(p[i]); } else r.assign(p, n); return r; }
 // `a + "lit"` and `"lit" + b` with one allocation (A12)
@@ -934,6 +947,15 @@ template <class T> inline std::vector<T> list_cut(const std::vector<T> &v, bool 
 }
 inline int str_cmp(const std::string &a, const std::string &b) { return a.compare(b); }
 bool str_has(const std::string &needle, const std::string &s);
+template <size_t N> __attribute__((always_inline)) inline bool str_has(char c, const char (&s)[N]) { // `c is in "+-*/"`: a letter is compared with each of them
+	if (N > 33) return std::memchr(s, c, N - 1) != nullptr;
+	bool hit = false;
+	for (size_t i = 0; i + 1 < N; i++) hit |= s[i] == c;
+	return hit;
+}
+template <size_t N> __attribute__((always_inline)) inline bool str_has(const std::string &needle, const char (&s)[N]) {
+	return needle.size() == 1 ? str_has(needle[0], s) : std::string_view(s, N - 1).find(needle) != std::string_view::npos;
+}
 template <size_t... N> inline bool str_in(const std::string &s, const char (&...lit)[N]) { return ((s.size() == N - 1 && std::memcmp(s.data(), lit, N - 1) == 0) || ...); } // `s is in ["a", "b"]`
 inline bool truthy(const std::string &s) { return !s.empty(); }
 inline bool truthy(i64 v) { return v != 0; }
@@ -1115,7 +1137,7 @@ template <class T, class F> inline decltype(auto) at(std::vector<T> &v, const La
 template <class T, class F> inline decltype(auto) at(const std::vector<T> &v, const Later<F> &i, int line, int col) { return at(v, i.f(), line, col); }
 template <class V, class F> inline decltype(auto) atu(V &v, const Later<F> &i) { return atu(v, i.f()); }
 template <class F> inline char str_ch(const std::string &s, const Later<F> &i, int line, int col) { return str_ch(s, i.f(), line, col); }
-template <class F> inline std::string str_at1(const std::string &s, const Later<F> &i, int line, int col) { return str_at1(s, i.f(), line, col); }
+template <class F> inline const std::string &str_at1(const std::string &s, const Later<F> &i, int line, int col) { return str_at1(s, i.f(), line, col); }
 template <class T, class F> inline T at(std::vector<T> &&v, const Later<F> &i, int line, int col) { return at(std::move(v), i.f(), line, col); }
 // `[x] * n` of a one-element list literal: one allocation (no temporary list); the same check and the same result as list_mul
 template <class T> inline std::vector<T> list_rep1(const T &x, I n) {
@@ -1149,11 +1171,11 @@ inline i64 range_count(i64 a, i64 b, i64 s, bool inclusive) { // the number of v
 	if (s > 0) return b < a || (!inclusive && b == a) ? 0 : inclusive ? (b - a) / s + 1 : (b - a + s - 1) / s;
 	return b > a || (!inclusive && b == a) ? 0 : inclusive ? (a - b) / (-s) + 1 : (a - b + (-s) - 1) / (-s);
 }
-[[noreturn]] __attribute__((cold)) void range_fail(i64 a, i64 b, i64 s, int line, int col, bool call);
+__attribute__((cold)) void range_odd(i64 a, i64 b, i64 s, int line, int col, bool call); // raises for a bound beyond 2**53 or the step 0
 // call: from range(...), not from a..b. Inline (A15): with literal bounds the test is folded away; otherwise it is a few compares
 inline void range_check(i64 a, i64 b, i64 s, int line, int col, bool call = false) {
-	const uint64_t lim = 1ull << 53, w = 2 * lim;
-	if (__builtin_expect((uint64_t)a + lim > w || (uint64_t)b + lim > w || (uint64_t)s + lim > w || s == 0, 0)) range_fail(a, b, s, line, col, call);
+	const uint64_t lim = 1ull << 53; // one test for all three: |x| <= 2**53 when x + 2**53 is below 2**54 (or just 2**54: range_odd looks closely)
+	if (__builtin_expect(((((uint64_t)a + lim) | ((uint64_t)b + lim) | ((uint64_t)s + lim)) >> 54) != 0 || s == 0, 0)) range_odd(a, b, s, line, col, call);
 }
 std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col, bool call = false); // call: from range(...) (its own step message)
 
@@ -1180,7 +1202,8 @@ template <class T, class = void> class Cp {
 	template <class U, class... A> friend Cp<U> mkcell(A &&...);
 	static CellBox<T> *un(CellBox<T> *p) { return reinterpret_cast<CellBox<T> *>(reinterpret_cast<uintptr_t>(p) & ~uintptr_t(1)); }
 	explicit Cp(CellBox<T> *b) : b_(b) { ++b_->rc; }
-	void drop() { CellBox<T> *b = un(b_); if (b && --b->rc == 0) delete b; }
+	__attribute__((noinline)) static void dead(CellBox<T> *b) { delete b; } // out of line: the count itself is then small enough to be inlined everywhere
+	void drop() { CellBox<T> *b = un(b_); if (b && --b->rc == 0) dead(b); }
 public:
 	typedef T element_type;
 	Cp() = default;
@@ -1188,8 +1211,8 @@ public:
 	Cp(const Cp &o) : b_(o.b_) { if (b_) ++un(b_)->rc; }
 	Cp(Cp &&o) noexcept : b_(o.b_) { o.b_ = nullptr; }
 	~Cp() { drop(); }
-	Cp &operator=(const Cp &o) { CellBox<T> *n = o.b_; if (n) ++un(n)->rc; CellBox<T> *old = b_; b_ = n; if (old && --un(old)->rc == 0) delete un(old); return *this; }
-	Cp &operator=(Cp &&o) noexcept { if (this != &o) { CellBox<T> *old = b_; b_ = o.b_; o.b_ = nullptr; if (old && --un(old)->rc == 0) delete un(old); } return *this; }
+	Cp &operator=(const Cp &o) { CellBox<T> *n = o.b_; if (n) ++un(n)->rc; CellBox<T> *old = b_; b_ = n; if (old && --un(old)->rc == 0) dead(un(old)); return *this; }
+	Cp &operator=(Cp &&o) noexcept { if (this != &o) { CellBox<T> *old = b_; b_ = o.b_; o.b_ = nullptr; if (old && --un(old)->rc == 0) dead(un(old)); } return *this; }
 	T *get() const { CellBox<T> *b = un(b_); return b ? &b->v : nullptr; }
 	T *operator->() const { return &un(b_)->v; }
 	T &operator*() const { return un(b_)->v; }

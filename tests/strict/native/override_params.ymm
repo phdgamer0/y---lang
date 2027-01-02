@@ -1,0 +1,62 @@
+#mode=strict
+~ an override may own a parameter that the base method only reads (it stores, changes or captures it): both must still be one method for a call through the base
+define class Sink: {
+   #public:
+      define function __construct__(const name: str) -> object: { let self.name: str = name }
+      define function write(const line: str) -> None: { println(self.name, "base", length(line)) }
+      define function numbers(const xs: list[int]) -> int: { return length(xs) }
+      define function table(const d: dict[str, int]) -> int: { return length(d) }
+      define function either(const v: int | str) -> str: { return f"base {v}" }
+      define function part(const other: Sink) -> str: { return other.name }
+   #protected:
+   #private:
+}
+define class Memory: inherits Sink: {
+   #public:
+      define function __construct__() -> object: {
+         super().__construct__("memory")
+         let self.lines: list[str] = []
+         let self.kept: list[int] = []
+      }
+      define function write(const line: str) -> None: { self.lines.append(line) println(self.name, self.lines) }
+      define function numbers(xs: list[int]) -> int: {
+         xs.append(7)
+         self.kept = xs
+         return length(self.kept)
+      }
+      define function table(d: dict[str, int]) -> int: { d["more"] = 1 return length(d) }
+      define function either(v: int | str) -> str: {
+         if v is int: { v = "number" }
+         return f"memory {v}"
+      }
+      define function part(other: Sink) -> str: {
+         other = self
+         return other.name
+      }
+   #protected:
+   #private:
+}
+define class Shout: inherits Memory: {
+   #public:
+      define function __construct__() -> object: { super().__construct__() }
+      define function write(line: str) -> None: {
+         line += "!"
+         let const say := define lambda function<<line>>() -> str: { return line.uppered() }
+         println(say())
+         super().write(line)
+      }
+   #protected:
+   #private:
+}
+define function use(s: Sink) -> None: {
+   let text := "one"
+   s.write(text)
+   s.write(text + " two")
+   let xs: list[int] = [1, 2]
+   let d: dict[str, int] = {"a": 1}
+   println(s.numbers(xs), s.numbers(xs), xs, s.table(d), d, s.either(4), s.either("x"), s.part(Sink("other")), text)
+}
+define function main() -> None: {
+   let sinks: list[Sink] = [Sink("plain"), Memory(), Shout()]
+   for s in sinks do: { use(s) }
+}
