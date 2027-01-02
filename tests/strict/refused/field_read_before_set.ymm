@@ -1,0 +1,16 @@
+#mode=strict
+~ not native: the value the field has before the constructor gives it one can be seen
+define class A: {
+   #public:
+      let self.n: int
+      let self.k: int
+      define function __construct__(const k: int) -> object: {
+         self.show()
+         self.n = k
+         self.k = k
+      }
+      define function show() -> None: { println(self.k) }
+   #protected:
+   #private:
+}
+define function main() -> None: { println(A(3).n) }

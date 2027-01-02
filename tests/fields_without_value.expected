@@ -1,0 +1,5 @@
+NoType
+3 4
+Cannot change type of locked field 'n': it holds int(), got string()
+Program finished successfully in X seconds with code 0
+rc=0

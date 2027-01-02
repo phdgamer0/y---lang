@@ -1,0 +1,81 @@
+#mode=strict
+~ fields declared with a type only: the constructor gives them their value
+define class Node: {
+   #public:
+      let self.n: int
+      let self.s: str
+      let self.l: list[int]
+      let self.d: dict[str, int]
+      let self.at: tuple[int, str]
+      let self.next_n: Node | None
+      let self.count: int = 7
+      define function __construct__(const n: int, const s: str) -> object: {
+         let const twice: int = n * 2 + self.count
+         if n < 0: { throw ValueError("negative") }
+         self.n = twice
+         self.s = s + string(self.n)
+         self.l = [n]
+         self.d = {}
+         self.at = (n, s)
+         self.next_n = None
+         self.grow()
+      }
+      define function grow() -> None: {
+         self.l.append(length(self.l))
+         self.d[self.s] = self.n
+      }
+   #protected:
+   #private:
+}
+define class Leaf: inherits Node: {
+   #public:
+      let self.w: float
+      define function __construct__(const n: int) -> object: {
+         super().__construct__(n, "leaf")
+         self.w = self.n / 2
+      }
+   #protected:
+   #private:
+}
+define class Base: {
+   #public:
+      let self.k: int = 1
+      define function __construct__(const k: int) -> object: { self.k = k }
+   #protected:
+   #private:
+}
+define class Late: inherits Base: {
+   #public:
+      let self.v: int
+      define function __construct__(const k: int) -> object: {
+         super().__construct__(k)
+         self.v = self.k * 10
+      }
+   #protected:
+   #private:
+}
+define class Point: {
+   #public:
+      let self.x: int
+      let self.y: int
+      define function __construct__(const x: int, const y: int) -> object: {
+         self.x = x
+         self.y = y
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a := Node(3, "a")
+   println(a.n, a.s, a.l, a.d, a.at, a.next_n, a.count)
+   a.next_n = Node(4, "b")
+   println(a.next_n is None, a.next_n.s if a.next_n is not None else "-")
+   try: { println(Node(-1, "x").n) } catch ValueError as e do: { println(e.message) }
+   let const l := Leaf(5)
+   println(l.n, l.w, l.s, l.l)
+   println(Late(4).v)
+   let const ps: list[Point] = [Point(i, i * i) for i in 0..4]
+   let s: int = 0
+   for const p in ps do: { s += p.x * p.y }
+   println(s)
+}

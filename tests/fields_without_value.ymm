@@ -1,0 +1,20 @@
+~ a typed field without a value holds none until something is stored; the native build checked its type too early
+define class P: {
+   #public:
+      let self.n: int
+      let self.m
+      define function __construct__(k): {
+         self.n = k
+         self.m = k
+      }
+   #protected:
+   #private:
+}
+define function main(): {
+   let z: int
+   println(z)
+   z = 4
+   println(P(3).n, z)
+   let p = P(5)
+   try: { p.n = "x" } catch Error as e do: { println(e.message) }
+}

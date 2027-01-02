@@ -1,0 +1,1 @@
+strict-native: no: field without a value that the constructor may read, or leave, before it has one

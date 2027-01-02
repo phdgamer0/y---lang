@@ -1893,7 +1893,8 @@ void Emitter::collectClasses(const std::vector<Stmt *> &program) {
 							continue;
 						}
 						if (l->name.compare(0, 5, "self.") != 0) unsup("static field " + l->name, l->line, l->col);
-						if (!l->value || !l->sty) unsup("field without a value or a type", l->line, l->col);
+						if (!l->sty) unsup("field without a value or a type", l->line, l->col);
+						if (!l->value) lateFields.push_back({&ci, l});
 						ci.fields.push_back(l);
 					} else if (m->type == StmtType::FUNC) {
 						auto *f = static_cast<FuncStmt *>(m);
@@ -1920,6 +1921,13 @@ void Emitter::collectClasses(const std::vector<Stmt *> &program) {
 								dupField.insert(l);
 							}
 		for (auto &kv : classes) kv.second.depth = (int)kv.second.mro.size() - 1; // depth, order
+		for (auto &[ci, l] : lateFields) { // `let self.n: int`: the VM's field holds no value (it prints NoType, and is not None) until the constructor gives it one
+			if (!setBeforeRead(*ci, l->name.substr(5))) unsup("field without a value that the constructor may read, or leave, before it has one", l->line, l->col);
+			l->value = firstValue(l->sty);
+			if (!l->value) unsup("field without a value or a type", l->line, l->col);
+			l->value->line = l->line;
+			l->value->col = l->col;
+		}
 		for (auto &kv : classes) classOrder.push_back(&kv.second);
 		std::stable_sort(classOrder.begin(), classOrder.end(), [](CInfo *a, CInfo *b) { return a->depth < b->depth; });
 		// a derived class runs its parent's field initialisers only through the parent's constructor: that constructor must be reached
@@ -1992,6 +2000,90 @@ Em Emitter::newObject(CInfo &ci, FuncStmt *d, const std::vector<Expr *> &args, i
 			a += ", " + v.c;
 		}
 		return Em{"ys::err_init(" + a + ")", K::O};
+	}
+
+// A value of type t that nobody will see (setBeforeRead)
+Expr *Emitter::firstValue(TypeP t) {
+		Expr *e = nullptr;
+		switch (t->k) {
+		case TK::Int: e = new NumberExpr(0, false, "0"); break;
+		case TK::Float: e = new NumberExpr(0, true, "0.0"); break;
+		case TK::Bool: e = new BoolExpr(false); break;
+		case TK::Str: e = new StringExpr(""); break;
+		case TK::List: e = new ListExpr({}); break;
+		case TK::Dict: e = new DictExpr({}); break;
+		case TK::Tuple: {
+			std::vector<Expr *> parts;
+			for (TypeP a : t->args) { parts.push_back(firstValue(a)); if (!parts.back()) return nullptr; }
+			if (parts.empty()) return nullptr;
+			e = new TupleExpr(parts);
+			break;
+		}
+		case TK::Union: if (!hasMember(t, TK::None)) return nullptr; e = new VarExpr("None"); e->sty = tNone(); return e;
+		default: return nullptr;
+		}
+		e->sty = t;
+		return e;
+	}
+// Every constructor gives the field a value (a statement of its own, not in a block) before anything that runs can read it: until then no code that is reached mentions a field of that name.
+bool Emitter::setBeforeRead(CInfo &ci, const std::string &name) {
+		if (ci.ctors.empty() || ci.fam) return false;
+		std::set<const FuncStmt *> seen; // (a function looked at before: its answer was no, or the search has ended)
+		std::function<bool(Expr *)> reads = [&](Expr *x) {
+			if (x->type == ExprType::GET) return static_cast<GetExpr *>(x)->name == name || (x->res && x->res->kind == Resolved::BoundMethod);
+			if (x->type == ExprType::LAMBDA) return true;
+			if (x->type != ExprType::CALL && x->type != ExprType::METHOD_CALL) return false;
+			const Resolved *r = x->res;
+			if (!r) return !(x->type == ExprType::CALL && static_cast<CallExpr *>(x)->name == "super");
+			if (r->kind == Resolved::FunctionValue) return true;
+			if (!r->decl) return false;
+			std::vector<const FuncStmt *> run{r->decl};
+			if (r->kind == Resolved::Method) for (auto &kv : classes) for (const FuncStmt *m : kv.second.methods) if (m->name == r->decl->name) run.push_back(m); // (an override may run)
+			if (r->kind == Resolved::Constructor) for (auto &kv : classes) for (LetStmt *l : kv.second.fields) if (l->value && l->name == "self." + name) return true;
+			for (const FuncStmt *f : run) {
+				if (!seen.insert(f).second) continue;
+				bool any = false;
+				visitStmts(f->body, [&](Stmt *st) { any = any || st->type == StmtType::FUNC; }, [&](Expr *y) { any = any || reads(y); });
+				if (any) return true;
+			}
+			return false;
+		};
+		auto quiet = [&](Stmt *st) {
+			bool ok = true;
+			visitStmt(st, [&](Stmt *x) { if (x->type == StmtType::RETURN || x->type == StmtType::FUNC) ok = false; }, [&](Expr *x) { if (reads(x)) ok = false; });
+			return ok;
+		};
+		auto sets = [&](const FuncStmt *f) {
+			for (Stmt *st : f->body) {
+				if (st->type == StmtType::ASSIGN) {
+					auto *a = static_cast<AssignStmt *>(st);
+					auto *g = a->target->type == ExprType::GET ? static_cast<GetExpr *>(a->target) : nullptr;
+					if (g && g->name == name && g->object->type == ExprType::VAR && static_cast<VarExpr *>(g->object)->name == "self") {
+						bool ok = a->op == TokenType::ASSIGN;
+						visit(a->value, [&](Expr *x) { if (reads(x)) ok = false; });
+						return ok;
+					}
+				}
+				if (!quiet(st)) return false;
+			}
+			return false;
+		};
+		for (const FuncStmt *f : ci.ctors) if (!sets(f)) return false;
+		for (auto &kv : classes) {
+			CInfo &d = kv.second;
+			if (std::find(d.mro.begin(), d.mro.end(), &ci) == d.mro.end()) continue;
+			for (const FuncStmt *m : d.methods) if (m->name == "__destruct__") return false; // (a constructor that raises leaves a half built object)
+			if (&d == &ci) continue;
+			for (const FuncStmt *f : d.ctors) { // the constructor of a derived class starts with super().__construct__(...)
+				if (f->body.empty() || f->body[0]->type != StmtType::EXPR) return false;
+				Expr *x = static_cast<ExprStmt *>(f->body[0])->expr;
+				if (x->type != ExprType::METHOD_CALL || !x->res || x->res->kind != Resolved::SuperCall || static_cast<MethodCallExpr *>(x)->method != "__construct__") return false;
+				bool ok = true;
+				for (Expr *a : static_cast<MethodCallExpr *>(x)->args) visit(a, [&](Expr *y) { if (reads(y)) ok = false; });
+				if (!ok) return false;
+			}
+		}
+		return true;
 	}
 
 void Emitter::collectCtorFields(CInfo &ci, FuncStmt *f) {

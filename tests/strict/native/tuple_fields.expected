@@ -1,0 +1,16 @@
+(1, 2) (9, 10) [(7, 8), (8, 9)] 0.75 ("a", 3, true) (9, 10)
+true false true false true
+6.0 (2.0, 3.0)
+(9, 10) (14, 15) 29
+(4, "4") 4! None
+(5, "qqq") (1, 2)
+(5, "qqq") (6, "z")
+{(14, 15) : "here"} here
+Type mismatch for field 'at': expected tuple()[int(), int()], got tuple()[bigint(), int()] 60 16
+Type mismatch for field 'at': expected tuple()[int(), int()], got tuple()[bigint(), int()] 7 77
+(14, 15)
+true true
+(0, 9) 9 (3, 6) 3 (2, 7) 5 (3, 6) 3 
+(3, 6)
+Program finished successfully in X seconds with code 0
+rc=0

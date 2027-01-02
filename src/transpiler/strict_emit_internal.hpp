@@ -611,6 +611,9 @@ public:
 	bool narrowedOpt(GetExpr *g);
 	bool isErrC(const CInfo *c) { for (const CInfo *x : c->mro) if (!x->errRoot.empty()) return true; return false; } // a class inheriting a built-in error (directly or through user classes)
 	Em newObject(CInfo &ci, FuncStmt *d, const std::vector<Expr *> &args, int line, int col);
+	std::vector<std::pair<CInfo *, LetStmt *>> lateFields; // `let self.n: int` without a value
+	static Expr *firstValue(TypeP t);
+	bool setBeforeRead(CInfo &ci, const std::string &name);
 	void collectCtorFields(CInfo &ci, FuncStmt *f);
 	// static fields: the nearest class (from ci up) that declares `let obj.name`
 	LetStmt *staticDecl(CInfo *ci, const std::string &name) {

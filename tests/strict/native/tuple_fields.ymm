@@ -1,0 +1,75 @@
+#mode=strict
+~ fields that hold tuples of numbers and texts: read, stored, compared, printed, copied, inherited
+define class Base: {
+   #public:
+      let self.at: tuple[int, int] = (1, 2)
+      let const self.name: tuple[str, int, bool] = ("a", 3, true)
+      define function move(const dx: int, const dy: int) -> None: { self.at = (self.at[0] + dx, self.at[1] + dy) }
+      define function where_is() -> tuple[int, int]: { return self.at }
+   #protected:
+   #private:
+}
+define class Child: inherits Base: {
+   #public:
+      let self.size: tuple[float, float] = (0.5, 1.5)
+      let self.old: list[tuple[int, int]] = []
+      define function __construct__(const at: tuple[int, int]) -> object: {
+         super().__construct__()
+         self.at = at
+      }
+      define function step() -> None: {
+         self.old.append(self.at)
+         self.move(1, 1)
+      }
+      define function area() -> float: { return self.size[0] * self.size[1] }
+   #protected:
+   #private:
+}
+define class Box: {
+   #public:
+      let self.pair_v: tuple[int, str]
+      let self.opt: tuple[int, int] | None = None
+      define function __construct__(const n: int) -> object: { self.pair_v = (n, string(n)) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const b := Base()
+   let c := Child((7, 8))
+   c.step()
+   c.step()
+   println(b.at, c.at, c.old, c.area(), c.name, c.where_is())
+   println(c.at === (9, 10), c.at !== (9, 10), b.at < c.at, c.at is in c.old, c.old[0] is in c.old)
+   c.size = (2.0, 3.0)
+   println(c.area(), c.size)
+   let const t: tuple[int, int] = c.at
+   c.move(5, 5)
+   println(t, c.at, c.at[0] + c.at[1])
+   let x := Box(4)
+   println(x.pair_v, x.pair_v[1] + "!", x.opt)
+   x.pair_v = (5, "q" * 3)
+   x.opt = (1, 2)
+   println(x.pair_v, x.opt)
+   let const y := $x
+   x.pair_v = (6, "z")
+   println(y.pair_v, x.pair_v)
+   let d: dict[tuple[int, int], str] = {}
+   d[c.at] = "here"
+   println(d, d[c.at])
+   let const m: int = 9223372036854775807
+   try: { c.at = (m + 1, 2) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { c.move(m, 0) } catch Error as e do: { println(e.message, e.line, e.col) }
+   println(c.at)
+   println(Base() === Base(), $b === b)
+   let cs: list[Child] = [Child((i, 9 - i)) for i in 0..4]
+   cs[1].at = cs[3].at
+   for const k in cs do: { print(k.at, k.at[1] - k.at[0], "") }
+   println()
+   let const far_c: Child | None = find_far(cs)
+   if far_c is not None: { println(far_c.at) }
+}
+define function find_far(const cs: list[Child]) -> Child | None: {
+   let best: Child | None = None
+   for const k in cs do: { if best is None or k.at[0] > best.at[0]: { best = k } }
+   return best
+}
