@@ -1,0 +1,67 @@
+#mode=strict
+~ write_bytes and flush of an open file take a short path natively: the same file, the same results and the same errors as in the VM
+import FileStream
+import Os
+
+let const PATH: str = "ymm_file_write_records.tmp"
+
+define function show(const what: str) -> None: {
+   let const f := FileStream.open(PATH, FileStream.Direction.READ)
+   let const data: bytes = f.read_bytes()
+   f.close()
+   println(what, length(data), data[0:12])
+}
+
+define function attempt(const f: file, const what: str) -> None: {
+   try: { println(what, f.write_bytes(bytes("no"))) } catch Error as e do: { println(what, e.__class_name__, e.message) }
+   try: { f.flush() println(what, "flushed") } catch Error as e do: { println(what, e.__class_name__, e.message) }
+}
+
+define function big(const n: int) -> bytes: {
+   let b: bytes = bytes()
+   for const i in 0..n do: { b.append(uint8(i % 251)) }
+   return b
+}
+
+define function write_all(const f: file, const n: int) -> int: {
+   let const b := big(n)
+   return f.write_bytes(b)
+}
+
+define function append_large() -> None: {
+   let const o := FileStream.open(PATH, FileStream.Direction.WRITE, FileStream.Direction.APPEND)
+   let const n: int = write_all(o, 40000) + write_all(o, 10)
+   o.flush()
+   o.close()
+   println("task wrote", n)
+}
+
+define function main() -> None: {
+   let f := FileStream.open(PATH, FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
+   println(f.write_bytes(bytes("abc\x00d")), f.write_bytes("text é"), f.write_bytes([1, 2, 255]), f.write_bytes(bytes()))
+   f.flush()
+   show("written")
+   f.seek(1)
+   println(f.write_bytes(bytes("BC")))
+   f.close()
+   attempt(f, "closed")
+   show("patched")
+   let const a := FileStream.open(PATH, FileStream.Direction.WRITE, FileStream.Direction.APPEND)
+   for const i in 0..3 do: {
+      a.write_bytes(bytes([i, i + 1]))
+      a.flush()
+   }
+   a.close()
+   show("appended")
+   let const r := FileStream.open(PATH, FileStream.Direction.READ)
+   attempt(r, "read only")
+   r.close()
+   ~ large blocks, also from a task
+   let const w := FileStream.open(PATH, FileStream.Direction.WRITE, FileStream.Direction.CREATE, FileStream.Direction.TRUNCATE)
+   println(write_all(w, 70000))
+   w.close()
+   let const t := spawn append_large()
+   t.join()
+   show("large")
+   Os.Remove(PATH)
+}

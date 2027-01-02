@@ -1955,6 +1955,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::T || v.k == K::TO) return Em{"ys::tlen(" + v.c + ")", K::I};
 			if (v.k == K::VC) return Em{"ys::vec_len(" + v.c + ")", K::I};
 			if (v.k == K::TL) return Em{"((void)(" + v.c + "), (long long)" + std::to_string(v.ty->args.size()) + ")", K::I};
+			if (const std::string made = "ys::bytes_str("; v.k == K::RG && c->args[0]->type == ExprType::CALL && v.c.compare(0, made.size(), made) == 0) return Em{"((long long)(" + v.c.substr(made.size(), v.c.size() - made.size() - 1) + ").size())", K::I}; // length(bytes(text))
 			if (v.k == K::RG && c->args[0]->sty && c->args[0]->sty->k == TK::Bytes) return Em{"ys::blen(" + v.c + ")", K::I};
 			if (v.k == K::RG) return fromV("ys::call_func(\"length\", {" + v.c + "}, " + where + ")", c->sty, c->line, c->col);
 			if (v.k == K::O && v.ty) if (FnInfo *th = dunderOn(v.ty, "__count__")) { // the class's __count__: an int that is not negative and fits in 64 bits

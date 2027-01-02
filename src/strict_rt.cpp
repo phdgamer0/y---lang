@@ -1160,7 +1160,7 @@ V call_method(V &recv, const char *name, std::initializer_list<V> args, int line
 				if (n < 2) av[n] = *vp(x);
 				n++;
 			}
-			if (fileOp(file, name, av, n, line, col, out)) return mk(out);
+			if (fileOp(file, name, av, n, line, col, out) || fileWriteBytes(file, name, av, n, line, col, out)) return mk(std::move(out));
 			if (extFileCall(interp_of_file_calls(), file, name, args.size(), [&](size_t i) -> const Value & { return *vp(args.begin()[i]); }, line, col, out)) return mk(out);
 		}
 		Boot &b = boot();

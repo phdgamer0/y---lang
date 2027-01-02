@@ -173,6 +173,41 @@ bool fileOp(const Value &file, const string &method, const Value *args, size_t n
 	return false;
 }
 
+// the calls of a program that writes a file record by record, after fileGate: write_bytes of a bytes or a text, and flush; false: the method table of FileStream has the
+// call (also every call that is an error). Only for a caller that has evaluated the arguments (the native backend)
+bool fileWriteBytes(const Value &file, const string &method, const Value *args, size_t n, int line, int col, Value &out) {
+	auto *f = static_cast<FileObject *>(file.ref.get());
+	if (!f->isOpen)
+		return false;
+	if (method == "flush" && n == 0) {
+		f->stream.clear();
+		concFileOp(f, [&] { f->stream.flush(); }, line, col, false);
+		out = Value::None();
+		return true;
+	}
+	if (method != "write_bytes" || n != 1 || !f->canWrite || (args[0].type != ValueType::BYTES && args[0].type != ValueType::STRING))
+		return false;
+	const Value d = args[0];
+	auto view = [&]() -> std::string_view {
+		if (d.type == ValueType::STRING)
+			return d.asString();
+		return {reinterpret_cast<const char *>(bytesOf(d).data()), bytesOf(d).size()};
+	};
+	const size_t size = view().size();
+	const bool large = size >= 16384;
+	const string copy(large && concCanYield() ? view() : std::string_view()); // another task may change the bytes while a helper thread writes them
+	f->stream.clear();
+	concFileOp(f, [&] {
+		if (f->append)
+			f->stream.seekp(0, std::ios::end);
+		const std::string_view text = copy.empty() ? view() : std::string_view(copy);
+		if (!f->stream.write(text.data(), (std::streamsize)text.size()))
+			throw PermissionError("Failed to write to file", line, col);
+	}, line, col, large);
+	out = Value::Int((long long)size);
+	return true;
+}
+
 Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 	auto error = [&](const string &msg, const string &type = "RuntimeError") {
 		if (type == "TypeError")
