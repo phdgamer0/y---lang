@@ -1349,18 +1349,18 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 					if (a->op != TokenType::ASSIGN) unsup("compound store into a slice of a bytes", a->line, a->col);
 					auto *sl = static_cast<SliceExpr *>(ix->index);
 					Expr *parts[3] = {sl->start, sl->end, sl->step};
-					std::string args, pre;
+					std::string args, binds;
 					for (int i = 0; i < 3; i++) {
 						std::string nm = tmp();
-						if (!parts[i]) { pre += I + "    ys::V " + nm + " = ys::V::none();\n"; args += ", " + nm; continue; }
+						if (!parts[i]) { binds += I + "    ys::V " + nm + " = ys::V::none();\n"; args += ", " + nm; continue; }
 						Em v = ex(parts[i]);
 						if (v.k != K::I) unsup("slice bound of this type", a->line, a->col);
-						pre += I + "    ys::V " + nm + " = " + vOf(v, a->line, a->col) + ";\n";
+						binds += I + "    ys::V " + nm + " = " + vOf(v, a->line, a->col) + ";\n";
 						args += ", " + nm;
 					}
 					Em val = ex(a->value);
 					if (val.k != K::RG && !isList(val.k) && val.k != K::LX) unsup("slice store of this type into a bytes", a->line, a->col);
-					out += I + "{\n" + pre + I + "    ys::V sv_ = " + vOf(val, a->line, a->col) + ";\n" + I + "    ys::bytes_slice_store(" + bv + args + ", sv_, " + where2 + ");\n" + I + "}\n";
+					out += I + "{\n" + binds + I + "    ys::V sv_ = " + vOf(val, a->line, a->col) + ";\n" + I + "    ys::bytes_slice_store(" + bv + args + ", sv_, " + where2 + ");\n" + I + "}\n";
 					return;
 				}
 				if (ix->index->type == ExprType::RANGE) unsup("a range as the index of bytes", a->line, a->col);
