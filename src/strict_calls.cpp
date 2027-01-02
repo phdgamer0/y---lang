@@ -979,6 +979,19 @@ TypeP StrictTc::sigCall(const std::string &scope, const std::string &name, const
 	return sigCallRows(all, all, scope, name, shown, args, recv, node, found, kind, owner, constRecv);
 }
 
+// Can this literal be a value of type t, as far as its shape tells (`[[x, 1.5]]` is a list[list[float]], not a list[list[list[float]]])?
+bool StrictTc::literalFits(Expr *e, TypeP t) {
+	if (t->k == TK::Any || hasVars(t)) return true;
+	if (t->k == TK::Union) return std::any_of(t->args.begin(), t->args.end(), [&](TypeP m) { return literalFits(e, m); });
+	const bool list = e->type == ExprType::LIST, box = t->k == TK::List || t->k == TK::Dict || t->k == TK::Set || t->k == TK::Tuple;
+	if (list && t->k == TK::List) return static_cast<ListExpr *>(e)->elements.empty() || literalFits(static_cast<ListExpr *>(e)->elements[0], t->args[0]);
+	if (list || e->type == ExprType::DICT || e->type == ExprType::SET) return e->type == ExprType::DICT ? t->k == TK::Dict : e->type == ExprType::SET && t->k == TK::Set;
+	if (e->type == ExprType::NUMBER) return !box && t->k != TK::Str && !(t->k == TK::Int && static_cast<NumberExpr *>(e)->isFloat);
+	if (e->type == ExprType::STRING) return !box && t->k != TK::Int && t->k != TK::Float;
+	if (VarInfo *v = e->type == ExprType::VAR ? lookup(static_cast<VarExpr *>(e)->name) : nullptr; v && v->type && v->type->k != TK::Invalid) return strictAssignable(varType(static_cast<VarExpr *>(e)->name, v), t);
+	return true;
+}
+
 TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::vector<const SigRow *> &all, const std::string &scope, const std::string &name, const std::string &shown, std::vector<Expr *> &args, TypeP recv, Expr *node, bool *found, Resolved::Kind kind, const std::string &owner, bool constRecv) {
 	*found = !rows.empty();
 	if (rows.empty()) {
@@ -999,8 +1012,10 @@ TypeP StrictTc::sigCallRows(const std::vector<const SigRow *> &rows, const std::
 		}
 		TypeP hint = nullptr, asIs = nullptr;
 		if (a->type == ExprType::LIST || a->type == ExprType::DICT || a->type == ExprType::SET || a->type == ExprType::LAMBDA) {
+			auto fits = [&](const SigRow *r) { return i < r->params.size() && literalFits(a, r->params[i]); };
+			const bool byShape = ofLibrary && rows.size() > 1 && a->type != ExprType::LAMBDA && std::any_of(rows.begin(), rows.end(), fits); // the forms of a library function: the first one the literal fits
 			for (const SigRow *r : rows)
-				if (i < r->params.size() || r->variadic) {
+				if ((i < r->params.size() || r->variadic) && (!byShape || fits(r))) {
 					Bindings b;
 					if (recv)
 						strictUnify(r->recv, recv, b);

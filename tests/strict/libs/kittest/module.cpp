@@ -237,6 +237,8 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 	});
 	m.fn("Twice", {{"x", "int | str"}}, "int | str", "x and x: the result is of the kind of x.", [](Args &a) { return a.v(0).type == ValueType::INT ? Value::Int(2 * a.i(0)) : Value::String(a.s(0) + a.s(0)); })
 		.forms({{{{"x", "int"}}, "int"}, {{{"x", "str"}}, "str"}});
+	m.fn("First", {{"xs", "list[list[list[float]]] | list[list[float]] | list[float]"}}, "list[list[float]] | list[float] | float", "The first element of xs.", [](Args &a) { return static_cast<ListObject *>(a.v(0).ref.get())->elements.at(0); })
+		.forms({{{{"xs", "list[list[list[float]]]"}}, "list[list[float]]"}, {{{"xs", "list[list[float]]"}}, "list[float]"}, {{{"xs", "list[float]"}}, "float"}});
 	m.fn("Fill", {{"@xs?", "list[float]"}, {"n", "int"}}, "int", "Writes a list of n numbers to xs (an optional parameter in front of a required one).", [](Args &a) {
 		std::vector<Value> r;
 		for (long long i = 0; i < a.i(1); i++) r.push_back(Value::Float(0.5 + (double)i));

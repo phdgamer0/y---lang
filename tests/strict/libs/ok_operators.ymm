@@ -45,4 +45,8 @@ define function main() -> None: {
    let const n := KitTest.Twice(4)
    let const s := KitTest.Twice(%x = "ab")
    println(n + 1, s.upper(false))
+   ~ ... also for a literal: its shape picks the form
+   let const half := 0.5
+   let const row: list[float] = KitTest.First([[half, 1.5], [2.0, 3.0]])
+   println(row, KitTest.First([[[1.0], [2.0]]]), KitTest.First([2.5, half]) * 2.0, KitTest.First(%xs = [row, [4.0]]))
 }

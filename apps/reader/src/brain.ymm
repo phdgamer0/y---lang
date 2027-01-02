@@ -32,11 +32,8 @@ define class Brain: {
       define function read(const pictures: list[list[float]]) -> list[tuple[int, float]]: {
          let out: list[tuple[int, float]] = []
          for const row in self.net.calculate_outputs(pictures) do: {
-            if row is list as cells: {
-               let const p := [float(string(c)) for c in cells]
-               let const best := max(p)
-               out.append((p.index(best), best))
-            }
+            let const best := max(row)
+            out.append((row.index(best), best))
          }
          return out
       }
