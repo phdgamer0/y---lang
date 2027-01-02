@@ -173,7 +173,7 @@ Emitter::AliasIn Emitter::aliasOf(Expr *c) {
 	case ExprType::VAR: case ExprType::GET: case ExprType::INDEX: {
 		if (!c->sty) return r;
 		TK k = c->sty->k;
-		if (k != TK::Str && k != TK::List && k != TK::Dict && k != TK::Set) return r;
+		if (k != TK::Str && k != TK::List && k != TK::Dict && k != TK::Set && k != TK::Bytes) return r;
 		std::string key = aliasKey(c);
 		if (key.empty()) return r;
 		// the VM changes a string element or field in place only for some methods (a copy for the others): not held
@@ -343,6 +343,8 @@ bool Emitter::aliasConflict(Expr *x) {
 			}
 			if (kids[i]->type == ExprType::LIST || kids[i]->type == ExprType::TUPLE || kids[i]->type == ExprType::DICT) // a literal holds the string objects themselves, the C++ copies
 				for (Expr *el : aliasKids(kids[i])) if (strChange(el, std::vector<Expr *>(kids.begin() + i + 1, kids.end())) & 2) unsup("a string in a literal that a later operand of the same expression can change in place", x->line, x->col);
+			if (!a.kind && x->type == ExprType::FSTRING && kids[i]->sty && kindOf(kids[i]->sty) == K::G && !(kids[i]->type == ExprType::OWNERSHIP)) // `f"{rows[0:1]} {cut(@rows)}"`: a new list that holds the same rows
+				for (size_t j = i + 1; j < kids.size(); j++) if (turnSeen(kids[i], kids[j])) unsup("a list in an f-string whose rows a later part may change", x->line, x->col);
 			if (!a.kind) continue;
 			if (x->type == ExprType::FSTRING && kids[i]->sty) { // the text is put together at the end: a call further on that changes the list, dict, set or string in place shows
 				const Eff e = effOf(std::vector<Expr *>(kids.begin() + i + 1, kids.end()));

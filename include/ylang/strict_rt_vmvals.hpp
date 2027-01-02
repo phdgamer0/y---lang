@@ -47,6 +47,7 @@ struct Bytes {
 	size_t size() const { return vec().size(); }
 };
 inline int64_t blen(const Bytes &b) { return (int64_t)b.vec().size(); }
+inline Bytes bdup(const Bytes &b) { return b; } // `$b`
 // b[i]: a negative index counts from the end; an index outside raises the VM's IndexError
 inline uint8_t at(const Bytes &b, int64_t i, int line, int col) {
 	const std::vector<uint8_t> &d = b.vec();

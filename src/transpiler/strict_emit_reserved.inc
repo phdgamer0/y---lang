@@ -132,6 +132,7 @@
 "bclear",
 "bcmp",
 "bcount",
+"bdup",
 "begin",
 "beq",
 "bextend",

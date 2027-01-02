@@ -1001,7 +1001,8 @@ void Emitter::assign(AssignStmt *a, std::string &out, int d) {
 			if (!canHold && !simpleObj(g->object)) unsup("field assignment through a computed object", a->line, a->col);
 			if (canHold && (elem || !simpleObj(g->object) || (!calm && g->object->type == ExprType::GET) || objMoves(g->object, effOf({a->value})))) { throughHeld(g, calm); return; }
 			K fk = kindOf(tg->sty);
-			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::NM || fk == K::FN || fk == K::D || fk == K::SE || (fk == K::RG && (libValT(tg->sty) || libClassType(tg->sty) || fileUnionT(tg->sty) || libList(tg->sty))))) unsup("field of this type", a->line, a->col);
+			if (!(fk == K::I || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::G || fk == K::O || fk == K::LO || fk == K::P || fk == K::U || fk == K::NM || fk == K::FN || fk == K::D || fk == K::SE || (fk == K::RG && (tg->sty->k == TK::Bytes || libValT(tg->sty) || libClassType(tg->sty) || fileUnionT(tg->sty) || libList(tg->sty))))) unsup("field of this type", a->line, a->col);
+			if (tg->sty->k == TK::Bytes && (a->op != TokenType::ASSIGN || fieldSrc(a->value) || !(freshContExpr(a->value) || deadLocal(a->value, a)))) unsup("a bytes field assigned a bytes that something else holds (the VM shares it) or a part of a const one (the VM keeps the mark)", a->line, a->col);
 			if (fk == K::D || fk == K::SE) { // D218: the VM stores the very dict / set (both places see later changes): only one that nothing else holds can be moved into the field
 				bool fresh = freshContExpr(a->value) || deadLocal(a->value, a);
 				if (a->op != TokenType::ASSIGN || !fresh) unsup(std::string("a ") + (fk == K::D ? "dict" : "set") + " field assigned a " + (fk == K::D ? "dict" : "set") + " that something else holds (the VM shares it)", a->line, a->col);
@@ -1941,23 +1942,25 @@ void Emitter::forEachBody(ForEachStmt *f, std::string &out, int d) {
 		if (mc->method == "lines" && mc->args.empty() && mc->object->type == ExprType::VAR && mc->object->sty && mc->object->sty->k == TK::Str && f->varStys.size() == 1 && f->varStys[0] && f->varStys[0]->k == TK::Str && cur && cur->f) {
 			const std::string tn = static_cast<VarExpr *>(mc->object)->name;
 			VarInfo *tv = find(tn);
-			if (tv && tv->k == K::S && !tv->global && !tv->boxed && !tv->isAlias && !tv->capBoxed && !tv->dyn && !tv->eref && !tv->vref && !mutatedNames(f->body).count(tn) && !reassigns(cur->f->body, tn)) {
+			bool far = false; // `skip 2` needs the position of the general loop
+			visitStmts(f->body, [&](Stmt *s) { if (s->type == StmtType::SKIP) { Expr *n = static_cast<SkipStmt *>(s)->count; if (n && !(n->type == ExprType::NUMBER && static_cast<NumberExpr *>(n)->val == 1)) far = true; } }, [](Expr *) {});
+			if (tv && !far && tv->k == K::S && !tv->global && !tv->boxed && !tv->isAlias && !tv->capBoxed && !tv->dyn && !tv->eref && !tv->vref && !mutatedNames(f->body).count(tn) && !reassigns(cur->f->body, tn)) {
 				const size_t mark = out.size();
 				Em c = ex(mc->object);
-				std::string src = tmp(), at = tmp(), pp = tmp();
-				out += I + "{\n" + I + "    const std::string &" + src + " = " + c.c + ";\n" + I + "    std::string _ln;\n";
+				const std::string src = tmp(), at = tmp(), pp = tmp(), ln = tmp("line"), end = tmp("stop");
+				out += I + "{\n" + I + "    const std::string &" + src + " = " + c.c + ";\n" + I + "    std::string " + ln + ";\n";
 				out += I + "    for (size_t " + at + " = 0; " + at + " < " + src + ".size();) {\n";
 				out += I + "        size_t " + pp + " = " + src + ".find('\\n', " + at + ");\n";
-				out += I + "        size_t _e = " + pp + " == std::string::npos ? " + src + ".size() : " + pp + ";\n";
-				out += I + "        _ln.assign(" + src + ", " + at + ", _e - " + at + ");\n";
-				out += I + "        if (!_ln.empty() && _ln.back() == '\\r') _ln.pop_back();\n";
+				out += I + "        size_t " + end + " = " + pp + " == std::string::npos ? " + src + ".size() : " + pp + ";\n";
+				out += I + "        " + ln + ".assign(" + src + ", " + at + ", " + end + " - " + at + ");\n";
+				out += I + "        if (!" + ln + ".empty() && " + ln + ".back() == '\\r') " + ln + ".pop_back();\n";
 				out += I + "        " + at + " = " + pp + " == std::string::npos ? " + src + ".size() : " + pp + " + 1;\n";
 				push();
 				VarInfo &vi = declare(f->loopVars[0], K::S, false, f->line, f->col, f->varStys[0]);
 				if (vi.boxed) { out.resize(mark); pop(); } // the variable is put in a list: the general loop below
 				else {
 				const bool readOnly = !reassigns(f->body, f->loopVars[0]) && !mutatedNames(f->body).count(f->loopVars[0]); // then the variable is the buffer itself
-				out += I + "        " + (readOnly ? "const std::string &" : "std::string ") + vi.cpp + " = _ln;\n";
+				out += I + "        " + (readOnly ? "const std::string &" : "std::string ") + vi.cpp + " = " + ln + ";\n";
 				loops.push_back({});
 				bodyOf(f, out, d + 2);
 				loops.pop_back();

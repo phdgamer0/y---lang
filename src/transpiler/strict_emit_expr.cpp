@@ -816,6 +816,7 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 			else if (v.k == K::SE) v.c = "ys::scopy(" + v.c + ")";
 			else if (v.k == K::TL) v.c = "ys::tl_deep(" + v.c + ")";
 			else if (v.k == K::VC) v.c = "ys::Vec(" + v.c + ")"; // a new VectorObject (a temporary is the copy already)
+			else if (v.k == K::RG && v.ty && v.ty->k == TK::Bytes) v.c = "ys::bdup(" + v.c + ")";
 			// a tuple is immutable: `$t` is the tuple
 			return v;
 	}
@@ -1096,7 +1097,7 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 			std::string cv = conv(v, kindOf(et), sk, tl->elements[i]->line, tl->elements[i]->col, et); // braced list: left to right
 			if (kindOf(et) == K::O || kindOf(et) == K::U) cv = ctagIf(tl->elements[i], cv);
 			bool early = false; // the tuple constructor binds a variable by reference: a call in a later element must not change what it reads
-			for (size_t j = i + 1; j < tl->elements.size() && !early; j++) early = laterWrites(tl->elements[i], tl->elements[j]) == 1;
+			for (size_t j = i + 1; j < tl->elements.size() && !early; j++) early = laterWrites(tl->elements[i], tl->elements[j]) == 1 || turnSeen(tl->elements[i], tl->elements[j]);
 			bool var = false;
 			if (tr && !tupOwned(tl->elements[i], var)) unsup("a list, dict or set in a returned tuple that something else may hold too (the VM shares it)", tl->elements[i]->line, tl->elements[i]->col);
 			if (var) { s += (i ? ", " : "") + std::string("std::move(") + cv + ")"; continue; } // moved once every element is evaluated: what a later element does to the list shows, as in the VM
@@ -1733,25 +1734,26 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		if (ix->index->type == ExprType::SLICE) {
 			auto *sl = static_cast<SliceExpr *>(ix->index);
 			Expr *parts[3] = {sl->start, sl->end, sl->step};
-			if (ix->base->sty->k == TK::Bytes && base.k == K::RG && !runsCode(ix->base) && !(sl->start && runsCode(sl->start)) && !(sl->end && runsCode(sl->end)) && !(sl->step && runsCode(sl->step))) { // nothing that runs code: C++ on the vector, the VM's slice indices
-				std::string sa;
-				bool okAll = true;
-				for (int i = 0; i < 3; i++) {
-					if (!parts[i]) { sa += std::string(", false, ys::mk(0)"); continue; }
-					Em v = ex(parts[i]);
-					if (v.k != K::I) { okAll = false; break; }
-					sa += ", true, " + asI(v);
-				}
-				if (okAll) return Em{"ys::bytes_pslice(" + base.c + sa + ", " + where + ")", K::RG, false, ix->sty};
+			bool calm = ix->base->sty->k == TK::Bytes && base.k == K::RG && !runsCode(ix->base);
+			int have = 0, busy = 0;
+			for (Expr *p : parts) if (p) {
+				have++;
+				if (p->type != ExprType::NUMBER && p->type != ExprType::VAR) busy++;
+				if (runsCode(p)) calm = false;
+				if (laterWrites(ix->base, p) == 1) unsup("a slice bound whose evaluation replaces the sliced value", ix->line, ix->col);
 			}
-			std::string args;
-			for (int i = 0; i < 3; i++) {
-				if (!parts[i]) { args += ", ys::V::none()"; continue; }
-				Em v = ex(parts[i]);
+			// calm (bytes, nothing that runs code): C++ on the vector with the VM's slice indices. Several bounds are worked out in order: the first that fails is the error
+			std::string args, lets;
+			for (Expr *p : parts) {
+				if (!p) { args += calm ? ", false, ys::mk(0)" : ", ys::V::none()"; continue; }
+				Em v = ex(p);
 				if (v.k != K::I) unsup("slice bound of this type", ix->line, ix->col);
-				args += ", " + vOf(v, ix->line, ix->col);
+				std::string c = calm ? asI(v) : vOf(v, ix->line, ix->col);
+				if (have > 1 && busy) { const std::string t = tmp(); lets += "auto " + t + " = " + c + "; "; c = t; }
+				args += (calm ? ", true, " : ", ") + c;
 			}
-			return Em{"ys::vm_slice(" + base.c + args + ", " + where + ")", K::RG, false, ix->sty};
+			const std::string call = std::string(calm ? "ys::bytes_pslice(" : "ys::vm_slice(") + base.c + args + ", " + where + ")";
+			return Em{lets.empty() ? call : "[&]() { " + lets + "return " + call + "; }()", K::RG, false, ix->sty};
 		}
 		if (ix->index->type == ExprType::RANGE) unsup("a range as the index of bytes", ix->line, ix->col);
 		Em idx = ex(ix->index);
@@ -1907,7 +1909,8 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		}
 		if (bytesBase) {
 			if (laterWrites(ix->base, ix->index) == 1) unsup("an index whose evaluation replaces the bytes", ix->line, ix->col);
-			return Em{"ys::AtSeq{" + base.c + ", " + iv + "}.at(" + where + ")", K::FX, false, ix->sty};
+			const std::string b = tmp(), i = tmp();
+			return Em{"\001 auto &&" + b + " = " + base.c + "; auto " + i + " = " + iv + "; ys::at(" + b + ", " + i + ", " + where + "); })", K::FX, false, ix->sty};
 		}
 		if (base.k == K::G || base.k == K::LO || base.k == K::LX || isList(base.k)) {
 			if (laterWrites(ix->base, ix->index) == 1) unsup("an index whose evaluation replaces the list", ix->line, ix->col);
@@ -3236,8 +3239,9 @@ Em Emitter::tlLit(TupleExpr *t) {
 				VarInfo *vi = find(n);
 				if (!cur || !cur->f || !vi || vi->boxed || vi->isAlias || vi->global) unsup("a list variable put in a tuple that the function also changes (the VM shares the list)", x->line, x->col);
 				if (mutatedNames(cur->f->body).count(n)) {
+					if (!isList(e.k)) unsup("a list of this type put in a tuple, and changed later (the VM shares the list)", x->line, x->col);
 					if (!tlLetOk || vi->dyn || vi->eref || !tlUsesOk(tlLetName, n, cur->f->body)) unsup("a list variable put in a tuple that the function also changes (the VM shares the list)", x->line, x->col);
-					tlPend.push_back({i, e.c});
+					tlPend.push_back({i, rawEm.count(x) ? vi->cpp : e.c}); // (read at every later use of the tuple: by the name of the variable, not by a temporary of this expression)
 				}
 				auto it = shared.find(n);
 				if (it == shared.end()) { std::string tv = tmp(); pre += "ys::V " + tv + " = " + vOf(e, x->line, x->col) + "; "; it = shared.emplace(n, tv).first; }

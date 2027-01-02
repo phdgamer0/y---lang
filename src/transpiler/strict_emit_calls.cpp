@@ -711,8 +711,10 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 		bool anyDecl = false;
 		for (auto &ar : args) if (!ar.refDecl.empty()) anyDecl = true;
 		bool clash = false; // one argument can write the place another one names: C++ gives them no order
-		if (eff) for (size_t i = 0; i < np && !clash; i++) {
-			if (args[i].ref || !bound[i] || !(isList(args[i].want) || args[i].want == K::G || args[i].want == K::LO || args[i].want == K::LX || args[i].want == K::D || args[i].want == K::SE || args[i].want == K::S || (args[i].want == K::RG && args[i].wantTy && args[i].wantTy->k == TK::Bytes))) continue;
+		for (size_t i = 0; i < np && !clash; i++) {
+			if (args[i].ref || !bound[i]) continue;
+			for (size_t q = 0; q < np && !clash; q++) if (q != i && bound[q]) clash = turnSeen(bound[i], bound[q]);
+			if (clash || !eff || !(isList(args[i].want) || args[i].want == K::G || args[i].want == K::LO || args[i].want == K::LX || args[i].want == K::D || args[i].want == K::SE || args[i].want == K::S || (args[i].want == K::RG && args[i].wantTy && args[i].wantTy->k == TK::Bytes))) continue;
 			for (size_t q = 0; q < np; q++) if (q != i && bound[q] && effectful(bound[q]) && laterWrites(bound[i], bound[q])) clash = true;
 		}
 		bool temps = clash || eff >= 2 || anyBig || (!recv.empty() && recv != "this" && eff >= 1) || gd.on || anyDecl;
@@ -743,10 +745,18 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 			auto trivial = [&](Expr *x) { return x && (x->type == ExprType::VAR || x->type == ExprType::NUMBER || x->type == ExprType::BOOL || x->type == ExprType::STRING); };
 			int effArgs = 0; // the arguments other than the one: none of them may raise while it is being evaluated
 			for (size_t i = 0; i < np; i++) if (!args[i].ref && !trivial(bound[i])) effArgs++;
+			std::vector<std::string> own(np); // the argument was evaluated into a temporary of its own: a parameter that takes a copy gets the value itself
 			for (size_t i : evalOrder) {
 				if (args[i].ref) { pre += args[i].refDecl; args[i].refDecl.clear(); continue; }
 				Em &e = args[i].e;
 				if (args[i].keep) continue;
+				if (Expr *tx = bound[i]; tx && tx->type == ExprType::TERNARY && (args[i].want == K::S || heldKind(args[i].want) || (args[i].wantTy && args[i].wantTy->k == TK::Bytes))) { // the VM passes the very list of the branch taken
+					bool past = false;
+					for (size_t k : evalOrder) {
+						if (past && !args[k].ref && bound[k] && laterWrites(tx, bound[k]) != 1) for (Expr *b : {static_cast<TernaryExpr *>(tx)->trueBranch, static_cast<TernaryExpr *>(tx)->falseBranch}) if ((b->type == ExprType::VAR || b->type == ExprType::GET || b->type == ExprType::INDEX) && turnSeen(b, bound[k])) unsup("a conditional argument whose list, dict or string a later argument changes in place", line, col);
+						if (k == i) past = true;
+					}
+				}
 				{ // a list, dict, set or string place the VM copies when the call binds it, after the other arguments ran (the copy at the parameter is the call's own); an argument that stores a new value into it is the exception: the VM kept the old object
 					Expr *bx = bound[i];
 					bool place = bx && (bx->type == ExprType::VAR || (bx->type == ExprType::GET && simpleObj(static_cast<GetExpr *>(bx)->object))) && args[i].e.k == args[i].want && !args[i].e.big && args[i].e.c.find('\001') == std::string::npos
@@ -767,13 +777,14 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				}
 				std::string ty = e.k == K::NL ? "std::nullptr_t" : e.big ? "ys::IT" : e.k == K::B ? "bool" : e.k == K::I ? "long long" : e.k == K::F ? "double" : cppK(e.k, e.ty);
 				pre += ty + " " + t + " = " + e.c + "; ";
-				e.c = t;
+				e.c = own[i] = t;
 			}
 			std::vector<std::string> conv2(np);
 			for (size_t i = 0; i < np; i++) {
 				if (args[i].ref) continue;
 				std::string cv = conv(args[i].e, args[i].want, args[i].sk, line, col, args[i].wantTy);
 				if (lateCopy[i]) cv = cppK(args[i].want, args[i].wantTy) + "(" + cv + ")";
+				else if (!own[i].empty() && cv == own[i] && !args[i].asIs && args[i].want != K::I && args[i].want != K::F && args[i].want != K::B && args[i].want != K::FX) cv = "std::move(" + cv + ")";
 				if (args[i].e.big || args[i].want != args[i].e.k) {
 					std::string t = tmp();
 					pre += cppK(args[i].want, args[i].wantTy) + " " + t + " = " + cv + "; ";
@@ -920,7 +931,7 @@ Em Emitter::callValue(CallExpr *c) {
 		if (effectful(c->args[i])) eff++;
 		as.push_back(a);
 	}
-	bool temps = eff >= 2 || (c->callee && eff >= 1);
+	const bool temps = eff >= 2 || (c->callee && eff >= 1) || orderSeen(c->args);
 	if (anyAt) { // the pointer form; falls back to the by-value call when the function has no `@` parameter
 		std::string fn = tmp(), pre2 = "const auto " + fn + " = " + fv.c + "; ", pa, va;
 		for (size_t i = 0; i < c->args.size(); i++) {
@@ -941,7 +952,11 @@ Em Emitter::callValue(CallExpr *c) {
 		Sink sk{"ys::S_PARAM", "", c->line, c->col};
 		cv[i] = conv(as[i], kindOf(want), sk, c->line, c->col, want);
 		if (kindOf(want) == K::O || kindOf(want) == K::U) cv[i] = ctagIf(c->args[i], cv[i]); // the function is not known here, it may write to the object
-		if (temps) { std::string t = tmp(); pre += cppT(want) + " " + t + " = " + cv[i] + "; "; cv[i] = t; }
+		const K wk = kindOf(want);
+		bool place = temps && (wk == K::S || heldKind(wk) || want->k == TK::Bytes) && (c->args[i]->type == ExprType::VAR || (c->args[i]->type == ExprType::GET && simpleObj(static_cast<GetExpr *>(c->args[i])->object)));
+		for (size_t j = i + 1; j < c->args.size() && place; j++) place = laterWrites(c->args[i], c->args[j]) != 1;
+		if (place) cv[i] = cppT(want) + "(" + cv[i] + ")"; // the VM passes the very list: what a later argument does to it in place shows
+		else if (temps) { std::string t = tmp(); pre += cppT(want) + " " + t + " = " + cv[i] + "; "; cv[i] = t; }
 		else if (Expr *x = c->args[i]; kindOf(want) != K::I && kindOf(want) != K::F && kindOf(want) != K::B && (x->type == ExprType::VAR || x->type == ExprType::GET || x->type == ExprType::INDEX || x->type == ExprType::TERNARY) && !localArg(x, kindOf(want)))
 			cv[i] = cppT(want) + "(" + cv[i] + ")"; // D227: the function is not known here, it may change the variable, field or element
 	}
@@ -2308,9 +2323,10 @@ void Emitter::constResult(Expr *x) {
 // the VM's own method: the receiver (pre + recv + post) first, then the arguments
 std::string Emitter::mcallText(MethodCallExpr *m, const std::string &pre, const std::string &recv, const std::string &post, const std::string &list, const std::string &where) {
 	auto text = [&](const std::string &r) { return "ys::mcall(" + pre + r + post + ", " + quote(m->method) + ", {" + list + "}, " + where + ")"; };
-	if (!actsInTurn(m) || std::any_of(m->args.begin(), m->args.end(), [&](Expr *x) { return laterWrites(m->object, x) == 1; })) return text(recv); // (an argument that replaces the receiver: a name for the old one would dangle)
+	if (!actsInTurn(m)) return text(recv);
+	const bool replaced = std::any_of(m->args.begin(), m->args.end(), [&](Expr *x) { return laterWrites(m->object, x) == 1; }); // an argument replaces the receiver: the VM still works on the old value
 	const std::string r = tmp();
-	return "\001 auto &&" + r + " = " + recv + "; " + text(r) + "; })";
+	return std::string("\001 auto ") + (replaced ? "" : "&&") + r + " = " + recv + "; " + text(r) + "; })";
 }
 
 Em Emitter::methodCall(MethodCallExpr *m) {
