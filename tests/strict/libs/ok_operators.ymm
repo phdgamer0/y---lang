@@ -1,0 +1,48 @@
+#mode=strict
+~ the operators of a library's objects, by the types the library describes
+import KitTest
+define class Mover: {
+   #public:
+      define function __construct__(const start: int) -> object: {
+         let self.at: KitTest.Pt = KitTest.Pt.at(start)
+         let const self.step: KitTest.Pt = KitTest.Pt.at(2)
+      }
+      define function move() -> None: {
+         self.at += self.step
+         self.at -= 1
+      }
+   #protected:
+   #private:
+}
+define function total(const ps: list[KitTest.Pt]) -> KitTest.Pt: {
+   let whole: KitTest.Pt = KitTest.Pt.at(0)
+   for const p in ps do: { whole += p }
+   return whole
+}
+define function main() -> None: {
+   let const a := KitTest.Pt.at(3)
+   let const b := KitTest.Pt.at(4)
+   let const c := a + b
+   println(c.x, (a - b).x, (a + 10).x, (-a).x, (a + b - 1 + a).x)
+   let d := a + 0
+   let const before := d
+   d += b
+   d -= 1
+   println(d.x, before.x, a.x)
+   let m := Mover(10)
+   m.move()
+   m.move()
+   println(m.at.x, m.step.x)
+   let xs: list[KitTest.Pt] = [a, b]
+   xs[1] += a
+   xs[-2] = a + 1
+   try: { xs[5] = a } catch IndexError as e do: { println(e.message) }
+   println(xs[0].x, xs[1].x, total([a, b, a]).x, b.x)
+   ~ literals of several kinds, written where a library takes them
+   println(KitTest.Shape([[a, "x"], [1], []]), KitTest.Shape([["x", "y"], ["z"]], %colors = [<1, 2>, a, 7]))
+   println(a === b, c === a + b, a !== b)
+   ~ a function described form by form: the argument chooses the type of the result
+   let const n := KitTest.Twice(4)
+   let const s := KitTest.Twice(%x = "ab")
+   println(n + 1, s.upper(false))
+}

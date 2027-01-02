@@ -217,10 +217,11 @@ static bool parseWholeInt(const std::string &text, Value &out) {
 static bool parseWholeFloat(const std::string &text, double &out) { return ycv::parse_float(text, out); }
 
 // keyword arguments (`f(a = 1)`) reach natives as pair objects; built-ins take none
-static void rejectKeywordArgs(const char *fn, const vector<Value> &args, int l, int c) {
+static void rejectKeywordArgs(const char *fn, const vector<Value> &args, int l, int c, bool named = false) { // named: the built-in takes `%name = value` itself
 	for (const auto &a : args)
 		if (isKwPack(a)) {
 			bool pct = static_cast<PairedObject *>(a.ref.get())->pct;
+			if (pct && named) continue;
 			const std::string nm = static_cast<PairedObject *>(a.ref.get())->pairs.empty() ? "name" : static_cast<PairedObject *>(a.ref.get())->pairs[0].first.asString();
 			throw UnknownArgumentError(std::string(fn) + (pct ? "() could not bind the named argument '" + nm + "' here (named arguments of a built-in are bound where the callee is known: write the name of the function, not a variable that holds it)" : "() got `" + nm + " = ...`, a pair, not a named argument"), l, c)
 				.help("a named argument is written `%" + nm + " = value`");
@@ -1269,22 +1270,22 @@ void Interpreter::registerBuiltins() {
 	// ============ I/O ============
 	// print leaves the cursor on the line; println ends it
 	env->set("print", Value::Native([this](const vector<Value> &args, int l, int c) {
-		rejectKeywordArgs("print", args, l, c);
+		rejectKeywordArgs("print", args, l, c, true);
 		return this->nativePrint(args, l, c, false);
 	}),
 		false);
 	env->set("println", Value::Native([this](const vector<Value> &args, int l, int c) {
-		rejectKeywordArgs("println", args, l, c);
+		rejectKeywordArgs("println", args, l, c, true);
 		return this->nativePrint(args, l, c, true);
 	}),
 		false);
 	env->set("eprint", Value::Native([this](const vector<Value> &args, int l, int c) {
-		rejectKeywordArgs("eprint", args, l, c);
+		rejectKeywordArgs("eprint", args, l, c, true);
 		return this->nativePrint(args, l, c, false, true);
 	}),
 		false);
 	env->set("eprintln", Value::Native([this](const vector<Value> &args, int l, int c) {
-		rejectKeywordArgs("eprintln", args, l, c);
+		rejectKeywordArgs("eprintln", args, l, c, true);
 		return this->nativePrint(args, l, c, true, true);
 	}),
 		false);

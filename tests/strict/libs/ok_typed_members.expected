@@ -1,0 +1,16 @@
+48001
+rate=48000
+name=s16
+planar=false
+6 [{"id" : 0}, {"id" : 1}]
+640.5 <320.0, 240.0>
+n7 8
+3.0 3.5 7.0 4.5
+0 each 0
+10 each 1
+20 each 2
+3
+2
+true 3 1.5 abc!
+true abcdef!
+true 2

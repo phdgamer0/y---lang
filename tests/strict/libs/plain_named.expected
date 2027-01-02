@@ -1,0 +1,7 @@
+4.0
+one width=3 title=t two a=1 width=2
+a 1 - [1] - b - - - -
+7
+TooManyArgumentsError Argument 'title' given twice
+TypeError KitTest.Options: 'width' must be int, got str
+TooManyArgumentsError Argument 'width' given twice

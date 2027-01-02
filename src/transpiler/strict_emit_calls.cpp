@@ -1562,24 +1562,41 @@ Em Emitter::libCall(const std::string &owner, const std::string &name, const std
 	return libCall0(owner, name, args, sty, line, col);
 }
 
+// A list literal of lists or of values of several kinds (`[[button, "text"]]`, `[Palette.RED, color]`) written as the argument of a library function: the VM's list, filled in order
+Em Emitter::libLit(Expr *e) {
+	if (e->type != ExprType::LIST || !e->sty || e->sty->k != TK::List || e->sty->args.size() != 1) return ex(e);
+	const K k = kindOf(e->sty->args[0]);
+	if (k == K::I || k == K::F || k == K::B || k == K::S || k == K::FX || k == K::O) return ex(e);
+	std::string s = "([&]() { ys::V _l = ys::V::newlist();";
+	for (Expr *x : static_cast<ListExpr *>(e)->elements) s += " ys::V::push(_l, " + vOf(libLit(x), e->line, e->col) + ");";
+	return Em{s + " return _l; })()", K::RG, false, e->sty};
+}
+// An argument of a library function or method. `f(@x)`, a reference out-parameter: x goes in a VM value, the function writes it, x reads it back
+Em Emitter::libArg(Expr *a, std::string &refDecls, std::string &refBack) {
+	if (a->type != ExprType::OWNERSHIP || static_cast<OwnershipExpr *>(a)->mode != CopyMode::REF) return libLit(a);
+	Expr *t = static_cast<OwnershipExpr *>(a)->expr;
+	Em place = t->type == ExprType::VAR ? ex(t) : Em{"", K::X};
+	const TypeP held = t->sty && t->sty->k == TK::Union ? optInner(t->sty) : nullptr; // (`Pt | None`, `str | None`)
+	const bool obj = place.k == K::RG && (libClassType(t->sty) || (t->sty->k == TK::Union && t->sty->args.size() == 2 && t->sty->hasNone() && (libClassType(t->sty->args[0]) || libClassType(t->sty->args[1])))) && !isConstName(static_cast<VarExpr *>(t)->name);
+	auto scalar = [](K k) { return k == K::I || k == K::F || k == K::B || k == K::S; };
+	if (!(scalar(place.k) || obj || place.k == K::LI || place.k == K::LF || place.k == K::LB || (place.k == K::P && held && scalar(kindOf(held)) && !bigT(held))) || place.big || !t->sty) unsup("reference argument of this kind to a library function", a->line, a->col);
+	std::string tv = tmp();
+	refDecls += "ys::V " + tv + " = " + vOf(place, a->line, a->col) + "; ";
+	Sink sk{"ys::S_TYPED", "", a->line, a->col};
+	refBack += place.c + " = " + conv(fromV(tv, t->sty, a->line, a->col), place.k, sk, a->line, a->col, t->sty) + "; ";
+	return Em{"ys::make_ref(" + tv + ")", K::RG};
+}
+Em Emitter::withRefs(const Em &res, const std::string &refDecls, const std::string &refBack) {
+	if (refDecls.empty()) return res;
+	if (res.k == K::N) return Em{"((void)\001 " + refDecls + res.c + "; " + refBack + "0; }))", K::N};
+	std::string rn = tmp();
+	return Em{"\001 " + refDecls + "auto " + rn + " = " + res.c + "; " + refBack + rn + "; })", res.k, res.big, res.ty};
+}
+
 Em Emitter::libCall0(const std::string &owner, const std::string &name, const std::vector<Expr *> &args, TypeP sty, int line, int col) {
 	std::vector<Em> ems;
-	std::string refDecls, refBack; // `f(@x)`: a reference out-parameter of a library function: x goes in a VM value, the function writes it, x reads it back
-	for (auto *a : args) {
-		if (a->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a)->mode == CopyMode::REF) {
-			Expr *t = static_cast<OwnershipExpr *>(a)->expr;
-			Em place = t->type == ExprType::VAR ? ex(t) : Em{"", K::X};
-			const bool obj = place.k == K::RG && libClassType(t->sty) && !isConstName(static_cast<VarExpr *>(t)->name);
-			if (!(place.k == K::I || place.k == K::F || place.k == K::B || place.k == K::S || obj) || place.big || !t->sty) unsup("reference argument of this kind to a library function", a->line, a->col);
-			std::string tv = tmp();
-			refDecls += "ys::V " + tv + " = " + vOf(place, a->line, a->col) + "; ";
-			Sink sk{"ys::S_TYPED", "", a->line, a->col};
-			refBack += place.c + " = " + conv(fromV(tv, t->sty, a->line, a->col), place.k, sk, a->line, a->col, t->sty) + "; ";
-			ems.push_back(Em{"ys::make_ref(" + tv + ")", K::RG});
-			continue;
-		}
-		ems.push_back(ex(a));
-	}
+	std::string refDecls, refBack;
+	for (auto *a : args) ems.push_back(libArg(a, refDecls, refBack));
 	const std::string where = std::to_string(line) + ", " + std::to_string(col);
 	const std::string key = owner + "." + name;
 	static const bool boxedOnly = getenv("YMM_STRICT_BOXED_LIB") != nullptr; // benchmarks: the S20 path, every library call through ys::call_mod
@@ -1675,10 +1692,7 @@ Em Emitter::libCall0(const std::string &owner, const std::string &name, const st
 	std::string list;
 	for (size_t i = 0; i < ems.size(); i++) list += (i ? ", " : "") + vOf(ems[i], line, col);
 	Em res = fromV("ys::call_mod(" + quote(owner) + ", " + quote(name) + ", {" + list + "}, " + where + ")", sty, line, col);
-	if (refDecls.empty()) return res;
-	if (res.k == K::N) return Em{"((void)\001 " + refDecls + res.c + "; " + refBack + "0; }))", K::N};
-	std::string rn = tmp();
-	return Em{"\001 " + refDecls + "auto " + rn + " = " + res.c + "; " + refBack + rn + "; })", res.k, res.big, res.ty};
+	return withRefs(res, refDecls, refBack);
 }
 
 Em Emitter::callExpr(CallExpr *c) {
@@ -1882,7 +1896,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			return ex(&de);
 		}
 		for (auto *a : c->args)
-			if (named(a)) unsup("named argument to a built-in", c->line, c->col);
+			if (named(a) && !isPrintFn(n)) unsup("named argument to a built-in", c->line, c->col); // (`%sep` of a print stays one)
 		if (n == "pair" || (n == "dict" && !c->args.empty() && c->args[0]->sty && c->args[0]->sty->k == TK::Pair)) { // the VM's own opaque pair object; `dict(pair(...), ...)` builds the dict there and reads it back
 			std::string as;
 			for (size_t i = 0; i < c->args.size(); i++) as += (i ? ", " : "") + vOf(ex(c->args[i]), c->line, c->col);
@@ -1901,15 +1915,19 @@ Em Emitter::callExpr(CallExpr *c) {
 		if (n == "vector") return vecCall(c);
 		if (fwFromName(n) != FW_NONE) return fxCall(c, fwFromName(n));
 		if (isPrintFn(n)) {
+			std::vector<Expr *> args = c->args; // the values, then the separator (evaluated last)
+			Expr *sepE = nullptr;
+			if (!args.empty() && args.back()->type == ExprType::BINARY && static_cast<BinExpr *>(args.back())->argForm == '%') sepE = args.back() = static_cast<BinExpr *>(args.back())->right;
+			const size_t shown = args.size() - (sepE ? 1 : 0);
 			std::string s = "\001 ", post;
 			const std::string lb = tmp(); // A10: the items of the line go through one buffer; an item whose formatting can run user code flushes it first, so the order of output is unchanged
-			const std::string sep = lb + ".sp(); ", fl = lb + ".flush(); ";
+			const std::string sepV = sepE ? tmp() : "", sep = sepE ? lb + ".s(" + sepV + "); " : lb + ".sp(); ", fl = lb + ".flush(); ";
 			const bool toErr = n[0] == 'e'; // eprint / eprintln: the same line, written to stderr (ys::LBE, ys::eout)
 			const std::string outFn = toErr ? "ys::eout(" : "ys::out(";
 			std::string items; // the same line as one ys::Line when every argument is an int, float, bool or string (no user code runs while it is formatted)
-			bool oneLine = !c->args.empty() && !bindInTurn(c->args);
-			for (size_t i = 0; i < c->args.size(); i++) {
-				if (VarInfo *ev = erefOf(c->args[i])) {
+			bool oneLine = shown && !bindInTurn(args);
+			for (size_t i = 0; i < shown; i++) {
+				if (VarInfo *ev = erefOf(args[i])) {
 					oneLine = false; // a reference that can die prints NoType (S20)
 					std::string t = tmp();
 					K ek = ev->k;
@@ -1917,24 +1935,24 @@ Em Emitter::callExpr(CallExpr *c) {
 					post += (i ? sep : "") + fl + outFn + fmtAny(Em{t, ek, false, ev->ty}, c->line, c->col) + "); ";
 					continue;
 				}
-				if (c->args[i]->type == ExprType::COMPREHENSION) { compSinkExpr = c->args[i]; compSinkPrint = true; }
-				if (c->args[i]->type == ExprType::VAR && c->args[i]->sty && c->args[i]->sty->k == TK::ClassObj && !find(static_cast<VarExpr *>(c->args[i])->name) && classes.count(static_cast<VarExpr *>(c->args[i])->name)) { // LT1: a class prints as <class 'Name'>
+				if (args[i]->type == ExprType::COMPREHENSION) { compSinkExpr = args[i]; compSinkPrint = true; }
+				if (args[i]->type == ExprType::VAR && args[i]->sty && args[i]->sty->k == TK::ClassObj && !find(static_cast<VarExpr *>(args[i])->name) && classes.count(static_cast<VarExpr *>(args[i])->name)) { // LT1: a class prints as <class 'Name'>
 					oneLine = false;
-					post += (i ? sep : "") + lb + ".s(std::string(" + strLit("<class '" + static_cast<VarExpr *>(c->args[i])->name + "'>") + ")); ";
+					post += (i ? sep : "") + lb + ".s(std::string(" + strLit("<class '" + static_cast<VarExpr *>(args[i])->name + "'>") + ")); ";
 					continue;
 				}
-				printArg = c->args[i];
-				printSiblings = &c->args;
-				const K argK = c->args[i]->sty ? kindOf(c->args[i]->sty) : K::X;
-				TempObj owner(*this, argK == K::I || argK == K::F || argK == K::B || argK == K::FX || (argK == K::S && i + 1 == c->args.size()) || rawEm.count(c->args[i]) ? nullptr : c->args[i]); // (an argument the operand sequencing already hoisted has its owner: a second one would run the call again)
+				printArg = args[i];
+				printSiblings = &args;
+				const K argK = args[i]->sty ? kindOf(args[i]->sty) : K::X;
+				TempObj owner(*this, argK == K::I || argK == K::F || argK == K::B || argK == K::FX || (argK == K::S && i + 1 == args.size()) || rawEm.count(args[i]) ? nullptr : args[i]); // (an argument the operand sequencing already hoisted has its owner: a second one would run the call again)
 				if (owner.obj) { oneLine = false; s += owner.pre; }
-				Em v = ex(c->args[i]);
-				if (i + 1 < c->args.size() && c->args[i]->sty && rebinds(effOf(std::vector<Expr *>(c->args.begin() + i + 1, c->args.end())), c->args[i], false)) {
+				Em v = ex(args[i]);
+				if (i + 1 < args.size() && args[i]->sty && rebinds(effOf(std::vector<Expr *>(args.begin() + i + 1, args.end())), args[i], false)) {
 					std::string bind, place;
-					if (holdPlace(c->args[i], bind, place)) { // read when the line is printed: what a later argument changes in place shows, a new value does not
+					if (holdPlace(args[i], bind, place)) { // read when the line is printed: what a later argument changes in place shows, a new value does not
 						oneLine = false;
 						s += bind;
-						post += (i ? sep : "") + fl + outFn + fmtAny(Em{place, v.k, false, v.ty ? v.ty : c->args[i]->sty}, c->line, c->col) + "); ";
+						post += (i ? sep : "") + fl + outFn + fmtAny(Em{place, v.k, false, v.ty ? v.ty : args[i]->sty}, c->line, c->col) + "); ";
 						printArg = nullptr; printSiblings = nullptr; compSinkExpr = nullptr;
 						continue;
 					}
@@ -1942,18 +1960,18 @@ Em Emitter::callExpr(CallExpr *c) {
 				printArg = nullptr;
 				printSiblings = nullptr;
 				compSinkExpr = nullptr;
-				if (varTuple.count(c->args[i])) v = Em{"ys::tuple_fix(" + fmtAny(v, c->line, c->col) + ", (long long)(" + v.c + ").size())", K::S};
+				if (varTuple.count(args[i])) v = Em{"ys::tuple_fix(" + fmtAny(v, c->line, c->col) + ", (long long)(" + v.c + ").size())", K::S};
 				std::string t = tmp();
 				if (!lateText.empty()) { oneLine = false; s += "auto " + t + " = " + v.c + "; "; post += (i ? sep : "") + fl + outFn + lateText + t + "))); "; lateText.clear(); continue; }
 				// ys::IT: a BigInt temporary is freed if a later argument raises. A scalar is copied now (a string stays shared: a later argument can change it in place) (`println(c.tick().n, c.tick().n)`: the VM pushes the value of each argument in turn, S15 n05)
 				// a string is copied too unless a later argument calls a method on a string (an in-place change shows in the earlier argument: `fuzz_regress`); `s += x` makes a new string (fuzz --s15)
 				bool strShared = false;
-				if (v.k == K::S) for (size_t j = i + 1; j < c->args.size(); j++)
-					visit(c->args[j], [&](Expr *x) { if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->object->sty && static_cast<MethodCallExpr *>(x)->object->sty->k == TK::Str) strShared = true; });
+				if (v.k == K::S) for (size_t j = i + 1; j < args.size(); j++)
+					visit(args[j], [&](Expr *x) { if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->object->sty && static_cast<MethodCallExpr *>(x)->object->sty->k == TK::Str) strShared = true; });
 				if (v.k == K::S && strShared) oneLine = false;
 				bool late = false; // a later argument can run user code that changes the variable this one reads: it is copied now
-				for (size_t j = i + 1; j < c->args.size(); j++)
-					visit(c->args[j], [&](Expr *x) {
+				for (size_t j = i + 1; j < args.size(); j++)
+					visit(args[j], [&](Expr *x) {
 						auto scalar = [](Expr *y) { K yk = y && y->sty ? kindOf(y->sty) : K::U; return yk == K::I || yk == K::F || yk == K::B || yk == K::S; };
 						switch (x->type) {
 						case ExprType::VAR: case ExprType::NUMBER: case ExprType::BOOL: case ExprType::STRING: case ExprType::TERNARY: case ExprType::GET: break;
@@ -1963,7 +1981,7 @@ Em Emitter::callExpr(CallExpr *c) {
 						default: late = true; break;
 						}
 					});
-				ExprType at = c->args[i]->type;
+				ExprType at = args[i]->type;
 				late &= !(at == ExprType::NUMBER || at == ExprType::BOOL || at == ExprType::STRING);
 				if (v.k == K::I || v.k == K::F || v.k == K::B || v.k == K::S) items += (i ? ", " : "") + (v.big ? "ys::IT{" + v.c + "}" : v.k == K::F ? "ys::fmt_f(" + v.c + ")" : v.k == K::B ? "ys::fmt_b(" + v.c + ")" : late && v.k == K::I ? "int64_t(" + v.c + ")" : late && v.k == K::S ? "std::string(" + v.c + ")" : v.c);
 				else oneLine = false;
@@ -1979,7 +1997,14 @@ Em Emitter::callExpr(CallExpr *c) {
 				else if (plain) post += (i ? sep : "") + lb + ".s(" + item + "); ";
 				else post += (i ? sep : "") + fl + outFn + item + "); ";
 			}
-			if (oneLine) return Em{"ys::Line{" + items + "}." + n + "()", K::N};
+			std::string between;
+			if (sepE) {
+				Em v = ex(sepE);
+				if (v.k != K::S) unsup("a separator that is not a str", sepE->line, sepE->col);
+				between = v.c;
+			}
+			if (oneLine) return Em{"ys::Line{" + items + "}." + (sepE ? "sep(" + between + ")." : "") + n + "()", K::N};
+			if (sepE) s += "const std::string " + sepV + " = " + between + "; ";
 			s += std::string(toErr ? "ys::LBE " : "ys::LB ") + lb + "; " + post;
 			s += (n == "println" || n == "eprintln") ? lb + ".nl(); " : fl;
 			s += "})";
@@ -2329,7 +2354,7 @@ Em Emitter::callExpr(CallExpr *c) {
 	}
 	case Resolved::ModuleFunction: { // `import Hypot, Gcd from Math` / `import * from Random`: the plain name calls the library function, as `Math.Hypot(...)` does
 		for (auto *a : c->args)
-			if (named(a)) unsup("named argument to a library function", c->line, c->col);
+			if (named(a) && !a->sty) unsup("named argument to a library function", c->line, c->col); // (an option the checker typed stays named)
 		return libCall(c->res->owner, c->res->name, c->args, c->sty, c->line, c->col);
 	}
 	default: unsup("call kind", c->line, c->col);
@@ -2452,7 +2477,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		wctx = wsv;
 		if (done) { held.c = "\001 " + bind + held.c + "; })"; return held; }
 	}
-	{ Em cr; if (concMethodEmit(m, cr)) return cr; }
+	{ Em cr; if (concMethodEmit(m, cr) || libHeldMethod(m, cr)) return cr; }
 	if (m->res && m->res->kind == Resolved::UserFunction && m->object->sty && m->object->sty->k == TK::Module && m->object->sty->name.compare(0, 5, "file:") == 0) { // generics 4: `m.first(xs)`: the instance of the module's generic is a function of this file
 		std::vector<CopyMode> md;
 		CallExpr tmp(m->res->decl ? m->res->decl->name : m->method, m->args, md);
@@ -2637,7 +2662,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		}
 	}
 	for (auto *a : m->args)
-		if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) unsup("named argument to a method", m->line, m->col);
+		if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON && !a->sty) unsup("named argument to a method", m->line, m->col);
 	if (m->res->kind == Resolved::ModuleFunction) {
 		return libCall(m->res->owner, m->res->name, m->args, m->sty, m->line, m->col);
 	}
@@ -3002,12 +3027,11 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (mutating) unsup(libList(recv.ty) ? "in-place method on a list of file / Path objects (the list is the VM's own, shared by every copy)" : jsonT(recv.ty) || (recv.ty && recv.ty->k == TK::List) ? "in-place method on a list the VM holds (every copy of the variable is the same list)" : "in-place method on a number", m->line, m->col);
 		if (recv.k == K::RG && !(recv.ty && recv.ty->k == TK::Tuple) && !libClassType(recv.ty) && !rangeKnown(m->object) && !(recv.ty && recv.ty->k == TK::Dict && jsonT(recv.ty))) unsup("method of a range of unknown element type", m->line, m->col);
 		if (recv.k == K::I && !recv.big && m->method == "bit_length" && m->args.empty()) return Em{"ys::bit_length_i((ys::i64)(" + recv.c + "))", K::I}; // the VM's value, no method call by name
-		std::string list;
-		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
+		std::string list, refDecls, refBack;
+		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(libClassType(recv.ty) ? libArg(m->args[i], refDecls, refBack) : ex(m->args[i]), m->line, m->col);
 		std::string rv = tmp();
 		std::string call = "\001 ys::V " + rv + " = " + (recv.k == K::NM ? "ys::vof(" + recv.c + ")" : recv.k == K::RG ? recv.c : recv.k == K::T ? vOf(recv, m->line, m->col) : "ys::V::of(" + recv.c + ")") + "; ys::call_method(" + rv + ", " + quote(m->method) + ", {" + list + "}, " + where + "); })";
-		if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};
-		return fromV(call, m->sty, m->line, m->col);
+		return withRefs(m->sty && m->sty->k == TK::None ? Em{"((void)" + call + ")", K::N} : fromV(call, m->sty, m->line, m->col), refDecls, refBack);
 	}
 	if (recv.k == K::LX) {
 		const std::string &mn = m->method;

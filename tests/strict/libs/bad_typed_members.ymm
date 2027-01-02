@@ -1,0 +1,12 @@
+#mode=strict
+~ full types of a library are checked: elements, callbacks, out-parameters
+import KitTest
+define function one(const p: KitTest.Pt) -> bool: { return p.x > 0 }
+define function main() -> None: {
+   println(KitTest.Length(["a"]))
+   println(KitTest.Each(5, one))
+   let w := 0.5
+   println(KitTest.Measure("abc", @w))
+   let const s: str = KitTest.Format()["rate"]
+   println(s)
+}

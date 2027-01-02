@@ -1,0 +1,12 @@
+~ the separator of the print functions in a plain file: by name only, a str, once; also through a function value
+let const f = println
+define function main(): {
+   println(1, "a", [1], %sep = ", ")
+   f(1, 2, %sep = "-")
+   for const sep in [",", "\t"] do: { println(1, 2, %sep = sep) }
+   try: { println(1, %sep = 5) } catch Error as e do: { println(e.__class_name__, e.message) }
+   try: { println(1, %sp = ",") } catch Error as e do: { println(e.__class_name__, e.message) }
+   try: { f(1, %end = ",") } catch Error as e do: { println(e.__class_name__, e.message) }
+   try: { println(1, %sep = ",", %sep = ".") } catch Error as e do: { println(e.__class_name__, e.message) }
+   try: { println(%values = 1) } catch Error as e do: { println(e.__class_name__, e.message) }
+}

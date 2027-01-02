@@ -1,0 +1,38 @@
+error[S0017 type-mismatch]: 'width' of KitTest.Options takes int, not str
+ --> bad_named_option.Y:6:42
+  |
+6 |    println(KitTest.Options("a", %width = "3"))
+  |                                          ^^^ str
+
+error[S0019 bad-call]: KitTest.Options has no parameter 'widht'
+ --> bad_named_option.Y:7:34
+  |
+7 |    println(KitTest.Options("a", %widht = 3))
+  |                                  ^^^^^ named argument
+  = help: did you mean '%width'?
+  = help: the signatures are:
+  @KitTest.Options(name: str, options: dict?, *, width: int?, title: str?, scale: float?, on_change: function[(str) -> int]?, sizes: list[int]?) -> str
+
+error[S0017 type-mismatch]: 'on_change' of KitTest.Options takes function[(str) -> int], not function[(str, str) -> int]
+ --> bad_named_option.Y:8:46
+  |
+8 |    println(KitTest.Options("a", %on_change = two))
+  |                                              ^^^ function[(str, str) -> int]
+
+error[S0028 overload-resolution]: no signature of KitTest.Window takes (str, None, None, list[str])
+ --> bad_named_option.Y:9:19
+  |
+9 |    println(KitTest.Window("a", %color = ["red"]))
+  |                   ^
+  = help: the signatures are:
+  @KitTest.Window(title: str, width: int?, height: int?, color: Pt | list[num]?, on_close: function[() -> None]?) -> str
+
+error[S0028 overload-resolution]: no signature of KitTest.Window takes (str, None, str)
+  --> bad_named_option.Y:10:19
+   |
+10 |    println(KitTest.Window("a", %height = "3"))
+   |                   ^
+   = help: the signatures are:
+  @KitTest.Window(title: str, width: int?, height: int?, color: Pt | list[num]?, on_close: function[() -> None]?) -> str
+
+error: could not compile bad_named_option.Y (5 errors)

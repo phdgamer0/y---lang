@@ -1,0 +1,13 @@
+~ a type test of what a call returns (the older native backend looked the type name up as a variable)
+import Json
+define function f(const n): { return n }
+define function g(const n: int) -> int: { return n }
+define function main(): {
+   println(f(1) is int, f("a") is str, f(1) is str, f(1.5) is not int, g(2) is int, g(2) is float)
+   println(Json.parse("3") is int, Json.parse("[1]") is list, Json.parse("{}") is dict)
+   if f(2) is int: { println("int") }
+   if f("x") is not str: { println("wrong") } else: { println("str") }
+   while f(1) is float do: { println("wrong") }
+   let const t = f([]) is list
+   println(t)
+}

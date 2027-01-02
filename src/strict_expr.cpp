@@ -1319,6 +1319,15 @@ FuncInfo *StrictTc::overloadFor(const std::vector<std::shared_ptr<FuncInfo>> &ms
 	return ms[0].get();
 }
 
+// an operator on an object of a library (`Raylib.Vector2 + Raylib.Vector2`): its operator method, by the row of the description; null when it has none
+TypeP StrictTc::libOperator(const char *name, TypeP obj, std::vector<Expr *> args, BinExpr *node) {
+	if (obj->k != TK::Class || obj->name.find('.') == std::string::npos) return nullptr;
+	const std::string key = strictScopeKey(obj);
+	bool found = false;
+	TypeP r = sigCall(key, name, obj->str() + "." + name + "()", args, obj, node, &found, Resolved::BuiltinMethod, key, false);
+	return found ? r : nullptr;
+}
+
 // operator on a class operand: __plus__ on the left, or __r_plus__ on the right when the left is not a class
 TypeP StrictTc::magicBinary(TokenType op, TypeP L, TypeP R, BinExpr *node, bool *handled, bool inplace) {
 	*handled = false;
@@ -1371,6 +1380,11 @@ TypeP StrictTc::magicBinary(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 			}
 		}
 	}
+	if (d && node && node->left && !inplace)
+		if (TypeP r = libOperator(d, L, {node->right}, node)) {
+			*handled = true;
+			return r;
+		}
 	if (R->k == TK::Class && L->k != TK::Class && d) {
 		TypeP r = pick(R->name, "__r_" + base, L, Resolved::MagicReverse);
 		if (*handled) {
@@ -1563,7 +1577,8 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 		// `str + object` and `object + str` build a string
 		if (op == TokenType::PLUS && (L->k == TK::Str || R->k == TK::Str))
 			return tStr();
-		return bad(std::string("class '") + (L->k == TK::Class ? L : R)->name + "' defines no " + (dunderFor(op) ? dunderFor(op) : "operator method"));
+		const char *dn = dunderFor(op);
+		return bad(std::string("class '") + (L->k == TK::Class ? L : R)->name + "' defines no " + (!dn ? "operator method" : L->k == TK::Class ? dn : "__r_" + std::string(dn + 2)));
 	}
 	if ((L->k == TK::Fixed && L->name == "ptr") || (R->k == TK::Fixed && R->name == "ptr")) // an address: compared with === / !==, nothing else (docs/ffi.md)
 		return bad("a ptr has no arithmetic or ordering: only === and !== work on it");
@@ -1794,6 +1809,7 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 				b->res = newRes(Resolved::Magic, "__negative__", (*ms)[0]->owner, (*ms)[0]->decl, (*ms)[0]->index);
 				return (*ms)[0]->ret ? (*ms)[0]->ret : tInvalid();
 			}
+			if (TypeP r = libOperator("__negative__", t, {}, b)) return r;
 			if (findMethods(t->name, "__r_minus__")) // no __negative__: the VM runs 0 - x, that is __r_minus__
 				return binaryTypes(TokenType::MINUS, tInt(), t, b, false);
 		}
@@ -1843,6 +1859,7 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 	}
 	(void)expected;
 	if (b->op == TokenType::IS || b->op == TokenType::IS_NOT) {
+		if (TypeP lib = b->right ? testedLibClass(b->right) : nullptr) b->right->sty = tClassObj(lib->name);
 		if (L->k == TK::Var) {
 			TestInfo ti;
 			if (!parseTest(b, ti) || !genericTestType(ti)) refuseVar(L, "a type test", b, "generic-narrow");

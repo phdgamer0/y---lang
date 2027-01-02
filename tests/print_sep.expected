@@ -1,0 +1,11 @@
+1, a, [1]
+1-2
+1,2
+1	2
+TypeError 'sep' of 'println' takes str, not int
+UnknownArgumentError 'println' has no parameter 'sp' (did you mean '%sep'?)
+UnknownArgumentError 'println' has no parameter 'end' (its parameters: values sep)
+TooManyArgumentsError 'println' got 'sep' twice
+MissingArgumentError 'println' 'values' takes any number of values: pass them by position
+Program finished successfully in X seconds with code 0
+rc=0

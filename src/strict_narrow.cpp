@@ -134,6 +134,18 @@ bool strictTestOverlap(TypeP a, TypeP b) {
 	return true;
 }
 
+// the class of a library on the right of `is`: `x is KitTest.Buffer`, or `Buffer` after `import KitTest {Buffer}`; else null
+TypeP StrictTc::testedLibClass(Expr *right) {
+	std::string q;
+	if (right->type == ExprType::GET && static_cast<GetExpr *>(right)->object->type == ExprType::VAR)
+		q = static_cast<VarExpr *>(static_cast<GetExpr *>(right)->object)->name + "." + static_cast<GetExpr *>(right)->name;
+	else if (right->type == ExprType::VAR) {
+		auto from = importedFrom.find(static_cast<VarExpr *>(right)->name);
+		if (from != importedFrom.end()) q = from->second + "." + from->first;
+	}
+	TypeP lt = q.empty() ? nullptr : strictLibType(q);
+	return lt && lt->k == TK::Class ? lt : nullptr;
+}
 bool StrictTc::parseTest(Expr *c, TestInfo &t) {
 	StrictTest st;
 	if (strictTestParse(c, st)) {
@@ -171,16 +183,8 @@ bool StrictTc::parseTest(Expr *c, TestInfo &t) {
 			return true;
 		}
 	}
-	if ((b->op == TokenType::IS || b->op == TokenType::IS_NOT) && b->left && b->right) { // a class of a library: `x is KitTest.Buffer`, or `Buffer` after `import KitTest {Buffer}`
-		std::string q;
-		if (b->right->type == ExprType::GET && static_cast<GetExpr *>(b->right)->object->type == ExprType::VAR)
-			q = static_cast<VarExpr *>(static_cast<GetExpr *>(b->right)->object)->name + "." + static_cast<GetExpr *>(b->right)->name;
-		else if (b->right->type == ExprType::VAR) {
-			auto from = importedFrom.find(static_cast<VarExpr *>(b->right)->name);
-			if (from != importedFrom.end()) q = from->second + "." + from->first;
-		}
-		TypeP lt = q.empty() ? nullptr : strictLibType(q);
-		if (lt && lt->k == TK::Class) {
+	if ((b->op == TokenType::IS || b->op == TokenType::IS_NOT) && b->left && b->right) {
+		if (TypeP lt = testedLibClass(b->right)) {
 			t.src = b->left;
 			t.neg = b->op == TokenType::IS_NOT;
 			t.pick = [lt](TypeP a) { return a->k == TK::Class && (strictAssignable(a, lt) || strictAssignable(lt, a)); };

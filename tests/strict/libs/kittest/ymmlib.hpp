@@ -27,16 +27,19 @@
 namespace ymmlib {
 
 struct Param {
-	std::string name; // a trailing '?' marks an optional parameter (only at the end of the list)
+	std::string name; // a trailing '?' marks an optional parameter
 	std::string type; // int float num str bool bigint any list[T] dict[K, V] set[T] tuple vector function ClassName, A | B
 	// a name starting with '*' (only the last parameter) takes any number of arguments of the type, none included
 	// a name starting with '@' is a reference out-parameter (`f(@out)`): the function assigns through the reference; the
 	// argument is not type-checked here, and the description marks it "ref": true
+	// a name starting with '%' (after all others) is an entry of the options dict, the last ordinary parameter: `{"%width", "int"}` lets a call say
+	// `f(x, %width = 3)` for `f(x, {"width": 3})`. The function finds it in the dict either way; always optional, given by name only
 };
 inline bool isRefParam(const Param &p) { return !p.name.empty() && p.name[0] == '@'; }
+inline bool isOption(const Param &p) { return !p.name.empty() && p.name[0] == '%'; }
 inline std::string bareName(const Param &p) {
 	std::string n = p.name;
-	if (!n.empty() && (n[0] == '@' || n[0] == '*')) n.erase(0, 1);
+	if (!n.empty() && (n[0] == '@' || n[0] == '*' || n[0] == '%')) n.erase(0, 1);
 	if (!n.empty() && n.back() == '?') n.pop_back();
 	return n;
 }
@@ -264,6 +267,13 @@ struct Decl { // one callable, as written by the library author
 	std::string name, ret, doc;
 	std::vector<Param> params;
 };
+// One way to call a function whose result depends on its arguments: `m.fn("Twice", {{"x", "int | str"}}, "int | str", doc, impl).forms({{{{"x", "int"}}, "int"}, {{{"x", "str"}}, "str"}})`.
+// The description lists the forms one by one, so a strict program gets the result type of the form it calls; the implementation (and the check of its arguments) is the one of fn().
+// The parameters have the same names in the same places in every form.
+struct Form {
+	std::vector<Param> params;
+	std::string ret;
+};
 
 inline std::string jsonStr(const std::string &s) {
 	std::string o = "\"";
@@ -290,8 +300,9 @@ inline std::string declJson(const Decl &d, const std::string &owner, bool isStat
 			row += std::string(i ? ", " : "") + "*" + p.name.substr(1) + ": " + p.type;
 			continue;
 		}
-		bool opt = !p.name.empty() && p.name.back() == '?';
-		o += std::string(i ? ", " : "") + "{\"name\": " + jsonStr(bareName(p)) + ", \"type\": " + jsonStr(p.type) + ", \"optional\": " + (opt ? "true" : "false") + (isRefParam(p) ? ", \"ref\": true" : "") + "}";
+		bool opt = isOption(p) || (!p.name.empty() && p.name.back() == '?');
+		if (isOption(p) && !isOption(d.params[i - 1])) row += ", *";
+		o += std::string(i ? ", " : "") + "{\"name\": " + jsonStr(bareName(p)) + ", \"type\": " + jsonStr(p.type) + ", \"optional\": " + (opt ? "true" : "false") + (isRefParam(p) ? ", \"ref\": true" : "") + (isOption(p) ? ", \"named\": true" : "") + "}";
 		row += std::string(i ? ", " : "") + bareName(p) + ": " + p.type + (opt ? "?" : "");
 	}
 	row += ") -> " + d.ret;
@@ -300,7 +311,7 @@ inline std::string declJson(const Decl &d, const std::string &owner, bool isStat
 
 // D211: `%name = value` arguments reach a library function as packs made by `__kwp` (a pair marked `pct`). They are bound to the parameter names declared
 // here: the result is the positional argument list (a skipped optional parameter holds None). Returns false when no argument is a named one.
-inline bool bindNamedArgs(const std::vector<Value> &a, size_t base, const std::vector<Param> &params, bool variadic, const std::string &full, std::vector<Value> &out, int l, int c) {
+inline bool bindNamedArgs(const std::vector<Value> &a, size_t base, const std::vector<Param> &params, const std::vector<Param> &options, bool variadic, const std::string &full, std::vector<Value> &out, int l, int c) {
 #if YLANG_ABI_VERSION >= 4
 	auto isPct = [](const Value &v) { return v.type == ValueType::PAIRED && static_cast<PairedObject *>(v.ref.get())->pct; };
 #else // an older ymm has no named arguments
@@ -309,12 +320,13 @@ inline bool bindNamedArgs(const std::vector<Value> &a, size_t base, const std::v
 	size_t k = base;
 	while (k < a.size() && !isPct(a[k])) k++;
 	if (k == a.size()) return false;
-	out.assign(a.begin(), a.begin() + (long)k);
+	out.assign(a.begin(), a.begin() + (long)base);
 	std::vector<std::string> names;
 	for (const auto &p : params) names.push_back(!p.name.empty() && p.name[0] == '*' ? p.name.substr(1) : bareName(p));
 	std::vector<char> given(params.size(), 0);
 	for (size_t i = 0; i < k - base && i < given.size(); i++) given[i] = 1;
 	size_t high = k - base;
+	std::vector<std::pair<Value, Value>> opts; // the options given by name
 	std::vector<Value> slots(params.size());
 	for (size_t i = 0; i < k - base && i < slots.size(); i++) slots[i] = a[base + i];
 	for (size_t j = k; j < a.size(); j++) {
@@ -324,8 +336,19 @@ inline bool bindNamedArgs(const std::vector<Value> &a, size_t base, const std::v
 		size_t idx = names.size();
 		for (size_t q = 0; q < names.size(); q++)
 			if (names[q] == nm) idx = q;
+		bool option = false;
+		for (const auto &p : options)
+			if (bareName(p) == nm) {
+				if (pr.second.type != ValueType::NONE && !fits(pr.second, parseType(p.type)))
+					throw TypeError(full + ": '" + nm + "' must be " + p.type + ", got " + typeOf(pr.second), l, c);
+				for (const auto &o : opts) if (o.first.asString() == nm) throw TooManyArgumentsError("Argument '" + nm + "' given twice", l, c);
+				opts.push_back({pr.first, pr.second});
+				option = true;
+			}
+		if (option) continue;
 		if (idx == names.size()) {
 			std::string have;
+			for (const auto &p : options) names.push_back(bareName(p));
 			for (auto &n : names) have += (have.empty() ? "" : ", ") + n;
 			throw UnknownArgumentError("Unknown named argument '" + nm + "' for " + full + " (its parameters: " + have + ")", l, c);
 		}
@@ -335,7 +358,25 @@ inline bool bindNamedArgs(const std::vector<Value> &a, size_t base, const std::v
 		slots[idx] = pr.second;
 		high = std::max(high, idx + 1);
 	}
+	if (!opts.empty()) { // they go into the options dict: a copy, the caller's own dict stays as it is
+		const size_t at = params.size() - 1;
+		Value d = Value::Dict({});
+		auto &items = static_cast<DictObject *>(d.ref.get())->items;
+		if (given[at] && slots[at].type == ValueType::DICT)
+			for (const auto &kv : static_cast<DictObject *>(slots[at].ref.get())->items) items[kv.first] = kv.second;
+		for (const auto &o : opts) {
+			if (items.count(o.first)) throw TooManyArgumentsError("Argument '" + o.first.asString() + "' given twice", l, c);
+			if (o.second.type != ValueType::NONE) items[o.first] = o.second;
+		}
+		slots[at] = d;
+		given[at] = 1;
+		high = params.size();
+	}
 	for (size_t i = 0; i < high; i++) {
+		if (i >= slots.size() || (i < k - base && i + 1 == slots.size() && variadic)) { // the values of `*xs`
+			out.push_back(a[base + i]);
+			continue;
+		}
 		if (!given[i]) {
 			if (params[i].name.back() != '?') throw MissingArgumentError(full + " needs '" + names[i] + "'", l, c);
 			slots[i] = Value::None();
@@ -351,18 +392,19 @@ inline bool bindNamedArgs(const std::vector<Value> &a, size_t base, const std::v
 inline NativeFunc guarded(const std::string &full, const Decl &d, Impl impl, Class *cls, bool method) {
 	std::vector<Type> types;
 	size_t required = 0;
-	bool variadic = !d.params.empty() && !d.params.back().name.empty() && d.params.back().name[0] == '*';
-	for (const auto &p : d.params) {
+	std::vector<Param> params, options;
+	for (const auto &p : d.params) (isOption(p) ? options : params).push_back(p);
+	bool variadic = !params.empty() && !params.back().name.empty() && params.back().name[0] == '*';
+	for (const auto &p : params) {
 		types.push_back(parseType(p.type));
 		if ((p.name.empty() || p.name.back() != '?') && (p.name.empty() || p.name[0] != '*'))
-			required++;
+			required = types.size(); // (an optional parameter in front of it is given as None, or left out by naming the later ones)
 	}
-	std::vector<Param> params = d.params;
 	return [=](const std::vector<Value> &a0, int l, int c) -> Value {
 		size_t base = 0;
 		std::vector<Value> bound;
 		const std::vector<Value> *src = &a0;
-		if (a0.size() > (method ? 2u : 0u) && bindNamedArgs(a0, method ? 2 : 0, params, variadic, full, bound, l, c)) src = &bound;
+		if (a0.size() > (method ? 2u : 0u) && bindNamedArgs(a0, method ? 2 : 0, params, options, variadic, full, bound, l, c)) src = &bound;
 		const std::vector<Value> &a = *src;
 		if (method) {
 			// a method arrives as (self, class, arguments...); a method taken as a value (`let f = o.m`) arrives without self
@@ -431,6 +473,8 @@ class Class {
 	friend struct Args;
 	std::string module;
 	std::vector<std::string> jsonMethods;
+	Decl last; // the method declared last and the list it is in, for forms()
+	std::vector<std::string> *lastIn = nullptr;
 	std::string ctorJson = "null", doc;
 	// The object holds only a ticket number, in a field no script can name; the pointer lives here. The VM runs
 	// __destruct__ on a stand-in object that has the fields, so the object's address cannot be the key. A copy
@@ -512,6 +556,7 @@ class Class {
 	// a function called on the class itself (Texture.from_image(img)): it gets only its arguments
 	Class &staticFn(const std::string &n, std::vector<Param> params, const std::string &ret, const std::string &d, Impl impl) {
 		Decl decl{n, ret, d, params};
+		last = decl, lastIn = &jsonStatics;
 		jsonStatics.push_back(declJson(decl, module + "." + klass->name, true));
 		klass->staticFields[n] = Value::Native(guarded(module + "." + klass->name + "." + n, decl, impl, this, false));
 		return *this;
@@ -529,8 +574,15 @@ class Class {
 		jsonProperties.push_back("{\"name\": " + jsonStr(n) + ", \"type\": " + jsonStr(type) + ", \"doc\": " + jsonStr(d) + ", \"readonly\": " + (readonly ? "true" : "false") + "}");
 		return *this;
 	}
+	// after method() or staticFn(): what it takes and returns, form by form (see Form)
+	Class &forms(const std::vector<Form> &fs) {
+		lastIn->pop_back();
+		for (const Form &f : fs) lastIn->push_back(declJson(Decl{last.name, f.ret, last.doc, f.params}, module + "." + klass->name, lastIn == &jsonStatics));
+		return *this;
+	}
 	Class &method(const std::string &n, std::vector<Param> params, const std::string &ret, const std::string &d, Impl impl) {
 		Decl decl{n, ret, d, params};
+		last = decl, lastIn = &jsonMethods;
 		jsonMethods.push_back(declJson(decl, module + "." + klass->name));
 		klass->methods[n] = ClassObject::MethodInfo{Value::Native(guarded(module + "." + klass->name + "." + n, decl, impl, this, true)), AccessLevel::PUBLIC};
 		return *this;
@@ -562,6 +614,7 @@ class Module {
 	std::shared_ptr<ClassObject> ns;
 	std::string doc;
 	std::vector<std::string> jsonFns, jsonValues;
+	Decl last; // the function declared last, for forms()
 	std::vector<Class *> classList;
 	std::string libVersion = YMMLIB_DEFAULT_VERSION;
 	std::vector<std::pair<std::string, std::string>> libDeps; // name, version requirement
@@ -586,8 +639,15 @@ class Module {
 	Module &depends(const std::string &name, const std::string &req = "*") { libDeps.push_back({name, req}); return *this; }
 	// for libraries that take function arguments: call(fn, {args}, line, col)
 	Caller caller() const { return Caller(env); }
+	// after fn(): what it takes and returns, form by form (see Form)
+	Module &forms(const std::vector<Form> &fs) {
+		jsonFns.pop_back();
+		for (const Form &f : fs) jsonFns.push_back(declJson(Decl{last.name, f.ret, last.doc, f.params}, ns->name));
+		return *this;
+	}
 	Module &fn(const std::string &n, std::vector<Param> params, const std::string &ret, const std::string &d, Impl impl) {
 		Decl decl{n, ret, d, params};
+		last = decl;
 		jsonFns.push_back(declJson(decl, ns->name));
 		bind(n, Value::Native(guarded(ns->name + "." + n, decl, impl, nullptr, false)));
 		return *this;

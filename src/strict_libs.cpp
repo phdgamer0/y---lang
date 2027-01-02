@@ -216,11 +216,14 @@ bool load(const std::string &module, const std::string &path, const J &rootIn, E
 			size_t open = sig.find('('), close = sig.rfind(") -> ");
 			if (open != std::string::npos && close != std::string::npos && !ps->a.empty()) {
 				std::string rebuilt = sig.substr(0, open + 1);
+				bool byName = false;
 				for (size_t i = 0; i < ps->a.size(); i++) {
 					const J &p = ps->a[i];
 					const J *r = p.get("ref"), *v = p.get("variadic"), *o = p.get("optional");
 					bool isRef = r && r->k == J::Bool && r->b;
-					rebuilt += std::string(i ? ", " : "") + (v && v->k == J::Bool && v->b ? "*" : "") + (isRef ? "@" : "") + p.str("type") + (o && o->k == J::Bool && o->b && !(v && v->b) ? "?" : "");
+					const J *nm = p.get("named");
+					if (nm && nm->k == J::Bool && nm->b && !byName) { rebuilt += ", *"; byName = true; }
+					rebuilt += std::string(i ? ", " : "") + (v && v->k == J::Bool && v->b ? "*" : "") + p.str("name") + ": " + (isRef ? "@" : "") + p.str("type") + (o && o->k == J::Bool && o->b && !(v && v->b) ? "?" : "");
 				}
 				sig = rebuilt + sig.substr(close);
 			}

@@ -699,7 +699,7 @@ of the stdlib modules used in a strict file needs a declared signature. Many are
 not just plain types: `T`, `K`, `V`, `U`, "any displayable", "any sized". Example rows (proposed notation):
 
 ```text
-println(*args: Display)            -> None
+println(*values: any, sep: str = " ") -> None
 length(x: Sized)                   -> int
 abs(x: int)  -> int ;  abs(x: float) -> float          ~ two overloads, statically chosen
 list[T].append(x: T, mutate: bool = true) -> list[T]

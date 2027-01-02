@@ -1,5 +1,6 @@
 #include "internal.hpp"
 #include "../strict_walk.hpp"
+#include "ylang/type_test.hpp"
 
 // a C++ string literal with the same bytes as s
 std::string cppStr(const std::string &s) {
@@ -435,6 +436,8 @@ bool CppTranspiler::needsOrder(BinExpr *b) {
 	if (programHasDelete && tempObject(b->left) && tempObject(b->right) && hasCall(b->left) && hasCall(b->right) && b->op != TokenType::AND && b->op != TokenType::OR && b->op != TokenType::COLON &&
 		 b->op != TokenType::XOR && b->op != TokenType::NXOR && b->op != TokenType::NAND && b->op != TokenType::NOR)
 		return true; // temporaries of a program with destructors: the ordered form destroys them in the VM's order
+	if ((b->op == TokenType::IS || b->op == TokenType::IS_NOT) && b->right->type == ExprType::VAR && ylang_tt::isTypeName(static_cast<VarExpr *>(b->right)->name))
+		return false; // `f() is int`: the type name is no value
 	switch (b->op) {
 	case TokenType::AND: case TokenType::OR: case TokenType::XOR: case TokenType::NXOR: case TokenType::NAND: case TokenType::NOR:
 	case TokenType::COLON:

@@ -789,10 +789,12 @@ using LBE = LBT<true>;
 template <class T> using line_arg = std::conditional_t<std::is_arithmetic_v<std::decay_t<T>>, std::decay_t<T>, T &&>;
 template <class... T> struct Line {
 	std::tuple<line_arg<T>...> v;
+	std::string_view between = " ";
 	Line(line_arg<T>... a) : v(std::forward<line_arg<T>>(a)...) {}
+	Line &&sep(std::string_view s) && { between = s; return std::move(*this); } // `%sep = s`: a temporary lives to the end of the statement too
 	template <bool Err> void write(bool nl) {
 		LBT<Err> lb;
-		std::apply([&](auto &...a) { bool more = false; ((more ? lb.sp() : (void)(more = true), put(lb, a)), ...); }, v);
+		std::apply([&](auto &...a) { bool more = false; ((more ? lb.raw(between.data(), between.size()) : (void)(more = true), put(lb, a)), ...); }, v);
 		if (nl) lb.nl(); else lb.flush();
 	}
 	template <bool Err, class A> static void put(LBT<Err> &lb, A &a) {

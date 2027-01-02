@@ -1,0 +1,50 @@
+error[S0022 operator-type]: '*' does not work on KitTest.Pt and int
+ --> bad_operators.Y:7:14
+  |
+7 |    println(a * 2, a + "x", 2 + a, a < b0)
+  |              ^ unsupported operands
+  = help: class 'KitTest.Pt' defines no __times__
+
+error[S0028 overload-resolution]: no signature of KitTest.Pt.__plus__() takes (str) on a KitTest.Pt
+ --> bad_operators.Y:7:21
+  |
+7 |    println(a * 2, a + "x", 2 + a, a < b0)
+  |                     ^
+  = help: the signatures are:
+  KitTest.Pt.__plus__(other: Pt | int) -> Pt
+
+error[S0022 operator-type]: '+' does not work on int and KitTest.Pt
+ --> bad_operators.Y:7:30
+  |
+7 |    println(a * 2, a + "x", 2 + a, a < b0)
+  |                              ^ unsupported operands
+  = help: class 'KitTest.Pt' defines no __r_plus__
+
+error[S0022 operator-type]: '<' does not work on KitTest.Pt and KitTest.Pt
+ --> bad_operators.Y:7:37
+  |
+7 |    println(a * 2, a + "x", 2 + a, a < b0)
+  |                                     ^ unsupported operands
+  = help: the class of the operand defines no __less__ for it
+
+error[S0022 operator-type]: '+' does not work on KitTest.Buffer and int
+ --> bad_operators.Y:9:6
+  |
+9 |    b += 1
+  |      ^^ unsupported operands
+  = help: class 'KitTest.Buffer' defines no __plus__
+
+error[S0022 operator-type]: unary '-' needs a number, found KitTest.Buffer
+  --> bad_operators.Y:10:12
+   |
+10 |    println(-b)
+   |            ^ KitTest.Buffer
+
+error[S0017 type-mismatch]: cannot initialise 'n': found KitTest.Pt, expected int
+  --> bad_operators.Y:11:25
+   |
+11 |    let const n: int = a + a
+   |                         ^ KitTest.Pt
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error: could not compile bad_operators.Y (7 errors)

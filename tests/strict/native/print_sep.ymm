@@ -1,0 +1,39 @@
+#mode=strict
+~ the separator of the print functions (`%sep = text`, default one blank)
+define class P: {
+   #public:
+   define function __construct__(n: int) -> object: {
+      let self.n: int = n
+   }
+   define function __display__() -> str: {
+      print("<", self.n, ">", %sep = "")
+      return "P" + string(self.n)
+   }
+   #protected:
+   #private:
+}
+define function mark(s: str) -> str: {
+   print("[" + s + "]")
+   return s
+}
+define function main() -> None: {
+   let const xs: list[int] = [1, 2, 3]
+   let s: str = "::"
+   println(1, 2.5, true, "x", %sep = ", ")
+   println(1, 2, 3, %sep = "")
+   println(xs, {"a": 1}, (1, "b"), %sep = " | ")
+   println(P(1), P(2), None, %sep = s)
+   print("a", "b", %sep = "-")
+   println()
+   println(%sep = ",")
+   println("one", %sep = ",")
+   println(mark("a"), mark("b"), %sep = mark("+"))
+   println(s, s.upper(), xs[0], %sep = s + "!")
+   println(7, s, %sep = "a much longer separator than the others, to be sure ")
+   eprintln("to", "stderr", %sep = "/")
+   eprint("x", 1, %sep = "=")
+   eprintln()
+   let const big: bigint = 123456789012345678901234567890
+   println(big, big + 1, %sep = ";")
+   println(1, 2)
+}

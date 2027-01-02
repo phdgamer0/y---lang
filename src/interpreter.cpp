@@ -1,6 +1,7 @@
 #include "ylang/features.hpp"
 #include "ylang/vm.hpp"
 #include "ylang/conc.hpp"
+#include "ylang/stdlib_args.hpp"
 #include <map>
 #include <mutex>
 #include <cstring>
@@ -385,6 +386,18 @@ bool Interpreter::runInstanceMethod(const Value &v, const std::string &method, s
 }
 
 Value Interpreter::nativePrint(const vector<Value> &args, int l, int c, bool newline, bool toStderr) {
+	std::string sep = " ";
+	size_t shown = args.size(); // the values; named arguments follow them
+	if (shown && isKwPack(args[shown - 1])) {
+		const auto &given = static_cast<PairedObject *>(args[shown - 1].ref.get())->pairs;
+		const std::string fn = std::string(toStderr ? "e" : "") + (newline ? "println" : "print");
+		if (given.empty() || given[0].first.asString() != "sep" || (shown > 1 && isKwPack(args[shown - 2])))
+			namedArgFail(fn, args, "*values, %sep = \" \"", l, c);
+		if (given[0].second.type != ValueType::STRING)
+			throw TypeError("'sep' of '" + fn + "' takes str, not " + typeName(given[0].second.type), l, c);
+		sep = given[0].second.asString();
+		shown--;
+	}
 	auto runMagic = [&](const Value &v, const std::string &method, std::string &out) -> bool {
 		return runInstanceMethod(v, method, out, l, c);
 	};
@@ -409,15 +422,15 @@ Value Interpreter::nativePrint(const vector<Value> &args, int l, int c, bool new
 				std::cout.rdbuf(b);
 		}
 	} restore{realBuf};
-	for (size_t i = 0; i < args.size(); i++) {
+	for (size_t i = 0; i < shown; i++) {
 		std::unordered_set<const HeapObject *> seen;
 		std::string output;
 		if (runMagic(args[i], "__display__", output) || runMagic(args[i], "__to_string__", output))
 			std::cout << output;
 		else // __inspect__ is only for objects shown inside a container: a bare instance prints as <Class instance>
 			printValue(args[i], seen, false, args[i].type == ValueType::INSTANCE ? nullptr : &containerInspector);
-		if (i < args.size() - 1)
-			std::cout << " ";
+		if (i + 1 < shown)
+			std::cout << sep;
 	}
 	if (newline)
 		std::cout << "\n";

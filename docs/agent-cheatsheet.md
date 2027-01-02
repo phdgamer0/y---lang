@@ -245,7 +245,7 @@ No `str.join`: `["a", "b"].join(",")`. `list.sorted()` returns a list, `list.sor
 
 ## Library signatures (module name, then `import Name`)
 
-**global functions**: `println(*any)`, `print(*any)`, `eprintln(*any)`, `eprint(*any)` (the same, to stderr; one write per line, what stdout holds comes out first), `length(x)`, `input()`, `input(prompt)` (`EOFError` at end of input), `int(x) float(x) bool(x) string(x) bigint(x)`, `range(a[, b[, step]])`, `min max sum abs round(x[, nd])`, `chr ord divmod clamp sorted(xs[, desc]) reversed enumerate(xs[, start]) zip any all typeof repr`.
+**global functions**: `println(*values, sep: str = " ")`, `print(...)`, `eprintln(...)`, `eprint(...)` (`println(1, 2, %sep = ", ")`; `sep` by name only; the `e` forms write to stderr; one write per line, what stdout holds comes out first), `length(x)`, `input()`, `input(prompt)` (`EOFError` at end of input), `int(x) float(x) bool(x) string(x) bigint(x)`, `range(a[, b[, step]])`, `min max sum abs round(x[, nd])`, `chr ord divmod clamp sorted(xs[, desc]) reversed enumerate(xs[, start]) zip any all typeof repr`.
 
 **System**: `Exit(int?)`, `Args() -> list[str]` (script name first, `--` kept), `Argv() -> list[str]` (the words after the script, `--` dropped), `ProcessId() -> int`, `Platform() -> str`, `ReadKey() -> str` (EOFError at the end of input).
 Streams: `System.stdout`, `System.stderr` are `OutStream`: `write(str)`, `write_line(str?)`, `flush()`; `System.stdin` is `InStream`: `read_line() -> str`, `read() -> str`, `lines() -> list[str]` (`read_line` raises `EOFError` at the end, like `input()`).
@@ -327,7 +327,7 @@ define function main() -> None: {
 
 ## Named arguments (`docs/named-arguments.md`)
 
-`%name = value` names a parameter in **every** call: your functions, constructors, methods, lambdas, `spawn f(%n = 1)`, `super().__construct__(%x = 1)`, built-ins (`round(x, %digits = 1)`, `s.replace(%old = ",", %new = ";")`, `s.strip(%mutate = false)`), module functions (`Json.stringify(d, %indent = 2)`) and library functions. They may follow positional arguments in any order and skip optional parameters. `f(a %b)` is still the modulo. The bare `f(a = 1)` still names a parameter of your own functions (warning W0051, `ymm fix` rewrites it) but is a pair for a built-in. The names of every built-in parameter are in `docs/named-arguments.md`.
+`%name = value` names a parameter in **every** call: your functions, constructors, methods, lambdas, `spawn f(%n = 1)`, `super().__construct__(%x = 1)`, built-ins (`round(x, %digits = 1)`, `s.replace(%old = ",", %new = ";")`, `s.strip(%mutate = false)`), module functions (`Json.stringify(d, %indent = 2)`) and library functions (also the settings of an options dict: `Tui.Input("", "name", %password = true)` when the library declares them). They may follow positional arguments in any order and skip optional parameters. `f(a %b)` is still the modulo. The bare `f(a = 1)` still names a parameter of your own functions (warning W0051, `ymm fix` rewrites it) but is a pair for a built-in. The names of every built-in parameter are in `docs/named-arguments.md`.
 
 ## Limits and quirks
 

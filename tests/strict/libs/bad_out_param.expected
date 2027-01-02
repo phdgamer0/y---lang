@@ -1,0 +1,24 @@
+error[S0017 type-mismatch]: KitTest.Measure writes float through argument 3, which is int
+ --> bad_out_param.Y:6:40
+  |
+6 |    println(KitTest.Measure("abc", %h = @w), w)
+  |                                        ^ int
+  = help: declare the variable as float
+
+error[S0028 overload-resolution]: no signature of KitTest.Divmod takes (int, int, str)
+  --> bad_out_param.Y:10:19
+   |
+10 |    println(KitTest.Divmod(7, 2, @s), KitTest.Fill(3))
+   |                   ^
+   = help: the signatures are:
+  @KitTest.Divmod(a: int, b: int, rem: @int) -> int
+
+error[S0028 overload-resolution]: no signature of KitTest.Fill takes (int)
+  --> bad_out_param.Y:10:45
+   |
+10 |    println(KitTest.Divmod(7, 2, @s), KitTest.Fill(3))
+   |                                             ^
+   = help: the signatures are:
+  @KitTest.Fill(xs: @list[float]?, n: int) -> int
+
+error: could not compile bad_out_param.Y (3 errors)

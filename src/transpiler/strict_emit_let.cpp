@@ -603,8 +603,14 @@ bool Emitter::plainUnionIdx(Expr *x) {
 Em Emitter::tagTest(const StrictTest &t, int line, int col) {
 		TypeP st = t.src->sty;
 		if (!st) unsup("type test without a type", line, col);
-		if (effectful(t.src) && !jsonPure(t.src) && !plainUnionIdx(t.src)) unsup("type test of a value with effects", line, col);
 		Em L = ex(t.src);
+		std::string once; // `f() is None`: the value is made once, then tested
+		if (L.k != K::N && effectful(t.src) && !jsonPure(t.src) && !plainUnionIdx(t.src)) { // (one of type None is read once below)
+			if (L.k == K::NL) unsup("type test of a value with effects", line, col);
+			const std::string v = tmp();
+			once = "\001 auto " + v + " = " + L.c + "; (void)" + v + "; ";
+			L.c = v;
+		}
 		auto yes = [&](TypeP a) { return t.pick(a) != t.neg; };
 		std::string c;
 		if (L.k == K::U) {
@@ -671,7 +677,7 @@ Em Emitter::tagTest(const StrictTest &t, int line, int col) {
 			}
 			c = orr.empty() ? "false" : orr;
 		} else unsup("type test on this type", line, col);
-		return Em{"(" + c + ")", K::B};
+		return Em{once.empty() ? "(" + c + ")" : once + c + "; })", K::B};
 	}
 
 	// the first statement of the block of an if / while may be `as n`: decide whether a string copy can be a reference

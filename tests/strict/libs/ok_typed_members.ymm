@@ -1,0 +1,29 @@
+#mode=strict
+~ a library with full types: dicts of several kinds of values, vectors, tuples, callbacks with parameters, out-parameters left out or given by name
+import KitTest
+define function small(const p: KitTest.Pt, const i: int) -> bool: {
+   println(p.x, p.tag, i)
+   return p.x < 20
+}
+define function main() -> None: {
+   let const f := KitTest.Format()
+   let const rate: int | str | bool = f["rate"]
+   if rate is int: { println(rate + 1) }
+   for const k, const v in f do: { println(k, v, %sep = "=") }
+   let total := 0
+   for const row in KitTest.Rows(4) do: { total += row["id"] }
+   println(total, KitTest.Rows(2))
+   let const e := KitTest.Extent()
+   println(e[0] + 0.5, KitTest.Extent(%scale = 0.5))
+   let const name, number = KitTest.Named(7)
+   println(name, number + 1)
+   println(KitTest.Length([1, 2]), KitTest.Length([1.5, 2]), KitTest.Length(<3, 4>), KitTest.Length(<0.5, 4>))
+   println(KitTest.Each(5, small))
+   println(KitTest.Each(%n = 2, %fn = define lambda function(const p: KitTest.Pt, const i: int) -> bool: { return p.x + i >= 0 }))
+   let w := 0
+   let h := 0.0
+   let label := ""
+   println(KitTest.Measure("abc", @w, @h, @label), w, h, label)
+   println(KitTest.Measure("abcdef", %name = @label), label)
+   println(KitTest.Measure("ab", @w), w)
+}

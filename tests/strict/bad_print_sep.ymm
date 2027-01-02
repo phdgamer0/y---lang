@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   println(1, 2, %sep = 5)
+   println(1, 2, %sp = ",")
+   println(1, %sep = None)
+}

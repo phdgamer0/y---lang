@@ -1870,6 +1870,24 @@ bool StrictTc::constSource(Expr *e) {
 
 bool StrictTc::lvalue(Expr *e) { return e && (e->type == ExprType::VAR || e->type == ExprType::INDEX || e->type == ExprType::GET || (e->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(e)->mode == CopyMode::REF)); }
 
+// a second copy of a place that can be read twice (`p`, `self.pos`, `xs[i]`); null for one with calls in it
+static Expr *copyPlace(Expr *e) {
+	Expr *r = nullptr;
+	if (e->type == ExprType::VAR) r = new VarExpr(static_cast<VarExpr *>(e)->name);
+	else if (e->type == ExprType::STRING) r = new StringExpr(static_cast<StringExpr *>(e)->val);
+	else if (e->type == ExprType::NUMBER) r = new NumberExpr(*static_cast<NumberExpr *>(e));
+	else if (e->type == ExprType::GET) {
+		auto *g = static_cast<GetExpr *>(e);
+		if (Expr *o = copyPlace(g->object)) r = new GetExpr(o, g->name);
+	} else if (e->type == ExprType::INDEX) {
+		auto *x = static_cast<IndexExpr *>(e);
+		Expr *b = copyPlace(x->base), *i = b && x->index ? copyPlace(x->index) : nullptr;
+		if (i) r = new IndexExpr(b, i);
+	}
+	if (r) r->line = e->line, r->col = e->col;
+	return r;
+}
+
 void StrictTc::checkAssign(AssignStmt *a) {
 	struct KillAfter {
 		StrictTc *t;
@@ -1963,6 +1981,15 @@ void StrictTc::checkAssign(AssignStmt *a) {
 	}
 	if (target->k == TK::Invalid || vt->k == TK::Invalid)
 		return;
+	if (TypeP lib = target->k == TK::Class && target->name.find('.') != std::string::npos ? strictLibType(target->name) : nullptr; lib && lib->k == TK::Class)
+		if (Expr *again = copyPlace(a->target)) { // an object of a library has no in-place operators: `v += w` is `v = v + w` (in the VM as well)
+			auto *b = new BinExpr(again, a->value, binop);
+			b->line = a->line, b->col = a->col;
+			a->value = b;
+			a->op = TokenType::ASSIGN;
+			checkAssign(a);
+			return;
+		}
 	if (a->op == TokenType::PLUS_EQ && a->target && a->target->type == ExprType::VAR && target->k == TK::Class) { // D184: `acc += b` of an object runs __plus_eq__ on the object itself
 		std::string constWord;
 		std::set<std::string> visiting;
