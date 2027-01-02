@@ -1,0 +1,74 @@
+#mode=strict
+~ a text parameter that is put in a list only by some calls: the list gets its own text then
+define class Names: {
+   #public:
+      let self.ids: dict[str, int] = {}
+      let self.names: list[str] = []
+      let self.last: str = ""
+      define function id(const name: str) -> int: {
+         let const known: int = self.ids.get(name, -1)
+         if known >= 0: { return known }
+         self.ids[name] = length(self.names)
+         self.names.append(name)
+         return length(self.names) - 1
+      }
+      define function add_after(const name: str, const again: bool) -> str: {
+         self.last = "changed"
+         if again: { self.names.append(name) }
+         return name
+      }
+      define function swap_first(const name: str) -> None: {
+         if length(self.names) > 0: {
+            self.names[0] = "first"
+            self.names.append(name)
+         }
+      }
+      define function rest(const name: str) -> list[str]: {
+         self.names = ["fresh"]
+         if name === "stop": { return [] }
+         self.names.insert(0, name)
+         return [name, "x"]
+      }
+   #protected:
+   #private:
+}
+define function pick(const s: str, const out: list[str], const n: int) -> str: {
+   if n > 1: { return s + "!" }
+   return (s, out[0])[0] if n === 0 else out[0]
+}
+define function put(const s: str, @out: list[str]) -> None: {
+   if s === "": { return }
+   out.append(s)
+}
+define function choose(const a: str, const b: str, @out: list[str]) -> None: {
+   if length(out) > 2: { return }
+   out.append(a if length(a) > length(b) else b)
+}
+define function grow(const s: str, @out: list[str]) -> str: {
+   if length(out) > 40: { return s }
+   for const i in 0..30 do: { out.append("grow the list so that it moves " + string(i)) }
+   if s is not in out: { out.append("never") }
+   out.append(s)
+   return s
+}
+define function main() -> None: {
+   let n := Names()
+   for const w in ["a", "bb", "a", "a text that is longer than the small ones are", "bb", "ccc"] do: { print(n.id(w), "") }
+   println(n.names, n.ids)
+   println(n.id(n.names[2]), n.id("a text " + "made here"), n.names)
+   n.last = "the last one, a longer text than usual"
+   println(n.add_after(n.last, true), n.last, n.names)
+   println(n.add_after(n.last, false), n.last)
+   n.swap_first(n.names[0])
+   println(n.names)
+   println(n.rest(n.names[1]), n.names, n.rest("stop"), n.names)
+   println(pick("p", n.names, 0), pick("p", n.names, 1), pick("p", n.names, 2))
+   let out: list[str] = ["zero, longer than fifteen letters"]
+   put("", @out)
+   put("one", @out)
+   put(out[0], @out)
+   choose("long", "s", @out)
+   println(out)
+   println(grow(out[0], @out), length(out), out[length(out) - 1])
+   println(grow(out[0], @out), length(out))
+}

@@ -1,0 +1,69 @@
+#mode=strict
+~ texts that lists, fields and references share, next to methods with an `@s: str` parameter and loops over references
+define class Out: {
+   #public:
+      let self.seen: list[str] = []
+      define function write(@out: str, const s: str) -> None: {
+         if s === "": { return }
+         out += s
+         self.seen.append(s)
+      }
+      define function shout(@out: str) -> None: { out = out + "!!" }
+      define function keep(const s: str) -> None: { if length(self.seen) < 3: { self.seen.append(s) } }
+   #protected:
+   #private:
+}
+define class Loud: inherits Out: {
+   #public:
+      define function write(@out: str, const s: str) -> None: {
+         super().write(@out, s + "!")
+         out += "?"
+      }
+   #protected:
+   #private:
+}
+define class Item: {
+   #public:
+      let self.name: str
+      define function __construct__(const name: str) -> object: { self.name = name }
+   #protected:
+   #private:
+}
+define function run(o: Out) -> None: {
+   let text: str = "start "
+   o.write(@text, "one")
+   o.write(@text, "")
+   o.write(@text, text)
+   o.shout(@text)
+   println(text, o.seen)
+}
+define function stored(o: Out) -> None: {
+   let const word: str = "stored"
+   o.keep(word)
+   o.keep(word + " too")
+   let const xs: list[str] = [word]
+   let line: str = word
+   o.shout(@line)
+   o.write(@line, word)
+   println(word, line, xs, o.seen)
+}
+define function loops() -> None: {
+   let items: list[Item] = [Item("a"), Item("b")]
+   let names: list[str] = []
+   for const it in items do: { names.append(it.name) }
+   for @it in items do: { it.name += "x" }
+   println(names, items[0].name, items[1].name)
+   let rows: list[list[str]] = [["p", "q"], ["r"]]
+   let const first: list[str] = [rows[0][0]]
+   for let i = 0 if i < length(rows) then i++ do: { rows[i][0] = "new" rows[i].append("end") }
+   println(rows, first)
+   let counts: dict[str, list[int]] = {"k": [1], "l": [2]}
+   for k, @v in counts do: { v.append(length(k)) }
+   println(counts)
+}
+define function main() -> None: {
+   run(Out())
+   run(Loud())
+   stored(Out())
+   loops()
+}
