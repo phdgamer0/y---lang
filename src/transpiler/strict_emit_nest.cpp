@@ -21,6 +21,8 @@ namespace {
 bool scalarT(const SType *t) { return t && (t->k == TK::Int || t->k == TK::Float || t->k == TK::Bool || t->k == TK::Fixed); }
 bool intT(TypeP t) { return t && ((t->k == TK::Int && !bigT(t)) || (t->k == TK::Fixed && !fwIsFloat(fxK(t)) && fxK(t) != FW_U64)); } // its values are 64-bit ints
 bool listT(const SType *t) { return t && t->k == TK::List && !isSpan(t); } // (a span is a view of a list that goes by another name)
+bool bytesT(const SType *t) { return t && t->k == TK::Bytes; } // read only in a region: no statement of one stores into a bytes
+bool rowT(const SType *t) { return listT(t) || bytesT(t); }
 
 struct Pure {
 	std::set<std::string> assigned; // names a `let`, an assignment, `++` or a loop header of the region binds
@@ -47,8 +49,9 @@ bool listPlace(Expr *e, Pure &p);
 bool pureExpr(Expr *e, Pure &p);
 bool numberCall(Expr *e, Pure &p);
 bool listPlace(Expr *e, Pure &p) {
-	if (!e || !listT(e->sty)) return false;
+	if (!e || !rowT(e->sty)) return false;
 	if (e->type == ExprType::VAR) return true;
+	if (bytesT(e->sty)) return false; // (a field or an element that is a bytes)
 	if (e->type == ExprType::GET) return p.field && (*p.field)(static_cast<GetExpr *>(e));
 	if (e->type != ExprType::INDEX) return false;
 	auto *ix = static_cast<IndexExpr *>(e);
@@ -71,17 +74,17 @@ bool pureExpr(Expr *e, Pure &p) { // an expression of a scalar type that touches
 	case ExprType::METHOD_CALL:
 		if (numberCall(e, p)) return true;
 		if (!p.quiet || !(*p.quiet)(e)) return false;
-		for (Expr *a : static_cast<MethodCallExpr *>(e)->args) if (listT(a->sty) ? !listPlace(a, p) : !pureExpr(a, p)) return false;
+		for (Expr *a : static_cast<MethodCallExpr *>(e)->args) if (rowT(a->sty) ? !listPlace(a, p) : !pureExpr(a, p)) return false;
 		return true;
 	case ExprType::CALL: {
 		auto *c = static_cast<CallExpr *>(e);
 		if (numberCall(e, p)) return true;
 		if (p.helper && !builtinFn(e) && (*p.helper)(c)) {
-			for (Expr *a : c->args) if (listT(a->sty) ? a->type == ExprType::INDEX || !listPlace(a, p) : !pureExpr(a, p)) return false;
+			for (Expr *a : c->args) if (rowT(a->sty) ? a->type == ExprType::INDEX || !listPlace(a, p) : !pureExpr(a, p)) return false;
 			return true;
 		}
 		if (p.quiet && !builtinFn(e) && (*p.quiet)(e)) {
-			for (Expr *a : c->args) if (listT(a->sty) ? !listPlace(a, p) : !pureExpr(a, p)) return false;
+			for (Expr *a : c->args) if (rowT(a->sty) ? !listPlace(a, p) : !pureExpr(a, p)) return false;
 			return true;
 		}
 		if (!builtinFn(e)) return false;
@@ -153,7 +156,7 @@ bool pureStmt(Stmt *s, Pure &p) {
 		if (a->target->type == ExprType::GET) { p.fields.insert(static_cast<GetExpr *>(a->target)->name); return p.field && (*p.field)(static_cast<GetExpr *>(a->target)); }
 		if (a->target->type != ExprType::INDEX || p.ret) return false;
 		auto *ix = static_cast<IndexExpr *>(a->target); // a store of a scalar into an element: no list changes its size or its cells
-		return pureExpr(ix->index, p) && ix->index->sty->k == TK::Int && listPlace(ix->base, p);
+		return listT(ix->base->sty) && pureExpr(ix->index, p) && ix->index->sty->k == TK::Int && listPlace(ix->base, p);
 	}
 	case StmtType::EXPR: {
 		Expr *x = static_cast<ExprStmt *>(s)->expr;
@@ -372,9 +375,9 @@ struct Planner {
 	}
 	bool listVar(const std::string &n) {
 		VarInfo *v = e.find(n);
-		return v && !p.assigned.count(n) && !v->dyn && !v->eref && !v->vref && v->tlSyncs.empty() && !v->cpp.empty() && (v->k == K::G || v->k == K::LX || isList(v->k)) && !(v->ty && (isStackArray(v->ty) || isBitset(v->ty)));
+		return v && !p.assigned.count(n) && !v->dyn && !v->eref && !v->vref && v->tlSyncs.empty() && !v->cpp.empty() && (v->k == K::G || v->k == K::LX || isList(v->k) || (v->k == K::RG && bytesT(v->ty))) && !(v->ty && (isStackArray(v->ty) || isBitset(v->ty)));
 	}
-	bool rootPlace(Expr *x) { return x && listT(x->sty) && (x->type == ExprType::VAR ? listVar(static_cast<VarExpr *>(x)->name) : x->type == ExprType::GET && plainField(static_cast<GetExpr *>(x)) && !isStackArray(x->sty)); }
+	bool rootPlace(Expr *x) { return x && rowT(x->sty) && (x->type == ExprType::VAR ? listVar(static_cast<VarExpr *>(x)->name) : x->type == ExprType::GET && plainField(static_cast<GetExpr *>(x)) && !isStackArray(x->sty)); }
 	std::string placeKey(Expr *x) { return x->type == ExprType::VAR ? static_cast<VarExpr *>(x)->name : static_cast<VarExpr *>(static_cast<GetExpr *>(x)->object)->name + "." + static_cast<GetExpr *>(x)->name; }
 	bool own(Expr *x) { // a list held under its own name: a local or a by-value parameter shares its storage with no other name (D227)
 		if (x->type != ExprType::VAR) return false;
@@ -385,6 +388,7 @@ struct Planner {
 	static const SType *leaf(const SType *t) { while (listT(t) && t->args.size() == 1) t = t->args[0]; return t; }
 	// no store of the region changes an element of x; `flags` gets what has to be asked at run time
 	bool stable(Expr *x, std::vector<std::string> &flags) {
+		if (bytesT(x->sty)) return true;
 		if (!plainTargets && leaf(x->sty)->k != TK::Float && !own(x)) return false; // (a store through a reference could be one of its elements)
 		for (Expr *t : stores) {
 			if (t->type == x->type && placeKey(t) == placeKey(x)) return false;
@@ -496,12 +500,14 @@ struct Planner {
 				return {};
 			}
 			if (c->name == "abs") { RgV a = rg(c->args[0]); return two("rg_max", a, two("rg_sub", of("ys::rg_at(0)"), a)); }
+			if (c->name == "int" && c->args.size() == 1) return rg(c->args[0]); // (of an int or a fixed-width number: the same value)
 			RgV r = rg(c->args[0]);
 			for (size_t i = 1; i < c->args.size(); i++) r = two(c->name == "min" ? "rg_min" : "rg_max", r, rg(c->args[i]));
 			return c->args.size() > 1 ? r : RgV{};
 		}
 		case ExprType::INDEX: { // an element of a flat int list the region does not store into: read once, when that is less work than the loops
 			auto *ix = static_cast<IndexExpr *>(x);
+			if (bytesT(ix->base->sty)) return of("ys::Rg{0, 255, 0}");
 			if (deep) return element(ix);
 			Expr *lb = in(ix->base);
 			if (!rootPlace(lb) || kindOf(lb->sty) != K::LI) return {};
@@ -772,7 +778,14 @@ struct Planner {
 		if (!c || c->type != ExprType::BINARY) return;
 		auto *b = static_cast<BinExpr *>(c);
 		if (b->res || b->bar || b->unary || !b->left || !b->right) return;
-		if (b->op == TokenType::AND ? yes : b->op == TokenType::OR && !yes) { refine(b->left, yes); refine(b->right, yes); return; }
+		if (b->op == TokenType::AND ? yes : b->op == TokenType::OR && !yes) {
+			refine(b->left, yes);
+			refine(b->right, yes);
+			std::vector<Expr *> parts;
+			split(c, yes, parts);
+			between(parts, yes);
+			return;
+		}
 		if (!intE(b->left) || !intE(b->right)) return;
 		int op = b->op == TokenType::LT ? 0 : b->op == TokenType::LTE ? 1 : b->op == TokenType::GT ? 2 : b->op == TokenType::GTE ? 3 : b->op == TokenType::STRICT_EQ ? 4 : b->op == TokenType::STRICT_NEQ ? 5 : -1;
 		if (op < 0) return;
@@ -792,6 +805,43 @@ struct Planner {
 		};
 		one(b->left, l, r, op);
 		one(b->right, r, l, op == 4 ? 4 : (op + 2) % 4);
+	}
+
+	static void split(Expr *x, bool yes, std::vector<Expr *> &to) { // the parts of `a and b` (of `a or b`, which does not hold)
+		auto *b = x->type == ExprType::BINARY ? static_cast<BinExpr *>(x) : nullptr;
+		if (b && b->op == (yes ? TokenType::AND : TokenType::OR) && !b->res && !b->bar && !b->unary) { split(b->left, yes, to); split(b->right, yes, to); }
+		else to.push_back(x);
+	}
+	// `while cand >= 0 and cand < i`: what nothing is known of (`cand = prev[cand]`) lies between the two bounds, here until it is set again. yes: the parts hold, else none of them does
+	void between(const std::vector<Expr *> &conj, bool yes) {
+		struct Two { RgV lo, hi; };
+		std::map<std::string, Two> bounds;
+		for (Expr *c : conj) {
+			if (!c || c->type != ExprType::BINARY) continue;
+			auto *b = static_cast<BinExpr *>(c);
+			if (b->res || b->bar || b->unary || !intE(b->left) || !intE(b->right)) continue;
+			int op = b->op == TokenType::LT ? 0 : b->op == TokenType::LTE ? 1 : b->op == TokenType::GT ? 2 : b->op == TokenType::GTE ? 3 : -1;
+			if (op < 0) continue;
+			if (!yes) op = 3 - op;
+			for (int side = 0; side < 2; side++) {
+				Expr *v = side ? b->right : b->left;
+				if (v->type != ExprType::VAR || v->res || rg(v).ok()) continue;
+				RgV o = rg(side ? b->left : b->right);
+				if (!o.ok()) continue;
+				const int k = side ? (op + 2) % 4 : op;
+				if (!(k & 1)) o = two(k ? "rg_add" : "rg_sub", o, of("ys::rg_at(1)"));
+				RgV &to = k < 2 ? bounds[static_cast<VarExpr *>(v)->name].hi : bounds[static_cast<VarExpr *>(v)->name].lo;
+				if (!to.ok()) to = o;
+			}
+		}
+		for (auto &kv : bounds) {
+			if (!kv.second.lo.ok() || !kv.second.hi.ok()) continue;
+			RgV r = two("rg_up", kv.second.lo, kv.second.hi, ", true");
+			r.t = def(r.t);
+			r.safe.clear(); r.div.clear(); // (the bounds are computed as written)
+			r.mask = (1u << loops.size()) - 1;
+			scope.push_back({kv.first, r, {}});
+		}
 	}
 
 	// ---- the walk
@@ -849,7 +899,7 @@ struct Planner {
 		std::vector<std::pair<std::string, RgV>> ints;
 		for (size_t i = 0; i < c->args.size(); i++) {
 			const std::string &n = f->params[i].name;
-			if (listT(c->args[i]->sty)) { if (!rootPlace(c->args[i])) return; lists[n] = c->args[i]; continue; }
+			if (rowT(c->args[i]->sty)) { if (!rootPlace(c->args[i])) return; lists[n] = c->args[i]; continue; }
 			if (!intE(c->args[i])) continue;
 			deep = true;
 			RgV v = rg(c->args[i]);
@@ -1079,11 +1129,7 @@ struct Planner {
 	// `while k < n { ...; k += 1 }`: k is a counter when the body changes it in exactly one statement of its own, by a literal, and a part of the condition bounds it
 	void whileLoop(WhileStmt *w) {
 		std::vector<Expr *> conj;
-		std::function<void(Expr *)> split = [&](Expr *x) {
-			if (x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->op == TokenType::AND && !static_cast<BinExpr *>(x)->res && !static_cast<BinExpr *>(x)->bar && !static_cast<BinExpr *>(x)->unary) { split(static_cast<BinExpr *>(x)->left); split(static_cast<BinExpr *>(x)->right); }
-			else conj.push_back(x);
-		};
-		split(w->condition);
+		split(w->condition, true, conj);
 		std::set<std::string> ch;
 		assignedIn(w->body, ch);
 		std::map<std::string, RgV> init;
@@ -1133,6 +1179,7 @@ struct Planner {
 				for (Cnt &c : cs) if (c.at == q) scope.push_back({c.name, c.r, {}});
 				refine(conj[q], true);
 			}
+			between(conj, true);
 		});
 	}
 	static bool counter(const std::vector<Stmt *> &b, const std::string &n, bool up, long long &c, const void *&node) {
@@ -1280,7 +1327,7 @@ bool Emitter::helperFn(FnInfo &fi) {
 	bool ok = fi.leaf && !f->isCached && f->ffiKey.empty() && !fi.wide && !fi.retRef && fi.retElem < 0 && !fi.cellTwin && !fi.refTwin && !fi.retGlob && (fi.ret == K::I || fi.ret == K::F || fi.ret == K::B) && !bigT(fi.retTy) && Planner::size(f->body) <= 200;
 	std::set<std::string> names;
 	for (const ParamSpec &p : f->params) {
-		if (p.mode != CopyMode::SHALLOW || p.isVariadic || p.isKwargs || !p.sty || bigT(p.sty) || !(scalarT(p.sty) || listT(p.sty)) || isStackArray(p.sty)) ok = false;
+		if (p.mode != CopyMode::SHALLOW || p.isVariadic || p.isKwargs || !p.sty || bigT(p.sty) || !(scalarT(p.sty) || rowT(p.sty)) || isStackArray(p.sty)) ok = false;
 		names.insert(p.name);
 	}
 	Pure q;
@@ -1295,6 +1342,8 @@ bool Emitter::helperFn(FnInfo &fi) {
 		const bool plus = op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::STAR, div = op == TokenType::MOD || op == TokenType::FLOOR_DIV;
 		const bool cmp = op == TokenType::LT || op == TokenType::LTE || op == TokenType::GT || op == TokenType::GTE || op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ || op == TokenType::AND || op == TokenType::OR || op == TokenType::NOT;
 		auto is = [](Expr *y, TK k) { return y && y->sty && y->sty->k == k && !bigT(y->sty); };
+		long long by;
+		if (!b->unary && is(b->left, TK::Int) && is(b->right, TK::Int) && (op == TokenType::BITWISE_AND || op == TokenType::BITWISE_OR || op == TokenType::BITWISE_XOR || (op == TokenType::BITWISE_SHR && intLit(b->right, by) && by >= 0))) return;
 		if (!(cmp || ((plus || div) && !b->unary && is(b->left, TK::Int) && is(b->right, TK::Int)) || (plus && (b->unary || is(b->left, TK::Float)) && is(b->right, TK::Float)))) ok = false;
 	});
 	if (ok) visitStmts(f->body, [&](Stmt *s) { // a compound store of another kind of number

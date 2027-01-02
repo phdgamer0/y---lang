@@ -60,6 +60,7 @@ inline uint8_t at(const Bytes &b, int64_t i, int line, int col) {
 	return d[(size_t)i];
 }
 inline uint8_t atu(const Bytes &b, int64_t i) { return (*b.d)[(size_t)i]; }
+inline bool rg_fit(int64_t, const Bytes &b, Rg a) { return a.st == 1 || (b.d && rg_in(a, b.d->size())); } // every index of the interval is inside
 template <class F> inline uint8_t at(const Bytes &b, const Later<F> &i, int line, int col) { return at(b, i.f(), line, col); }
 template <class F> inline uint8_t atu(const Bytes &b, const Later<F> &i) { return atu(b, i.f()); }
 // b[i] = x (x is any int: outside 0..255 the VM's OverflowError)

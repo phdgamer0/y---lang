@@ -619,6 +619,16 @@ private:
 		}
 		sw::kids(x, [&](Expr *k) { indexed(k, e); });
 	}
+	static bool fixedIv(const TypeP &t, Iv &r) { // the values of a fixed-width type narrower than 64 bits
+		if (!t || t->k != TK::Fixed) return false;
+		const std::string &n = t->name;
+		const bool u = n.compare(0, 4, "uint") == 0;
+		if (!u && n.compare(0, 3, "int") != 0) return false;
+		const int bits = atoi(n.c_str() + (u ? 4 : 3));
+		if (bits != 8 && bits != 16 && bits != 32) return false;
+		r = u ? mk(0, ((W)1 << bits) - 1) : mk(-((W)1 << (bits - 1)), ((W)1 << (bits - 1)) - 1);
+		return true;
+	}
 	Iv quietEv(Expr *x, Env &e) { // again, without noting anything
 		const bool rec = record;
 		record = false;
@@ -673,6 +683,11 @@ private:
 				if (const Table *t = tableOf(a)) return mk(t->n, t->n);
 				if (a->type == ExprType::VAR) { auto it = e.len.find(static_cast<VarExpr *>(a)->name); if (it != e.len.end() && trusted(static_cast<VarExpr *>(a)->name) && (a->sty && (a->sty->k == TK::List))) return it->second; }
 				return mk(0, MAXLEN);
+			}
+			if (!c->callee && x->res && x->res->kind == Resolved::Builtin && isIntT(x->sty) && c->args.size() == 1 && c->args[0] && c->args[0]->sty) { // `int(data[i])` of a bytes, `ord(c)`
+				Iv r;
+				if (c->name == "int" && fixedIv(c->args[0]->sty, r)) return r;
+				if (c->name == "ord" && c->args[0]->sty->k == TK::Str) return mk(0, 0x10FFFF);
 			}
 			if (!c->callee && x->res && x->res->kind == Resolved::Builtin && isIntT(x->sty) && !c->args.empty() && std::all_of(c->args.begin(), c->args.end(), [](Expr *a) { return a && isIntT(a->sty); })) {
 				auto of = [&](Expr *a) { return a->type == ExprType::VAR ? (bad.count(static_cast<VarExpr *>(a)->name) ? Iv() : varIv(e, static_cast<VarExpr *>(a)->name)) : quietEv(a, e); };

@@ -1,0 +1,45 @@
+#mode=strict
+~ values nothing is known of (`c = prev[c]`, `x = moves[k]`) that the two sides of a condition bound: the index checks are made once in front of the loop
+define function chain(const head: int, const prev: list[int], const d: bytes, const i: int) -> int: {
+   let cand: int = head
+   let s: int = 0
+   while cand >= 0 and cand < i do: {
+      s += int(d[cand])
+      cand = prev[cand]
+      if cand >= 0: { s += prev[cand] }
+   }
+   return s
+}
+define function grid(const g: list[int], const w: int, const h: int, const moves: list[int]) -> int: {
+   let s: int = 0
+   for let k = 0 if k + 1 < length(moves) then k += 2 do: {
+      let x: int = moves[k] % 9 - 2
+      let const y: int = moves[k + 1] % 9 - 2
+      x = x * x - moves[k]
+      if x >= 0 and x < w and y >= 0 and y < h: { s += g[y * w + x] }
+      if x < 0 or x >= w: { continue }
+      s += g[x]
+      x += 1
+      if x < w: { s += g[x] }
+   }
+   return s
+}
+define function late(const xs: list[int], const from_: int) -> int: {
+   let p: int = from_
+   let s: int = 0
+   while 0 <= p and p < length(xs) do: {
+      let const q: int = xs[p]
+      if q > 0 and q < length(xs): { s += xs[q] p = q } else: { p = -1 }
+      s += 1
+      if s > 50: { s += xs[p] return s }
+   }
+   return s
+}
+define function main() -> None: {
+   println(chain(4, [-1, 0, 1, 2, 3, 9], bytes("abcdef"), 5))
+   try: { println(chain(4, [-1, 0, 1, 2, 77], bytes("abcdef"), 5)) } catch Error as e do: { println(e.message, e.line) }
+   try: { println(chain(4, [-1, 0, 1, 2], bytes("abcdef"), 5)) } catch Error as e do: { println(e.message, e.line) }
+   try: { println(chain(4, [-1, 0, 1, 2, 3, 9], bytes("ab"), 5)) } catch Error as e do: { println(e.message, e.line) }
+   println(grid([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 4, 3, [3, 4, 2, 9, 11, 12, 4, 5, 7, 7, 30, 2, 31, 4]))
+   println(late([3, 0, 1, 2], 0), late([1, 2, 3, 1], 1), late([], 0))
+}

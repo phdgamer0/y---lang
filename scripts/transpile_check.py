@@ -180,7 +180,7 @@ def trim(scratch, gb=float(os.environ.get("YMM_CHECK_GB", "6"))):
     """the builds that were not used for the longest time go when the cache is larger than gb (a hit refreshes the time of its file)"""
     mark = os.path.join(scratch, "trimmed")  # looking at every file takes minutes for a large cache on a hard disk: twice a day is enough
     with contextlib.suppress(OSError):
-        if time.time() - os.stat(mark).st_mtime < 12 * 3600:
+        if gb >= 10 and time.time() - os.stat(mark).st_mtime < 12 * 3600:
             return
     with contextlib.suppress(OSError):
         with open(mark, "w"):

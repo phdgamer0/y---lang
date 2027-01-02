@@ -1,0 +1,89 @@
+#mode=strict
+~ loops over a bytes: the index checks are made once in front of the loop, a byte is a number from 0 to 255 for the overflow checks; an index outside raises at the same turn as in the VM
+define function hash4(const d: bytes, const i: int) -> int: {
+   let const h: int = int(d[i]) * 506832829 + int(d[i + 1]) * 2654435761 + int(d[i + 2]) * 40503 + int(d[i + 3]) * 31
+   return (h >> 3) && 1023
+}
+define function table(const d: bytes) -> int: {
+   let head: list[int] = [-1] * 1024
+   let prev: list[int] = [-1] * length(d)
+   let hits: int = 0
+   for const i in 0..length(d) - 3 do: {
+      let const h: int = hash4(d, i)
+      if head[h] >= 0: { hits += 1 }
+      prev[i] = head[h]
+      head[h] = i
+   }
+   return hits
+}
+define function same(const d: bytes, const at: int, const other: int, const limit: int) -> int: {
+   let l: int = 0
+   for let t = 0 if t < limit then t++ do: {
+      if d[at + t] !== d[other + t]: { break }
+      l = t + 1
+   }
+   return l
+}
+define function total(const d: bytes, const from_: int, const to: int) -> int: {
+   let s: int = 0
+   for const i in from_..to do: { s += int(d[i]) * (i + 1) }
+   return s
+}
+define function adler(const d: bytes) -> int: {
+   let a: int = 1
+   let b: int = 0
+   for const i in 0..length(d) do: {
+      a = (a + int(d[i])) % 65521
+      b = (b + a) % 65521
+   }
+   return (b << 16) || a
+}
+define function wide(const d: bytes, const k: int) -> int: {
+   let s: int = 0
+   for const i in 0..length(d) do: { s += int(d[i]) * k }
+   return s
+}
+define function mix(const d: bytes, const xs: list[int]) -> int: {
+   let s: int = 0
+   for const i in 0..length(xs) do: {
+      let const c: uint8 = d[i % length(d)]
+      if c > 100u8 and xs[i] !== 3: { s += int(c) - xs[i] } else: { s -= int(d[length(d) - 1]) }
+   }
+   return s
+}
+define function histogram(const d: bytes) -> list[int]: {
+   let counts: list[int] = [0] * 256
+   for const i in 0..length(d) do: { counts[int(d[i])] += 1 }
+   return counts
+}
+define class Packet: {
+   #public:
+      define function __construct__(const body: bytes) -> object: { let self.body: bytes = body }
+      define function count_all() -> int: {
+         let s: int = 0
+         for const i in 0..length(self.body) do: { s += int(self.body[i]) }
+         return s
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let const d: bytes = bytes("the quick brown fox jumps over the quick brown dog and the quick cat")
+   println(table(d), same(d, 0, 31, 30), same(d, 4, 35, 20), same(d, 0, 1, 20))
+   println(total(d, 0, length(d)), total(d, -3, 3), total(d, 5, 5), adler(d))
+   try: { println(total(d, 60, 80)) } catch Error as e do: { println(e.message) }
+   try: { println(same(d, 60, 60, 20)) } catch Error as e do: { println(e.message) }
+   try: { println(hash4(d, length(d) - 2)) } catch Error as e do: { println(e.message) }
+   println(wide(d, 1000), wide(bytes(), 5))
+   try: { println(wide(d, 36028797018963968)) } catch Error as _e do: { println("too large") }
+   println(mix(d, [1, 2, 3, 4, 5, 6]), mix(d, []))
+   let const h: list[int] = histogram(d)
+   println(h[32], h[116], sum(h), Packet(d).count_all())
+   let grown: bytes = bytes("ab")
+   let rounds: int = 0
+   while rounds < 5 do: {
+      for const i in 0..length(grown) do: { rounds += int(grown[i]) && 1 }
+      grown.append(uint8(97 + rounds % 5))
+   }
+   println(grown, rounds)
+}
