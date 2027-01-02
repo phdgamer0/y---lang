@@ -1,0 +1,4 @@
+["a"] ["a", "b"] t ABC
+["a", "b", "c"] ["a", "b", "c"] ["a"]
+Program finished successfully in X seconds with code 0
+rc=0

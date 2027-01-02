@@ -665,6 +665,12 @@ void Emitter::checkStrCells(const std::vector<Stmt *> &program) {
 		u = before;
 	};
 	scan(program, nullptr);
+	listStrChanged = false; // is any text that a list[str] holds (or that is joined with one) changed in place? (gFieldInitOk)
+	{
+		Places cRoots;
+		for (auto &kv : up) { if (kv.first.compare(0, 2, "c:") == 0) cRoots.insert(root(kv.first)); if (kv.second.compare(0, 2, "c:") == 0) cRoots.insert(root(kv.second)); }
+		for (auto &c : changed) if (c.compare(0, 2, "c:") == 0 || cRoots.count(root(c))) listStrChanged = true;
+	}
 	if (changed.empty()) return;
 	auto live = [&](const Store &s, const std::string &p) { return changed.count(p) && (p[0] != 'v' || hard.count(p) || aliasChangedAfter(p.substr(2), s.v, s.u->body)); };
 	Places hot; // the groups of places in which a string is changed while another place may hold it

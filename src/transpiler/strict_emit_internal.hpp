@@ -1069,7 +1069,7 @@ public:
 	// a string cell that two lists hold sees an in-place `+=` of the other (probed: the native vector does not), so a list with strings is taken only from what makes new strings
 	static bool typeHasStr(TypeP t) { if (!t) return false; if (t->k == TK::Str) return true; for (TypeP a : t->args) if (typeHasStr(a)) return true; return false; }
 	bool gFieldInitOk(LetStmt *l) {
-		if (l->value->type == ExprType::LIST || !typeHasStr(l->sty) || strFrozen) return true;
+		if (l->value->type == ExprType::LIST || !typeHasStr(l->sty) || strFrozen || (!listStrChanged && kindOf(l->sty) == K::G && l->sty->k == TK::List && l->sty->args.size() == 1 && l->sty->args[0]->k == TK::Str)) return true; // (no text of a list[str] is ever changed in place: a copy of the list and the cells are not told apart)
 		return l->value->type == ExprType::METHOD_CALL && l->value->res && l->value->res->kind == Resolved::BuiltinMethod && static_cast<MethodCallExpr *>(l->value)->object->sty && static_cast<MethodCallExpr *>(l->value)->object->sty->k == TK::Str; // `text.chars()`, `s.split(",")`
 	}
 	static bool numUnionV(const Em &v) { // a union value whose members are all int, bigint or float
@@ -1335,6 +1335,7 @@ public:
 	Em ex0(Expr *e, bool discard);
 	Em compExpr(CompExpr *c);
 	Em lambdaExpr(LambdaExpr *l);
+	bool listStrChanged = true; // set by checkStrCells: a text held by a list (or joined with one) is changed in place somewhere
 	Em methodValue(GetExpr *g);
 	// a tuple literal that is the value of a `return` or of a typed `let`: an int element that outgrows 64 bits makes the VM raise a tuple type mismatch with a text
 	// that depends on that statement (docs/strict-mode-log-s8.md); everywhere else such a literal makes the file fall back
