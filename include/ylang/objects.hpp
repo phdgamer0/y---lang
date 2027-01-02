@@ -2278,6 +2278,7 @@ struct Interpreter {
 	using ModuleLoader =
 		std::function<void(std::shared_ptr<Env>, const vector<string> &)>;
 	std::unordered_map<string, ModuleLoader> modules;
+	bool builtinModule(const string &name) const; // in `modules`, and no installed library has its name
 	void resolveImport(std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> targetEnv);
 	void bindLibrary(void (*load)(std::shared_ptr<Env>, const std::vector<std::string> &), const std::shared_ptr<Env> &target, const std::vector<std::string> &names);
 	// a library that is linked into the program (`ymm -t --static`): its entry point, found by the module's name in lower case before any file is searched

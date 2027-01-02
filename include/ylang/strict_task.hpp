@@ -256,8 +256,11 @@ template <class R> R Task<R>::join(int line, int col) {
 		error_from(b->err, line, col);
 	}
 	if constexpr (std::is_same_v<R, Unit>) return Unit{};
-	else if constexpr (ys::XNeed<R>::value) return st()->val ? ys::xjoin(*st()->val) : R{}; // N7: join() twice gives two copies
-	else return st()->val ? *st()->val : R{};
+	else {
+		if (b->was_cancelled || !st()->val) ys::raise("TaskFailedError", "task '" + b->name + "' was cancelled: it has no result", line, col);
+		if constexpr (ys::XNeed<R>::value) return ys::xjoin(*st()->val); // N7: join() twice gives two copies
+		else return *st()->val;
+	}
 }
 
 // ---- Channel[T] ---------------------------------------------------------------------------------------------------------

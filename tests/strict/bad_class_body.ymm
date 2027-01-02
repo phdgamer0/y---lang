@@ -1,0 +1,23 @@
+#mode=strict
+~ only `let` and `define` stand directly in a class body: anything else was dropped without a word before
+define class Counter: {
+	#public:
+		let made: int = 0
+		println("never")
+		define function __construct__() -> object: { let self.n: int = 0 }
+		define class Inner: {
+			#public:
+				let a: int = 1
+				let b: int = 2
+				for const i in 0..3 do: { println(i) }
+			#protected:
+			#private:
+		}
+	#protected:
+		if 1 < 2: { println("no") }
+		made = 5
+	#private:
+		let const limit: int = 3
+		skip
+}
+define function main() -> None: { println(Counter().n) }

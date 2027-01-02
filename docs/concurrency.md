@@ -38,7 +38,7 @@ println(a.join() + b.join())            ~ join waits and returns the result, or 
 * A tuple with flat lists that only travels through channels (`work.send((i, part))`, `for const m in work`, `m[1]`, `let i, part = work.recv()`) is a C++ tuple (`computeMessageTuples`); used in any other way it is a value of the VM, and a program that sends one keeps its tasks on one worker (30 Dec 2026).
 * `spawn f(x)` runs `__copy__` of `x` once, in the parent: the task owns that copy alone, so binding it to the parameter copies nothing (30 Dec 2026).
 * `Task`: `join()`, `done()`, `cancel()`, `cancelled()`, fields `id`, `name` (`task 1`, ...); `current_task()` returns a non-owning handle.
-  `join()` of a cancelled task returns `None` (it raises `CancelledError` only in a joiner that is itself cancelled); `join()` twice returns a
+  `join()` of a cancelled task returns `None`; in a strict file it raises `TaskFailedError` when the task has a result type (`Task[int]`: there is no int to give; a `-> None` task just ends). A joiner that is itself cancelled gets `CancelledError`; `join()` twice returns a
   copy of the result again.
 * A task has a 64 KB value stack (`--task-stack=BYTES`): runaway recursion inside a task is `RecursionError` and the program goes on.
   Each task also has a 1 MB C stack (virtual memory, committed on use); natives that call back into the VM may nest 24 deep inside a task.
@@ -80,8 +80,8 @@ who waits for you is `DeadlockError`.
 turn, again at every later wait (sticky). A wait is `sleep`, `yield`, `join`, `send`, `recv`, `try_send`, `try_recv`, `select`, `lock`, `read` or `write`, also when it would go through at once. `CancelledError` is not an `Error`: `catch Error` does not see it; `finally` and `catch CancelledError`
 do. While a `finally` or a `catch CancelledError` body or a `__destruct__` runs, waits are not cancelled (cleanup may block), at most 5 s (`--cleanup-grace=S`), counted from the cancellation or, when that came
 before, from the start of the cleanup; then the wait raises `CancelledError` ("cleanup did not finish within 5 s"). A cancellation that comes during the cleanup is raised at the next wait or loop turn after it.
-A `finally` that leaves by `return`, `break` or an error ends the cleanup too. In the cleanup of a cancelled task `join()` of a task that was cancelled with it gives `None` and the cleanup goes on.
-New errors: `TransferError`, `ClosedError`, `DeadlockError`, `TaskFailedError` (the task's error could not cross), `AggregateError`, `CancelledError`, `DeadlineError`
+A `finally` that leaves by `return`, `break` or an error ends the cleanup too. In the cleanup of a cancelled task `join()` of a task that was cancelled with it gives `None` and the cleanup goes on (strict files: `TaskFailedError` when that task has a result type, as everywhere).
+New errors: `TransferError`, `ClosedError`, `DeadlockError`, `TaskFailedError` (the task's error could not cross, or a strict file joined a cancelled task that has a result type), `AggregateError`, `CancelledError`, `DeadlineError`
 (`ymm explain NAME`). Deadlock: a join or lock cycle is raised in the task that would close it; if every task is blocked and no timer is pending,
 `DeadlockError` is raised in the main task listing every blocked task. A pending `sleep` is never a deadlock.
 

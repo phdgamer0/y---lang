@@ -123,6 +123,7 @@ std::string s_join_ints(const std::vector<i64> &v, const std::string &sep);
 // ---- in place (the receiver changes and is returned) and their `modify_original = false` copies
 std::string &s_upper(std::string &s);
 std::string &s_lower(std::string &s);
+inline std::string &s_append(std::string &s, const std::string &x) { sapp(s, x); return s; } // (x may be s itself)
 inline std::string &s_upper_i(std::string &s) { for (char &c : s) if (c >= 'a' && c <= 'z') c = (char)(c - 32); return s; }
 inline std::string &s_lower_i(std::string &s) { for (char &c : s) if (c >= 'A' && c <= 'Z') c = (char)(c + 32); return s; }
 std::string &s_capitalize(std::string &s);

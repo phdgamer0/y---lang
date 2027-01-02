@@ -2236,13 +2236,16 @@ Also caught by: RuntimeError, Error.
 )TXT"},
 		{"TaskFailedError", R"TXT(TaskFailedError is what `join()` raises when the task failed with an error that cannot cross a task
 boundary (its fields hold a closure that captures by reference, for example). The original class
-is lost; the message names it.
+is lost; the message names it. In a strict file `join()` raises it as well when the task was cancelled
+and has a result type: a cancelled `Task[int]` has no int to give (a `-> None` task just ends).
 
 Example:
     task 'task 1' failed with MyErr
+    task 'task 1' was cancelled: it has no result
 
 How to fix:
-Do not store references or by-reference closures in the fields of an error that leaves a task.
+Do not store references or by-reference closures in the fields of an error that leaves a task. Join a task
+that may be cancelled inside a `try`, or ask `t.cancelled()` first.
 
 To catch it: try: { ... } catch TaskFailedError as e do: { ... }
 Also caught by: RuntimeError, Error.
@@ -2280,7 +2283,7 @@ Example:
         println(t.join())
     }
 
-ymm says: None (the cancelled task ended quietly)
+ymm says: None (the cancelled task ended quietly; in a strict file `join()` raises TaskFailedError when the task has a result type)
 
 How to fix:
 Let it unwind (do cleanup in `finally`), or catch it only to stop cleanly and return.

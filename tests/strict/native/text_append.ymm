@@ -1,0 +1,78 @@
+#mode=strict
+~ text.append(x) changes the text itself: variables, fields, elements, references, texts that hold themselves
+
+define class Page: {
+   #public:
+      define function __construct__(const title: str) -> object: {
+         let self.out: str = $title
+         let self.rows: list[str] = ["a", "b"]
+      }
+      define function line(const s: str) -> Page: {
+         self.out.append(s)
+         self.out.append("\n")
+         return self
+      }
+      define function grow() -> str: {
+         self.out.append("!")
+         return self.out
+      }
+   #protected:
+   #private:
+}
+
+let shared: str = "g"
+
+define function touch() -> str: {
+   shared.append("t")
+   return "x"
+}
+
+define function renew() -> str: {
+   shared = "new"
+   return "y"
+}
+
+define function fill(out: @str, const n: int) -> None: { for const i in 0..n do: { out.append(f"{i},") } }
+
+define function pick(const xs: list[str], const at: int) -> str: { return xs[at] }
+
+define function main() -> None: {
+   let s := ""
+   s.append("ab")
+   s.append(s)
+   s.append(f"<{s}|{length(s)}>")
+   s.append(s[0])
+   s.append("a long literal of more than eight bytes")
+   s.append(string(1.5) + "é")
+   println(s)
+   let const same := s.append("#")
+   println(same === s, length(s), same)
+   let u := "up"
+   u.append(u.upper())
+   println(u)
+
+   let p := Page("t:")
+   p.line("one").line("two")
+   p.out.append(p.grow())
+   println(p.out)
+   p.rows[0].append("1")
+   p.rows[1].append(p.rows[0])
+   println(p.rows)
+   let row: str = p.rows[0]
+   row.append("~")
+   println(p.rows[0], row)
+
+   shared.append(touch())
+   println(shared)
+   shared.append(renew())
+   println(shared)
+
+   let text := "r:"
+   fill(@text, 4)
+   println(text)
+   try: { text.append(pick(["q"], 3)) } catch IndexError as e do: { println(e.message, text) }
+
+   let big := ""
+   for const i in 0..20000 do: { big.append("xy") big.append("z") }
+   println(length(big), big[59998:])
+}

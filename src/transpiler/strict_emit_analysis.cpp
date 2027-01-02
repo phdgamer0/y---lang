@@ -727,7 +727,7 @@ void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 	auto scanE = [&](Expr *e) {
 		if (e->type == ExprType::LIST) for (auto *el : static_cast<ListExpr *>(e)->elements) flatStr(el);
 		if (e->type == ExprType::DICT) for (auto &kv : static_cast<DictExpr *>(e)->items) flatStr(kv.second);
-		if (e->type == ExprType::METHOD_CALL) { auto *m = static_cast<MethodCallExpr *>(e); if ((m->method == "append" || m->method == "insert" || m->method == "add" || m->method == "push") && !m->args.empty()) flatStr(m->args.back()); }
+		if (e->type == ExprType::METHOD_CALL) { auto *m = static_cast<MethodCallExpr *>(e); if (putsInto(m) && !m->args.empty()) flatStr(m->args.back()); }
 		if (e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL) { // D217: a const source given to a parameter that can change, store or return its elements
 			const std::vector<Expr *> &as = e->type == ExprType::CALL ? static_cast<CallExpr *>(e)->args : static_cast<MethodCallExpr *>(e)->args;
 			for (size_t i = 0; i < as.size(); i++) {
@@ -752,7 +752,7 @@ void Emitter::computeConstTags(const std::vector<Stmt *> &program) {
 		if (e->type == ExprType::TERNARY && (src(static_cast<TernaryExpr *>(e)->trueBranch) || src(static_cast<TernaryExpr *>(e)->falseBranch)) && e->sty && e->sty->k == TK::Class) constTags = true;
 		if (e->type == ExprType::METHOD_CALL) {
 			auto *m = static_cast<MethodCallExpr *>(e);
-			if ((m->method == "append" || m->method == "insert" || m->method == "add" || m->method == "push") && !m->args.empty() && srcS(m->args.back())) constTags = true;
+			if (putsInto(m) && !m->args.empty() && srcS(m->args.back())) constTags = true;
 		}
 	};
 	auto wholeCont = [&](Expr *v) { // D217: a const source container, whole, that is returned, bound or assigned: its copy gets marked elements
@@ -1674,12 +1674,22 @@ void Emitter::collectClasses(const std::vector<Stmt *> &program) {
 				gClassParents[c->name] = c->parents;
 			}
 		std::map<std::string, size_t> classPos;
-		for (size_t k = 0; k < program.size(); k++) if (program[k]->type == StmtType::CLASS) classPos[static_cast<ClassStmt *>(program[k])->name] = k;
+		std::map<std::string, ClassStmt *> written;
+		for (Stmt *s : program) if (s->type == StmtType::CLASS) written[static_cast<ClassStmt *>(s)->name] = static_cast<ClassStmt *>(s);
+		auto sameFile = [](const ClassStmt *a, const ClassStmt *b) { return a->line / 1000000 == b->line / 1000000; };
+		size_t placed = 0;
+		std::function<void(ClassStmt *)> place = [&](ClassStmt *c) { // in the order of the file; a parent from an imported file comes first (the imported files stand behind the program here)
+			if (classPos.count(c->name)) return;
+			classPos[c->name] = 0;
+			for (const std::string &pn : c->parents) if (auto p = written.find(pn); p != written.end() && !sameFile(p->second, c)) place(p->second);
+			classPos[c->name] = ++placed;
+		};
+		for (Stmt *s : program) if (s->type == StmtType::CLASS) place(static_cast<ClassStmt *>(s));
 		for (auto &kv : classes) { // parents, then the linearisation (before the members: a constructor's fields look at the ancestors)
 			CInfo &ci = kv.second;
 			ClassStmt *c = ci.decl;
 			for (const std::string &pn : c->parents) {
-				if (classPos.count(pn) && classPos[pn] > classPos[c->name]) unsup("a class that inherits a class written later in the file (the VM refuses it)", c->line, c->col);
+				if (classPos.count(pn) && classPos[pn] > classPos[c->name] && sameFile(written[pn], c)) unsup("a class that inherits a class written later in the file (the VM refuses it)", c->line, c->col);
 				if (classes.count(pn)) ci.parents.push_back(&classes[pn]);
 				else if (c->parents.size() > 1) unsup("multiple inheritance with a built-in parent", c->line, c->col);
 				else if (!isBuiltinErr(pn)) unsup("class inheriting " + pn, c->line, c->col);
@@ -2519,6 +2529,38 @@ bool Emitter::returnsMemberOrGlobal(FnInfo &fi) {
 		return true;
 	}
 
+// An override must have the C++ signature of the method it overrides, but each body decides by itself whether it owns a parameter (`std::string line`) or only reads it
+// (`const std::string &line`): where they differ, all take the reference and the owners make their copy. (Without this the base method ran, silently.)
+void Emitter::sameParams() {
+		std::map<std::string, std::vector<FnInfo *>> groups;
+		for (auto &kv : fns) if (kv.second.isVirtual) groups[kv.second.cpp].push_back(&kv.second);
+		for (auto &kv : groups) {
+			const std::vector<FnInfo *> &g = kv.second;
+			for (size_t i = 0; i < g[0]->decls.size(); i++) {
+				auto type = [&](const FnInfo *m) { return m->decls[i].substr(0, m->decls[i].size() - m->argNames[i].size()); };
+				const FnInfo *ref = nullptr;
+				bool same = true;
+				for (const FnInfo *m : g) { same = same && type(m) == type(g[0]); if (type(m).back() == '&') ref = m; }
+				if (same) continue;
+				const std::string want = type(ref);
+				for (FnInfo *m : g) {
+					if (type(m) == want) continue;
+					const ParamSpec &p = m->f->params[i];
+					if (want != "const " + type(m) + "&") unsup("overrides of " + m->f->name + " that take the parameter " + p.name + " in different ways", m->f->line, m->f->col);
+					m->argNames[i] = PN(p.name);
+					m->decls[i] = want + PN(p.name);
+					m->copyIn[i] = true;
+					m->bref[i] = ref->bref[i];
+					m->cref[i] = ref->cref[i];
+				}
+			}
+			for (FnInfo *m : g) {
+				m->params.clear();
+				for (size_t i = 0; i < m->decls.size(); i++) m->params += (i ? ", " : "") + m->decls[i];
+			}
+		}
+	}
+
 void Emitter::prepFn(FnInfo &fi) {
 		BoxScope boxScope(*this, fi.f); // D221
 		FuncStmt *f = fi.f;
@@ -2581,6 +2623,8 @@ void Emitter::prepFn(FnInfo &fi) {
 			const bool take = fi.isCtor && !objBorrow && takesOver(f, p) && decl == "const " + cppK(kindOf(p.sty), p.sty) + " &" + VN(p.name);
 			if (take) decl = "ys::Take<" + cppK(kindOf(p.sty), p.sty) + "> " + VN(p.name);
 			fi.params += decl;
+			fi.decls.push_back(decl);
+			fi.copyIn.push_back(false);
 			fi.bref.push_back(take || (p.mode != CopyMode::REF && decl.compare(0, 6, "const ") == 0 && decl.find(" &" + VN(p.name)) != std::string::npos));
 			fi.cref.push_back(fi.bref.back() && (objBorrow || isCellKind(kindOf(p.sty))));
 			bool boxed = isCellKind(kindOf(p.sty)) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
@@ -3046,7 +3090,7 @@ const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 			std::string c;
 			try { c = cppT(t); } catch (...) { w.all = true; return; }
 			if (c.empty()) { w.all = true; return; }
-			if (c.find("ys::op<") != std::string::npos || c.find("ys::held<") != std::string::npos || c.find("ys::V") != std::string::npos) w.obj = true;
+			if (c.find("ys::op<") != std::string::npos || c.find("ys::held<") != std::string::npos || c.find("ys::V") != std::string::npos) { w.obj = true; w.drops.insert(t); }
 			w.t.insert(c);
 			if (one) w.sub.insert(c);
 		};
@@ -3055,7 +3099,7 @@ const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 			if (compound && (!t->sty || classOfType(t->sty))) w.all = true; // an operator method of the object
 			switch (t->type) {
 			case ExprType::VAR:
-				if (isOwn(t)) break;
+				if (isOwn(t)) { w.drops.insert(t->sty); break; } // (a parameter may have held the last handle)
 				w.names.insert(static_cast<VarExpr *>(t)->name);
 				w.fields.insert("$" + static_cast<VarExpr *>(t)->name); // (replacesPlace asks for it)
 				if (refs.count(static_cast<VarExpr *>(t)->name)) { try { w.refT.insert(cppT(t->sty)); } catch (...) { w.all = true; } }
@@ -3064,7 +3108,7 @@ const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 			case ExprType::INDEX: {
 				Expr *b = static_cast<IndexExpr *>(t)->base;
 				if (!b->sty || classOfType(b->sty)) { w.all = true; break; }
-				if (b->type == ExprType::VAR && isOwn(b)) { if (kindOf(b->sty) == K::LO) w.obj = true; break; }
+				if (b->type == ExprType::VAR && isOwn(b)) { w.drops.insert(b->sty); if (kindOf(b->sty) == K::LO) w.obj = true; break; }
 				type(b->sty, false);
 				try { w.ip.insert(cppT(b->sty)); } catch (...) {}
 				break;
@@ -3110,6 +3154,7 @@ const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 				const bool onCopy = o->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(o)->mode == CopyMode::DEEP; // `s.trimmed()` is `($s).trim()`: the change is on the copy
 				if (!ownLocal && !strRead && !onCopy && !readOnlyMethods().count(m->method)) { try { if (o->sty) w.ip.insert(cppT(o->sty)); } catch (...) {} } // a change in place (`s.strip()`): the VM's other readers see it
 				if (pureMeth.count(m->method)) break;
+				if (ownLocal) w.drops.insert(o->sty);
 				if (ownLocal || strRead || onCopy) break;
 				type(o->sty, o->type == ExprType::VAR && refs.count(static_cast<VarExpr *>(o)->name) > 0);
 				break;
@@ -3158,6 +3203,33 @@ const Emitter::DirectWrites &Emitter::directWrites(const FuncStmt *f) {
 		if (f) for (auto &p : f->params) if (p.defaultValue) visit(p.defaultValue, expr);
 		return directW.emplace(f, std::move(d)).first->second;
 	}
+
+// can a value of type t hold an object of class c (or of a class above or below it), at any depth?
+bool Emitter::mayHoldClass(TypeP t, const CInfo *c) {
+	std::set<TypeP> seen;
+	std::function<bool(TypeP)> holds = [&](TypeP x) {
+		if (!x) return true;
+		if (!seen.insert(x).second) return false;
+		switch (x->k) {
+		case TK::Int: case TK::Float: case TK::Bool: case TK::Str: case TK::BigInt: case TK::None: case TK::Range: case TK::Enum: case TK::Bytes: case TK::Slice: case TK::Vector: return false;
+		case TK::List: case TK::Set: case TK::Dict: case TK::Tuple: case TK::Union: case TK::Pair:
+			for (TypeP a : x->args) if (holds(a)) return true;
+			return x->args.empty();
+		case TK::Class: {
+			auto it = classes.find(x->name);
+			if (it == classes.end()) return true;
+			for (const CInfo *o : classOrder) {
+				if (!isAncestor(&it->second, o) && !isAncestor(o, &it->second)) continue;
+				if (isAncestor(o, c) || isAncestor(c, o)) return true;
+				for (LetStmt *l : allFields(*o)) if (holds(l->sty)) return true;
+			}
+			return false;
+		}
+		default: return true;
+		}
+	};
+	return holds(t);
+}
 
 bool Emitter::mayHoldFn(TypeP t) {
 	if (!fnHoldersDone) {
@@ -3345,6 +3417,7 @@ const Emitter::Writes &Emitter::writesOf(const FuncStmt *f, bool method) {
 			const DirectWrites &d = directWrites(g);
 			w.all = w.all || d.w.all;
 			w.obj = w.obj || d.w.obj;
+			w.drops.insert(d.w.drops.begin(), d.w.drops.end());
 			w.t.insert(d.w.t.begin(), d.w.t.end());
 			w.sub.insert(d.w.sub.begin(), d.w.sub.end());
 			w.fields.insert(d.w.fields.begin(), d.w.fields.end());
@@ -4899,6 +4972,17 @@ bool Emitter::needsKeep(FuncStmt *f) {
 		if (pureFns.count(f)) return false; // nothing it runs can drop a reference
 		if (f->name == "__destruct__") return false; // it runs from the C++ destructor: a handle to `this` made there must not own it
 		if (keepOpt && f->name.compare(0, 2, "__") != 0 && !unsafeKeep.count(f->name)) return false;
+		if (dtorClasses.empty() && hookHolders(COPY_HOOK).empty()) { // all it stores or removes are values that cannot hold an object of this class: every handle to `this` stays
+			const CInfo *c = fns[f].cls;
+			auto stays = [&](const FuncStmt *g) {
+				const Writes &w = writesOf(g, true);
+				if (w.all || !c || std::any_of(w.t.begin(), w.t.end(), [](const std::string &t) { return t.find("ys::Fn<") != std::string::npos; })) return false;
+				return std::none_of(w.drops.begin(), w.drops.end(), [&](TypeP t) { return mayHoldClass(t, c); });
+			};
+			bool ok = stays(f);
+			for (auto &kv : wMethods) if (ok && isHookName(kv.first)) for (const FuncStmt *h : kv.second) ok = ok && stays(h); // (a hook can run without a call in the tree: text, comparison)
+			if (ok) return false;
+		}
 		bool r = false;
 		// a value that holds no object and is no function: storing, clearing or printing it runs no user code and drops no object
 		auto plain = [&](TypeP t) { if (!t) return false; K k = kindOf(t); return scalarKind(k) || scalarListKind(k) || k == K::LX || k == K::VC || k == K::NM || k == K::N; };
@@ -4929,17 +5013,18 @@ bool Emitter::needsKeep(FuncStmt *f) {
 		return r;
 	}
 
-// the classes whose objects have a hook (`copies`: only `__copy__`), or hold an object that has one
-const std::set<std::string> &Emitter::hookHolders(bool copies) {
-		std::set<std::string> &r = hookHold[copies];
-		if (hookHoldDone[copies]) return r;
-		hookHoldDone[copies] = true;
+// the classes whose objects have a hook (of this kind), or hold an object that has one
+const std::set<std::string> &Emitter::hookHolders(HookKind kind) {
+		static const std::set<std::string> equal = {"__identical__", "__distinct__", "__equals__", "__differs__"};
+		std::set<std::string> &r = hookHold[kind];
+		if (hookHoldDone[kind]) return r;
+		hookHoldDone[kind] = true;
 		for (bool more = true; more;) {
 			more = false;
 			for (CInfo *ci : classOrder) {
 				if (r.count(ci->name)) continue;
 				bool in = false;
-				for (FuncStmt *m : ci->methods) in = in || (copies ? m->name == "__copy__" : isHookName(m->name));
+				for (FuncStmt *m : ci->methods) in = in || (kind == COPY_HOOK ? m->name == "__copy__" : kind == EQUAL_HOOK ? equal.count(m->name) > 0 : isHookName(m->name));
 				for (CInfo *o : classOrder) in = in || (r.count(o->name) && (isAncestor(o, ci) || isAncestor(ci, o)));
 				for (LetStmt *l : allFields(*ci)) in = in || holdsAny(l->sty, r);
 				if (in) { r.insert(ci->name); more = true; }
@@ -4951,35 +5036,67 @@ const std::set<std::string> &Emitter::hookHolders(bool copies) {
 // Can the body run a function of the program at the VM's next call level (or itself again)? Then it counts a level (ys::Frame); any other function only checks that one is free. The VM runs some
 // code in a run of its own, where levels are counted from 0: truth tests, text conversion, `+=` with `__plus_eq__`, `is in`, `$x`, destructors, functions given to a built-in. The levels of
 // a function that does nothing else are not counted, except where it could reach itself that way (a hook, a function that is itself given to a built-in): that must end in a RecursionError.
-bool Emitter::hasCalls(FuncStmt *f) {
+// callees: the functions it calls at the next level; known: nothing else counts a level there
+bool Emitter::hasCalls(FuncStmt *f, std::vector<const FuncStmt *> *callees, bool *known) {
 		bool calls = false;
+		auto other = [&] { calls = true; if (known) *known = false; };
+		auto user = [&](Expr *x) {
+			calls = true;
+			if (!callees) return;
+			const FuncStmt *d = x->res ? x->res->decl : nullptr;
+			if (!d && x->res && (x->res->kind == Resolved::Constructor || x->res->kind == Resolved::SuperCall)) return; // (a class without a constructor, or a built-in error class)
+			bool ok = d && fns.count(d) && x->res->kind != Resolved::FunctionValue && x->res->kind != Resolved::BoundMethod && x->res->kind != Resolved::UnboundMethod && (fns[d].cls || !rebound.count(d->name));
+			if (ok) for (auto &p : d->params) if (p.defaultValue) visit(p.defaultValue, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL) ok = false; });
+			if (ok) callees->push_back(d);
+			else *known = false;
+		};
 		const bool hook = isHookName(f->name);
-		const std::set<std::string> &held = hookHolders(!hook);
-		const std::set<std::string> &anyHook = hookHolders(false);
+		const std::set<std::string> &held = hookHolders(hook ? ANY_HOOK : COPY_HOOK);
+		const std::set<std::string> &anyHook = hookHolders(ANY_HOOK);
 		std::set<const Expr *> member; // `x` of `x.f` and `x.m()`: the object itself is not used as a value
 		auto isObj = [](Expr *e) { return e && e->sty && kindOf(e->sty) == K::O; };
-		auto holdsObj = [&](Expr *e) { return isObj(e) && holdsAny(e->sty, anyHook); };
+		auto holdsObj = [&](Expr *e, const std::set<std::string> &hooks) { return isObj(e) && holdsAny(e->sty, hooks); };
 		auto givesFn = [&](const std::vector<Expr *> &as) { // a function by name or in a variable; a lambda written here is judged by its own body
-			for (Expr *a : as) if (a->sty && kindOf(a->sty) == K::FN && a->type != ExprType::LAMBDA) calls = true;
+			for (Expr *a : as) if (a->sty && kindOf(a->sty) == K::FN && a->type != ExprType::LAMBDA) other();
 		};
 		visitStmts(f->body, [&](Stmt *s) {
 			if (s->type == StmtType::ASSIGN) {
 				auto *a = static_cast<AssignStmt *>(s);
 				if (a->op == TokenType::ASSIGN) { if (a->target->type == ExprType::INDEX) member.insert(a->target); } // (`obj[i] = v` runs `__put__` in a run of its own)
-				else if (isObj(a->target)) calls = true;
+				else if (isObj(a->target)) other();
 			}
-			if (s->type == StmtType::FOR_EACH) for (Expr *c : static_cast<ForEachStmt *>(s)->collections) if (isObj(c)) calls = true; // `__traverse__`, `__advance__`
+			if (s->type == StmtType::FOR_EACH) for (Expr *c : static_cast<ForEachStmt *>(s)->collections) if (isObj(c)) other(); // `__traverse__`, `__advance__`
 		}, [&](Expr *x) {
 			const auto kind = x->res ? x->res->kind : Resolved::UserFunction;
 			const bool builtin = x->res && (kind == Resolved::Builtin || kind == Resolved::BuiltinMethod || kind == Resolved::ModuleFunction);
-			if (x->type == ExprType::CALL) { if (builtin) givesFn(static_cast<CallExpr *>(x)->args); else calls = true; }
-			else if (x->type == ExprType::METHOD_CALL) { if (builtin) givesFn(static_cast<MethodCallExpr *>(x)->args); else calls = true; }
+			if (x->type == ExprType::CALL) {
+				auto *c = static_cast<CallExpr *>(x);
+				if (builtin) givesFn(c->args);
+				else if (c->name == "super" && c->args.empty()) calls = true; // (the method called on it is the callee)
+				else user(x);
+				if (builtin && c->name == "length" && c->args.size() == 1) member.insert(c->args[0]); // the length of a list or text runs no hook
+			}
+			else if (x->type == ExprType::METHOD_CALL) { if (builtin) givesFn(static_cast<MethodCallExpr *>(x)->args); else user(x); }
 			else if (x->type == ExprType::GET) member.insert(static_cast<GetExpr *>(x)->object);
 			else if (x->type == ExprType::BINARY) { // `===` and `==` name no hook in the tree
 				auto *b = static_cast<BinExpr *>(x);
-				if (b->op != TokenType::IS_IN && b->op != TokenType::IS_NOT_IN && b->op != TokenType::IS && b->op != TokenType::IS_NOT && (x->res || (!anyHook.empty() && (holdsObj(b->left) || holdsObj(b->right))))) calls = true;
-			} else if (x->res && (kind == Resolved::Magic || kind == Resolved::MagicReverse) && !member.count(x)) calls = true;
-			if (!held.empty() && !member.count(x) && holdsAny(x->sty, held)) calls = true;
+				const auto &hooks = b->op == TokenType::STRICT_EQ || b->op == TokenType::STRICT_NEQ ? hookHolders(EQUAL_HOOK) : anyHook;
+				if (b->op != TokenType::IS_IN && b->op != TokenType::IS_NOT_IN && b->op != TokenType::IS && b->op != TokenType::IS_NOT && (x->res || (!hooks.empty() && (holdsObj(b->left, hooks) || holdsObj(b->right, hooks))))) {
+					if (x->res && x->res->decl) user(x);
+					else if (b->op == TokenType::STRICT_EQ || b->op == TokenType::STRICT_NEQ) { // the left object's `__identical__` / `__distinct__`, else the right one's; without any: identity
+						calls = true;
+						const char *name = b->op == TokenType::STRICT_EQ ? "__identical__" : "__distinct__";
+						if (callees) for (auto &kv : fns) if (kv.second.cls && kv.first->name == name) for (Expr *side : {b->left, b->right}) {
+							auto c = isObj(side) ? classes.find(side->sty->name) : classes.end();
+							if (isObj(side) && (c == classes.end() || isAncestor(&c->second, kv.second.cls) || isAncestor(kv.second.cls, &c->second))) callees->push_back(kv.first);
+						}
+					} else other();
+				}
+			} else if (x->res && (kind == Resolved::Magic || kind == Resolved::MagicReverse) && !member.count(x)) user(x);
+			if (!held.empty() && !member.count(x) && holdsAny(x->sty, held)) {
+				calls = true;
+				if (known && (!isOperatorHook(f->name) || holdsAny(x->sty, hookHolders(COPY_HOOK)))) *known = false;
+			}
 		});
 		return calls;
 	}

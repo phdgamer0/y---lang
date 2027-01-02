@@ -271,9 +271,9 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			if (isCompileOnly && interp) {
 				if (interp->env->existsLocal(modName) && interp->env->vars.at(modName).isConst) {
 					// the same module imported again: already registered
-				} else if (interp->modules.find(imp->libName) != interp->modules.end()) {
+				} else if (interp->builtinModule(imp->libName)) {
 					interp->modules[imp->libName](interp->env, {});
-				} else if (interp->modules.find(modName) != interp->modules.end()) {
+				} else if (interp->builtinModule(modName)) {
 					interp->modules[modName](interp->env, {});
 				} else {
 					// To avoid throwing false positives if it's a valid local .ymm file import, we just define it as a dummy NoType.
@@ -292,7 +292,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				}
 			}
 			if (isCompileOnly && interp) {
-				if (interp->modules.find(imp->libName) != interp->modules.end()) {
+				if (interp->builtinModule(imp->libName)) {
 					importNames([&](const std::string &lib, const std::vector<std::string> &names, const std::shared_ptr<Env> &env) { interp->modules[lib](env, names); }, imp->libName, imp->symbols, interp->env);
 				} else {
 					// If we can't statically find the module, just register the symbols so they don't throw NameError.
@@ -2441,6 +2441,17 @@ void ByteCodeCompiler::endScope(int line, int col) {
 		}
 	}
 
+bool ByteCodeCompiler::markTaskResult(Expr *e) { // compiles `e` as `__task_result(e)`: cancelled, this task has no result to give, so its join() raises (ruling of 2 Jan 2027)
+	if (e == markedTask || !e->startsTask) return false;
+	markedTask = e;
+	vector<CopyMode> modes(1, CopyMode::SHALLOW);
+	auto *call = new CallExpr("__task_result", {e}, modes);
+	call->line = e->line;
+	call->col = e->col;
+	compile(call);
+	return true;
+}
+
 void ByteCodeCompiler::compile(Expr *e) {
 		if (!e)
 			return;
@@ -2767,6 +2778,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 			auto c = static_cast<CallExpr *>(e);
 			if (isCTLE)
 				throw CTLEAbort(); // No function calls allowed in compile-time loops yet!
+			if (markTaskResult(e)) break;
 			if (c->nativeSpec && c->name == "stack_array" && c->args.size() == 1) { // D191: `stack_array[T, N](xs)` is `__sa_from(xs, N, "stack_array[T, N]")` (N is the written size expression)
 				vector<CopyMode> m(3, CopyMode::SHALLOW);
 				auto *call = new CallExpr("__sa_from", {c->args[0], c->nativeSpec->sizeExpr, new StringExpr(c->nativeTag)}, m);
@@ -3045,6 +3057,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 		}
 		case ExprType::METHOD_CALL: {
 			auto m = static_cast<MethodCallExpr *>(e);
+			if (markTaskResult(e)) break;
 			if (m->object->type == ExprType::VAR && !gUserDeclared.count(static_cast<VarExpr *>(m->object)->name) && resolveLocal(static_cast<VarExpr *>(m->object)->name) == -1) { // `Json.stringify(d, %indent = 2)`: a built-in module
 				const string &mod = static_cast<VarExpr *>(m->object)->name;
 				string fk, fm;

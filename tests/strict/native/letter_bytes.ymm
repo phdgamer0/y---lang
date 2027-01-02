@@ -1,0 +1,91 @@
+#mode=strict
+~ a letter of a text is kept as its byte while the code only looks at it
+
+define function kinds(const s: str) -> str: {
+   let out := ""
+   for const c in s do: {
+      if c >= "0" and c <= "9": { out.append("d") }
+      elif c is in "+-*/": { out.append("o") }
+      elif c is in ["(", ")"]: { out.append("p") }
+      elif c is in ["let", "x", "y"]: { out.append("n") }
+      elif c is not in "abc \n'\\": { out.append("?") }
+      elif "b" === c: { out.append("B") }
+      elif c !== " ": { out.append(c) }
+      else: { out.append("_") }
+   }
+   return out
+}
+
+define function order(const s: str) -> list[bool]: {
+   let out: list[bool] = []
+   for let i = 0 if i + 1 < length(s) then i++ do: {
+      let const a := s[i]
+      let const b := s[i + 1]
+      out.append(a < b)
+      out.append(a >= b)
+      out.append("m" > a)
+      out.append(a < "mm")
+      out.append("" < a)
+   }
+   return out
+}
+
+define function keep(const s: str) -> list[str]: {
+   let out: list[str] = []
+   for const c in s do: { out.append(c) }
+   return out
+}
+
+define function counted(const s: str) -> dict[str, int]: {
+   let out: dict[str, int] = {}
+   for const c in s do: { out[c] = out.get(c, 0) + 1 }
+   return out
+}
+
+define function changed(const s: str) -> str: {
+   let out := ""
+   for c in s do: {
+      if c === "a": { c = "<a>" }
+      c.append(".")
+      out += c
+   }
+   return out
+}
+
+define function closures(const s: str) -> list[str]: {
+   let fs: list[function[() -> str]] = []
+   for const c in s do: {
+      let const f: function[() -> str] = define lambda function<<c>>() -> str: { return c + c }
+      fs.append(f)
+   }
+   let out: list[str] = []
+   for const f in fs do: { out.append(f()) }
+   return out
+}
+
+define function twice(const c: str) -> str: { return c + c }
+
+define function picks(const s: str, const at: int) -> str: {
+   let const c := s[at]
+   let out := f"[{c}]"
+   out.append(c)
+   out += c
+   out += twice(c)
+   if length(c) === 1 and ord(c) > 96: { return out + c.uppered() }
+   return c
+}
+
+define function same(const a: str, const b: str) -> int: {
+   let n := 0
+   for const x in a do: { for const y in b do: { if x === y: { n += 1 } } }
+   return n
+}
+
+define function main() -> None: {
+   println(kinds("12+(x)ab c\n'\\é~"))
+   println(order("amzMé"))
+   println(keep("héy"), counted("abca b"))
+   println(changed("banana"), closures("xyz"))
+   println(picks("hello", 1), picks("A-1", 1), same("banana", "bandana"))
+   try: { println(picks("abc", 3)) } catch IndexError as e do: { println(e.message) }
+}

@@ -48,14 +48,14 @@ define class Deque[T]: {
          return x
       }
       define function peek_front() -> T: {
-         if self.__count__() === 0: { throw IndexError("peek of an empty Deque") }
-         let x: T = self.__at__(0)
-         return x
+         if length(self.front) > self.fh: { return self.front[length(self.front) - 1] }
+         if length(self.back) === self.bh: { throw IndexError("peek of an empty Deque") }
+         return self.back[self.bh]
       }
       define function peek_back() -> T: {
-         if self.__count__() === 0: { throw IndexError("peek of an empty Deque") }
-         let x: T = self.__at__(-1)
-         return x
+         if length(self.back) > self.bh: { return self.back[length(self.back) - 1] }
+         if length(self.front) === self.fh: { throw IndexError("peek of an empty Deque") }
+         return self.front[self.fh]
       }
       define function __at__(const i: int) -> T: {
          let n := self.__count__()

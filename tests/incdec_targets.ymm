@@ -1,9 +1,9 @@
 ~ `++` and `--` work wherever `+= 1` does: static fields, fixed-width fields and elements, bytes, vectors, objects with __at__ / __put__
 define class A: {
    #public:
-      static n: int = 0
-      static let const K = 3
-      static u: uint8 = 254u8
+      let n: int = 0
+      let const K = 3
+      let u: uint8 = 254u8
       define function __construct__() -> object: { let self.w: uint8 = 254u8 let self.z = 1 }
       define function __at__(i): { return self.z + i }
       define function __put__(i, v): { self.z = v - i }

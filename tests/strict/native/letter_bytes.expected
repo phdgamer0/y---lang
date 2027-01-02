@@ -1,0 +1,17 @@
+warning[W0040 loop-variable-reassigned]: the loop variable 'c' is overwritten
+  --> letter_bytes.Y:48:23
+   |
+48 |       if c === "a": { c = "<a>" }
+   |                       ^
+   = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @c in ...` to change the elements, or use another name
+
+warning: letter_bytes.Y (1 warning)
+ddopnpaB_c
+'\???
+[true, false, true, true, true, true, false, false, true, true, false, true, false, false, true, true, false, true, true, true, false, true, false, false, true]
+["h", "�", "�", "y"] {"a" : 2, "b" : 2, "c" : 1, " " : 1}
+b.<a>.n.<a>.n.<a>. ["xx", "yy", "zz"]
+[e]eeeeE - 14
+String index out of range
+Program finished successfully in X seconds with code 0
+rc=0

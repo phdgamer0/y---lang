@@ -1,0 +1,66 @@
+#mode=strict
+~ a switch whose cases are all texts of one byte compares numbers; every other text takes the default
+
+define class Lexer: {
+   #public:
+      define function __construct__(const text: str) -> object: { let self.now: str = text }
+      define function kind() -> str: {
+         switch self.now: {
+            case "\n" then do: { return "line" }
+            case "'" then do: { return "quote" }
+            case "\\" then do: { return "slash" }
+            case "7" then do: { return "seven" }
+            default do: { return "other" }
+         }
+      }
+      define function walk() -> str: {
+         let out := ""
+         switch self.now: {
+            case "a" then do: { out.append("A") self.now = "b" }
+            case "b" then do: { out.append("B") self.now = "cc" }
+            default do: { out.append("?") break }
+         }
+         return out
+      }
+   #protected:
+   #private:
+}
+
+define function step(const c: str) -> int: {
+   switch c: {
+      case "u" then do: { return 1 }
+      case "d" then do: { return 2 }
+      case " " then do: { return 3 }
+      default do: { return 0 }
+   }
+}
+
+define function mixed(const c: str) -> int: {
+   switch c: {
+      case "u" then do: { return 1 }
+      case "up" then do: { return 2 }
+      case "" then do: { return 3 }
+      default do: { return 0 }
+   }
+}
+
+define function main() -> None: {
+   for const t in ["u", "d", " ", "", "ud", "é", "U"] do: { println(t, step(t), mixed(t)) }
+   println(mixed("up"))
+   for const t in ["\n", "'", "\\", "7", "", "77"] do: { println(Lexer(t).kind()) }
+   println(Lexer("a").walk(), Lexer("b").walk(), Lexer("c").walk())
+   const_walk("ud x")
+}
+
+define function const_walk(const s: str) -> None: {
+   let total := 0
+   for const c in s do: { total += step(c) }
+   for let i = 0 if i < length(s) then i++ do: {
+      switch s[i]: {
+         case "u" then do: { total += 10 break }
+         case "x" then do: { total += 100 break }
+         default do: { break }
+      }
+   }
+   println(total)
+}

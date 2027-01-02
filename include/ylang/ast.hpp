@@ -20,6 +20,7 @@ struct Expr {
 	ExprType type;
 	int line = 0;
 	int col = 0;
+	bool startsTask = false; // strict files: starts a task that has a result type (markTasks, src/strict_check.cpp)
 	const SType *sty = nullptr;	  // strict files: the static type of this expression
 	const Resolved *res = nullptr; // strict files: the resolved call target / magic method
 	Expr(ExprType t) : type(t) {}

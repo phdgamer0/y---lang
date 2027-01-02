@@ -1,0 +1,37 @@
+error[E0008 SyntaxError]: only `let` and `define` can stand directly in a class body: this statement would never run
+ --> bad_class_body.Y:6:3
+  |
+6 |   println("never")
+  |   ^^^^^^^
+  = help: move it into `__construct__` (it then runs for every new object) or into a method
+
+error[E0008 SyntaxError]: only `let` and `define` can stand directly in a class body: this statement would never run
+  --> bad_class_body.Y:12:5
+   |
+12 |     for const i in 0..3 do: { println(i) }
+   |     ^^^
+   = help: move it into `__construct__` (it then runs for every new object) or into a method
+
+error[E0008 SyntaxError]: only `let` and `define` can stand directly in a class body: this statement would never run
+  --> bad_class_body.Y:17:3
+   |
+17 |   if 1 < 2: { println("no") }
+   |   ^^
+   = help: move it into `__construct__` (it then runs for every new object) or into a method
+
+error[E0008 SyntaxError]: only `let` and `define` can stand directly in a class body: this statement would never run
+  --> bad_class_body.Y:18:3
+   |
+18 |   made = 5
+   |   ^^^^
+   = help: move it into `__construct__` (it then runs for every new object) or into a method
+
+error[E0008 SyntaxError]: only `let` and `define` can stand directly in a class body: this statement would never run
+  --> bad_class_body.Y:21:3
+   |
+21 |   skip
+   |   ^^^^
+   = help: move it into `__construct__` (it then runs for every new object) or into a method
+
+error: could not compile bad_class_body.Y (5 errors)
+rc=1

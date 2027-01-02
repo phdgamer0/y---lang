@@ -192,6 +192,7 @@ void at_thread_end(void (*f)()) {
 }
 #ifdef __MINGW32__
 void frame_slow(int file) { if (stack_low()) frame_raise(file); }
+bool room_slow(size_t bytes) { return !stack_low(bytes); }
 #endif
 [[noreturn]] void raise_key(const std::string &key, bool del, int line, int col) {
 	raise("KeyError", del ? "Cannot delete key " + key + ": it is not in the dictionary" : "Key not found: " + key, line, col);
@@ -209,6 +210,11 @@ void frame_slow(int file) { if (stack_low()) frame_raise(file); }
 [[noreturn]] void raise_index(int line, int col) { raise("IndexError", "List index out of range", line, col); }
 [[noreturn]] void raise_zero_div(int line, int col) { raise("DivisionByZeroError", "Division by zero", line, col); }
 [[noreturn]] void raise_zero_mod(int line, int col) { raise("DivisionByZeroError", "Modulo by zero", line, col); }
+const std::string *const letters = [] {
+	auto *t = new std::string[256];
+	for (int c = 0; c < 256; c++) t[c].assign(1, (char)c);
+	return t;
+}();
 [[noreturn]] void raise_str_index(const char *msg, int line, int col) { raise("IndexError", msg, line, col); }
 size_t room_wanted(size_t size, double more, size_t bytes) {
 	const size_t most = ((size_t)1 << 26) / bytes;
@@ -834,11 +840,10 @@ SliceRun slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, I c, int line,
 	return {start, step, start > end ? (size_t)((uint64_t)(start - end - 1) / (0 - (uint64_t)step) + 1) : 0};
 }
 bool str_has(const std::string &needle, const std::string &s) { return s.find(needle) != std::string::npos; }
-void range_fail(i64 a, i64 b, i64 s, int line, int col, bool call) {
+void range_odd(i64 a, i64 b, i64 s, int line, int col, bool call) {
 	const i64 lim = (i64)1 << 53;
 	if (a > lim || a < -lim || b > lim || b < -lim || s > lim || s < -lim) raise("OverflowError", "range bound is too large (limit 2**53)", line, col);
 	if (s == 0) raise("ValueError", call ? "range() step must not be zero" : "range step must not be zero", line, col);
-	raise("InternalError", "range_fail: nothing to report", line, col);
 }
 
 // list(a..b..s): the VM makes the range value (bounds checked), then converts it (more than a million steps is a MemoryError)
@@ -1231,7 +1236,7 @@ static Value module_ns(const std::string &top) {
 	static std::map<std::string, Value> bound;
 	auto it = bound.find(top);
 	if (it != bound.end()) return it->second;
-	if (b.interp.modules.count(top)) return bound[top] = bind_builtin(top);
+	if (b.interp.builtinModule(top)) return bound[top] = bind_builtin(top);
 	b.interp.resolveImport(top, {}, b.interp.env);
 	return bound[top] = b.interp.env->get(top);
 }

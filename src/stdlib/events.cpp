@@ -25,6 +25,26 @@
 #undef Success
 #undef None
 #undef Bool
+#include <dlfcn.h>
+// X11 is loaded when a program imports Events, not at the start of every program
+namespace {
+struct X11Api {
+	void *x = dlopen("libX11.so.6", RTLD_NOW), *t = dlopen("libXtst.so.6", RTLD_NOW);
+	template <class F> F *get(void *lib, const char *name, F *) { return lib ? reinterpret_cast<F *>(dlsym(lib, name)) : nullptr; }
+#define X11_CALL(lib, name) decltype(&::name) name = get(lib, #name, static_cast<decltype(&::name)>(nullptr));
+	X11_CALL(x, XOpenDisplay) X11_CALL(x, XFlush) X11_CALL(x, XKeysymToKeycode) X11_CALL(x, XQueryKeymap)
+	X11_CALL(t, XTestFakeKeyEvent) X11_CALL(t, XTestFakeButtonEvent) X11_CALL(t, XTestFakeMotionEvent)
+#undef X11_CALL
+};
+const X11Api &x11() { static const X11Api api; return api; }
+} // namespace
+#define XOpenDisplay(name) (x11().x && x11().t ? x11().XOpenDisplay(name) : nullptr)
+#define XFlush x11().XFlush
+#define XKeysymToKeycode x11().XKeysymToKeycode
+#define XQueryKeymap x11().XQueryKeymap
+#define XTestFakeKeyEvent x11().XTestFakeKeyEvent
+#define XTestFakeButtonEvent x11().XTestFakeButtonEvent
+#define XTestFakeMotionEvent x11().XTestFakeMotionEvent
 #elif !defined(_WIN32)
 // shortcut: no X11/XTest here (macOS, headless Linux), so the Events module is a no-op; port to Quartz events for macOS support
 typedef struct _XDisplay Display;

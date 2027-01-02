@@ -2,6 +2,11 @@
 ~ Cleanup of a cancelled task (a finally block, a handler of CancelledError, a __destruct__) may wait, whether the cancellation came before it or during it; the tasks that it started are cancelled with it.
 
 ~ ---- cancel waits
+define function wait_end[T](const t: Task[T]) -> None: { ~ a cancelled task has no result: join() raises
+   try: { t.join() } catch TaskFailedError as e do: {
+      if not e.message.ends_with("it has no result"): { throw e }
+   }
+}
 define class QK: {
    #public:
       define function __construct__(const n: int) -> object: { let self.n : int = n  }
@@ -178,7 +183,7 @@ define function part_y() -> None: {
       let const t: Task[int] = spawn run_y(k)
       sleep(0.012)
       t.cancel()
-      t.join()
+      wait_end(t)
       println("done", k, t.cancelled())
    }
 }
@@ -247,22 +252,22 @@ define function part_aa() -> None: {
    let const a: Task[int] = spawn work_aa(1)
    sleep(0.012)
    a.cancel()
-   a.join()
+   wait_end(a)
    println("work", a.cancelled())
    let const b: Task[int] = spawn turns_aa(1)
    sleep(0.012)
    b.cancel()
-   b.join()
+   wait_end(b)
    println("turns", b.cancelled())
    let const c: Task[int] = spawn objects_aa(1)
    sleep(0.004)
    c.cancel()
-   c.join()
+   wait_end(c)
    println("objects", c.cancelled())
    let const d: Task[int] = spawn by_error_aa(1)
    sleep(0.012)
    d.cancel()
-   d.join()
+   wait_end(d)
    println("by_error", d.cancelled())
 }
 
@@ -275,7 +280,7 @@ define function child_ad(const n: int) -> int: {
 define function by_join_ad(const n: int) -> int: {
    let const t: Task[int] = spawn child_ad(n)
    try: { sleep(3.0) } finally do: {
-      t.join()
+      wait_end(t)
       println("   joined", n)
    }
    return n
@@ -284,7 +289,7 @@ define function in_cleanup_ad(const n: int) -> int: {
    let const t: Task[int] = spawn child_ad(n)
    try: { println("   work", n) } finally do: {
       println("   joining", n)
-      t.join()
+      wait_end(t)
       println("   joined", n, t.cancelled())
    }
    sleep(0.004)
@@ -305,7 +310,7 @@ define function quick_ad(const n: int) -> int: {
 define function chain_ad(const n: int) -> int: {
    let const t: Task[int] = spawn in_cleanup_ad(n)
    try: { println("   chain", n) } finally do: {
-      t.join()
+      wait_end(t)
       println("   chain joined", n)
    }
    sleep(0.004)
@@ -321,22 +326,22 @@ define function part_ad() -> None: {
    let const a: Task[int] = spawn by_join_ad(1)
    sleep(0.012)
    a.cancel()
-   a.join()
+   wait_end(a)
    println("by_join", a.cancelled())
    let const b: Task[int] = spawn in_cleanup_ad(2)
    sleep(0.012)
    b.cancel()
-   b.join()
+   wait_end(b)
    println("in_cleanup", b.cancelled())
    let const c: Task[int] = spawn late_ad(3)
    sleep(0.012)
    c.cancel()
-   c.join()
+   wait_end(c)
    println("late", c.cancelled())
    let const d: Task[int] = spawn chain_ad(4)
    sleep(0.012)
    d.cancel()
-   d.join()
+   wait_end(d)
    println("chain", d.cancelled())
    let const e: Task[int] = spawn other_ad(5)
    println(e.join())

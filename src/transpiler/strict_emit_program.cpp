@@ -425,6 +425,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 							fns[x.second].wide = fns[y.second].wide = true;
 						}
 					}
+		sameParams();
 		for (auto &kv : bySig) { // one C++ result type for every method of an override group
 			bool any = false;
 			for (auto &x : kv.second) any = any || fns[x.second].wide;
@@ -493,6 +494,7 @@ bool Emitter::run(const std::vector<Stmt *> &program0, const std::string &script
 			for (size_t i = 0; i < cts.size(); i++) ci->factories[cts[i]] = factoryName(ci->name, i, cts.size());
 		}
 		for (auto &kv : fns) kv.second.leaf = !hasCalls(kv.second.f);
+		findDepths();
 		std::string fwd, structs, classDefs;
 		for (auto &m : mods) { // each module's top level becomes a function that runs once, when first imported
 			std::string saved = top;
@@ -1041,6 +1043,8 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 		for (FuncStmt *f : ci.methods) {
 			FnInfo &fi = fns[f];
 			st += std::string("    ") + (fi.isVirtual ? "virtual " : "") + (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy) + (fi.retFld ? " &" : "")) + " " + fi.cpp + "(" + csParams(fi, true) + ");\n";
+			if (asksOnce(fi)) st += std::string("    ") + (fi.isCtor ? std::string("void") : cppK(fi.ret, fi.retTy) + (fi.retFld ? " &" : "")) + " " + fi.cpp + "__deep(" + csParams(fi, true) + ");\n";
+			for (const char *twin : {"__in(", "__deep("}) if (twin[2] == 'i' ? hasTwin(fi) : hasDeep(fi)) st += std::string("    ") + (fi.isVirtual ? "virtual " : "") + (fi.isCtor ? std::string("void") : cppK(fi.ret, fi.retTy) + (fi.retFld ? " &" : "")) + " " + fi.cpp + twin + csParams(fi, true) + ");\n";
 			if (fi.cellTwin) st += "    ys::Cp<" + cppK(fi.ret, fi.retTy) + "> " + fi.cpp + "__cell(" + csParams(fi, true) + ");\n"; // generics v5.1: the twins of a method
 			if (fi.refTwin) st += "    " + cppK(fi.ret, fi.retTy) + " &" + fi.cpp + "__ref(" + csParams(fi, true) + ");\n";
 			if (toEligible(fi)) st += "    void " + fi.cpp + "__to(ys::Wr &" + (csParams(fi, true).empty() ? std::string() : ", " + csParams(fi, true)) + ");\n"; // speed/text 5: defined when a join uses it
@@ -1343,6 +1347,7 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 			ci.factories[cts[i]] = nm;
 			std::string args;
 			for (size_t k = 0; k < fi.argNames.size(); k++) args += (k ? ", " : "") + fi.argNames[k];
+			const size_t start = d.size();
 			std::string sig = "static " + H + " " + nm + "(" + fi.params + ")";
 			protos += sig + ";\n";
 			d += sig + " {\n" + "    auto ys_new = ys::" + (refilled.count(ci.name) ? "Spare<" + C + ">::get" : (val ? "hmk<" : "omk<") + C + ">") + "();\n" + "";
@@ -1357,6 +1362,17 @@ void Emitter::emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::
 				for (CInfo *x : chain) d += "    ys_new->ys_init_" + x->name + "();\n";
 			}
 			d += "    ys_new->" + std::string(fi.cls != &ci ? CN(fi.cls->name) + "::" : "") + fi.cpp + "(" + args + ");\n    return ys_new;\n}\n";
+			if (hasTwin(fi)) { // the same object for callers in `__in` and `__deep` bodies (strict_emit_levels.cpp)
+				const std::string plain = d.substr(start);
+				for (const char *twin : {"__in", "__deep"}) {
+					if (twin[2] == 'd' && !hasDeep(fi)) continue;
+					std::string t = plain;
+					t.insert(t.find(nm + "(") + nm.size(), twin);
+					t.insert(t.rfind(fi.cpp + "(") + fi.cpp.size(), twin);
+					protos += t.substr(0, t.find(" {\n")) + ";\n";
+					d += t;
+				}
+			}
 		}
 		for (FuncStmt *f : ci.methods) emitFunc(fns[f]);
 	}
@@ -1860,6 +1876,8 @@ FnInfo *Emitter::refVariant(FnInfo &base, unsigned mask, int line, int col) {
 		fi.f = nf;
 		fi.cpp = base.cpp + "_r" + std::to_string(mask);
 		fi.params.clear();
+		fi.decls.clear();
+		fi.copyIn.clear();
 		fi.argNames.clear();
 		fi.cref.clear();
 		fi.bref.clear();
@@ -1893,6 +1911,8 @@ FnInfo *Emitter::constVariant(FnInfo &base, unsigned mask, int line, int col) {
 		fi.f = nf;
 		fi.cpp = base.cpp + "_c" + std::to_string(mask);
 		fi.params.clear();
+		fi.decls.clear();
+		fi.copyIn.clear();
 		fi.argNames.clear();
 		fi.cref.clear();
 		fi.bref.clear();

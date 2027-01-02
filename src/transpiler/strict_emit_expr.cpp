@@ -34,7 +34,7 @@ Em Emitter::ex(Expr *e, bool discard) {
 		if (!rawEm.empty()) if (auto rw = rawEm.find(e); rw != rawEm.end()) return rw->second;
 		if (e->type == ExprType::LIST || e->type == ExprType::TUPLE || e->type == ExprType::DICT || e->type == ExprType::METHOD_CALL) { // N9: a stored in-place result
 			bool store = e->type != ExprType::METHOD_CALL;
-			if (!store) { const std::string &mn = static_cast<MethodCallExpr *>(e)->method; store = mn == "append" || mn == "insert" || mn == "add" || mn == "push" || mn == "extend_one"; }
+			if (!store) store = putsInto(static_cast<MethodCallExpr *>(e));
 			if (store) for (Expr *k : aliasKids(e)) aliasStore(k);
 		}
 		if (e->type == ExprType::INDEX || e->type == ExprType::METHOD_CALL) { // `s[f()]`, `s.append(f())` where f gives s a new string: the VM works on the old one
@@ -150,7 +150,11 @@ void Emitter::switchStmt(SwitchStmt *sw, std::string &out, int d) {
 		std::string t = tmp();
 		std::string ty = (T.k == K::U || T.k == K::NM || T.k == K::P) ? cppT(T.ty) : T.k == K::NL ? "std::nullptr_t" : T.k == K::O ? cppT(T.ty) : (T.k == K::LI || T.k == K::LF || T.k == K::LB) ? cppK(T.k, T.ty) : T.big ? "ys::I" : T.k == K::B ? "bool" : T.k == K::I ? "long long" : T.k == K::F ? "double" : "std::string"; // LT2: None and lists of scalars too
 		// the VM re-evaluates the subject after a body that does not leave: the switch is a loop
-		out += I + "for (;;) {\n" + I + "    " + ty + " " + t + " = " + T.c + ";\n";
+		bool named = T.k == K::S && (isOneStrAt(T.c) || T.c.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_->$") == std::string::npos); // a variable, a field: the text is only read before a body runs, no copy
+		for (auto &c : sw->cases) named = named && c.value->type == ExprType::STRING;
+		bool letters = named && !sw->cases.empty(); // every case is one byte: the C++ compiler compares (or jumps by) a number
+		for (auto &c : sw->cases) letters = letters && static_cast<StringExpr *>(c.value)->val.size() == 1;
+		out += I + "for (;;) {\n" + I + "    " + (letters ? "const int " + t + " = " + (isOneStrAt(T.c) ? "(unsigned char)" + oneCh(T.c) : "ys::only_ch(" + T.c + ")") : (named ? "const std::string &" : ty + " ") + t + " = " + T.c) + ";\n";
 		Em tv{t, T.k, T.big, T.ty};
 		loops.push_back({"", true});
 		bool first = true;
@@ -158,7 +162,11 @@ void Emitter::switchStmt(SwitchStmt *sw, std::string &out, int d) {
 		out += chain.begin(I + "    ");
 		for (auto &c : sw->cases) {
 			Em C = ex(c.value);
-			std::string cond = binary(TokenType::STRICT_EQ, tv, C, false, false, c.value, nullptr, c.value->line, c.value->col, sw->target->sty, c.value->sty).c;
+			std::string cond;
+			if (letters) {
+				const unsigned char b = (unsigned char)static_cast<StringExpr *>(c.value)->val[0];
+				cond = t + " == " + (std::isalnum(b) ? std::string("'") + (char)b + "'" : std::to_string((int)b));
+			} else cond = binary(TokenType::STRICT_EQ, tv, C, false, false, c.value, nullptr, c.value->line, c.value->col, sw->target->sty, c.value->sty).c;
 			out += I + "    " + (first ? "" : chain.next(I + "    ")) + "if (" + cond + ") {\n";
 			first = false;
 			scoped(c.body, out, d + 2);
@@ -293,6 +301,7 @@ std::string Emitter::strAppend(const std::string &place, const std::string &text
 	size_t n;
 	if (asStrLit(text, q, n)) return n <= 8 ? "ys::sapp(" + place + ", " + q + ", " + std::to_string(n) + ")" : place + ".append(" + q + ", " + std::to_string(n) + ")"; // sp16
 	auto it = textOf.find(text);
+	if (isOneStrAt(text)) return "ys::sapp(" + place + ", " + oneCh(text) + ")";
 	if (it == textOf.end() || !(own || it->second.quiet)) return "ys::sapp(" + place + ", " + text + ")";
 	return it->second.p.empty() ? "(void)0" : "ys::text_add(" + place + ", {" + pieceList(it->second) + "})";
 }
@@ -2919,6 +2928,23 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		const char *s = op == TokenType::LT ? sym[0] : op == TokenType::GT ? sym[1] : op == TokenType::LTE ? sym[2] : sym[3];
 		static const char *ifn[4] = {"ys::lt", "ys::gt", "ys::le", "ys::ge"};
 		const char *fn = op == TokenType::LT ? ifn[0] : op == TokenType::GT ? ifn[1] : op == TokenType::LTE ? ifn[2] : ifn[3];
+		if (L.k == K::S && R.k == K::S) { // `c >= "0"`: a letter against a text of one byte, both as numbers
+			auto num = [&](const std::string &c, std::string &type) {
+				std::string q; size_t n;
+				if (isOneStrAt(c)) { type = "char"; return oneCh(c); }
+				if (!asStrLit(c, q, n) || n != 1) return std::string();
+				type = "";
+				return q;
+			};
+			std::string lt, rt;
+			const std::string l = num(L.c, lt), r = num(R.c, rt);
+			if (!l.empty() && !r.empty() && (lt == "char" || rt == "char")) {
+				auto lit = [](const std::string &q) { return "ys::only_ch(" + q + ")"; };
+				if (rt.empty()) return Em{"((unsigned char)" + l + s + lit(r) + ")", K::B};
+				if (lt.empty()) return Em{"(" + lit(l) + s + "(unsigned char)" + r + ")", K::B};
+				return Em{seq(l, "char", r, "char", [&](std::string a, std::string c) { return "((unsigned char)" + a + s + "(unsigned char)" + c + ")"; }), K::B};
+			}
+		}
 		if (L.k == K::S && R.k == K::S) return Em{seq(L.c, "std::string", R.c, "std::string", [&](std::string a, std::string c) { return "(ys::str_cmp(" + a + ", " + c + ")" + s + "0)"; }), K::B};
 		if (L.k == R.k && (L.k == K::LI || L.k == K::LF || L.k == K::LB)) // lessSeq of the VM: element by element, then the length
 			return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
@@ -3066,6 +3092,9 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			auto &els = static_cast<ListExpr *>(rexpr)->elements;
 			bool plain = !els.empty() && els.size() <= 8;
 			for (Expr *x : els) { plain = plain && x->type == ExprType::STRING && static_cast<StringExpr *>(x)->val.size() < 64; if (plain) lits += ", " + quote(static_cast<StringExpr *>(x)->val); }
+			std::string set; // texts of one byte each: a letter is looked up in them like in `c is in "+-"`
+			for (Expr *x : els) if (plain && static_cast<StringExpr *>(x)->val.size() == 1) set += static_cast<StringExpr *>(x)->val;
+			if (plain && set.size() == els.size() && isOneStrAt(L.c)) return Em{(neg ? "(!" : "(") + ("ys::str_has(" + oneCh(L.c) + ", " + quote(set)) + "))", K::B};
 			if (plain) return Em{(neg ? "(!" : "(") + ("ys::str_in(" + L.c + lits) + "))", K::B};
 		}
 		// D149: a list / set literal of plain constants is a temporary nobody can observe: built once into a function-local static (no heap allocation per test)
@@ -3076,6 +3105,8 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			VarInfo *cv = find(static_cast<VarExpr *>(rexpr)->name);
 			if (cv && !cv->constLit.empty() && cv->k == R.k && cv->cpp == R.c) R.c = hoistStatic(cv->constLit);
 		}
+		size_t n = 0;
+		if (std::string q; fn == "ys::str_has" && L.c[0] != '\001' && asStrLit(R.c, q, n)) return Em{(neg ? "(!" : "(") + ("ys::str_has(" + (isOneStrAt(L.c) ? oneCh(L.c) : L.c) + ", " + q + "))"), K::B};
 		std::string r = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { return fn + "(" + (okeyIn.empty() ? a : okeyIn + "(" + a + ")") + ", " + b + ")"; });
 		return Em{(neg ? "(!" : "(") + r + ")", K::B};
 	}

@@ -1,0 +1,55 @@
+#mode=strict
+~ a method whose own object loses its last other handle while it runs
+
+define class Node: {
+   #public:
+      define function __construct__(const tag: int) -> object: { let self.tag: int = tag }
+      define function empties(xs: list[Node]) -> int: {
+         xs.clear()
+         let const fresh: list[Node] = [Node(90), Node(91)]
+         return self.tag + length(fresh)
+      }
+      define function swaps(other: Node) -> int: {
+         other = Node(50)
+         let const fresh := Node(60)
+         return self.tag + other.tag + fresh.tag
+      }
+      define function leaves(home: Home) -> int: {
+         home.leave()
+         let const fresh := Node(70)
+         return self.tag + fresh.tag
+      }
+      define function counts(n: int) -> int: {
+         n += self.tag
+         return n
+      }
+   #protected:
+   #private:
+}
+
+define class Home: {
+   #public:
+      define function __construct__() -> object: { let self.node: Node | None = Node(7) }
+      define function leave() -> None: { self.node = None }
+      define function ask() -> int: {
+         let const n: Node | None = self.node
+         if n is None: { return -1 }
+         return n.tag
+      }
+   #protected:
+   #private:
+}
+
+define function made(const k: int) -> list[Node]: { return [Node(k), Node(k + 1)] }
+
+define function main() -> None: {
+   let xs: list[Node] = made(1)
+   println(xs[0].empties(xs))
+   let one := Node(3)
+   println(one.swaps(one))
+   println(Node(4).swaps(Node(5)))
+   let home := Home()
+   let held: Node | None = home.node
+   if held is not None: { println(held.leaves(home)) }
+   println(home.ask(), Node(8).counts(2))
+}

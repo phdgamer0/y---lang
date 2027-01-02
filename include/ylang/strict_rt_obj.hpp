@@ -110,13 +110,12 @@ inline bool cls_is(Cls c, const Obj *o) { return o && c->isa(o); } // `x is kind
 template <class T> inline bool cls_is(Cls c, const op<T> &o) { return cls_is(c, static_cast<const Obj *>(o.get())); }
 inline void op_inc(Obj *o) { ++o->rc; }
 // the count is parked high while the destructor runs: a handle made to `this` in there (a method called on self) cannot delete the object a second time
-inline void op_dec(Obj *o) {
-	if (--o->rc == 0) {
-		o->rc = 1ull << 62;
-		if (o->ys_predtor() && o->rc > (1ull << 62)) { o->rc -= 1ull << 62; return; } // the destructor made a new handle that is still held: the object lives on (its destructor does not run again)
-		delete o;
-	}
+__attribute__((noinline)) inline void op_dead(Obj *o) { // (out of line: op_dec is then small enough to be inlined everywhere)
+	o->rc = 1ull << 62;
+	if (o->ys_predtor() && o->rc > (1ull << 62)) { o->rc -= 1ull << 62; return; } // the destructor made a new handle that is still held: the object lives on (its destructor does not run again)
+	delete o;
 }
+inline void op_dec(Obj *o) { if (--o->rc == 0) op_dead(o); }
 // A dead object whose fields hold plain values waits for the next object of its class, and the constructor fills it again: its lists keep their memory (a search that makes a board per move
 // allocated five blocks for each). One per class and thread. Emitter::refills makes sure that every constructor gives each field a value before anything reads one.
 void at_thread_end(void (*f)());

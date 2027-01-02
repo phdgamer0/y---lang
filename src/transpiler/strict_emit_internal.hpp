@@ -86,6 +86,11 @@ bool isClassUnion(TypeP t);
 bool isIntBig(TypeP t);
 bool bigT(TypeP t);
 bool isOneStrAt(const std::string &c); // the text is one `ys::str_at1(...)` call (sp10)
+inline bool putsInto(const MethodCallExpr *m) { // the method puts its last argument into a collection (`text.append(s)` copies the letters)
+	const std::string &n = m->method;
+	return (n == "append" || n == "insert" || n == "add" || n == "push" || n == "extend_one") && !(m->object->sty && m->object->sty->k == TK::Str);
+}
+std::string oneCh(const std::string &c); // ... and then the C++ `char` it is the text of; "" for any other text
 bool plainNumFn(const CallExpr *c); // min / max / abs of ints
 bool litNum(Expr *x, double &v); // an int literal, `-2` too (null: 0)
 double literalTurns(ForEachStmt *f); // how often a loop over a literal range or list runs; HUGE_VAL: not known
@@ -258,6 +263,8 @@ struct FnInfo {
 	std::string params;		// the C++ parameter list
 	std::vector<std::string> argNames; // the parameters' C++ names, in order (forwarding)
 	std::vector<bool> bref; // per parameter: declared `const T &` whatever the type (the call must not hand it a value the callee can change under another name)
+	std::vector<std::string> decls; // the C++ parameters, one by one (params joins them)
+	std::vector<bool> copyIn;		  // arrives as `const T &` because an override takes it so, and is copied at the top of the body
 	std::vector<bool> cref; // per parameter: a list or string the callee only reads, taken as `const &` (the caller binds its variable as it is)
 };
 struct CInfo {
@@ -635,6 +642,9 @@ public:
 	bool localStays(const std::string &name);
 	bool lentPath(Expr *x, const std::vector<Stmt *> &rest);
 	bool lentLet(const std::string &name, TypeP sty);
+	bool constUnread(const std::vector<Stmt *> &rest, const std::string &name);
+	bool letterStays(const std::vector<Stmt *> &body, const std::string &n);
+	static bool staysInFrame(const std::vector<Stmt *> &body); // no closure, nested function or task in it
 	bool fieldFixed(const std::string &field);
 	std::set<std::string> fieldsSet; // the names of the fields that some statement outside of a `let self.f` writes (fieldFixed)
 	bool fieldsSetDone = false;
@@ -668,6 +678,7 @@ public:
 	static bool returnsAtRef(const FuncStmt *f);
 	bool returnsMemberOrGlobal(FnInfo &fi);
 	void prepFn(FnInfo &fi);
+	void sameParams();
 	// the VM keeps `self` alive for the whole call; a native method keeps it alive when the body can drop the last other reference to it
 	// (it runs user code, or stores into an object or object-list place)
 	// A method needs no guard when every call of its name has a receiver that something else holds for the whole call: a local variable that is never
@@ -780,7 +791,7 @@ public:
 	std::set<std::string> pGlobals;
 	// D227: what a call can write: the C++ types of the variables, fields and containers it (and all it calls) can store into. `sub`: types written through a
 	// reference to a single value (an element or field of any holder of that type). `all`: not known (a closure, a function value, another task ...).
-	struct Writes { bool all = false, obj = false; std::set<std::string> t, sub, fields, ip, names, refT; std::vector<const FuncStmt *> reach; }; // fields, names: names of the fields / variables that are assigned as a whole; refT: types assigned as a whole through a reference; ip: types a built-in method changes in place (the same object, not a new one)
+	struct Writes { bool all = false, obj = false; std::set<std::string> t, sub, fields, ip, names, refT; std::set<TypeP> drops; std::vector<const FuncStmt *> reach; }; // fields, names: names of the fields / variables that are assigned as a whole; refT: types assigned as a whole through a reference; ip: types a built-in method changes in place (the same object, not a new one)
 	struct DirectWrites { Writes w; std::vector<const FuncStmt *> calls; };
 	std::map<const FuncStmt *, DirectWrites> directW;
 	std::map<const FuncStmt *, Writes> totalW;
@@ -794,6 +805,7 @@ public:
 	// Can the code of `body`, with all it calls, replace or drop a stored function value, or an object or a container that may hold one? Then a closure can be freed while it runs.
 	bool mayFreeClosures(const std::vector<Stmt *> &body);
 	bool mayHoldFn(TypeP t);
+	bool mayHoldClass(TypeP t, const CInfo *c);
 	bool freesFns(std::vector<const std::vector<Stmt *> *> todo, bool viaValues); // the walk behind mayFreeClosures; viaValues: a call of a function value counts by itself (false while the function values are being looked at)
 	int valueFrees = -1; // calling some function value of the program (or a hook) may do it: -1 not known yet
 	bool fnHoldersDone = false;
@@ -903,10 +915,27 @@ public:
 	bool onlyWalkUses(const std::vector<Stmt *> &body, const std::string &n);
 	std::set<std::string> borrowNames(FuncStmt *f, FnInfo &fi);
 	bool needsKeep(FuncStmt *f);
-	bool hasCalls(FuncStmt *f);
-	std::set<std::string> hookHold[2];
-	bool hookHoldDone[2] = {false, false};
-	const std::set<std::string> &hookHolders(bool copies);
+	bool hasCalls(FuncStmt *f, std::vector<const FuncStmt *> *callees = nullptr, bool *known = nullptr);
+	struct Depth {
+		int levels = 0, sites = 0; // sites: its calls of functions with a known depth
+		size_t bytes = 0, own = 0;
+		bool small = false; // a short function without calls: its plain version is the one that checks the depth, no `__deep` is written
+		std::vector<const FuncStmt *> calls;
+		void atLeast(const Depth &o) { levels = std::max(levels, o.levels); bytes = std::max(bytes, o.bytes); }
+	};
+	std::map<const FuncStmt *, Depth> depths; // strict_emit_levels.cpp: functions that do not count their calls
+	std::map<std::string, std::vector<const FuncStmt *>> byMark;
+	std::map<std::string, Depth> inNames; // the functions, methods and factories whose calls in an `__in` body go to the `__in` version
+	const Depth &depthOf(const FuncStmt *f);
+	void findDepths();
+	bool mainCalled = true; // does the program itself call `main`?
+	bool hasTwin(const FnInfo &fi), hasDeep(const FnInfo &fi), onceMain(const FnInfo &fi), asksOnce(const FnInfo &fi), twinForm(const FnInfo &fi);
+	std::string callTwin(const std::string &text, const char *suffix, Depth *most = nullptr);
+	std::string depthTwins(const FnInfo &fi, const std::string &sig, const std::string &inner, const std::string &params);
+	enum HookKind { ANY_HOOK, COPY_HOOK, EQUAL_HOOK };
+	std::set<std::string> hookHold[3];
+	bool hookHoldDone[3] = {};
+	const std::set<std::string> &hookHolders(HookKind kind);
 	bool holdsAny(TypeP t, const std::set<std::string> &cls) { std::set<std::string> s; typeClasses(t, s); for (auto &n : s) if (cls.count(n)) return true; return false; }
 	void renameModuleVar(ModInfo &m, const std::string n, const std::vector<Stmt *> &fileProg, bool allowImport = false);
 
@@ -1513,6 +1542,7 @@ std::string hoistStatic(const std::string &c);
 bool constCellList(Expr *e);
 bool reassigns(const std::vector<Stmt *> &body, const std::string &name, const std::set<Stmt *> *skip = nullptr);
 bool readOnlyBody(const std::vector<Stmt *> &body);
+bool isOperatorHook(const std::string &n); // strict_emit_levels.cpp
 inline bool isHookName(const std::string &n) { return n.size() > 4 && n.compare(0, 2, "__") == 0 && n.compare(n.size() - 2, 2, "__") == 0 && n != "__construct__"; } // `__destruct__`, `__display__`, ...; `__flood` is a private method
 size_t skipLit(const std::string &s, size_t i);
 std::string lowerStmtExprs(const std::string &s);

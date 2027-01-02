@@ -17,6 +17,7 @@ bool isOneStrAt(const std::string &c) {
 	}
 	return false;
 }
+std::string oneCh(const std::string &c) { return isOneStrAt(c) ? "ys::str_ch(" + c.substr(sizeof "ys::str_at1(" - 1) : std::string(); }
 
 Em Emitter::compExpr(CompExpr *c) {
 	const bool jn0 = joinSepOn; // taken here: a comprehension inside this one's expressions is a plain list

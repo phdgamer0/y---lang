@@ -1,0 +1,17 @@
+abab<abab|4>aa long literal of more than eight bytes1.5é
+true 58 abab<abab|4>aa long literal of more than eight bytes1.5é#
+UPUP
+t:one
+two
+!t:one
+two
+!
+["a1", "ba1"]
+a1 a1~
+gtx
+new
+r:0,1,2,3,
+List index out of range r:0,1,2,3,
+60000 yz
+Program finished successfully in X seconds with code 0
+rc=0
