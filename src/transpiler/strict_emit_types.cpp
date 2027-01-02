@@ -42,6 +42,7 @@ const SType *classOfType(TypeP t) { // the class a value of type t holds: `C` or
 }
 
 bool libClassType(TypeP t) { return t && t->k == TK::Class && t->name.find('.') != std::string::npos && strictOpaqueClass(t->name); }
+bool libObjT(TypeP t) { return libClassType(t) || (t && t->k == TK::Union && std::any_of(t->args.begin(), t->args.end(), libClassType)); }
 
 uint8_t fxK(TypeP t) { return t && t->k == TK::Fixed ? fwFromName(t->name) : (uint8_t)FW_NONE; }
 

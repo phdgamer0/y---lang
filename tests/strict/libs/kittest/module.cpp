@@ -134,7 +134,15 @@ extern "C" void YlangLoadModule(std::shared_ptr<Env> env, const std::vector<std:
 		static_cast<InstanceObject *>(v.ref.get())->fields["ok"] = Value::Bool(false);
 		return v;
 	});
-	P.property("x", "int", "The x coordinate.", true).property("tag", "str", "A label.").property("n", "int", "A count.").property("w", "float", "A weight.").property("ok", "bool", "A flag.");
+	P.property("x", "int", "The x coordinate.", true).property("tag", "str", "A label.").property("n", "int", "A count.").property("w", "float", "A weight.").property("ok", "bool", "A flag.").property("next", "Pt", "Another point (there once it is set).");
+	m.fn("Take", {{"n", "int"}, {"@p", "Pt"}}, "Pt | bool | None", "While n is above 0: p becomes the point at n, and the answer is true.", [&P](Args &a) {
+		if (a.i(0) <= 0) return Value::Bool(false);
+		Value v = P.make(nullptr);
+		auto &f = static_cast<InstanceObject *>(v.ref.get())->fields;
+		f["x"] = Value::Int(a.i(0)), f["tag"] = Value::String("taken"), f["n"] = Value::Int(0), f["w"] = Value::Float(1.5), f["ok"] = Value::Bool(true);
+		*a.v(1).get_ptr_safe() = v;
+		return Value::Bool(true);
+	});
 	P.constant("LIMIT", Value::Int(99), "int", "A constant.");
 	m.enumeration("Opt", "Flags.", {{"A", 1}, {"B", 2}, {"C", 4}});
 	m.fn("Combine", {{"base", "int"}, {"*flags", "Opt | list | int"}}, "int", "base ORed with every flag given.", [](Args &a) { return Value::Int(a.i(0) | a.flags(1)); });

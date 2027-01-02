@@ -1,0 +1,65 @@
+#mode=strict
+~ an object of a library stored in a field, a list or a dict is shared, and keeps the const mark of the name it came from; a reference argument and the truth of `Pt | bool | None`
+import KitTest
+let const shared := KitTest.Pt.at(1)
+define class Box: {
+#public:
+   define function __construct__(const p: KitTest.Pt) -> object: { let self.p: KitTest.Pt = p }
+#protected:
+#private:
+}
+define function keep(const p: KitTest.Pt) -> list[KitTest.Pt]: { return [p] }
+define function same(p: KitTest.Pt) -> KitTest.Pt: { return p }
+define function write(const at: str, p: KitTest.Pt) -> None: {
+   try: {
+      p.n += 1
+      println(at, p.n)
+   } catch ConstError as e do: { println(at, e.message) }
+}
+define function main() -> None: {
+   let p := KitTest.Pt.at(2)
+   let const c := KitTest.Pt.at(3)
+   write("plain", p)
+   write("const", c)
+   write("returned", same(c))
+   let const kept := keep(p)
+   write("kept", kept[0])
+   write("boxed", Box(p).p)
+   let out: list[KitTest.Pt] = []
+   for const q in [p] do: { out.append(q) }
+   write("loop", out[0])
+   let const ks: list[KitTest.Pt] = [p]
+   for const q in ks do: { write("const list, loop", q) }
+   write("const list, element", ks[0])
+   let other: list[KitTest.Pt] = [ks[0], p]
+   write("other, first", other[0])
+   write("other, second", other[1])
+   let const d: dict[str, KitTest.Pt] = {"a": p}
+   write("const dict", d["a"])
+   let owner := KitTest.Pt.at(4)
+   owner.next = p
+   write("field", owner.next)
+   println(p.n, owner.next.n, owner.next === p)
+   let const view := owner
+   write("through a const name", view.next)
+   owner.next = c
+   write("field of a const", owner.next)
+   owner.next = KitTest.Pt.at(5)
+   owner.next.n = 50
+   println(owner.next.n, view.next.x)
+   let o: KitTest.Pt | None = c
+   if o is not None: { write("optional", o) }
+   let const r: KitTest.Pt | None = p
+   if r is not None: { write("const optional", r) }
+   let hold: list[KitTest.Pt] = [shared]
+   write("global", hold[0])
+   let got := KitTest.Pt.origin()
+   let left := 2
+   while KitTest.Take(left, @got) do: {
+      println(got.x, got.w * 2.0, got.tag)
+      got.n = left
+      left -= 1
+   }
+   println(got.x, got.n, true if KitTest.Take(0, @got) else false)
+   if got: { println("an object is true") }
+}

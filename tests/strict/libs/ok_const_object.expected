@@ -1,0 +1,23 @@
+plain 2
+const Cannot change property 'n' of a const object
+returned Cannot change property 'n' of a const object
+kept Cannot change property 'n' of a const object
+boxed Cannot change property 'n' of a const object
+loop Cannot change property 'n' of a const object
+const list, loop Cannot change property 'n' of a const object
+const list, element Cannot change property 'n' of a const object
+other, first Cannot change property 'n' of a const object
+other, second 3
+const dict Cannot change property 'n' of a const object
+field 4
+4 4 true
+through a const name Cannot change property 'n' of a const object
+field of a const Cannot change property 'n' of a const object
+50 5
+optional Cannot change property 'n' of a const object
+const optional Cannot change property 'n' of a const object
+global Cannot change property 'n' of a const object
+2 3.0 taken
+1 3.0 taken
+1 1 false
+an object is true

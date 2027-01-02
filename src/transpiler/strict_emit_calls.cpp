@@ -1569,7 +1569,8 @@ Em Emitter::libCall0(const std::string &owner, const std::string &name, const st
 		if (a->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a)->mode == CopyMode::REF) {
 			Expr *t = static_cast<OwnershipExpr *>(a)->expr;
 			Em place = t->type == ExprType::VAR ? ex(t) : Em{"", K::X};
-			if (!(place.k == K::I || place.k == K::F || place.k == K::B || place.k == K::S) || place.big || !t->sty) unsup("reference argument of this kind to a library function", a->line, a->col);
+			const bool obj = place.k == K::RG && libClassType(t->sty) && !isConstName(static_cast<VarExpr *>(t)->name);
+			if (!(place.k == K::I || place.k == K::F || place.k == K::B || place.k == K::S || obj) || place.big || !t->sty) unsup("reference argument of this kind to a library function", a->line, a->col);
 			std::string tv = tmp();
 			refDecls += "ys::V " + tv + " = " + vOf(place, a->line, a->col) + "; ";
 			Sink sk{"ys::S_TYPED", "", a->line, a->col};

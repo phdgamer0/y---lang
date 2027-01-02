@@ -63,6 +63,7 @@ Em Emitter::ex(Expr *e, bool discard) {
 			r = Em{"ys::tl_of(" + r.c + ")", K::TL, false, e->sty};
 		}
 		if (!r.ty) r.ty = e->sty;
+		if (e->type == ExprType::INDEX && r.k == K::RG && libClassType(e->sty) && gConstSrc.count(e) && !gConstMay.count(e)) r.c = "ys::const_of(" + r.c + ")"; // an element of a const container is const
 		if (!discard && r.k != K::N && r.k != K::NL && dtorWrap.count(e)) { const std::string v = tmp(); r.c = "\001 auto " + v + " = " + r.c + "; " + v + "; })"; }
 		if (!hookAt.empty()) if (auto h = hookAt.find(e); h != hookAt.end() && h->second != 3 && r.k == K::O) r.c = std::string(h->second == 1 ? "ys::hk_held(" : "ys::hk_fresh(") + r.c + ")"; // __copy__ (checkHooks)
 		return r;
@@ -2207,6 +2208,7 @@ Em Emitter::binExpr(BinExpr *b) {
 					return Em{std::string("((") + L.c + (neg ? ") != (" : ") == (") + R.c + "))", K::B};
 				}
 			}
+			if (L.k == K::RG && libClassType(b->left->sty) && r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == "None") return Em{"((void)(" + L.c + "), " + (neg ? "true" : "false") + ")", K::B}; // an optional narrowed to its library object
 			if (L.k != K::O) unsup("`is` on this type", b->line, b->col);
 			if (r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == "None" && r->sty && r->sty->k == TK::None)
 				return Em{"((" + L.c + ")" + (neg ? " != " : " == ") + "nullptr)", K::B};

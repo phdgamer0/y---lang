@@ -186,6 +186,7 @@ void Emitter::emitFunc0(FnInfo &fi) {
 			else if (bigT(p.sty)) { v.dyn = true; v.typedBig = true; prologue += "    ys::IOwn " + VN(p.name) + (p.sty->k == TK::BigInt ? "(ys::to_bg(" + PN(p.name) + "))" : "(" + PN(p.name) + ")") + ";\n"; } // (`int | bigint` keeps a small int as it is)
 			if (fi.copyIn[i] && !v.boxed && !capBoxParam(p)) prologue += "    " + cppK(v.k, v.ty) + " " + VN(p.name) + " = " + PN(p.name) + ";\n";
 			if (p.mode == CopyMode::DEEP && v.k == K::G && deepScalarList(p.sty) && !frozenStrs(p.sty) && !v.boxed && !capBoxParam(p) && mutatedNames(f->body).count(p.name)) prologue += "    " + VN(p.name) + " = ys::deep(" + VN(p.name) + ");\n"; // `$p`: the callee's own cells
+			if (p.isConst && p.mode != CopyMode::REF && v.k == K::RG && libObjT(p.sty)) prologue += "    ys::set_const(" + (capBoxParam(p) ? PN(p.name) : VN(p.name)) + ");\n";
 			if (v.boxed) prologue += "    auto " + VN(p.name) + " = ys::mkc<" + cppK(v.k, p.sty) + ">(std::move(" + PN(p.name) + "));\n";
 			else if (capBoxParam(p)) {
 				std::string T = cppK(v.k, p.sty);
@@ -637,7 +638,7 @@ Em Emitter::tagTest(const StrictTest &t, int line, int col) {
 			bool yi = false, yf = false; // (after `if a is int: return` the static type is `float` alone)
 			for (TypeP a : st->k == TK::Union ? st->args : std::vector<TypeP>{st}) { if (a->k == TK::Int || a->k == TK::BigInt) yi = yi || yes(a); if (a->k == TK::Float) yf = yf || yes(a); }
 			c = yi && yf ? "true" : yi ? "!(" + L.c + ").isF" : yf ? "(" + L.c + ").isF" : "false";
-		} else if (L.k == K::I || L.k == K::F || L.k == K::B || L.k == K::S || L.k == K::NL) {
+		} else if (L.k == K::I || L.k == K::F || L.k == K::B || L.k == K::S || L.k == K::NL || (L.k == K::RG && libClassType(st))) { // (an optional narrowed to its library object)
 			c = yes(st) ? "true" : "false";
 		} else if (L.k == K::N && st && st->k == TK::None && !L.c.empty()) { // a field of type None: read it (it may raise), then the answer is static
 			c = "((void)(" + L.c + "), " + (yes(st) ? "true" : "false") + ")";
@@ -1085,6 +1086,7 @@ void Emitter::letStmt(LetStmt *l, std::string &out, bool global) {
 		vecTarget = nullptr;
 		tlLetOk = false;
 		if (tlCopy) v = "ys::tl_copy(" + v + ")";
+		if (l->isConst && k == K::RG && libObjT(l->sty)) v = "ys::const_of(" + v + ")"; // whoever gets the object from this variable gets it const
 		bool vmx = k == K::VC && isMixed(l->value); // after the value is emitted: a literal records there that its kinds are mixed
 		tupSinkExpr = nullptr;
 		compSinkExpr = nullptr;
@@ -2037,7 +2039,7 @@ std::string Emitter::truthy(const Em &v) {
 			}
 			return "\001 const auto " + u + " = (" + v.c + "); " + r + "false; })";
 		}
-		case K::RG: if (v.ty && v.ty->k == TK::Bytes) return "ys::bytes_truthy(" + v.c + ")"; unsup("truth value of this type", 0, 0);
+		case K::RG: if (v.ty && v.ty->k == TK::Bytes) return "ys::bytes_truthy(" + v.c + ")"; if (libClassType(v.ty) || fileUnionT(v.ty)) return "ys::obj_truthy(" + v.c + ")"; unsup("truth value of this type", 0, 0);
 		default: unsup("truth value of this type", 0, 0);
 		}
 	}
