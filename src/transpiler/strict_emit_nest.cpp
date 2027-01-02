@@ -20,7 +20,7 @@ namespace ysemit {
 namespace {
 bool scalarT(const SType *t) { return t && (t->k == TK::Int || t->k == TK::Float || t->k == TK::Bool || t->k == TK::Fixed); }
 bool intT(TypeP t) { return t && ((t->k == TK::Int && !bigT(t)) || (t->k == TK::Fixed && !fwIsFloat(fxK(t)) && fxK(t) != FW_U64)); } // its values are 64-bit ints
-bool listT(const SType *t) { return t && t->k == TK::List; }
+bool listT(const SType *t) { return t && t->k == TK::List && !isSpan(t); } // (a span is a view of a list that goes by another name)
 
 struct Pure {
 	std::set<std::string> assigned; // names a `let`, an assignment, `++` or a loop header of the region binds
