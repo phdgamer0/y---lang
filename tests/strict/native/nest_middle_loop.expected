@@ -1,0 +1,28 @@
+warning[W0026 shadowed-variable]: 'z' hides the variable of the same name
+  --> nest_middle_loop.Y:39:17
+   |
+39 |       let const z: int = i % 3
+   |                 ^
+   = help: the outer 'z' (line 37) is untouched and comes back when this block ends; assign with `z = ...` to change it, or pick another name
+
+warning: nest_middle_loop.Y (1 warning)
+rows 90
+[30, 0, 60]
+rows, a start too large IndexError List index out of range 7
+[30, 0]
+rows, out too short IndexError List assignment index out of range 8
+2 [0, 0, 0, 0, 2, 0, 0, 0, 0]
+2 [0, 0, 0, 2, 2, 2, 0, 0, 0]
+2 [0, 0, 2, 2, 2, 2, 2, 0, 0]
+2 [0, 2, 2, 2, 2, 2, 2, 2, 0]
+furthest, outside IndexError List index out of range 15
+[2, 2, 2, 2, 2, 2, 2, 0, 0]
+step 80
+step, outside IndexError List index out of range 28
+own name 3940
+down 42
+down, a row too many IndexError List index out of range 47
+down, a column too many IndexError List index out of range 49
+[[0, 6, 7], [1, 6, 7], [2, 7, 9]]
+Program finished successfully in X seconds with code 0
+rc=0

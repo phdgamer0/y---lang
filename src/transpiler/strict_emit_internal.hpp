@@ -1262,13 +1262,17 @@ public:
 	void versionedInner(Stmt *f, std::string &out, int d, const std::function<void(std::string &, int)> &emit);
 	// B8 for nests (strict_emit_nest.cpp, report D226): the innermost loops of a counted loop nest that cannot resize a list run unchecked behind one question asked before the nest
 	struct NestRow { IndexExpr *node; std::string key; std::vector<const void *> nodes; };
-	struct NestInner { std::string guard; std::vector<const void *> nodes, safe, div; std::vector<NestRow> rows; bool valued = false; std::string calcGuard; std::vector<const void *> calc; bool gain = false; };
+	struct NestInner { std::string guard; std::vector<const void *> nodes, safe, div; std::vector<NestRow> rows; bool valued = false; std::string calcGuard; std::vector<const void *> calc; bool gain = false, mid = false; };
 	std::map<const void *, std::string> verRow; // `x[i]` of the unchecked copy being emitted -> the reference to that row, fetched in front of the loop
 	std::map<const Stmt *, NestInner> nestInner; // innermost loop -> the flags it needs and the accesses it may run unchecked
 	std::set<const void *> verFast; // the accesses of the copy being emitted that run unchecked
 	std::set<const void *> verCalc; // D236: the int operations of that copy that run unchecked: the results stay in 64 bits, the operands of `% //` are not negative
 	std::set<const void *> verSafe, verDiv; // D235: the arithmetic of the indexes of that copy: `+ - *` that stay in 64 bits, `% //` by a positive divisor
+	std::map<const ForStmt *, WhileStmt *> forWhile;
+	WhileStmt *forAsWhile(ForStmt *f); // `for init if cond then step` after its init: what the planner looks at
 	bool inNest = false;
+	bool nestOwn = false; // the plan of the nest covers a loop around the innermost ones only: those may have their own
+	bool nestPlain = false; // emitting a loop as written, the loops in it too
 	std::vector<Expr *> hoistFields(Stmt *f, std::string &out, int d);
 	void nestPlan(Stmt *f, std::string &out, int d);
 	std::map<const FuncStmt *, bool> helperFns;
