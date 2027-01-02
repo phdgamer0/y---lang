@@ -2758,13 +2758,10 @@ void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 				default: break;
 				}
 			}, [&](Expr *x) {
+				if (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) refCalls.push_back({x, curFed});
 				if (x->type == ExprType::LAMBDA) { refStrParam(static_cast<LambdaExpr *>(x)->params); scan(static_cast<LambdaExpr *>(x)->body); }
 				else if ((x->type == ExprType::VAR && refStrNames.count(static_cast<VarExpr *>(x)->name)) || (x->type == ExprType::GET && refStrNames.count(static_cast<GetExpr *>(x)->name))) refUsedAsValue = true; // a function with an `@s: str` parameter used as a value: its calls cannot be seen
-				else if (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) {
-					const auto &args = x->type == ExprType::CALL ? static_cast<CallExpr *>(x)->args : static_cast<MethodCallExpr *>(x)->args;
-					refCalls.push_back({x, curFed});
-					(void)args;
-				}
+
 				else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && (!x->sty || x->sty->k == TK::Str || x->sty->k == TK::Union)) strFrozen = false;
 				else if (x->type == ExprType::METHOD_CALL) { // the string methods that work in place (the rows of `# ---- strings` in strict_sigs.cpp before the non-mutating twins)
 					auto *m = static_cast<MethodCallExpr *>(x);
