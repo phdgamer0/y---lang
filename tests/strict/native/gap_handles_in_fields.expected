@@ -1,0 +1,20 @@
+warning[W0044 never-changed]: 'r' is never changed
+  --> gap_handles_in_fields.Y:32:46
+   |
+32 |       define function nstats() -> int: { let r := self.stats.read() return length(r) }
+   |                                              ^ only read
+   = help: a variable that is only read can be `let const r = ...`; a later write is then an error
+   = suggestion: make it const: `let const r`
+32 ~       define function nstats() -> int: { let const r := self.stats.read() return length(r) }
+
+warning: gap_handles_in_fields.Y (1 warning)
+1 2 1
+1 2
+2 3
+1 main
+job1 job2
+30
+5
+5
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,18 @@
+#mode=strict
+~ expected: native. actual: "strict-native: no: attribute in a list element at 12:26". Delete `shout` (or its @ parameter) and it is native.
+define class Tag: {
+   #public:
+      define function __construct__(const n: str) -> object: { let self.name: str = n }
+   #protected:
+   #private:
+}
+define function shout(@s: str) -> None: { s += "!" }
+define function main() -> None: {
+   let t := Tag("a")
+   let xs: list[str] = [t.name]
+   let ys: list[str] = []
+   ys.append(t.name)
+   let u: str = "x"
+   shout(@u)
+   println(xs, ys, u)
+}

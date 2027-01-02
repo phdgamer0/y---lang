@@ -525,6 +525,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				// measured: with a plain argument a scalar or string is a copy, a list / dict / set is shared by in-place changes but not by an assignment to the parameter
 				bool contParam = isList(ar.want) || ar.want == K::G || ar.want == K::D || ar.want == K::SE;
 				if (contParam && !reassigns(fd->body, p.name)) passRef = true;
+				if (ar.want == K::O && !reassigns(fd->body, p.name)) passRef = true; // an object handle is shared by in-place changes (measured: only an assignment to the parameter does not reach the caller)
 				bool atMark = x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF;
 				if (atMark) x = static_cast<OwnershipExpr *>(x)->expr;
 				bool scalarP = ar.want == K::I || ar.want == K::F || ar.want == K::S;
@@ -1064,7 +1065,7 @@ Em Emitter::methodValue(GetExpr *g) {
 Em Emitter::lambdaExpr(LambdaExpr *l) {
 	const bool taskBody = spawnLam; // the body of a `spawn<<>>`; a lambda written inside it is an ordinary closure
 	// capture list (ruling 6): resolved against the variables this lambda can see; each one becomes a C++ init-capture (see the end of this function)
-	struct Cap { std::string name, cname, cinit, ctype; VarInfo vi; CopyMode mode = CopyMode::SHALLOW; bool persist = false, byBox = false, byRef = false, byField = false; };
+	struct Cap { std::string name, cname, cinit, ctype; VarInfo vi; CopyMode mode = CopyMode::SHALLOW; bool persist = false, byBox = false, byRef = false, byField = false, hs = false; };
 	std::vector<Cap> caps;
 	if (l->hasCaptures) {
 		std::set<std::string> taken;
@@ -1087,7 +1088,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 		for (auto &w : want) {
 			VarInfo *vi = find(w.first);
 			VarInfo selfVi; // `<<self>>` in a method: the object's handle (the closure holds it, so the object lives as long as the closure)
-			if (!vi && w.first == "self" && cur && cur->cls && !taskBody && w.second != CopyMode::REF) { selfVi.k = K::O; selfVi.ty = tClass(cur->cls->name); selfVi.cpp = "self"; vi = &selfVi; }
+			if (!vi && w.first == "self" && cur && cur->cls && !taskBody) { selfVi.k = K::O; selfVi.ty = tClass(cur->cls->name); selfVi.cpp = "self"; vi = &selfVi; if (w.second == CopyMode::REF) w.second = CopyMode::SHALLOW; } // (`<<@self>>`: self cannot be rebound, so a reference to it and a copy of the handle are the same object)
 			if (!vi) unsup("capture of '" + w.first + "' (not a variable here)", l->line, l->col);
 			K k = vi->k;
 			bool xfCap = false; // N7: an object, a nested list, a dict ...: copied by ys::xfer in the spawner
@@ -1103,7 +1104,17 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 			// a string that shares its cell with a list element: the closure gets the text, in a cell of its own (`<<s>>` copies a string on the VM)
 			const bool cellStr = vi->boxed && k == K::S && w.second != CopyMode::REF && !taskBody && !vi->isAlias && !vi->viaRef;
 			const bool fieldRef = !vi->fkeep.empty() && w.second == CopyMode::REF && !taskBody && !vi->boxed && !vi->global; // `<<@bank>>` of `let bank := @self.bank`: the closure keeps the object and sees the field's slot (a later `self.bank = ...` shows in it, as in the VM)
-			if (!fieldRef && ((vi->boxed && !cellStr) || vi->isAlias || vi->viaRef || vi->eref || vi->refElem || vi->dyn || vi->typedBig || vi->vmixed || !vi->vrefVec.empty() || vi->constRef || !vi->gcnt.empty()))
+			// S3: `<<@hub>>` of a reference parameter or alias that holds a handle (an object, a Mutex, a Channel...) and is never rebound: the closure holds the same handle, which is what the reference stands for
+			bool handleShare = false;
+			if ((k == K::HD || (k == K::O && vi->ty && vi->ty->k == TK::Class)) && w.second == CopyMode::REF && !taskBody && !vi->global && !vi->boxed && !fieldRef && (vi->isAlias || vi->viaRef) && !(vi->eref || vi->refElem || vi->dyn || vi->typedBig || vi->vmixed || !vi->vrefVec.empty() || vi->constRef || !vi->gcnt.empty()) && cur && cur->f) {
+				bool rebinds = false;
+				visitStmts(cur->f->body, [&](Stmt *st) {
+					if (st->type == StmtType::ASSIGN) { Expr *t = static_cast<AssignStmt *>(st)->target; if (t->type == ExprType::VAR && static_cast<VarExpr *>(t)->name == w.first) rebinds = true; }
+					else if (st->type == StmtType::MULTI_ASSIGN) { for (auto *t : static_cast<MultiAssignStmt *>(st)->targets) if (t->type == ExprType::VAR && static_cast<VarExpr *>(t)->name == w.first) rebinds = true; }
+				}, [](Expr *) {});
+				handleShare = !rebinds;
+			}
+			if (!fieldRef && !handleShare && ((vi->boxed && !cellStr) || vi->isAlias || vi->viaRef || vi->eref || vi->refElem || vi->dyn || vi->typedBig || vi->vmixed || !vi->vrefVec.empty() || vi->constRef || !vi->gcnt.empty()))
 				unsup("capture of '" + w.first + "' (a reference, a cell shared with a list, a big int or a list with element references is not captured natively)", l->line, l->col);
 			Cap c;
 			c.name = w.first;
@@ -1112,6 +1123,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 			c.cname = "c_" + w.first + "_" + std::to_string(++uniq);
 			c.ctype = cppK(k, vi->ty);
 			if (fieldRef) { c.byField = true; c.cinit = c.cname + " = " + vi->fkeep; }
+			else if (handleShare) { c.hs = true; c.cinit = c.cname + " = " + vi->cpp; }
 			else if (w.second == CopyMode::REF) {
 				if (vi->global) continue; // a global is visible in the body as it is
 				if (local) { c.byRef = true; c.cinit = "&" + vi->cpp; }
@@ -1263,6 +1275,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 		v.global = false;
 		v.capBoxed = false;
 		v.box.clear();
+		if (c.hs) { v.isAlias = false; v.viaRef = false; v.aliasOk = false; }
 		if (c.byField) { // the object is held by the closure; the name is the field's slot of it
 			v.cpp = VN(c.name);
 			v.fkeep.clear();
@@ -2771,6 +2784,10 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		TypeP kt = recv.ty->args[0], vt = recv.ty->args[1];
 		K kk = kindOf(kt), vk = kindOf(vt);
 		if (bigT(vt)) unsup("dict method on a dict with bigint values", m->line, m->col);
+		if (mn == "pop" && m->args.size() == 1 && m == discardExpr && isPlace(m->object) && !isOrdered(recv.ty) && !bigT(kt) && (kk == K::I || kk == K::S)) { // `d.pop(k)` with the value dropped: the same as `del d[k]` (a missing key raises the same KeyError)
+			Em pk = ex(m->args[0]);
+			if (pk.k == kk && !pk.big) return Em{"(ys::dpop_drop(" + recv.c + ", " + pk.c + ", " + std::to_string(m->line) + ", " + std::to_string(m->col) + "), 0)", K::N};
+		}
 		if (dictCell(vt) && mn != "keys" && mn != "sorted_keys" && mn != "has_key" && mn != "is_empty") unsup("dict method " + mn + " on a dict of lists", m->line, m->col);
 		const bool unionVals = (vk == K::NM || vk == K::U) && !isClassUnion(vt); // 8L: the VM's own method on a dict of scalar unions (merge, invert, has_value ...)
 		if ((vk == K::NM || vk == K::U) && mn != "keys" && mn != "sorted_keys" && !(unionVals && mn != "get" && mn != "values" && mn != "items" && mn != "sorted_by_value" && mn != "clear")) unsup("dict method " + mn + " on a dict of unions", m->line, m->col);
@@ -2854,7 +2871,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			return Em{"((void)ys::V::push(" + recv.c + ", " + vOf(a, m->line, m->col) + "))", K::N};
 		}
 		if (mutating) unsup(libList(recv.ty) ? "in-place method on a list of file / Path objects (the list is the VM's own, shared by every copy)" : jsonT(recv.ty) || (recv.ty && recv.ty->k == TK::List) ? "in-place method on a list the VM holds (every copy of the variable is the same list)" : "in-place method on a number", m->line, m->col);
-		if (recv.k == K::RG && !(recv.ty && recv.ty->k == TK::Tuple) && !libClassType(recv.ty) && !rangeKnown(m->object)) unsup("method of a range of unknown element type", m->line, m->col);
+		if (recv.k == K::RG && !(recv.ty && recv.ty->k == TK::Tuple) && !libClassType(recv.ty) && !rangeKnown(m->object) && !(recv.ty && recv.ty->k == TK::Dict && jsonT(recv.ty))) unsup("method of a range of unknown element type", m->line, m->col);
 		if (recv.k == K::I && !recv.big && m->method == "bit_length" && m->args.empty()) return Em{"ys::bit_length_i((ys::i64)(" + recv.c + "))", K::I}; // the VM's value, no method call by name
 		std::string list;
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);

@@ -146,6 +146,7 @@ inline std::vector<ys::Cp<std::vector<ys::Cp<std::string>>>> striter(std::vector
 	for (auto &g : v) r.push_back(ys::mkcell<std::vector<ys::Cp<std::string>>>(strvec(std::move(g))));
 	return r;
 }
+int v_fwk(const V &v); // the fixed-width kind (FW_*) of a value, -1 when it is not one
 inline V tup_el(const ys::Cp<std::string> &x) { return V::s(*x); }
 template <class T> inline V tup_el(const T &x) { return V::of(x); }
 template <class T> inline V tup_from(const std::vector<T> &v) { std::vector<V> e; e.reserve(v.size()); for (const auto &x : v) e.push_back(tup_el(x)); return V::tup(e); } // a list as the VM's tuple

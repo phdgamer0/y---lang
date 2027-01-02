@@ -2771,13 +2771,27 @@ void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 			for (const ParamSpec &q : ps)
 				if (q.mode == CopyMode::REF && (!q.sty || q.sty->k == TK::Str || q.sty->k == TK::Union || q.sty->k == TK::Any || q.sty->k == TK::Invalid)) strFrozen = false;
 		};
+		std::set<const FuncStmt *> refStrFns;
+		std::set<std::string> refStrNames;
+		bool refUsedAsValue = false;
+		auto refStrSig = [](const FuncStmt *fs) {
+			for (const ParamSpec &q : fs->params) if (q.mode == CopyMode::REF && (!q.sty || q.sty->k == TK::Str || q.sty->k == TK::Union || q.sty->k == TK::Any || q.sty->k == TK::Invalid)) return true;
+			return false;
+		};
+		std::function<void(const std::vector<Stmt *> &)> collectRef = [&](const std::vector<Stmt *> &body) { // every function and method first: one used as a value before its definition is seen too
+			visitStmts(body, [&](Stmt *st) {
+				if (st->type == StmtType::FUNC) { auto *fs = static_cast<FuncStmt *>(st); if (refStrSig(fs)) { refStrFns.insert(fs); refStrNames.insert(fs->name); } collectRef(fs->body); }
+				else if (st->type == StmtType::CLASS) { auto *c = static_cast<ClassStmt *>(st); for (auto *bd : {&c->publicBody, &c->privateBody, &c->protectedBody}) collectRef(*bd); }
+			}, [&](Expr *x) { if (x->type == ExprType::LAMBDA) collectRef(static_cast<LambdaExpr *>(x)->body); });
+		};
+		std::vector<std::pair<Expr *, const std::set<std::string> *>> refCalls;
+		collectRef(program);
 		std::function<void(const std::vector<Stmt *> &)> scan = [&](const std::vector<Stmt *> &body) {
 			visitStmts(body, [&](Stmt *st) {
 				switch (st->type) {
 				case StmtType::FUNC: {
 					const std::set<std::string> *saved = curFed;
 					if (!curFed) curFed = &unitFed[st];
-					refStrParam(static_cast<FuncStmt *>(st)->params);
 					scan(static_cast<FuncStmt *>(st)->body);
 					curFed = saved;
 					break;
@@ -2794,7 +2808,10 @@ void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 				default: break;
 				}
 			}, [&](Expr *x) {
+				if (x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) refCalls.push_back({x, curFed});
 				if (x->type == ExprType::LAMBDA) { refStrParam(static_cast<LambdaExpr *>(x)->params); scan(static_cast<LambdaExpr *>(x)->body); }
+				else if ((x->type == ExprType::VAR && refStrNames.count(static_cast<VarExpr *>(x)->name)) || (x->type == ExprType::GET && refStrNames.count(static_cast<GetExpr *>(x)->name))) refUsedAsValue = true; // a function with an `@s: str` parameter used as a value: its calls cannot be seen
+
 				else if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF && (!x->sty || x->sty->k == TK::Str || x->sty->k == TK::Union)) strFrozen = false;
 				else if (x->type == ExprType::METHOD_CALL) { // the string methods that work in place (the rows of `# ---- strings` in strict_sigs.cpp before the non-mutating twins)
 					auto *m = static_cast<MethodCallExpr *>(x);
@@ -2809,6 +2826,34 @@ void Emitter::computeStrFrozen(const std::vector<Stmt *> &program) { // D221
 			});
 		};
 		scan(program);
+		if (refUsedAsValue) strFrozen = false;
+		for (const FuncStmt *fs : refStrFns) // inside the function the parameter's cell must be its own, too
+			for (const ParamSpec &q : fs->params)
+				if (q.mode == CopyMode::REF && (boxedAll.count(q.name) || unitFed[fs].count(q.name) || fieldFed.count(q.name))) strFrozen = false;
+		for (auto &rc : refCalls) { // every call of a function with an `@s: str` parameter: the argument must be a variable whose cell nothing else holds
+			Expr *x = rc.first;
+			const std::vector<Expr *> &args = x->type == ExprType::CALL ? static_cast<CallExpr *>(x)->args : static_cast<MethodCallExpr *>(x)->args;
+			const FuncStmt *d = x->res ? x->res->decl : nullptr;
+			if (!d) { if (x->res && x->res->atRunTime) for (auto *f : refStrFns) if (f->name == x->res->name) strFrozen = false; continue; }
+			if (!refStrSig(d)) continue;
+			{ // a declaration the scan may not have seen (an instance of a generic), or named arguments (`f(%s=@a)`): the position of an argument is not its parameter's
+				bool named = false;
+				for (Expr *a : args) if (a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) named = true;
+				if (named || !refStrFns.count(d)) { strFrozen = false; continue; }
+			}
+			for (size_t i = 0; i < d->params.size() && i < args.size(); i++) {
+				const ParamSpec &q = d->params[i];
+				if (!(q.mode == CopyMode::REF && (!q.sty || q.sty->k == TK::Str || q.sty->k == TK::Union || q.sty->k == TK::Any || q.sty->k == TK::Invalid))) continue;
+				Expr *a = args[i];
+				if (a->type == ExprType::OWNERSHIP) a = static_cast<OwnershipExpr *>(a)->expr;
+				bool own = false;
+				if (a->type == ExprType::VAR) {
+					const std::string &n = static_cast<VarExpr *>(a)->name;
+					own = !boxedAll.count(n) && !(rc.second ? rc.second->count(n) || (globals.count(n) && fieldFed.count(n)) : fieldFed.count(n));
+				}
+				if (!own) strFrozen = false;
+			}
+		}
 		// a dict[K, str] copy holds the VM's very value strings (probed: `let ee = dd`, a by-value parameter, a comprehension), so an in-place string method on `dd[k]` shows in the copy.
 		// The native dict holds its own std::string per value; the sharing is not modelled: refuse a program that does both (an edit of a dict value in place, and a non-fresh dict of this type handed on)
 		auto dictStrT = [](TypeP t) {

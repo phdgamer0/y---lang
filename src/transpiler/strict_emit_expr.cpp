@@ -227,7 +227,8 @@ std::string Emitter::fmtAny(const Em &v, int line, int col) {
 			case K::VC: return "ys::V::str((" + v.c + ").v)";
 			case K::TL: return "ys::V::str(" + v.c + ")";
 			case K::NM: return "ys::fmt_num(" + v.c + ")";
-			case K::U: if (isClassUnion(v.ty) && nonStrHook()) return "(ys::disp_at(" + std::to_string(line) + ", " + std::to_string(col) + "), ys::fmt_un(" + v.c + "))"; return "ys::fmt_un(" + v.c + ")";
+			case K::U: if (v.ty && v.ty->k == TK::Union) for (auto *m : v.ty->args) if (m->k == TK::Func || (m->k == TK::Class && kindOf(m) == K::HD)) unsup("a union with a function or a task / channel / lock member in a string", line, col);
+				if ((isClassUnion(v.ty) || isGenUnion(v.ty)) && nonStrHook()) return "(ys::disp_at(" + std::to_string(line) + ", " + std::to_string(col) + "), ys::fmt_un(" + v.c + "))"; return "ys::fmt_un(" + v.c + ")";
 			case K::O: return (nonStrHook() ? "(ys::disp_at(" + std::to_string(line) + ", " + std::to_string(col) + "), ys::fmt_o(" : "ys::fmt_o(") + v.c + (nonStrHook() ? "))" : ")");
 			case K::LO: return (nonStrHook() ? "(ys::disp_at(" + std::to_string(line) + ", " + std::to_string(col) + "), ys::fmt_lo(" : "ys::fmt_lo(") + v.c + (nonStrHook() ? "))" : ")");
 			case K::NL: return "std::string(\"None\")";
@@ -774,7 +775,8 @@ Em Emitter::ex0(Expr *e, bool /*discard*/) {
 			if (want == K::N || want == K::NL) return Em{"nullptr", K::NL};
 			if (want != K::P) return Em{"ys::unopt(" + vi->cpp + ")", want, false, e->sty};
 		}
-		if (vi->k == K::U && vi->ty && e->sty && flatListT(e->sty) && (hasMember(vi->ty, TK::List) || hasMember(vi->ty, TK::Dict))) return Em{"(*std::get<" + altCpp(e->sty) + ">(" + vi->cpp + "))", kindOf(e->sty), false, e->sty}; // LT8B: narrowed to the list member
+		if (vi->k == K::U && vi->ty && e->sty && flatListT(e->sty) && (hasMember(vi->ty, TK::List) || hasMember(vi->ty, TK::Dict) || hasMember(vi->ty, TK::Set))) return Em{"(*std::get<" + altCpp(e->sty) + ">(" + vi->cpp + "))", kindOf(e->sty), false, e->sty}; // LT8B: narrowed to the list member
+		if (vi->k == K::U && vi->ty && e->sty && genAlt(e->sty)) return Em{"std::get<" + altCpp(e->sty) + ">(" + vi->cpp + ")", kindOf(e->sty), false, e->sty}; // S2: narrowed to a fixed-width number, bytes or a function
 		if (vi->k == K::U && vi->ty && e->sty && (kindOf(e->sty) == K::I || kindOf(e->sty) == K::F || kindOf(e->sty) == K::B || kindOf(e->sty) == K::S || (kindOf(e->sty) == K::O && e->sty->k == TK::Class) || (kindOf(e->sty) == K::T && tupleAlt(e->sty))) && !bigT(e->sty)) return Em{"std::get<" + altCpp(e->sty) + ">(" + vi->cpp + ")", kindOf(e->sty), false, kindOf(e->sty) == K::O || kindOf(e->sty) == K::T ? e->sty : nullptr}; // the checker narrowed the name to one member (S18)
 		if (vi->k == K::U && vi->ty && e->sty && e->sty->k == TK::Union && kindOf(e->sty) == K::O && isClassUnion(vi->ty)) return Em{"ys::un_opt_obj<" + cppT(classOfType(e->sty)) + ">(" + vi->cpp + ")", K::O, false, e->sty}; // the union of objects narrowed to one class and None
 		if (vi->k == K::U && vi->ty && e->sty && kindOf(e->sty) == K::U && cppT(e->sty) != cppT(vi->ty)) return Em{"ys::un_narrow<" + cppT(e->sty) + ">(" + vi->cpp + ")", K::U, false, e->sty}; // the checker narrowed the name (None removed)
@@ -1481,7 +1483,7 @@ std::string body = pre + "ys::V d_ = ys::V::newdict(); ";
 			}
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
-				if (!(fk == K::N && e->sty && e->sty->k == TK::None) && !(fk == K::I || fk == K::M || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::NM || fk == K::ER || fk == K::CL || fk == K::FN || fk == K::D || fk == K::SE || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple || libValT(e->sty) || libClassType(e->sty) || fileUnionT(e->sty) || libList(e->sty))))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
+				if (!(fk == K::N && e->sty && e->sty->k == TK::None) && !(fk == K::I || fk == K::M || fk == K::F || fk == K::FX || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P || fk == K::U || fk == K::NM || fk == K::ER || fk == K::CL || fk == K::FN || fk == K::HD || fk == K::D || fk == K::SE || (fk == K::RG && e->sty && (e->sty->k == TK::Bytes || e->sty->k == TK::Tuple || libValT(e->sty) || libClassType(e->sty) || fileUnionT(e->sty) || isFxUnion(e->sty) || isWideUnion(e->sty) || libList(e->sty))))) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 				const std::string ck = trackedF(g->object->sty, g->name) ? "->ys_ck_" + FLD(g->name) + "(" + std::to_string(g->line) + ", " + std::to_string(g->col) + ")" : std::string();
 				if (bigT(e->sty)) return Em{"ys::num_I(" + guardObj(g->object, 'g', g->name, g->line, g->col) + ck + "->" + FLD(g->name) + ")", K::I, true, e->sty}; // a bigint field is a ys::Num: the read is a copy
 				if (constTags && wctx.on && fieldConst(g->object->sty, g->name) && (isCellKind(fk) || fk == K::D || fk == K::SE || fk == K::LO || fk == K::U || fk == K::P)) { // a write through a field that may hold a const value: the VM raises ConstError at the write
@@ -1498,6 +1500,11 @@ std::string body = pre + "ys::V d_ = ys::V::newdict(); ";
 			std::string rv = tmp();
 			return fromV("\001 ys::V " + rv + " = " + recv.c + "; ys::get_field(" + rv + ", " + quote(g->name) + ", " + std::to_string(g->line) + ", " + std::to_string(g->col) + "); })", e->sty, e->line, e->col);
 		}
+		if (libClassType(g->object->sty) && e->sty && e->sty->k == TK::Invalid) { // a property the library's signature file does not list (the checker types it `<error>`): the VM's own value, read by name
+			Em recv = ex(g->object);
+			std::string rv = tmp();
+			return Em{"\001 ys::V " + rv + " = " + recv.c + "; ys::get_field(" + rv + ", " + quote(g->name) + ", " + std::to_string(g->line) + ", " + std::to_string(g->col) + "); })", K::RG, false, nullptr};
+		}
 		if (g->object->sty && g->object->sty->k == TK::Union && kindOf(g->object->sty) == K::U && isClassUnion(g->object->sty) && e->sty) { // a field every class of the union has, with one type (checked): read through the variant
 			K fk = kindOf(e->sty);
 			bool simple = fk == K::I || fk == K::F || fk == K::B || fk == K::S;
@@ -1508,7 +1515,7 @@ std::string body = pre + "ys::V d_ = ys::V::newdict(); ";
 			}
 		}
 		if (g->object->sty && g->object->sty->k == TK::Class && g->object->sty->name == "object") unsup("member ." + g->name + " of an `object()` read without narrowing (needs `if o is C as v:`)", e->line, e->col);
-		unsup("attribute ." + g->name, e->line, e->col);
+		unsup("attribute ." + g->name + " of " + (g->object->sty ? g->object->sty->str() : std::string("?")) + " : " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 	}
 	case ExprType::SLICE: { // `x[a:b:c]` handed to a class's `__at__(s: slice)`: the VM's slice object
 		auto *sl = static_cast<SliceExpr *>(e);
@@ -1612,6 +1619,7 @@ std::string Emitter::handleRaw(Expr *x, TypeP et) {
 	switch (x->type) {
 	case ExprType::VAR: {
 		VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
+		if (kindOf(et) == K::HD && (!vi || !vi->boxed)) break; // a task / channel / lock handle is a counted reference: the list's cell holds the same one
 		if (kindOf(et) == K::FN && (!vi || !vi->boxed)) break; // a function value is a shared std::function (its captures are shared boxes): the list takes a copy in a cell of its own
 		if (!vi) unsup("name in a list", x->line, x->col);
 		if (!vi->boxed && kindOf(et) == K::D && retLit && fins.empty() && !vi->global && !vi->viaRef && !vi->capBoxed && !vi->eref && !vi->isAlias && !vi->dyn && !vi->borrowed) { // 8M: shortcut: only `return [.., d]` of a local or by-value dict: nothing can reach d after the return
@@ -2044,7 +2052,7 @@ Em Emitter::binExpr(BinExpr *b) {
 		if (b->op == TokenType::COLON) unsup("named argument outside a call", b->line, b->col);
 		if ((b->op == TokenType::STRICT_EQ || b->op == TokenType::STRICT_NEQ) && (b->left->type == ExprType::CALL || b->right->type == ExprType::CALL)) {
 			StrictTest st;
-			if (strictTestParse(b, st) && st.src->sty && (tagKind(kindOf(st.src->sty)) || st.src->sty->k == TK::Json || fileUnionT(st.src->sty))) return tagTest(st, b->line, b->col);
+			if (strictTestParse(b, st) && st.src->sty && (tagKind(kindOf(st.src->sty)) || st.src->sty->k == TK::Json || fileUnionT(st.src->sty) || isFxUnion(st.src->sty) || isWideUnion(st.src->sty) || fxOrNone(st.src->sty))) return tagTest(st, b->line, b->col);
 		}
 		if (b->op == TokenType::STRICT_EQ || b->op == TokenType::STRICT_NEQ) { // `v === None` on json
 			StrictTest st;
@@ -2061,8 +2069,8 @@ Em Emitter::binExpr(BinExpr *b) {
 				const std::string big = v.k == K::NM ? "ys::is_big(ys::num_I(" + v.c + "))" : v.big ? "ys::is_big(" + v.c + ")" : "((void)(" + v.c + "), false)";
 				return Em{any ? std::string("((void)") + big + (neg ? ", false)" : ", true)") : std::string(neg ? "(!" : "(") + big + ")", K::B};
 			}
-			{ StrictTest st; if (strictTestParse(b, st) && st.src->sty && (tagKind(kindOf(st.src->sty)) || st.src->sty->k == TK::Json || fileUnionT(st.src->sty))) return tagTest(st, b->line, b->col); }
-			if (r->type == ExprType::VAR && gUserClasses.count(static_cast<VarExpr *>(r)->name) && b->left->sty && isClassUnion(b->left->sty)) {
+			{ StrictTest st; if (strictTestParse(b, st) && st.src->sty && (tagKind(kindOf(st.src->sty)) || st.src->sty->k == TK::Json || fileUnionT(st.src->sty) || isFxUnion(st.src->sty) || isWideUnion(st.src->sty) || fxOrNone(st.src->sty))) return tagTest(st, b->line, b->col); }
+			if (r->type == ExprType::VAR && gUserClasses.count(static_cast<VarExpr *>(r)->name) && b->left->sty && (isClassUnion(b->left->sty) || isGenUnion(b->left->sty) || [&] { VarInfo *lv = b->left->type == ExprType::VAR ? find(static_cast<VarExpr *>(b->left)->name) : nullptr; return lv && lv->k == K::U && b->left->sty->k == TK::Union; }())) { // (also a union narrowed to `A | None` that the variable still holds as its variant)
 				std::string cn = static_cast<VarExpr *>(r)->name;
 				bool exact = false, related = false;
 				for (auto *m : b->left->sty->args) if (m->k == TK::Class) { if (m->name == cn) exact = true; else if (classRelated(m->name, cn)) related = true; }
@@ -2614,12 +2622,12 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			return fn ? Em{r, K::SE, false, L.ty} : Em{r, K::B};
 		}
 	}
-	if ((L.k == K::U && isClassUnion(L.ty)) || (R.k == K::U && isClassUnion(R.ty))) {
+	if ((L.k == K::U && (isClassUnion(L.ty) || isGenUnion(L.ty))) || (R.k == K::U && (isClassUnion(R.ty) || isGenUnion(R.ty)))) {
 		if (!(op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ) || L.big || R.big) unsup("operator on a union of objects", line, col);
 		// LT8K: `===`: the same alternative and the same object (an object is its identity), or the same scalar
 		auto okSide = [&](const Em &v, const Em &other) {
 			if (v.k == K::U) return true;
-			if (v.k == K::I || v.k == K::F || v.k == K::B || v.k == K::S || v.k == K::NL) return true;
+			if (v.k == K::I || v.k == K::F || v.k == K::B || v.k == K::S || v.k == K::NL || v.k == K::FX) return true;
 			if (v.k == K::O && v.ty && other.k == K::U && other.ty) { for (auto *m : other.ty->args) if (m->k == TK::Class && classOfType(v.ty) && m->name == classOfType(v.ty)->name && v.ty->k == TK::Class) return true; }
 			return false;
 		};
@@ -3048,6 +3056,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			if (L.k == K::G) return std::string(neq ? "(!ys::deq(" : "(ys::deq(") + a + ", " + c + "))";
 			if (L.k == K::LF) return std::string(neq ? "(!ys::leq(" : "(ys::leq(") + a + ", " + c + "))";
 			if (L.k == K::S || L.k == K::I || L.k == K::F || L.k == K::B || isList(L.k)) return "(" + a + (neq ? " != " : " == ") + c + ")";
+			if (L.k == K::RG && R.k == K::RG && L.ty && R.ty && (libClassType(L.ty) || libValT(L.ty)) && cppT(L.ty) == cppT(R.ty)) return std::string(neq ? "(!ys::vm_streq(" : "(ys::vm_streq(") + a + ", " + c + "))"; // two library objects: the VM's own ===
 			unsup("=== on this type", line, col);
 		}), K::B};
 	}
@@ -3068,6 +3077,10 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		if (R.k == K::D || R.k == K::SE) {
 			if ((L.k == K::I || L.k == K::F || L.k == K::B || L.k == K::S) && L.k != kindOf(R.ty->args[0]) && (kindOf(R.ty->args[0]) == K::I || kindOf(R.ty->args[0]) == K::S)) // LT2: a key of another kind is never found (probed: 1.0 in {1}, true in {1}, 1 in {"a"})
 				return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return "((void)(" + a + "), (void)(" + c + "), " + (neg ? "true" : "false") + ")"; }), K::B};
+			if (L.big && L.k == K::I && kindOf(R.ty->args[0]) == K::I && !bigT(R.ty->args[0]) && !objKey(R.ty->args[0]) && !useView && isOrdered(R.ty) == false) { // a key that may have outgrown 64 bits is in no dict / set of ints
+				std::string r = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return "ys::has_bigkey(" + a + ", " + c + ")"; });
+				return Em{(neg ? "(!" : "(") + r + ")", K::B};
+			}
 			if (L.big || L.k != kindOf(R.ty->args[0])) unsup("`is in` a dict or set with this key", line, col);
 			fn = R.k == K::D ? "ys::dhas_key" : useView ? "ys::vhas" : "ys::shas";
 			if (objKey(R.ty->args[0])) { if (!L.ty || cppT(L.ty) != cppT(R.ty->args[0])) unsup("`is in` a set of objects with an object of another class", line, col); okeyIn = cppKey(R.ty->args[0]); }

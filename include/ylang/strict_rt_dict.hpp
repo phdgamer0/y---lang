@@ -87,6 +87,7 @@ template <class K> inline void sremove(Set<K> &s, const K &k, int line, int col)
 template <class K, class V> __attribute__((always_inline)) inline bool vhas(const K &k, V &v) { return v.has(k); } // `k is in s` through a look-up view of s (Set::view)
 template <class K> inline bool shas(const K &k, const Set<K> &s) { return s.find(k) != s.end(); }
 inline std::string dfmt(std::monostate) { return "None"; }
+inline std::string dfmt(const Bytes &b) { return V::str(b.v); } // a bytes member of a union inside a collection
 template <class... T> inline std::string dfmt(const std::variant<T...> &u) { return std::visit([](const auto &x) { return dfmt(x); }, u); }
 inline std::string dfmt(const ys::Cp<std::vector<i64>> &p) { return fmt_li(*p); } // a list held by a dict
 inline std::string dfmt(const ys::Cp<std::vector<double>> &p) { return fmt_lf(*p); }
@@ -173,6 +174,9 @@ template <class K, class V> inline V dat(Dict<K, V> &&d, const K &k, int line, i
 template <class K, class V> inline void ddel(Dict<K, V> &d, const K &k, int line, int col) {
 	if (__builtin_expect(d.erase(k) == 0, 0)) raise_key(dkey_str(k), true, line, col);
 }
+template <class K, class V> inline void dpop_drop(Dict<K, V> &d, const K &k, int line, int col) { // `d.pop(k)` with the value dropped
+	if (__builtin_expect(d.erase(k) == 0, 0)) raise("KeyError", "Key " + dkey_str(k) + " is not in the dictionary", line, col);
+}
 // set operators: the loops of the VM's EvaluateConstBinary (same insertion sequence, so the same hash order)
 template <class K> inline Set<K> set_union(const Set<K> &x, const Set<K> &y) { Set<K> out = x; out.insert(y.begin(), y.end()); return out; }
 template <class K> inline Set<K> set_diff(const Set<K> &x, const Set<K> &y) { Set<K> out; for (auto &v : x) if (!y.count(v)) out.insert(v); return out; }
@@ -237,6 +241,7 @@ template <class K, class V> inline Dict<K, V> deep(const Dict<K, V> &d, DMemo &m
 template <class K, class V> inline Dict<K, V> ddeep(const Dict<K, V> &d) { DMemo m; return deep(d, m); }
 template <class K, class V> inline void dclear(Dict<K, V> &d) { d.clear(); }
 template <class K, class V> inline bool dhas_key(const K &k, const Dict<K, V> &d) { return d.find(k) != d.end(); }
+template <class C> inline bool has_bigkey(I k, const C &d) { if (big_boxed(k)) { big_free(k.b); return false; } return d.find(k.v) != d.end(); } // `x is in d` with an int that may have outgrown 64 bits: such a value is in no dict / set of ints
 template <class K, class V> inline std::optional<V> dget(const Dict<K, V> &d, const K &k) { auto it = d.find(k); if (it == d.end()) return std::nullopt; return it->second; }
 // `d.get(s[i], dflt)` on a dict[str, V]: the key is one byte, hashed and compared as one (the hash of the one-byte string), no string made
 template <class V> inline V dget_ch(const Dict<std::string, V> &d, char c, const V &dflt) {

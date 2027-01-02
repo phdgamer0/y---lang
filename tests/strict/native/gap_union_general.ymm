@@ -1,0 +1,55 @@
+#mode=strict
+define class Card: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+   #protected:
+   #private:
+}
+define function twice(const n: int) -> int: { return n * 2 }
+define function describe(const v: bytes | str | None) -> str: {
+   if v is bytes as const b: { return f"bytes {length(b)}" }
+   if v is str as const s: { return f"str {s}" }
+   return "none"
+}
+define function pick(const n: int) -> uint8 | str | list[str] | None: {
+   if n === 0: { return uint8(200) }
+   if n === 1: { return "txt" }
+   if n === 2: { return ["a", "b"] }
+   return None
+}
+define function show(const v: uint8 | str | list[str] | None) -> str: {
+   if v is uint8 as const u: { return f"u8 {u}" }
+   if v is str as const s: { return f"s {s}" }
+   if v is list[str] as const l: { return f"l {l}" }
+   return "none"
+}
+define function dflt(const v: int | Card | function[(int) -> int] = 5) -> str: {
+   if v is int as const i: { return f"int {i}" }
+   if v is Card as const c: { return f"card {c.n}" }
+   return "fn"
+}
+define function apply(const f: function[(int | str) -> int | str], const x: int | str) -> int | str: { return f(x) }
+define function ident[T](const x: T) -> T: { return x }
+define function main() -> None: {
+   println(describe(bytes([65, 66])), describe("s"), describe(None))
+   for const i in 0..4 do: { println(show(pick(i))) }
+   println(dflt(), dflt(Card(7)), dflt(twice))
+   let xs: list[uint8 | str | None] = [uint8(1), "b", None]
+   for const x in xs do: { println(x, x === None, x is str) }
+   let d: dict[str, int | Card | None] = {"a": 1, "b": Card(4), "c": None}
+   for const k in ["a", "b", "c"] do: {
+      let const v: int | Card | None = d[k]
+      if v is Card as const c: { println(k, "card", c.n) } elif v is int as const n: { println(k, "int", n) } else: { println(k, "none") }
+   }
+   let const t: tuple[int | str, bytes | None] = (5, None)
+   println(t)
+   println(apply(define lambda function(const q: int | str) -> int | str: { return q }, "hi"))
+   println(ident[bytes | str](bytes([1, 2])), ident[int | Card](3))
+   let const a: uint8 | str = uint8(3)
+   let const b: uint8 | str = uint8(3)
+   println(a === b, a !== "x", f"{a} and {pick(2)}")
+   switch (a is uint8): {
+      case true do: { println("is u8") break }
+      default do: { println("other") break }
+   }
+}

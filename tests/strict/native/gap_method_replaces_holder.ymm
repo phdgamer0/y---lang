@@ -1,0 +1,37 @@
+#mode=strict
+~ an object whose only other reference sits in a union field or behind a Mutex field that a method replaces: the method must not lose its own object
+define class Node: {
+   #public:
+      define function __construct__(const n: int) -> object: { let self.n: int = n }
+      define function value() -> int: { return self.n }
+   #protected:
+   #private:
+}
+define class Holder: {
+   #public:
+      define function __construct__(const n: Node) -> object: {
+         let self.slot: Node | str | None = n
+         let self.locked: Mutex[Node] = Mutex[Node](n)
+      }
+      define function drop_union() -> int: {
+         let keep: Node | str | None = self.slot
+         self.slot = "gone"
+         if keep is Node as k: { return k.value() }
+         return -1
+      }
+      define function drop_lock() -> int: {
+         let g := self.locked.lock()
+         let v := g.value()
+         self.locked = Mutex[Node](Node(99))
+         return v + g.value()
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let h := Holder(Node(7))
+   println(h.drop_union())
+   let h2 := Holder(Node(5))
+   println(h2.drop_lock())
+   println(h2.drop_lock())
+}

@@ -111,6 +111,7 @@ template <class R, class... A> struct FnRefMaker<R(A...)> {
 	}
 };
 template <class R, class... A> inline bool feq(const Fn<R(A...)> &a, const Fn<R(A...)> &b) { return a.id == b.id; }
+template <class R, class... A> inline bool utruthy_x(const Fn<R(A...)> &) { return true; } // a function member of a union
 template <class F> inline F fn_refcap(F f, const char *name) { f.refcap = name; return f; }
 // `spawn held()`: the function value the task gets (the VM's transferFunction)
 template <class F> inline F fn_xfer(const F &f, int line, int col) {

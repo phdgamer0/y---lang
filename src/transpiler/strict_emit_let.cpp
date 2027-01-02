@@ -403,6 +403,7 @@ std::string Emitter::conv(Em e, K want, const Sink &sk, int line, int col, TypeP
 			if (e.k != K::I) unsup("conversion to bigint", line, col);
 			return e.big ? e.c : "ys::mk(" + e.c + ")";
 		}
+		if (want == K::I && e.k == K::RG && (!e.ty || e.ty->k == TK::Invalid)) e = Em{"ys::as_I(" + e.c + ")", K::I, true, tInt()}; // a property the library does not list (`any`): the VM's value, taken as an int where an int is declared
 		if (want == K::I) {
 			if (e.k == K::B) return "(long long)(" + e.c + ")";
 			if (e.k == K::FX && e.ty && fxK(e.ty) != FW_NONE && !fwIsFloat(fxK(e.ty)) && fxK(e.ty) != FW_U64) return "(long long)(" + e.c + ")"; // a range bound of a fixed-width kind (the checker allows no other store of one into an int)
@@ -410,7 +411,7 @@ std::string Emitter::conv(Em e, K want, const Sink &sk, int line, int col, TypeP
 				return "((void)(" + e.c + "), ys::raise(\"TypeError\", \"Cannot put float() into list()[int()]\", " + std::to_string(line) + ", " + std::to_string(col) + "), 0LL)";
 			if (e.k == K::P && e.ty && optInner(e.ty) && optInner(e.ty)->k == TK::Float && std::string(sk.kind) == "ys::S_ELEM" && !e.c.empty() && e.c[0] != '\001') // `float | None` appended to a list[int]: the VM names the kind of the value (probed)
 				return "[&]() -> long long { auto o_ = " + e.c + "; ys::raise(\"TypeError\", o_ ? \"Cannot put float() into list()[int()]\" : \"Cannot put None() into list()[int()]\", " + std::to_string(line) + ", " + std::to_string(col) + "); }()";
-			if (e.k != K::I) unsup("conversion to int", line, col);
+			if (e.k != K::I) unsup("conversion to int (from kind " + std::to_string((int)e.k) + " " + (e.ty ? e.ty->str() : std::string("?")) + ")", line, col);
 			if (ftOk(e)) return ftSink(e, sk);
 			return e.big ? "ys::to_int(" + e.c + ", " + sk.args() + ")" : e.c;
 		}
@@ -447,7 +448,7 @@ std::string Emitter::conv(Em e, K want, const Sink &sk, int line, int col, TypeP
 				return "ys::to_un_none<" + T + ">()";
 			}
 			if (e.k == K::P) return "ys::to_un<" + T + ">(" + e.c + ")";
-			if (e.k == K::O && isClassUnion(wty)) {
+			if (e.k == K::O && (isClassUnion(wty) || isGenUnion(wty))) {
 				const SType *sc = classOfType(e.ty);
 				if (!sc) unsup("object of this type into a union", line, col);
 				TypeP mem = nullptr;
@@ -458,11 +459,12 @@ std::string Emitter::conv(Em e, K want, const Sink &sk, int line, int col, TypeP
 				return T + "(std::in_place_type<" + P + ">, " + e.c + ")";
 			}
 			if (e.k == K::T && e.ty) { for (auto *m : wty->args) if (tupleAlt(m) && cppT(m) == cppT(e.ty)) return T + "(std::in_place_type<" + altCpp(m) + ">, " + e.c + ")"; }
-			if (isList(e.k) || e.k == K::D || e.k == K::SE) { for (auto *m : wty->args) if (flatListT(m) && kindOf(m) == e.k && cppT(m) == cppT(e.ty)) return T + "(std::in_place_type<" + altCpp(m) + ">, ys::mkc<" + cppT(m) + ">(" + e.c + "))"; } // LT8B: a list into a union with a list member: a new cell with a copy (the VM copies on let, parameter, result)
+			if (isList(e.k) || e.k == K::D || e.k == K::SE || e.k == K::G || e.k == K::LO || e.k == K::LX) { for (auto *m : wty->args) if (flatListT(m) && kindOf(m) == e.k && cppT(m) == cppT(e.ty)) return T + "(std::in_place_type<" + altCpp(m) + ">, ys::mkc<" + cppT(m) + ">(" + e.c + "))"; } // LT8B: a list into a union with a list member: a new cell with a copy (the VM copies on let, parameter, result)
 			if (e.k == K::NM && hasMember(wty, TK::Float) && !hasMember(wty, TK::BigInt)) return "ys::to_un_num<" + T + ">(ys::num_store(" + e.c + "))"; // an `int | float` stored into a union: a BigInt becomes a float, as in every store
 			if (e.big && e.k == K::I && hasMember(wty, TK::Float) && !hasMember(wty, TK::BigInt)) return "ys::to_un_num<" + T + ">(ys::num_store(" + e.c + "))"; // a BigInt stored into a union with a float member becomes that float (probed)
 			if (e.k == K::I && hasMember(wty, TK::BigInt)) return "ys::to_un_int<" + T + ">(" + (e.big ? e.c : "ys::mk(" + e.c + ")") + ")"; // 8L
 			if (e.big) unsup("bigint into a union of scalars", line, col);
+			if (e.ty) for (auto *m : wty->args) if (genAlt(m) && kindOf(m) == e.k && cppT(m) == cppT(e.ty)) return T + "(std::in_place_type<" + altCpp(m) + ">, " + e.c + ")"; // S2: a fixed-width number, bytes, function or task handle: the member's own C++ type
 			auto in = [&](const char *ct, const std::string &v) { return T + "(std::in_place_type<" + ct + ">, " + v + ")"; };
 			if (e.k == K::I && hasMember(wty, TK::Int)) return in("long long", "(long long)(" + e.c + ")");
 			if (e.k == K::I && hasMember(wty, TK::Float)) return in("double", "(double)(" + e.c + ")");
@@ -521,7 +523,7 @@ std::string Emitter::convO(Expr *x, const Sink &sk) { return ctagIf(x, convE(x, 
 std::string Emitter::convE(Expr *x, K want, const Sink &sk, TypeP wty) {
 		bool negLit = x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->unary && static_cast<BinExpr *>(x)->op == TokenType::MINUS && static_cast<BinExpr *>(x)->right->type == ExprType::NUMBER; // `-3`
 		NumberExpr *litN = x->type == ExprType::NUMBER ? static_cast<NumberExpr *>(x) : negLit ? static_cast<NumberExpr *>(static_cast<BinExpr *>(x)->right) : nullptr;
-		if (wty && isFxUnion(wty) && litN && !litN->fw) { // the VM stores a plain number: its enforceType picks the member (the checker typed the literal as one of them)
+		if (wty && (isFxUnion(wty) || (want == K::U && wty->k == TK::Union && isGenUnion(wty) && litN && std::fabs(litN->val) < 9e15 && [&] { for (auto *m : wty->args) if (m->k == TK::Fixed) return true; return false; }())) && litN && !litN->fw) { // the VM stores a plain number: its enforceType picks the member (the checker typed the literal as one of them)
 			auto *n = litN;
 			double nval = negLit ? -n->val : n->val;
 			char buf[40];
@@ -602,14 +604,25 @@ Em Emitter::tagTest(const StrictTest &t, int line, int col) {
 			TypeP ut = L.ty ? L.ty : st;
 			if (ut->k != TK::Union) unsup("type test on this union", line, col);
 			std::string orr;
-			for (TypeP a : ut->args)
+			for (TypeP a : ut->args) {
+				if (a->k == TK::BigInt && altCpp(a) == "ys::Num") { // a small value in the bigint member is an int (the VM: `is bigint` asks for a value beyond 64 bits)
+					if (!t.neg && t.pick(a)) orr += (orr.empty() ? "" : " || ") + std::string("(std::holds_alternative<ys::Num>(") + L.c + ") && ys::is_big(ys::num_I(std::get<ys::Num>(" + L.c + "))))";
+					else if (t.neg && t.pick(a)) orr += (orr.empty() ? "" : " || ") + std::string("(std::holds_alternative<ys::Num>(") + L.c + ") && !ys::is_big(ys::num_I(std::get<ys::Num>(" + L.c + "))))";
+					else if (t.neg) orr += (orr.empty() ? "" : " || ") + std::string("std::holds_alternative<ys::Num>(") + L.c + ")";
+					continue;
+				}
 				if (yes(a)) orr += (orr.empty() ? "" : " || ") + std::string("std::holds_alternative<") + altCpp(a) + ">(" + L.c + ")";
+			}
 			c = orr.empty() ? "false" : orr;
 		} else if (L.k == K::P) {
 			TypeP inner = st->k == TK::Union ? optInner(st) : nullptr;
 			if (!inner) unsup("type test on this optional", line, col);
 			bool yi = yes(inner), yn = yes(tNone());
 			c = yi && yn ? "true" : yi ? "(" + L.c + ").has_value()" : yn ? "!(" + L.c + ").has_value()" : "false";
+		} else if (L.k == K::O && (st->k == TK::Class || st->k == TK::Union)) { // a nullable handle (`A | None`, or a union narrowed to it): the class test is the null test
+			bool yc = false, yn = false;
+			for (TypeP a : st->k == TK::Union ? st->args : std::vector<TypeP>{st}) { if (a->k == TK::None) yn = yn || yes(a); else yc = yc || yes(a); }
+			c = yc && yn ? "((void)(" + L.c + "), true)" : yc ? "((" + L.c + ") != nullptr)" : yn ? "((" + L.c + ") == nullptr)" : "((void)(" + L.c + "), false)";
 		} else if (L.k == K::NM) {
 			bool yi = false, yf = false; // (after `if a is int: return` the static type is `float` alone)
 			for (TypeP a : st->k == TK::Union ? st->args : std::vector<TypeP>{st}) { if (a->k == TK::Int || a->k == TK::BigInt) yi = yi || yes(a); if (a->k == TK::Float) yf = yf || yes(a); }
@@ -621,13 +634,21 @@ Em Emitter::tagTest(const StrictTest &t, int line, int col) {
 		} else if (L.k == K::RG && fileUnionT(st)) { // N3: `file | None`, `file | bool`...: the VM's value, tested by ys::V::tag (0 None, 1 int, 3 float, 4 bool, 5 str, -1 the file)
 			std::string orr;
 			int nlib = 0, plib = 0;
-			for (TypeP a : st->args) if (libValT(a)) { nlib++; if (yes(a)) plib++; }
+			for (TypeP a : st->args) if (libValT(a) || libClassType(a)) { nlib++; if (yes(a)) plib++; }
 			if (nlib > 1 && plib > 0) unsup("a type test between library objects of different types", line, col); // ys::V::tag cannot tell a file from a Path
 			for (TypeP a : st->args) {
 				if (!yes(a)) continue;
 				int code = a->k == TK::None ? 0 : a->k == TK::Int ? 1 : a->k == TK::Float ? 3 : a->k == TK::Bool ? 4 : a->k == TK::Str ? 5 : -1;
 				orr += (orr.empty() ? "" : " || ") + std::string("ys::V::tag(") + L.c + ") == " + std::to_string(code);
 				if (code == 1) orr += " || ys::V::tag(" + L.c + ") == 2";
+			}
+			c = orr.empty() ? "false" : orr;
+		} else if (L.k == K::RG && (isFxUnion(st) || isWideUnion(st) || fxOrNone(st))) { // `uint8 | int32`, `int16 | bigint`: the VM's own value, its kind asked of it
+			std::string orr;
+			for (TypeP a : st->args) {
+				if (!yes(a)) continue;
+				const std::string t1 = a->k == TK::None ? "ys::V::tag(" + L.c + ") == 0" : a->k == TK::BigInt ? "ys::V::tag(" + L.c + ") == 2" : "ys::v_fwk(" + L.c + ") == " + std::to_string((int)fxK(a));
+				orr += (orr.empty() ? "" : " || ") + t1;
 			}
 			c = orr.empty() ? "false" : orr;
 		} else if (L.k == K::RG && st->k == TK::Json) { // json: one kind test per member the test lets through (ys::json_kind: 0 None, 1 bool, 2 int, 3 bigint, 4 float, 5 str, 6 list, 7 dict)
@@ -682,6 +703,10 @@ void Emitter::asLet(LetStmt *l, std::string &out, bool global) {
 		Expr *val = l->value;
 		bool isRef = val->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(val)->mode == CopyMode::REF;
 		Expr *src = val->type == ExprType::OWNERSHIP ? static_cast<OwnershipExpr *>(val)->expr : val;
+		if (src->type == ExprType::CALL && l->asNarrow && static_cast<CallExpr *>(src)->args.size() == 1 && fwFromName(static_cast<CallExpr *>(src)->name) != FW_NONE) { // `v is uint8 as n` reads `uint8(v)` (the parser); a union of the general variant holds the uint8 itself
+			Expr *in = static_cast<CallExpr *>(src)->args[0];
+			if (in->type == ExprType::VAR) if (VarInfo *iv = find(static_cast<VarExpr *>(in)->name)) if (iv->k == K::U) src = in;
+		}
 		TypeP st = src->sty, nt = l->sty;
 		if (!st || !nt) unsup("`as` binding without types", l->line, l->col);
 		K nk = kindOf(nt);
@@ -694,7 +719,8 @@ void Emitter::asLet(LetStmt *l, std::string &out, bool global) {
 			finishLet(l->name, nk, false, fromV(L.c, nt, l->line, l->col).c, l->line, l->col, out, false, bigT(nt), nt);
 			return;
 		}
-		if (!(nk == K::I || nk == K::F || nk == K::B || nk == K::S || nk == K::U || nk == K::O || (nk == K::T && tupleAlt(nt)))) unsup("`as` binding of type " + nt->str(), l->line, l->col);
+		const bool genNarrow = genAlt(nt) || flatListT(nt);
+		if (!(nk == K::I || nk == K::F || nk == K::B || nk == K::S || nk == K::U || nk == K::O || (nk == K::T && tupleAlt(nt)) || genNarrow)) unsup("`as` binding of type " + nt->str(), l->line, l->col);
 		if (val->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(val)->mode == CopyMode::DEEP && (nk == K::O || nk == K::U)) unsup("`as $n` of an object", l->line, l->col);
 		if (bigT(nt)) unsup("`as` binding of a bigint", l->line, l->col);
 		if (isRef && src->type != ExprType::VAR) unsup("`as @n` of a field or an element", l->line, l->col);
@@ -716,6 +742,10 @@ void Emitter::asLet(LetStmt *l, std::string &out, bool global) {
 				if (!base || isRef) unsup("`as` binding of a class that is not a member of the union", l->line, l->col);
 				get = "ys::downcast<" + CN(nt->name) + ">(std::get<" + altCpp(base) + ">(" + L.c + "))";
 				lval = false;
+			}
+			else if (flatListT(nt)) { // a list, dict or set member: the cell's container; a plain `as n` is a copy, `as @n` the very container (the VM)
+				get = "(*std::get<" + altCpp(nt) + ">(" + L.c + "))";
+				if (!isRef && (nk == K::G || nk == K::D || nk == K::SE)) { get = "ys::deep(" + get + ")"; lval = false; }
 			}
 			else if (nt->k == TK::Class || nk != K::U) get = "std::get<" + altCpp(nt) + ">(" + L.c + ")";
 			else unsup("`as` binding of this union", l->line, l->col);
@@ -1985,13 +2015,13 @@ std::string Emitter::truthy(const Em &v) {
 		case K::T: case K::FN: return std::string("((void)(") + v.c + "), " + (v.k == K::T && v.ty && v.ty->args.empty() ? "false" : "true") + ")"; // LT2: an empty tuple is falsy
 		case K::NM: return "ys::ntruthy(" + v.c + ")";
 		case K::U: {
-			if (!isClassUnion(v.ty)) return "ys::utruthy(" + v.c + ")";
+			if (!isClassUnion(v.ty) && ![&] { if (!isGenUnion(v.ty)) return false; for (auto *m : v.ty->args) if (m->k == TK::Class && kindOf(m) == K::O) return true; return false; }()) return "ys::utruthy(" + v.c + ")";
 			// LT8K: per alternative: an object by its __to_bool__ (else true; null handle false), a scalar by its value
 			std::string u = tmp(), r;
 			for (size_t i = 0; i < v.ty->args.size(); i++) {
 				TypeP a = v.ty->args[i];
 				std::string g = "std::get<" + std::to_string(i) + ">(" + u + ")";
-				std::string t = a->k == TK::Class ? truthy(Em{g, K::O, false, a}) : a->k == TK::None ? "false" : "ys::utruthy_x(" + g + ")";
+				std::string t = a->k == TK::Class && kindOf(a) == K::O ? truthy(Em{g, K::O, false, a}) : a->k == TK::None ? "false" : "ys::utruthy_x(" + g + ")";
 				r += "(" + u + ".index() == " + std::to_string(i) + ") ? (" + t + ") : ";
 			}
 			return "\001 const auto " + u + " = (" + v.c + "); " + r + "false; })";

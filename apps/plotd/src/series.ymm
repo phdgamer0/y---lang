@@ -90,7 +90,9 @@ define function cell(const text: str, const row: int) -> float: {
 define function series_from(const name: str, const v: json) -> Series: {
    let s := Series(name)
    if v is list as points: {
-      for const i, const p in enumerate(points) do: {
+      let i := -1
+      for const p in points do: {
+         i++
          if p is list as pair: {
             if length(pair) !== 2: { throw BadChart(f"'{name}': point {i} has {length(pair)} numbers") }
             s.add(number(pair[0], name), number(pair[1], name))

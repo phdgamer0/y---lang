@@ -79,10 +79,10 @@ bool dictCell(TypeP vt) {
 	return e == TK::Int || e == TK::Float || e == TK::Bool || e == TK::Str;
 }
 
-bool flatListT(TypeP a) { // (8M: also a dict[str, scalar] member)
-	if (a && a->k == TK::Dict && a->args.size() == 2 && a->args[0]->k == TK::Str) return a->args[1]->k == TK::Int || a->args[1]->k == TK::Float || a->args[1]->k == TK::Bool || a->args[1]->k == TK::Str;
-	if (a && a->k == TK::Set && a->args.size() == 1 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Str)) return true; // a set[int] / set[str] member: a shared cell too
-	return a && a->k == TK::List && a->args.size() == 1 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Float || a->args[0]->k == TK::Bool);
+bool flatListT(TypeP a) { // a list, dict or set member of a union: a shared cell (ys::Cp) of the C++ container (every container kind the backend holds, S2: one rule instead of one per element type)
+	if (!a || !(a->k == TK::List || a->k == TK::Dict || a->k == TK::Set)) return false;
+	const K k = kindOf(a);
+	return k == K::LI || k == K::LF || k == K::LB || k == K::G || k == K::D || k == K::SE || k == K::LO || k == K::LX;
 } // LT8B: a list member of a union is a shared cell (ys::Cp) in the variant
 
 bool tupleAlt(TypeP a) { return a && a->k == TK::Tuple && !a->flex && !a->args.empty() && kindOf(a) == K::T; } // LT8E: a tuple member of a union is the std::tuple itself (a tuple is immutable: no cell)
@@ -92,6 +92,34 @@ bool isScalarUnion(TypeP t) { // int, float, bool, str, flat lists, tuples and N
 	for (auto *a : t->args) if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || a->k == TK::None || a->k == TK::BigInt || flatListT(a) || tupleAlt(a))) return false; // 8L: a bigint member is a ys::Num alternative
 	return true;
 }
+
+bool genAlt(TypeP a) { // a member that has a C++ type of its own and needs no special form in a union (S2: the general variant)
+	if (!a) return false;
+	switch (a->k) {
+	case TK::Fixed: return fxK(a) != FW_NONE && fxK(a) != FW_I64 && fxK(a) != FW_F64 && fxK(a) != FW_PTR; // (int64 and float64 are the C++ types of int and float: two alternatives could not be told apart)
+	case TK::Bytes: return true;
+	case TK::Func: return kindOf(a) == K::FN;
+	case TK::Class: return kindOf(a) == K::HD || libValT(a) || libClassType(a); // (a library object is the VM's own ys::V: one such member at most, isGenUnion)
+	default: return false;
+	}
+}
+
+// every other union of members that have a C++ type: one std::variant of the members' own types (a list, dict or set member a shared cell), no special case per pair
+bool isGenUnion(TypeP t) {
+	if (!t || t->k != TK::Union || t->args.size() < 2 || isScalarUnion(t) || isClassUnion(t) || (classOfType(t) && std::count_if(t->args.begin(), t->args.end(), [](TypeP a) { return a->k != TK::None; }) == 1)) return false; // (`A | None` is the handle itself, K::O)
+	std::vector<TypeP> cs;
+	int vm = 0;
+	for (auto *a : t->args) {
+		if (a->k == TK::Class && (libValT(a) || libClassType(a))) vm++;
+		if (a->k == TK::Class && kindOf(a) == K::O && gUserClasses.count(a->name)) { cs.push_back(a); continue; }
+		if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || a->k == TK::None || a->k == TK::BigInt || flatListT(a) || tupleAlt(a) || genAlt(a))) return false;
+	}
+	if (vm > 1) return false;
+	for (size_t i = 0; i < cs.size(); i++) for (size_t j = i + 1; j < cs.size(); j++) if (classRelated(cs[i]->name, cs[j]->name)) return false;
+	return true;
+}
+
+std::string altCppT(TypeP a) { return tupleAlt(a) ? cppT(a) : flatListT(a) ? "ys::Cp<" + cppT(a) + ">" : a->k == TK::Class && kindOf(a) == K::O ? objCpp(a->name) : a->k == TK::BigInt ? "ys::Num" : a->k == TK::Int ? "long long" : a->k == TK::Float ? "double" : a->k == TK::Bool ? "bool" : a->k == TK::Str ? "std::string" : a->k == TK::None ? "std::monostate" : libValT(a) || libClassType(a) ? "ys::V" : cppT(a); }
 
 bool isClassUnion(TypeP t) { // two or more user classes that are unrelated to each other, and maybe None (a std::variant of handles, S18); LT8K: or one class and scalars (int, float, bool, str)
 	if (!t || t->k != TK::Union) return false;
@@ -140,6 +168,14 @@ bool isWideUnion(TypeP t) {
 	return big && fx;
 }
 
+bool fxOrNone(TypeP t) { // a fixed-width kind or a union of fixed-width kinds, None and bigint (also what is left of one after a narrowing): the VM's own value
+	if (!t) return false;
+	if (!t || t->k != TK::Union) return false;
+	bool fx = false;
+	for (auto *a : t->args) { if (a->k == TK::Fixed && fxK(a) != FW_NONE) fx = true; else if (!(a->k == TK::None || a->k == TK::BigInt)) return false; }
+	return fx;
+}
+
 bool isFxUnion(TypeP t) { // two or more fixed-width kinds, maybe None: held as the VM's own value, stores go through its enforceType
 	if (!t || t->k != TK::Union) return false;
 	int n = 0;
@@ -174,7 +210,7 @@ bool libValT(TypeP t) { return t && t->k == TK::Class && (t->name == "file" || t
 bool fileUnionT(TypeP t) { // N3: `file | None`, `file | str`, `Path | None`, `file | bool` ...: a library result held as the VM's own value
 	if (!t || t->k != TK::Union || t->args.size() < 2) return false;
 	bool anyLib = false;
-	for (auto *a : t->args) { if (libValT(a)) anyLib = true; else if (!(a->k == TK::Str || a->k == TK::None || a->k == TK::Bool || a->k == TK::Int || a->k == TK::Float)) return false; }
+	for (auto *a : t->args) { if (libValT(a) || libClassType(a)) anyLib = true; else if (!(a->k == TK::Str || a->k == TK::None || a->k == TK::Bool || a->k == TK::Int || a->k == TK::Float)) return false; }
 	return anyLib;
 }
 
@@ -194,7 +230,7 @@ K kindOf(TypeP t) {
 	case TK::Class: if (tkName(t->name) || t->name == "channel" || t->name == "mutex" || t->name == "rwlock" || t->name == "atomic" || t->name == "selecth") return concHandleOk(t) ? K::HD : K::X;
 		return t->name == "file" || t->name == "path" || t->name == "permission" || t->name == "serial" || t->name == "outstream" || t->name == "instream" || libClassType(t) ? K::RG : t->name == "object" || classOfType(t) ? K::O : builtinErrType(t->name) ? K::ER : K::X; // LT1: a built-in error held as a value (ys::Error) // S22: a FileStream handle is the VM's own FileObject held as a ys::V, like a range value
 	case TK::Union: if (fileUnionT(t)) return K::RG; // 8L: `file | str` (a library fallback result): the VM's own value, held as a ys::V
-		return classOfType(t) ? K::O : optInner(t) ? K::P : isNumUnion(t) ? K::NM : (isScalarUnion(t) || isClassUnion(t)) ? K::U : K::X;
+		return classOfType(t) ? K::O : optInner(t) ? K::P : isNumUnion(t) ? K::NM : (isScalarUnion(t) || isClassUnion(t) || isGenUnion(t)) ? K::U : K::X;
 	case TK::Slice: return K::RG; // `x[a:b:c]` handed to `__at__(s: slice)`: the VM's own slice object
 	case TK::Pair: return K::RG; // `pair(keys, values)`: the VM's own opaque object, held as a ys::V
 	case TK::Any: return t->name == "sized" ? K::RG : K::X; // `let f = length`: the parameter is any sized value, held as the VM's own value
@@ -236,7 +272,7 @@ K kindOf(TypeP t) {
 		}
 		if (t->flex) return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Float || t->args[0]->k == TK::Bool || t->args[0]->k == TK::Str || (t->args[0]->k == TK::Tuple && (kindOf(t->args[0]) == K::RG || kindOf(t->args[0]) == K::T))) ? K::RG : K::X; // a tuple of any length of scalars: the VM's own tuple held as a ys::V (like a range). // (LT2: the empty tuple `()` is std::tuple<>) a flex tuple is the value of a variadic parameter: only its parameter uses it (variadicList)
 		for (auto *a : t->args)
-			if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || kindOf(a) == K::FX || (a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S)) || (a->k == TK::Tuple && kindOf(a) == K::T))) return K::X;
+			if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || kindOf(a) == K::FX || (a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S)) || (a->k == TK::Tuple && kindOf(a) == K::T) || (a->k == TK::Union && kindOf(a) == K::U))) return K::X;
 		return K::T;
 	}
 	case TK::Dict:
@@ -244,7 +280,7 @@ K kindOf(TypeP t) {
 		{
 			auto enumKI = [&](TypeP a) { return a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S); }; // an enum member is its int / str at run time
 			if (t->args.size() == 2 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str || (isOrdered(t) && t->args[0]->k == TK::Float) || enumKI(t->args[0]) || tupKey(t->args[0]) || (t->args[0]->k == TK::Class && gHashCls.count(t->args[0]->name)) || keyUnion(t->args[0])) &&
-				(t->args[1]->k == TK::Int || t->args[1]->k == TK::BigInt || t->args[1]->k == TK::Float || t->args[1]->k == TK::Bool || t->args[1]->k == TK::Str || enumKI(t->args[1]) || dictCell(t->args[1]) || (t->args[1]->k == TK::Func && kindOf(t->args[1]) == K::FN) || isNumUnion(t->args[1]) || isScalarUnion(t->args[1]) || (t->args[1]->k == TK::Union && isClassUnion(t->args[1]) && kindOf(t->args[1]) == K::U) || (t->args[1]->k == TK::Class && classOfType(t->args[1])) || (t->args[1]->k == TK::Union && kindOf(t->args[1]) == K::O) || (t->args[1]->k == TK::ClassObj && kindOf(t->args[1]) == K::CL) || (t->args[1]->k == TK::Tuple && kindOf(t->args[1]) == K::T))) return K::D; // (a dict of objects: the values are handles)
+				(t->args[1]->k == TK::Int || t->args[1]->k == TK::BigInt || t->args[1]->k == TK::Float || t->args[1]->k == TK::Bool || t->args[1]->k == TK::Str || enumKI(t->args[1]) || dictCell(t->args[1]) || (t->args[1]->k == TK::Func && kindOf(t->args[1]) == K::FN) || isNumUnion(t->args[1]) || isScalarUnion(t->args[1]) || (t->args[1]->k == TK::Union && (isClassUnion(t->args[1]) || isGenUnion(t->args[1])) && kindOf(t->args[1]) == K::U) || (t->args[1]->k == TK::Class && (classOfType(t->args[1]) || kindOf(t->args[1]) == K::HD || libClassType(t->args[1]))) || (t->args[1]->k == TK::Union && kindOf(t->args[1]) == K::O) || (t->args[1]->k == TK::ClassObj && kindOf(t->args[1]) == K::CL) || (t->args[1]->k == TK::Tuple && kindOf(t->args[1]) == K::T))) return K::D; // (a dict of objects: the values are handles)
 		}
 		return K::X;
 	case TK::List:
@@ -261,7 +297,7 @@ K kindOf(TypeP t) {
 			if (t->args[0]->k == TK::Str) return K::G;
 			if (t->args[0]->k == TK::ClassObj && kindOf(t->args[0]) == K::CL) return K::G; // 8D: a class value in a list: an immutable cell of a ys::Cls
 			if (t->args[0]->k == TK::Func && kindOf(t->args[0]) == K::FN) return K::G; // a closure in a list: the element is a shared cell holding the std::function
-			if (isClassUnion(t->args[0])) return K::G; // LT8K: a list of a union of objects: shared cells of a variant of handles
+			if (isClassUnion(t->args[0]) || isGenUnion(t->args[0])) return K::G; // LT8K: a list of a union of objects: shared cells of a variant of handles
 			if (isNumUnion(t->args[0]) || isScalarUnion(t->args[0]) || bigT(t->args[0])) return K::G; // an `int | float` is immutable: a cell of one is never observed as shared
 			if (t->args[0]->k == TK::Tuple && kindOf(t->args[0]) == K::TO) return K::G; // a tuple of objects (and scalars): the cell holds the immutable ys::OT of handles
 			if (t->args[0]->k == TK::Tuple && kindOf(t->args[0]) == K::T) return K::G; // a tuple is immutable: a cell of one is never observed as shared
@@ -278,7 +314,7 @@ K kindOf(TypeP t) {
 
 bool flatCellElem(TypeP a) { // dict[int | str, int | float | bool | str] and set[int | str]: no object, no inner cell
 	auto sc = [](TypeP x) { return x->k == TK::Int || x->k == TK::Float || x->k == TK::Bool || x->k == TK::Str; };
-	if (a->k == TK::Dict) return a->args.size() == 2 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Str) && sc(a->args[1]);
+	if (a->k == TK::Dict) return a->args.size() == 2 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Str) && (sc(a->args[1]) || isScalarUnion(a->args[1]) || isNumUnion(a->args[1]));
 	return a->k == TK::Set && a->args.size() == 1 && (a->args[0]->k == TK::Int || a->args[0]->k == TK::Str);
 }
 
@@ -348,8 +384,7 @@ std::string cppT(TypeP t) {
 	case K::U: { // one std::variant per union: the alternatives in the checker's fixed order (int | str and str | int are one type), None = std::monostate
 		std::string r = "std::variant<";
 		for (size_t i = 0; i < t->args.size(); i++) {
-			TK a = t->args[i]->k;
-			r += (i ? ", " : "") + (tupleAlt(t->args[i]) ? cppT(t->args[i]) : flatListT(t->args[i]) ? "ys::Cp<" + cppT(t->args[i]) + ">" : a == TK::Class ? objCpp(t->args[i]->name) : a == TK::BigInt ? std::string("ys::Num") : std::string(a == TK::Int ? "long long" : a == TK::Float ? "double" : a == TK::Bool ? "bool" : a == TK::Str ? "std::string" : "std::monostate"));
+			r += (i ? ", " : "") + altCppT(t->args[i]);
 		}
 		return r + ">";
 	}

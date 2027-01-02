@@ -83,6 +83,9 @@ bool flatListT(TypeP a);
 bool tupleAlt(TypeP a);
 bool isScalarUnion(TypeP t);
 bool isClassUnion(TypeP t);
+bool isGenUnion(TypeP t); // S2: a union of members with a C++ type of their own, held as one std::variant
+bool genAlt(TypeP a);
+std::string altCppT(TypeP a); // the C++ type of a member of a union (the alternative of the variant)
 bool isIntBig(TypeP t);
 bool bigT(TypeP t);
 bool isOneStrAt(const std::string &c); // the text is one `ys::str_at1(...)` call (sp10)
@@ -103,6 +106,7 @@ TypeP optInner(TypeP t);
 // `uint8 | bigint`, `int16 | uint32 | bigint`: a fixed-width integer that widens to the next kind and finally to a bigint at run time (docs/strict-mode-log-fixed.md); held as the VM's own value in a ys::V, every operator goes through ys::binop
 bool isWideUnion(TypeP t);
 bool isFxUnion(TypeP t);
+bool fxOrNone(TypeP t);
 bool keyUnion(TypeP t);
 bool tupKey(TypeP t);
 bool libList(TypeP t);
@@ -1172,7 +1176,7 @@ public:
 	std::string convE(Expr *x, K want, const Sink &sk, TypeP wty = nullptr);
 
 	// ---- S18: type tests and `as` bindings on unions of scalars and optionals
-	static std::string altCpp(TypeP a) { return tupleAlt(a) ? cppT(a) : flatListT(a) ? "ys::Cp<" + cppT(a) + ">" : a->k == TK::Class ? objCpp(a->name) : a->k == TK::BigInt ? "ys::Num" : a->k == TK::Int ? "long long" : a->k == TK::Float ? "double" : a->k == TK::Bool ? "bool" : a->k == TK::Str ? "std::string" : "std::monostate"; }
+	static std::string altCpp(TypeP a) { return altCppT(a); }
 	std::set<LetStmt *> asElide; // an `as n` of a string that is never written, in a block where its source does not change: n is a const reference, not a copy
 	static bool tagKind(K k) { return k == K::N || k == K::U || k == K::P || k == K::NM || k == K::I || k == K::F || k == K::B || k == K::S || k == K::NL; }
 	static bool jsonPure(Expr *x);

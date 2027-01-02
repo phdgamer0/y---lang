@@ -1,0 +1,15 @@
+warning[W0044 never-changed]: 'v' is never changed
+  --> gap_method_replaces_holder.Y:24:14
+   |
+24 |          let v := g.value()
+   |              ^ only read
+   = help: a variable that is only read can be `let const v = ...`; a later write is then an error
+   = suggestion: make it const: `let const v`
+24 ~          let const v := g.value()
+
+warning: gap_method_replaces_holder.Y (1 warning)
+7
+10
+198
+Program finished successfully in X seconds with code 0
+rc=0

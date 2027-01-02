@@ -1,0 +1,19 @@
+bytes 2 str s none
+u8 200
+s txt
+l ["a", "b"]
+none
+int 5 card 7 fn
+1 false false
+b false true
+None true false
+a int 1
+b card 4
+c none
+(5, None)
+hi
+bytes([1, 2]) 3
+true true 3 and ["a", "b"]
+is u8
+Program finished successfully in X seconds with code 0
+rc=0

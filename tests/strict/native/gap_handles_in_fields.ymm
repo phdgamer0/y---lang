@@ -1,0 +1,62 @@
+#mode=strict
+define class Room: {
+   #public:
+      define function __construct__(const name: str) -> object: {
+         let self.name: str = name
+         let self.count: int = 0
+         let self.log: list[str] = []
+      }
+      define function join(const who: str) -> int: { self.count += 1 self.log.append(who) return self.count }
+   #protected:
+   #private:
+}
+define class Hub: {
+   #public:
+      define function __construct__() -> object: {
+         let self.n: Mutex[int] = Mutex[int](0)
+         let self.rooms: dict[str, Mutex[Room]] = {}
+         let self.jobs: list[Channel[str]] = []
+         let self.stats: RwLock[dict[str, int]] = RwLock[dict[str, int]]({})
+         let self.hits: Atomic[int] = Atomic[int](0)
+         let self.main: Mutex[Room] = Mutex[Room](Room("main"))
+         let self.tasks: list[Task[int]] = []
+      }
+      define function add_room(const name: str) -> None: { self.rooms[name] = Mutex[Room](Room(name)) self.jobs.append(Channel[str](8)) }
+      define function enter(const name: str, const who: str) -> int: {
+         self.hits.add(1)
+         let g := self.rooms[name].lock()
+         return g.join(who)
+      }
+      define function bump() -> int: { let g := self.n.lock() g += 1 return g }
+      define function note(const k: str) -> None: { let w := self.stats.write() w[k] = 1 }
+      define function nstats() -> int: { let r := self.stats.read() return length(r) }
+   #protected:
+   #private:
+}
+define function work(const n: int) -> int: { return n * 10 }
+define function main() -> None: {
+   let hub := Hub()
+   hub.add_room("a")
+   hub.add_room("b")
+   println(hub.enter("a", "x"), hub.enter("a", "y"), hub.enter("b", "z"))
+   println(hub.bump(), hub.bump())
+   hub.note("k")
+   hub.note("j")
+   println(hub.nstats(), hub.hits.load())
+   let g := hub.main.lock()
+   println(g.join("m"), g.name)
+   hub.jobs[0].send("job1")
+   hub.jobs[1].send("job2")
+   println(hub.jobs[0].recv(), hub.jobs[1].recv())
+   for const i in 0..3 do: { hub.tasks.append(spawn work(i)) }
+   let mut: int = 0
+   for const t in hub.tasks do: { mut += t.join() }
+   println(mut)
+   let chans: list[Channel[int]] = [Channel[int](1), Channel[int](1)]
+   chans[1].send(5)
+   println(chans[1].recv())
+   let locks: dict[str, Mutex[int]] = {"a": Mutex[int](1)}
+   let lg := locks["a"].lock()
+   lg += 4
+   println(lg)
+}

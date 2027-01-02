@@ -1,0 +1,11 @@
+#mode=strict
+define function k1(const v: bigint | str) -> str: { if v is bigint: { return "bigint" } return "other" }
+define function k2(const v: bigint | list[int]) -> str: { if v is bigint: { return "bigint" } return "other" }
+define function k3(const v: bigint | None) -> str: { if v is bigint: { return "bigint" } return "other" }
+define function k4(const v: bigint | float) -> str: { if v is bigint: { return "bigint" } if v is float: { return "float" } return "other" }
+define function k5(const v: int | bigint) -> str: { if v is bigint: { return "bigint" } if v is int: { return "int" } return "other" }
+define function main() -> None: {
+   println(k1(bigint(7)), k2(bigint(7)), k3(bigint(7)), k4(bigint(7)), k5(bigint(7)))
+   let const big: bigint = bigint(1) * bigint(4000000000) * bigint(4000000000) * bigint(4000000000)
+   println(k1(big), k2(big), k3(big), k4(big), k5(big))
+}

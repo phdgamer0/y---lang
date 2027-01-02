@@ -141,6 +141,7 @@ protected:
 public:
 	TaskH() = default;
 	explicit TaskH(TaskBase *s) : s_(s) { if (s_) s_->inc(); }
+	bool same(const TaskH &o) const { return s_ == o.s_; }
 	TaskH(const TaskH &o) : s_(o.s_) { if (s_) s_->inc(); }
 	TaskH(TaskH &&o) noexcept : s_(o.s_) { o.s_ = nullptr; }
 	TaskH &operator=(const TaskH &o) { TaskH t(o); std::swap(s_, t.s_); return *this; }
@@ -799,5 +800,20 @@ struct Shield { // the body of a `finally` or a `catch CancelledError`: waits ar
 	~Shield() { if (!was) shield_end(); }
 };
 
+// handles held in a field of an object: `===` of two such objects compares them as the VM does (two mutexes, channels, atomics or rwlocks are always equal, two tasks only when they are the same task)
+template <class T> inline bool feq(const Mutex<T> &, const Mutex<T> &) { return true; }
+template <class T> inline bool feq(const Channel<T> &, const Channel<T> &) { return true; }
+template <class T> inline bool feq(const Atomic<T> &, const Atomic<T> &) { return true; }
+template <class T> inline bool feq(const RwLock<T> &, const RwLock<T> &) { return true; }
+template <class R> inline bool feq(const Task<R> &a, const Task<R> &b) { return a.same(b); }
+inline bool feq(const TaskH &a, const TaskH &b) { return a.same(b); }
+template <class T> inline bool utruthy_x(const Mutex<T> &) { return true; }
+template <class T> inline bool utruthy_x(const Channel<T> &) { return true; }
+template <class T> inline bool utruthy_x(const Atomic<T> &) { return true; }
+template <class T> inline bool utruthy_x(const RwLock<T> &) { return true; }
+template <class R> inline bool utruthy_x(const Task<R> &) { return true; }
+
 } // namespace tk
+using tk::feq;
+using tk::utruthy_x; // (ADL finds them for a list of handles; this line is for the qualified `ys::feq` of the generated code)
 } // namespace ys
