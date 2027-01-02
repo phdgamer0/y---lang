@@ -9,9 +9,9 @@ define class Tag: {
 define function gput[T](@s: str, const v: T) -> None: { s += "+" s += string(v) }
 define function main() -> None: {
    let t := Tag("a")
-   let xs: list[str] = [t.name]
+   let const xs: list[str] = [t.name]
    let ys: list[str] = ["p", "q"]
-   let zs: list[str] = [ys[0]]
+   let const zs: list[str] = [ys[0]]
    gput(@ys[0], 5)
    gput(@t.name, 2.5)
    println(xs, t.name, ys, zs)

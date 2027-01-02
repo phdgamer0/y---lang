@@ -1,22 +1,3 @@
-warning[W0044 never-changed]: 'xs' is never changed
-  --> ok_frozen_ref_param_generic.Y:12:8
-   |
-12 |    let xs: list[str] = [t.name]
-   |        ^^ only read
-   = help: a variable that is only read can be `let const xs = ...`; a later write is then an error
-   = suggestion: make it const: `let const xs`
-12 ~    let const xs: list[str] = [t.name]
-
-warning[W0044 never-changed]: 'zs' is never changed
-  --> ok_frozen_ref_param_generic.Y:14:8
-   |
-14 |    let zs: list[str] = [ys[0]]
-   |        ^^ only read
-   = help: a variable that is only read can be `let const zs = ...`; a later write is then an error
-   = suggestion: make it const: `let const zs`
-14 ~    let const zs: list[str] = [ys[0]]
-
-warning: ok_frozen_ref_param_generic.Y (2 warnings)
 ["a"] a+2.5 ["p+5", "q"] ["p"]
 Program finished successfully in X seconds with code 0
 rc=0
