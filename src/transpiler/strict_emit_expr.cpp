@@ -726,7 +726,7 @@ Em Emitter::fromV(const std::string &v, TypeP t, int line, int col) {
 		case K::G: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::NM: r.c = "ys::from<ys::Num>(" + v + ")"; break;
 		case K::U:
-			for (TypeP a : t->args) if (!fromVm(a, strFrozen)) unsup("a union with a member of type " + a->str() + " from a library call", line, col);
+			for (TypeP a : t->args) if (kindOf(a) != K::I && !fromVm(a, strFrozen)) unsup("a union with a member of type " + a->str() + " from a library call", line, col);
 			r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::T: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::SE: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
